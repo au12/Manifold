@@ -55,8 +55,7 @@ When the dashboard or keys change, run it live and check that it still fits in
 ## Adding an engine
 
 - Add it at the end of `makeEngines()`, so the other engines keep their numbers.
-- Update the engine count and the table in the README. The owner updates the GitHub
-  description.
+- Nothing else needs a change: the README only names a few examples.
 
 ## Other people's pull requests
 

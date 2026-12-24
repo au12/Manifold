@@ -1,20 +1,51 @@
 # Firing Order
 
-Twenty-one engines you can drive from your terminal. Every sound is simulated live in C++, with no audio samples and no third-party libraries.
+Engines you can drive from your terminal. Every sound is simulated live in C++, with no audio samples and no third-party libraries.
 
-![The dashboard with the Exotic V10 at 8,400 rpm](media/screenshot.png)
+![The dashboard while driving the Grand Prix V10](media/screenshot.png)
 
-**Demo** (78 seconds, starts muted, so turn the sound on):
+**Demo** (starts muted, so turn the sound on):
 
-https://github.com/user-attachments/assets/74216b72-36c0-47c5-95ef-14dddc2c9f09
+https://github.com/user-attachments/assets/c129a128-d1ea-4307-b74f-1c260fe7c5c6
 
 ## Download
 
-Get your system's file from the [latest release](https://github.com/Meenic/firing-order/releases/latest), unpack it, open a terminal in that folder and [drive](#drive).
+Get your system's file from the [latest release](https://github.com/Meenic/firing-order/releases/latest) and unpack it.
 
 - **Windows:** 64-bit Intel or AMD. If Windows says it protected your PC, choose "More info", then "Run anyway".
 - **macOS:** 11 or later, Apple Silicon or Intel. The program isn't signed by Apple, so run `xattr -c firing-order` once before you start it.
 - **Linux:** x86-64, Ubuntu 22.04 or Debian 12 and newer. It needs ALSA (`libasound.so.2`), which most desktops already have.
+
+## Drive
+
+1. Open a terminal in the program's folder. It must be at least 80 x 24.
+2. Run `./firing-order`, or just `firing-order` in the Windows Command Prompt.
+3. Press `G` for the automatic gearbox and hold `W`. Or press `A` and let it drive itself.
+
+| | Keys |
+|---|---|
+| **Pedals** | `W` or `↑` gas, `S` or `↓` brake, `V` clutch, `Space` blips the throttle, `0`-`9` hold it at a set position, from closed to full |
+| **Gears** | `X` up, `Z` down, `G` automatic gearbox |
+| **Engine** | `←` `→` change engine, `E` ignition |
+| **Sound** | `C` moves the microphone (outside, engine bay, cabin), `+` `-` volume, `R` records to a WAV file |
+| **Other** | `A` drives itself, `T` traction control, `Q` quit |
+
+**Launch control:** in first gear, hold the brake and the gas together, then let go of the brake. Most of the cars and bikes have it.
+
+**The g-meter** fills to the right when the car speeds up and to the left when it brakes.
+
+**On Linux and macOS**, use a terminal that reports key releases, such as kitty, Ghostty or foot. WezTerm can too, once you set [`config.enable_kitty_keyboard = true`](https://wezterm.org/config/lua/config/enable_kitty_keyboard.html). Others work, but the pedals are less precise and you can't hold two at once, so there is no launch control.
+
+## The engines
+
+| Type | For example |
+|---|---|
+| **V engines** | Muscle V8, Exotic V10, Grand Tourer V12 |
+| **Sixes, fives and fours** | Turbo Straight-six, Rally Five-cylinder, 1.9 TDI |
+| **Bikes and oddballs** | Superbike Four, Twin-rotor Rotary, Fart Engine |
+| **Heavy and airborne** | Semi-truck Diesel, Radial Aircraft, Fighter-plane V12 |
+
+Run `./firing-order --list` to see them all.
 
 ## How it makes sound
 
@@ -22,24 +53,23 @@ The program simulates each engine 96,000 times a second, and the sound comes out
 
 - Every cylinder has a volume, pressure, temperature and gas mass.
 - Valves open by crank angle, and gas flows through them.
-- Fuel burns and pushes the piston, which turns the crankshaft.
+- Fuel burns, a little differently each time, and pushes the piston, which turns the crankshaft.
 - Pressure waves run through the headers, mufflers and tailpipes and bounce off every joint.
 - A clutch, gearbox, tyres and car set the load on the engine.
 
 So the V8 burble comes from its firing order, and the boxer rumble from headers of unequal length. The physics is simplified: it aims for believable sound, not engineering accuracy.
 
-## The engines
+## Write sound files
 
-| Type | Engines |
-|---|---|
-| **V engines** | Muscle V8, Supercharged V8, Flat-plane V8, Exotic V10, Grand Tourer V12, Grand Prix V10 |
-| **Sixes, fives and fours** | Air-cooled Flat-six, Turbo Straight-six, Rally Five-cylinder, Hot Hatch Four, Boxer Four Turbo, 1.9 TDI |
-| **Bikes and oddballs** | Twin-rotor Rotary, Cruiser V-twin, Superbike Four, Street Triple, Two-stroke Dirt Bike, Fart Engine |
-| **Heavy and airborne** | Semi-truck Diesel, Radial Aircraft, Fighter-plane V12 |
+```sh
+./firing-order --render 6 v10.wav 30        # 30 seconds of engine 6
+./firing-order --render 6 cabin.wav 30 2    # the same from the cabin (0 outside, 1 engine bay)
+./firing-order --render-all sounds 30       # every engine
+```
 
-## Build
+## Build it yourself
 
-You can also build it yourself from the one source file. With CMake, on any system:
+It is one source file. With CMake, on any system:
 
 ```sh
 cmake -S . -B build
@@ -59,36 +89,7 @@ cl /O2 /std:c++17 /EHsc /utf-8 firing-order.cpp
 
 CMake puts the program in `build/`, or in `build\Release\` with Visual Studio. The direct commands put it in the current folder.
 
-Keep optimisation on. An unoptimised build may be too slow for live sound.
-
-## Drive
-
-In the program's folder, run `./firing-order` (just `firing-order` in the Windows Command Prompt). The terminal must be at least 80 x 24.
-
-| Key | Action | Key | Action |
-|---|---|---|---|
-| `W` / `↑` | Gas | `←` `→` | Change engine |
-| `S` / `↓` | Brake | `G` | Automatic gearbox |
-| `X` / `Z` | Gear up / down | `T` | Traction control |
-| `V` | Clutch | `C` | Microphone: outside, engine bay, cabin |
-| `Space` | Blip the throttle | `A` | Let it drive itself |
-| `0`-`9` | Hold a throttle position | `R` | Record to a WAV file |
-| `E` | Ignition | `+` `-` / `Q` | Volume / quit |
-
-**Launch control:** in first gear, hold the brake and the gas together, then let go of the brake. Most of the cars and bikes have it.
-
-**The g-meter** fills to the right when the car speeds up and to the left when it brakes.
-
-**On Linux and macOS**, use a terminal that reports key releases, such as kitty, Ghostty or foot. WezTerm can too, once you set [`config.enable_kitty_keyboard = true`](https://wezterm.org/config/lua/config/enable_kitty_keyboard.html). Others work, but the pedals are less precise and you can't hold two at once, so there is no launch control.
-
-## Write sound files
-
-```sh
-./firing-order --list                       # numbered list of engines
-./firing-order --render 6 v10.wav 30        # 30 seconds of engine 6
-./firing-order --render-all sounds 30       # every engine
-./firing-order --test                       # check every engine on this computer
-```
+Keep optimisation on. An unoptimised build may be too slow for live sound. `./firing-order --test` checks every engine on your computer.
 
 ## Add your own engine
 
