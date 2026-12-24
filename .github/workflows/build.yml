@@ -87,9 +87,9 @@ jobs:
       - name: The server
         run: cd server && go vet ./... && go test ./...
       - name: The real interface in Chrome, desktop and phone sizes
-        run: |
-          npx playwright install --with-deps chromium
-          npm run test:ui
+        env:
+          CHROME: /usr/bin/google-chrome        # already on GitHub's machines; Playwright's own lags behind new Ubuntu versions
+        run: npm run test:ui
 
   image:
     name: Docker image
