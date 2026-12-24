@@ -10,10 +10,10 @@
 
 enum Param { P_THROTTLE, P_BRAKE, P_CLUTCH, P_VOLUME, P_MIC, P_PACE, P_TUNNEL, P_AUTOMATIC, P_TRACTION, P_DRIVER,
              // parts, applied by fo_fit
-             P_MANIFOLD = 20, P_CAT, P_MID, P_MUFFLER, P_EXIT, P_VALVE, P_METAL, P_PIPE, P_TIP,
+             P_MANIFOLD = 20, P_CAT, P_MID, P_MUFFLER, P_EXIT, P_VALVE, P_METAL, P_PIPE, P_TIP, P_INTAKE,
              // tune, applied by fo_retune
              P_IDLE = 40, P_REDLINE, P_BOOST, P_SPOOL, P_WHISTLE, P_CRACKLE, P_POPLOUD, P_POPSHARP, P_POPWINDOW, P_POPFROM, P_BRAP,
-             P_LAUNCH, P_LOPE, P_FLYWHEEL, P_FINAL, P_BOV, P_ANTILAG, P_SOFTLIMIT, P_FUELCUT };
+             P_LAUNCH, P_LOPE, P_FLYWHEEL, P_FINAL, P_BOV, P_ANTILAG, P_SOFTLIMIT, P_FUELCUT, P_WATER };
 
 static std::vector<EngineSpec>& garage() { static std::vector<EngineSpec> g = makeEngines(); return g; }
 static std::unique_ptr<Engine> engine;
@@ -51,14 +51,14 @@ EXPORT(fo_set) void fo_set(int id, double v) {
         case P_DRIVER: if (mode != i) { mode = i; driver.reset(); throttle = brake = 0; if (i != 2) studio().carX = -160; if (!i && engine) engine->neutral(); } break;
         case P_MANIFOLD: parts.manifold = i; break; case P_CAT: parts.cat = i; break; case P_MID: parts.mid = i; break;
         case P_MUFFLER: parts.muffler = i; break; case P_EXIT: parts.exit = i; break; case P_VALVE: parts.valve = i; break;
-        case P_METAL: parts.metal = i; break; case P_PIPE: parts.pipe = clampd(v, 0.6, 1.6); break; case P_TIP: parts.tip = clampd(v, 0.5, 2); break;
+        case P_METAL: parts.metal = i; break; case P_INTAKE: parts.intake = on; break; case P_PIPE: parts.pipe = clampd(v, 0.6, 1.6); break; case P_TIP: parts.tip = clampd(v, 0.5, 2); break;
         case P_IDLE: tuneNow.idle = v; break; case P_REDLINE: tuneNow.redline = v; break; case P_BOOST: tuneNow.boost = v; break;
         case P_SPOOL: tuneNow.spool = v; break; case P_WHISTLE: tuneNow.whistle = v; break; case P_CRACKLE: tuneNow.crackle = v; break;
         case P_POPLOUD: tuneNow.popLoud = v; break; case P_POPSHARP: tuneNow.popSharp = v; break; case P_POPWINDOW: tuneNow.popWindow = v; break;
         case P_POPFROM: tuneNow.popFrom = v; break; case P_BRAP: tuneNow.brap = v; break; case P_LAUNCH: tuneNow.launch = v; break;
         case P_LOPE: tuneNow.lope = v; break; case P_FLYWHEEL: tuneNow.flywheel = v; break; case P_FINAL: tuneNow.finalDrive = v; break;
         case P_BOV: tuneNow.bov = i; break; case P_ANTILAG: tuneNow.antiLag = on; break; case P_SOFTLIMIT: tuneNow.softLimit = on; break;
-        case P_FUELCUT: tuneNow.fuelCut = on; break;
+        case P_FUELCUT: tuneNow.fuelCut = on; break; case P_WATER: tuneNow.water = on; break;
         default: break;
     }
 }
@@ -138,11 +138,14 @@ EXPORT(fo_json) const char* fo_json(int i) {
     const Tune t = Tune::of(s);
     o += "\"tune\":{"; num("idle", t.idle); num("redline", t.redline); num("boost", t.boost); num("spool", t.spool); num("whistle", t.whistle); num("crackle", t.crackle); num("popLoud", t.popLoud);
     num("popSharp", t.popSharp); num("popWindow", t.popWindow); num("popFrom", t.popFrom); num("brap", t.brap); num("launch", t.launch); num("lope", 0); num("flywheel", 1); num("finalDrive", 1);
-    num("bov", t.bov); num("antiLag", t.antiLag); num("softLimit", t.softLimit); num("fuelCut", 1); o.back() = '}'; o += ",";
-    if (!s.kit.name.empty()) {
-        o += "\"kit\":{"; str("name", s.kit.name); str("text", s.kit.text); o += "\"tune\":{"; for (auto& [k, v] : s.kit.tune) num(k.c_str(), v);
-        o.back() = '}'; o += "},";
-    }
+    num("bov", t.bov); num("antiLag", t.antiLag); num("softLimit", t.softLimit); num("fuelCut", 1); num("water", 0); o.back() = '}'; o += ",";
+    auto dict = [&](const char* k, const std::vector<std::pair<std::string, double>>& d) {
+        o += "\"" + std::string(k) + "\":{"; for (auto& [name, v] : d) num(name.c_str(), v);
+        if (d.empty()) o += '}'; else o.back() = '}';
+    };
+    o += "\"kits\":[";
+    for (const Kit& kit : s.kits) { o += &kit == s.kits.data() ? "{" : ",{"; str("name", kit.name); str("text", kit.text); dict("tune", kit.tune); o += ","; dict("parts", kit.parts); o += "}"; }
+    o += "],";
     o += "\"cyl\":[";
     for (int k = 0; k < n; ++k) {
         const int number = s.order[k]; const bool rot = s.kind == Kind::Rotary;

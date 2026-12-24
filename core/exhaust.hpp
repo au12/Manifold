@@ -35,8 +35,9 @@ struct Parts {
     int exit = 0;                               // 0 rear, 1 side, 2 open headers
     int valve = 0;                              // 0 automatic, 1 open, 2 closed
     int metal = 0;                              // 0 stainless, 1 titanium, 2 mild steel
+    int intake = 0;                             // 0 factory airbox, 1 cold air intake: an open filter on a wider pipe
     double pipe = 1.0, tip = 1.0;               // diameter scales
-    bool stock() const { return !manifold && !cat && !mid && !muffler && !exit && !valve && !metal && pipe == 1.0 && tip == 1.0; }
+    bool stock() const { return !manifold && !cat && !mid && !muffler && !exit && !valve && !metal && !intake && pipe == 1.0 && tip == 1.0; }
 };
 
 struct Fitted {

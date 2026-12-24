@@ -5,6 +5,7 @@ import { PART } from './model.js';
 import { el, slider, toggle, choice, icon, toast, paint, fmt, $ } from './ui.js';
 import { clamp } from './math.js';
 
+const { intake: _, ...EXHAUST } = STOCK;             // a ready-made exhaust leaves the intake alone
 const O = (value, name, text) => ({ value, name, text });
 export const OPTIONS = {
   manifold: { title: 'Headers', options: [O(0, 'Factory manifold', 'Pipes as the maker cast or bent them.'), O(1, 'Equal-length', 'Every pulse travels the same distance. Cleaner and higher; it removes a boxer\'s rumble.'), O(2, 'Long-tube', 'Two thirds longer. Deeper, with a stronger pull low down.')] },
@@ -14,6 +15,7 @@ export const OPTIONS = {
   exit: { title: 'Where it ends', options: [O(0, 'Rear exit', 'Behind the car.'), O(1, 'Side exit', 'Ahead of the rear wheel: a shorter pipe, a harder note.'), O(2, 'Open headers', 'Nothing after the collector. Drag strip only.')] },
 };
 const has = (e) => ({ manifold: e.layout !== 'radial' && new Set(e.cyl.map((c) => c.bank)).size <= 2 && (e.cyl.length > 1), cat: !!e.exhaust.cats, mid: !e.exhaust.fixed, muffler: !!e.exhaust.muffler, exit: !e.exhaust.fixed });
+const breathes = (e) => e.kind === 'four-stroke' && !e.diesel && !!e.exhaust.cats;             // road cars with an airbox to take off
 const banks = (e) => new Set(e.cyl.map((c) => c.bank)).size;
 export function optionsFor(e, key) {
   return OPTIONS[key].options.filter((o) => { if (key === 'mid') return o.value === 1 ? e.exhaust.resonator : o.value >= 2 ? banks(e) === 2 : true; if (key === 'manifold') return o.value !== 2 || (e.blown === 'none' && e.kind !== 'two-stroke'); return true; })
@@ -25,19 +27,19 @@ export function groupsFor(e, parts) {
   return out;
 }
 export function presetsFor(e) {
-  const p = (name, o) => ({ name, parts: { ...STOCK, ...o } }), h = has(e);
+  const p = (name, o) => ({ name, parts: { ...EXHAUST, ...o } }), h = has(e);
   if (e.exhaust.fixed) return h.muffler ? [p('Stock', {}), p('Sport', { muffler: 1 }), p('Race', { muffler: 2 }), p('No muffler', { muffler: 3 })] : [];
   const cat = h.cat ? 2 : 0, long = e.blown === 'none' && e.kind !== 'rotary' ? 2 : 1;
   return [p('Stock', {}), p('Cat-back', { muffler: 1 }), ...(h.cat ? [p(e.blown === 'turbo' ? 'Downpipe' : 'Cat delete', { cat: 2 })] : []), p('Full sport', { cat: h.cat ? 1 : 0, mid: e.exhaust.resonator ? 1 : 0, muffler: 1, tip: 1.15 }), p('Race', { manifold: banks(e) <= 2 ? long : 0, cat, mid: e.exhaust.resonator ? 1 : 0, muffler: 2, tip: 1.2 }), p('Straight pipe', { cat, mid: e.exhaust.resonator ? 1 : 0, muffler: 3 }), p('Open headers', { exit: 2 })];
 }
-export const sameParts = (a, b) => Object.keys(STOCK).every((k) => a[k] === b[k]);
+export const sameParts = (a, b) => Object.keys(EXHAUST).every((k) => a[k] === b[k]);
 
 const TUNES = (e) => [
   ['Stock', 'As the maker mapped it.', {}],
   ['Street', e.blown === 'none' ? 'A few more revs and a little life on the overrun.' : 'More boost and a little life on the overrun.', { crackle: Math.max(e.tune.crackle, 0.45), popWindow: 1.6, boost: e.tune.boost * 1.15, redline: e.tune.redline * 1.02 }],
   ['Pops and bangs', 'Fuel left on after you lift, lit as late as possible.', { crackle: 1.3, popLoud: 1.5, popWindow: 4.5, popFrom: 0.2, brap: Math.max(e.tune.brap, 0.8) }],
   ['Race', 'Everything on: bigger cam, light flywheel' + (e.blown === 'turbo' ? ', anti-lag.' : '.'), { crackle: 0.9, popLoud: 1.2, popWindow: 5, lope: 0.45, flywheel: 0.6, redline: e.tune.redline * 1.06, boost: e.tune.boost * 1.4, antiLag: e.blown === 'turbo' ? 1 : 0, brap: 0.7, launch: 0.55 }],
-  ...(e.kit ? [[e.kit.name, e.kit.text, e.kit.tune]] : []),
+  ...e.kits.map((k) => [k.name, k.text, k.tune, k.parts]),
 ];
 
 export class Garage {
@@ -68,7 +70,7 @@ export class Garage {
   seg(list, value, on) { const box = el('div', { class: 'seg' }); for (const [v, t] of list) box.append(el('button', { 'aria-pressed': String(v === value), onclick: (e) => { for (const b of box.children) b.setAttribute('aria-pressed', 'false'); e.currentTarget.setAttribute('aria-pressed', 'true'); on(v); } }, t)); return box; }
   tune(e, b) {
     const T = b.tune, set = (k, v) => { T[k] = Number(v); this.changed('tune'); }, pct = (v) => (v < 0.005 ? 'Off' : `${Math.round(v * 100)}%`), S = (k, label, hint, show = pct) => { const [min, max] = RANGE[k](e); return slider({ label, hint, min, max, value: T[k], base: e.tune[k], show, on: (v) => set(k, v) }); }, sec = (v) => `${v.toFixed(1)} s`, rpm = (v) => `${fmt(Math.round(v / 10) * 10)} rpm`, times = (v) => `${v.toFixed(2)}x`;
-    const out = [el('h3', {}, 'Maps'), choice({ label: 'Maps', value: TUNES(e).findIndex(([, , o]) => Object.keys(e.tune).every((k) => Math.abs(T[k] - (o[k] ?? e.tune[k])) < 1e-6)), options: TUNES(e).map(([name, text], i) => ({ value: i, name, text })), on: (i) => { Object.assign(T, e.tune, TUNES(e)[i][2]); this.changed('tune'); this.draw(); } })];
+    const out = [el('h3', {}, 'Maps'), choice({ label: 'Maps', value: TUNES(e).findIndex(([, , o, p = {}]) => Object.keys(e.tune).every((k) => Math.abs(T[k] - (o[k] ?? e.tune[k])) < 1e-6) && Object.keys(p).every((k) => b.parts[k] === p[k])), options: TUNES(e).map(([name, text], i) => ({ value: i, name, text })), on: (i) => { const [, , o, p] = TUNES(e)[i], whole = Object.keys(p || {}).length > 0; Object.assign(T, e.tune, o); if (whole) Object.assign(b.parts, STOCK, p); this.changed(whole ? 'all' : 'tune'); this.draw(); } })];
     if (!e.diesel) {
       const on = T.crackle > 0.001; out.push(el('h3', {}, 'Pops and burble'), toggle({ label: 'Pops when you lift', hint: 'Unburnt fuel lighting up in the hot exhaust.', value: on, on: (v) => { T.crackle = v ? Math.max(0.5, e.tune.crackle) : 0; this.changed('tune'); this.draw(); } }));
       if (on) out.push(S('crackle', 'How many', 'A catalyst swallows some of these. Take it out for more.'), S('popLoud', 'How loud', null), S('popSharp', 'Character', 'From a round thud to a dry crack.', (v) => (v < 0.75 ? 'Thud' : v < 1.35 ? 'Natural' : 'Crack')), S('popWindow', 'How long after you lift', null, sec), S('popFrom', 'Only above', null, (v) => rpm(v * T.redline)));
@@ -77,6 +79,7 @@ export class Garage {
     }
     if (e.blown === 'turbo') out.push(el('h3', {}, 'Turbo'), S('boost', 'Boost', null, (v) => `${v.toFixed(2)} bar, ${(v * 14.5).toFixed(0)} psi`), S('spool', 'Turbo size', 'A big one makes you wait.', (v) => (v < 0.55 ? 'Small, quick' : v < 1.1 ? 'Medium' : 'Big, laggy')), S('whistle', 'Whistle', null), el('p', { class: 'sub', style: 'margin-top:8px' }, 'When you lift off'), this.seg([[1, 'Blow-off'], [2, 'Flutter'], [0, 'Quiet']], T.bov, (v) => set('bov', v)), !e.diesel && toggle({ label: 'Anti-lag', hint: 'Burns fuel in the manifold to keep the turbo spinning. Rally-loud.', value: T.antiLag, on: (v) => set('antiLag', v) }));
     if (e.blown === 'roots') out.push(el('h3', {}, 'Supercharger'), S('boost', 'Boost', 'A smaller pulley.', (v) => `${v.toFixed(2)} bar, ${(v * 14.5).toFixed(0)} psi`), S('whistle', 'Whine', null));
+    if (breathes(e)) out.push(el('h3', {}, 'Air'), toggle({ label: 'Cold air intake', hint: 'An open filter instead of the airbox, which was there to keep the intake quiet.', value: b.parts.intake === 1, on: (v) => { b.parts.intake = v ? 1 : 0; this.changed('parts'); } }), e.blown !== 'none' && toggle({ label: 'Water-methanol injection', hint: 'Sprayed in under boost. It cools the charge, so there is more of it and it can burn sooner.', value: T.water, on: (v) => set('water', v) }));
     out.push(el('h3', {}, 'Engine'), S('redline', 'Redline', null, rpm), S('idle', 'Idle speed', null, rpm), e.kind === 'four-stroke' && !e.diesel && S('lope', 'Cam', 'More overlap leaks exhaust into the intake, and the idle starts to lope.', (v) => (v < 0.02 ? 'Factory' : v < 0.4 ? 'Hot' : v < 0.75 ? 'Race' : 'Barely idles')), S('flywheel', 'Flywheel weight', 'Light ones snap up and down.', times)); if (e.gears) out.push(S('finalDrive', 'Final drive', 'Shorter gears pull harder and run out sooner.', times)); return out;
   }
   // Measures the build against stock on the background dyno.

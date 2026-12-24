@@ -29,13 +29,14 @@ Each change is measured in the background: nine speeds, flat out, against stock.
 
 ## The tune
 
-- **Maps:** Stock, Street, Pops and bangs, Race. The Volkswagen CC adds a K04 turbo: more boost, later.
+- **Maps:** Stock, Street, Pops and bangs, Race. The Volkswagen CC adds two: a K04 turbo, and K04 Extreme, which is a real car's build, with 32 psi, water-methanol, a cold air intake and a catless downpipe.
 - **Pops and burble:** on or off, how many, how loud, thud to crack, how long after you lift, and the speed below which it stays quiet.
 - **Shifts and launch:** brap between gears, launch rpm.
 - **Cut fuel when coasting:** what road cars do. Off, it burbles all the way down.
 - **Rev limiter:** hard (cuts the spark) or soft (closes the throttle).
-- **Turbo:** boost, size, whistle, blow-off or flutter, anti-lag.
+- **Turbo:** boost, size, whistle, blow-off or flutter, anti-lag. A bigger turbo needs more exhaust to wake, and more boost makes the blow-off louder and longer.
 - **Supercharger:** boost and whine.
+- **Air:** on road cars, a cold air intake, which lets the intake be heard; with forced induction, also water-methanol injection, which cools the charge.
 - **Engine:** redline, idle, cam, flywheel, final drive.
 
 Double-click a slider to put it back to stock. **Hold to hear stock** swaps the whole car for as long as you hold it.

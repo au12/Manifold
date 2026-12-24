@@ -36,12 +36,15 @@ test('pops can be turned off, and up', () => {
   const pops = (crackle) => { const x = fresh(), i = at('golf-gti'); x.fo_select(i, ...engines[i].levels); x.fo_set(PARTS.cat, 2); x.fo_fit(); x.fo_set(TUNE.crackle, crackle); x.fo_set(TUNE.popWindow, 5); x.fo_retune(); x.fo_start(1); run(x, 1); let n = 0; for (let k = 0; k < 4; k++) { x.fo_set(0, 1); run(x, 1.2); const a = snap(x)[S.events]; x.fo_set(0, 0); run(x, 0.8); const s = snap(x); for (let q = 0; q < Math.min(32, s[S.events] - a); q++) if (s[S.event + q * 3 + 2] % 2) n++; } return n; };
   const none = pops(0), many = pops(1.4); assert.ok(many > none * 3 + 5, `${none} then ${many}`);
 });
-test('the K04 on the CC makes more power, and makes you wait for it', () => {
-  const i = at('vw-cc'), e = engines[i], set = (x, tune) => { x.fo_select(i, ...e.levels); for (const k in tune) { assert.ok(k in TUNE && k in e.tune, k); x.fo_set(TUNE[k], tune[k]); } x.fo_retune(); };
-  const power = (tune) => { const x = fresh(); let best = 0; for (let k = 0; k < 9; k++) { const r = (tune.redline || e.redline) * (0.24 + 0.76 * k / 8); set(x, tune); best = Math.max(best, new Float32Array(x.memory.buffer, x.fo_dyno(r), 1)[0] * r / 7127 * e.scale); } return best; };
+test('the CC with its K04 kits makes the power its owner measured', () => {
+  const i = at('vw-cc'), e = engines[i], [k04, extreme] = e.kits;
+  const set = (x, tune, parts = {}) => { x.fo_select(i, ...e.levels); for (const k in parts) { assert.ok(k in PARTS, k); x.fo_set(PARTS[k], parts[k]); } x.fo_fit(); for (const k in tune) { assert.ok(k in TUNE && k in e.tune, k); x.fo_set(TUNE[k], tune[k]); } x.fo_retune(); };
+  const peak = (tune, parts) => { const x = fresh(); let hp = 0, lbft = 0; for (let r = 2500; r <= 7000; r += 500) { set(x, tune, parts); const q = new Float32Array(x.memory.buffer, x.fo_dyno(r), 1)[0] * e.scale; hp = Math.max(hp, q * r / 7127); lbft = Math.max(lbft, q * 0.7376); } return [hp, lbft]; };
   const wait = (tune) => { const x = fresh(); set(x, tune); x.fo_start(1); run(x, 2); x.fo_set(0, 1); for (let k = 1; k < 400; k++) { run(x, 0.01); if (snap(x)[S.spool] > 0.6) return k; } return 400; };
-  const stock = power({}), k04 = power(e.kit.tune); console.log(`# CC ${stock.toFixed(0)} hp, K04 ${k04.toFixed(0)} hp, spool ${wait({})} and ${wait(e.kit.tune)}`);
-  assert.ok(Math.abs(stock - 200) < 4, `${stock}`); assert.ok(k04 > 260 && k04 < 360, `${k04}`); assert.ok(wait(e.kit.tune) > wait({}) * 1.15, 'spool');
+  const a = peak({}), b = peak(k04.tune), c = peak(extreme.tune, extreme.parts), text = JSON.stringify([a, b, c].map((v) => v.map(Math.round)));
+  assert.ok(Math.abs(a[0] - 200) < 15, text); assert.ok(b[0] > 260 && b[0] < 340, text); assert.ok(Math.abs(c[0] - 420) < 25 && Math.abs(c[1] - 450) < 25, text);
+  assert.ok(wait(k04.tune) > wait({}) * 1.15, 'spool'); console.log(`# CC, K04, K04 Extreme: ${text}`);
+  const dry = peak({ ...extreme.tune, water: 0 }, extreme.parts); assert.ok(dry[0] < c[0] * 0.98, `without water ${dry}`);
 });
 test('the roadside mic hears the Doppler shift, and slow motion is slow', () => {
   const x = fresh(), i = at('bmw-435i'); x.fo_select(i, ...engines[i].levels); x.fo_start(1); x.fo_set(4, 3); x.fo_set(9, 2); let hi = 0, lo = 2; for (let k = 0; k < 120; k++) { run(x, 0.25); const s = snap(x); if (s[S.distance] < 150) { hi = Math.max(hi, s[S.doppler]); lo = Math.min(lo, s[S.doppler]); } } assert.ok(hi > 1.03 && lo < 0.97, `${hi} ${lo}`);

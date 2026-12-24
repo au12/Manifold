@@ -2,9 +2,9 @@
 import { trace } from './debug.js';
 
 export const P = { throttle: 0, brake: 1, clutch: 2, volume: 3, mic: 4, pace: 5, tunnel: 6, automatic: 7, traction: 8, driver: 9 };
-export const PARTS = { manifold: 20, cat: 21, mid: 22, muffler: 23, exit: 24, valve: 25, metal: 26, pipe: 27, tip: 28 };
+export const PARTS = { manifold: 20, cat: 21, mid: 22, muffler: 23, exit: 24, valve: 25, metal: 26, pipe: 27, tip: 28, intake: 29 };
 export const TUNE = { idle: 40, redline: 41, boost: 42, spool: 43, whistle: 44, crackle: 45, popLoud: 46, popSharp: 47, popWindow: 48, popFrom: 49, brap: 50,
-  launch: 51, lope: 52, flywheel: 53, finalDrive: 54, bov: 55, antiLag: 56, softLimit: 57, fuelCut: 58 };
+  launch: 51, lope: 52, flywheel: 53, finalDrive: 54, bov: 55, antiLag: 56, softLimit: 57, fuelCut: 58, water: 59 };
 export const numbers = (map, obj) => { const o = {}; for (const k in obj) if (k in map) o[map[k]] = Number(obj[k]); return o; };
 
 export class Sound {

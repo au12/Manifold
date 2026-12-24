@@ -6,7 +6,7 @@ const US = /-(US|GB|LR|MM)$/i.test(navigator.language || '');
 export const settings = { units: US ? 'mph' : 'kmh', volume: 0.8, mic: 0, tunnel: false, traction: true, automatic: false, detail: 'auto', awake: true, haptics: true, shake: true, ...get('fo.settings', {}) };
 export const saveSettings = () => put('fo.settings', settings);
 
-export const STOCK = { manifold: 0, cat: 0, mid: 0, muffler: 0, exit: 0, valve: 0, metal: 0, pipe: 1, tip: 1 };
+export const STOCK = { manifold: 0, cat: 0, mid: 0, muffler: 0, exit: 0, valve: 0, metal: 0, pipe: 1, tip: 1, intake: 0 };
 const builds = get('fo.builds', {});
 export const stockBuild = (e) => ({ parts: { ...STOCK }, tune: { ...e.tune } });
 export const loadBuild = (e) => { const b = builds[e.id]; return { parts: { ...STOCK, ...b?.parts }, tune: { ...e.tune, ...b?.tune } }; };
@@ -25,13 +25,13 @@ export function link(e, b) {
 }
 export function fromLink(hash, engines) {
   const q = new URLSearchParams(hash.replace(/^#/, '')), e = engines.find((x) => x.id === q.get('e')); if (!e) return null;
-  const b = stockBuild(e), whole = { manifold: 2, cat: 2, mid: 3, muffler: 3, exit: 2, valve: 2, metal: 2 };
+  const b = stockBuild(e), whole = { manifold: 2, cat: 2, mid: 3, muffler: 3, exit: 2, valve: 2, metal: 2, intake: 1 };
   for (const [k, v] of q) { const n = Number(v); if (!Number.isFinite(n)) continue; if (k in whole) b.parts[k] = Math.max(0, Math.min(whole[k], Math.round(n))); else if (k === 'pipe' || k === 'tip') b.parts[k] = Math.max(0.6, Math.min(1.6, n)); else if (k in RANGE) { const [lo, hi] = RANGE[k](e); b.tune[k] = Math.max(lo, Math.min(hi, n)); } else if (k in e.tune && k !== 'e') b.tune[k] = Math.max(0, Math.min(2, Math.round(n))); }
   return { engine: e, build: b };
 }
 // How far each tune slider goes, for this engine.
 export const RANGE = {
-  idle: (e) => [e.tune.idle * 0.75, e.tune.idle * 1.8], redline: (e) => [e.tune.redline * 0.6, e.tune.redline * 1.25], boost: (e) => [0, Math.max(1, e.tune.boost * 1.8, (e.kit?.tune.boost || 0) * 1.15)], spool: () => [0.2, 2.2], whistle: () => [0, 2.5],
+  idle: (e) => [e.tune.idle * 0.75, e.tune.idle * 1.8], redline: (e) => [e.tune.redline * 0.6, e.tune.redline * 1.25], boost: (e) => [0, Math.max(1, e.tune.boost * 1.8, ...e.kits.map((k) => (k.tune.boost || 0) * 1.15))], spool: () => [0.2, 2.2], whistle: () => [0, 2.5],
   crackle: () => [0, 1.6], popLoud: () => [0, 2.5], popSharp: () => [0.35, 2.5], popWindow: () => [0.3, 8], popFrom: () => [0.05, 0.8], brap: () => [0, 1], launch: () => [0.05, 0.95], lope: () => [0, 1], flywheel: () => [0.4, 2], finalDrive: () => [0.7, 1.5],
 };
 

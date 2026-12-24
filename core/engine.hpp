@@ -12,8 +12,8 @@ enum class Numbering { Along, Split, Alternate };   // front to back; one bank t
 
 struct CylSpec  { double fireDeg; int bank; double headerLen; int header; }; // header -1 = its own
 
-// A well-known upgrade for one engine, offered next to the maps: names as in Tune, and their new values.
-struct Kit { std::string name, text; std::vector<std::pair<std::string, double>> tune; };
+// A well-known upgrade for one engine, offered next to the maps: names as in Tune and Parts, and their new values.
+struct Kit { std::string name, text; std::vector<std::pair<std::string, double>> tune, parts; };
 
 struct EngineSpec {
     std::string name, blurb;                     // the terminal's name (20 characters) and one line about it
@@ -62,6 +62,7 @@ struct EngineSpec {
     double brap = 0;                             // full charges lit very late during a quick shift
     bool   antiLag = false;                      // keeps the turbo lit off the throttle, loudly
     double launch = 0.42;                        // launch control, share of the way from idle to redline
+    bool   water = false;                        // water and methanol sprayed into the charge: colder, so denser and slower to knock
     bool   softLimit = false;                    // limiter closes the throttle instead of cutting the spark
 
     // A second cam profile above camRpm (VTEC and friends). 0 = none.
@@ -76,7 +77,7 @@ struct EngineSpec {
     double squeal = 1.0;                         // tyre noise (0 on dirt)
     double pedalTime = 0.20;                     // seconds for the foot to push the gas right down
     bool   propeller = false;                    // propeller load instead of a car
-    Kit    kit;                                  // no name = none
+    std::vector<Kit> kits;
     double propGear = 1.0; int propBlades = 3; double propLevel = 0.5;
 };
 
@@ -94,7 +95,7 @@ struct Tune {
     double crackle = 0, popLoud = 1, popSharp = 1, popWindow = 3, popFrom = 0.25, brap = 0, launch = 0.42;
     double lope = 0;                             // a bigger cam: 0 factory, 1 barely idles
     double flywheel = 1, finalDrive = 1;
-    int    bov = 0; bool antiLag = false, softLimit = false, fuelCut = true;
+    int    bov = 0; bool antiLag = false, softLimit = false, fuelCut = true, water = false;
     static Tune of(const EngineSpec& s) {
         Tune t; t.idle = s.idle; t.redline = s.redline; t.boost = s.boostBar; t.spool = s.spool; t.whistle = s.whistle;
         t.crackle = s.crackle; t.popLoud = s.popLoud; t.popSharp = s.popSharp; t.popWindow = s.popWindow; t.popFrom = s.popFrom;
@@ -116,15 +117,15 @@ public:
 
     // ---- the garage: change parts and tune while it runs ----------------------
     // Levels stay calibrated to the factory car, so a louder exhaust really is louder.
-    void fit(const Parts& p) { parts = p; plumb(); }
+    void fit(const Parts& p) { const bool air = p.intake != parts.intake; parts = p; if (air) inlet(); plumb(); }
     const Parts& fitted() const { return parts; }
     const Fitted& system() const { return line; }
     void retune(const Tune& t) {
         spec.idle = t.idle; spec.redline = t.redline; spec.boostBar = stock.blown == Blown::None ? 0 : t.boost;
-        spec.spool = std::max(0.15, t.spool); spec.whistle = t.whistle; spec.crackle = t.crackle; spec.popLoud = t.popLoud;
+        spec.spool = std::max(0.15, t.spool); turbine = spec.spool / std::max(0.15, stock.spool); spec.whistle = t.whistle; spec.crackle = t.crackle; spec.popLoud = t.popLoud;
         spec.popSharp = t.popSharp; spec.popWindow = t.popWindow; spec.popFrom = t.popFrom; spec.brap = t.brap; spec.launch = t.launch;
         spec.antiLag = t.antiLag && stock.blown == Blown::Turbo; spec.softLimit = t.softLimit; fuelCutOn = t.fuelCut;
-        spec.bov = static_cast<Valve>(t.bov);
+        spec.bov = static_cast<Valve>(t.bov); spec.water = t.water && stock.blown != Blown::None && !stock.diesel;
         const double l = t.lope;
         spec.evo = stock.evo - 8 * l; spec.evc = stock.evc + 18 * l; spec.ivo = stock.ivo - 18 * l; spec.ivc = stock.ivc + 14 * l;
         spec.burnVar = stock.burnVar + 0.06 * l;
@@ -247,7 +248,7 @@ public:
         const double coast = lagging ? 1 : overT < spec.popWindow && spec.crackle * line.pops > 0.3 ? 0.8 : 0.3;
         hush += ((overrun && !plain ? coast : 1) - hush) * DT * (thrLP > 0.05 ? 30 : 2);     
         exL *= hush * gEx * spec.exLevel; exR *= hush * gEx * spec.exLevel;
-        in = in * gIn * spec.inLevel + blowerSound();
+        in = in * gIn * spec.inLevel * airbox + blowerSound() * (parts.intake ? 1.35 : 1);
         if (spec.propeller) { double p = propSound(); exL += p; exR += p; }
         // Switched off and stopped: leftover pressure waves and the wind of a rolling car fade out.
         still = clampd(still + DT * (ignition || omega > 1 ? 10 : -1), 0, 1);
@@ -284,6 +285,8 @@ private:
     std::vector<Bank>     banks;
     Pipe duct;
     OnePole ductTip, inNoise;
+    double turbine = 1;                                                  // turbo size against the factory one
+    double airbox = 1, chargeT = 315;                                   // how much intake sound gets out; charge temperature, K
     Rng rng;
     Rng camNoise{0x94ac3721u};
     double cam = 0, seat = 0;                     // injector knock: cam load, needle closing
@@ -328,7 +331,7 @@ private:
     // car
     double vel = 0, accel = 0, wheel = 0, slip = 0, tyreF = 0, gTop = 1, tcCut = 0, tcHeld = 0, showT = 0;
     bool   tcOn = true;
-    double bovPhase = 0, bovT = 0, bovAmp = 0, lastThr = 0;
+    double bovGust = 1, bovPhase = 0, bovT = 0, bovAmp = 0, lastThr = 0;
     double motor = 0, phTurbo = 0, phBlower = 0, phGear = 0, phStart = 0, phProp = 0;
     OnePole bovLp, bovHp, propLp, propHp, whLp, roadLp, windLp, windHp, scrubLp;
     Biquad sq1, sq2;
@@ -380,8 +383,7 @@ private:
         }
         plumb();
 
-        duct.init(spec.ductLen, Athr * 1.7, cIn, rhoIn, 7000, 0.97, 0);
-        ductTip.set(clampd(0.18 * cIn / std::sqrt(Athr * 1.7 / PI), 500, 6000));
+        inlet();
         exDull = inDull = lpCoef(1200); exBright = lpCoef(3200); inBright = lpCoef(3500);
 
         for (int i = 0; i < 3; ++i) res[i].bandpass(spec.block[i], i == 0 ? 2.2 : 3.0, SR);
@@ -400,6 +402,14 @@ private:
         rushRef = exFlowRef / 0.42 * 0.7 * (1 + spec.boostBar);
         calm = plain ? 1 : 0.20;
         gTop = spec.redline * 2 * PI / 60 / (spec.vmax / 3.6);
+    }
+
+    // The pipe the engine breathes through. A factory airbox is a muffler for the intake; an open filter is not.
+    void inlet() {
+        const double cIn = 345, wide = Athr * (parts.intake ? 2.2 : 1.7);
+        duct.init(spec.ductLen, wide, cIn, 1.19, parts.intake ? 12000 : 7000, parts.intake ? 0.985 : 0.97, 0);
+        ductTip.set(clampd(0.18 * cIn / std::sqrt(wide / PI), 500, 6000));
+        airbox = parts.intake ? 1.9 : 1;
     }
 
     // Everything from the exhaust ports to the tips. Runs again whenever a part is swapped.
@@ -650,14 +660,16 @@ private:
 
         // Forced induction
         if (spec.blown == Blown::Turbo) {
-            double drive = clampd(exFlow / exFlowRef, 0, 1.6);
+            double drive = clampd(exFlow / (exFlowRef * turbine), 0, 1.6);       // a bigger turbine needs more gas to turn
             double target = std::min(1.0, std::pow(drive, 0.8) * (0.25 + 0.75 * thr));
             if (lagging) target = std::max(target, 0.72);
             double tau = (target > turbo ? 0.55 * (0.72 + 0.28 * (line.back + 0.02) / stockBack) : 0.85) * spec.spool;   // a freer exhaust spools sooner
             turbo += (target - turbo) * DT / tau;
             boost = spec.boostBar * 1e5 * turbo * turbo;
             if (lastThr - thrLP > 0.35 && boost > 0.22e5 && bovT <= 0 && spec.bov != Valve::None) {
-                bovT = spec.bov == Valve::BlowOff ? 0.55 : 0.95;
+                // More pressure in the same pipes takes longer to escape, and does it louder. 1 at the factory boost.
+                bovGust = clampd(boost / (std::max(0.2, stock.boostBar) * 1e5), 1, 4);
+                bovT = spec.bov == Valve::BlowOff ? 0.55 * std::sqrt(bovGust) : 0.95;
                 bovAmp = clampd(boost / (spec.boostBar * 1e5), 0, 1); bovPhase = 0;
                 if (spec.bov == Valve::BlowOff) turbo *= 0.8;
             }
@@ -665,6 +677,9 @@ private:
         } else if (spec.blown == Blown::Roots) {
             boost = spec.boostBar * 1e5 * smooth01(thr * 1.3) * clampd(r / red * 1.8, 0, 1);
         }
+        // Water and methanol boil off in the charge while there is boost, and carry its heat away.
+        const double wet = spec.water ? smooth01(boost / 0.5e5) : 0;
+        chargeT = 315 + 12e-5 * std::max(0.0, boost - stock.boostBar * 1e5) - (parts.intake ? 5 : 0) - 30 * wet;   // the factory intercooler falls behind
         double load = clampd(exFlow / exFlowRef, 0, 1);
         heat += (load - heat) * DT * 1.2;
     }
@@ -721,7 +736,7 @@ private:
         }
         c.Q = c.mf * fuelMix * clampd(eff, 0.1, 1.25) * c.trim * idleSpark;
         double adv = 9 + 17 * n + 6 * (1 - clampd(pPlenum / PATM, 0, 1)) - 6 * dil;
-        if (spec.boostBar > 0) adv -= 5 * boost / (spec.boostBar * 1e5);
+        if (spec.boostBar > 0) adv -= (spec.water ? 1 : 5) * boost / (spec.boostBar * 1e5);        // later under boost, to stay clear of knock
         c.burnStart = -adv + late - 7 * least * luck;                                  // a weak burn is also a late one
         c.burnDur = spec.burnDur * (1 + 0.55 * dil) * (1 + 0.08 * steady * rng.gauss());
         c.burning = true; c.xb = 0; log(id, late > 0 ? 1 : 0);
@@ -816,18 +831,18 @@ private:
         const double Aiv = Ain * lift * opening(a, spec.ivo - w, spec.ivc + w);
         if (Aiv > 1e-9) {
             const double Pp = PATM + 2 * c.runner.outB;
-            const double md = valveFlow(c.P, c.T, c.V, Pp, 315, c.runner.Z, Aiv, Up);
+            const double md = valveFlow(c.P, c.T, c.V, Pp, chargeT, c.runner.Z, Aiv, Up);
             intakeMass(c, md);
         }
         finishRunner(c, Up, runnerFlow);
     }
 
     void intakeMass(Cylinder& c, double md) {
-        if (md >= 0) { c.back += md * DT * (1 - c.mf / c.m); moveMass(c, md, 315, 1); }
+        if (md >= 0) { c.back += md * DT * (1 - c.mf / c.m); moveMass(c, md, chargeT, 1); }
         else {
             double burnt = std::min(c.back, -md * DT);                    // re-breathes its own exhaust first
             c.back -= burnt;
-            moveMass(c, md, 315 + 250 * burnt / std::max(1e-12, -md * DT), 1 - burnt / std::max(1e-12, -md * DT));
+            moveMass(c, md, chargeT + 250 * burnt / std::max(1e-12, -md * DT), 1 - burnt / std::max(1e-12, -md * DT));
         }
     }
     void finishRunner(Cylinder& c, double Up, double& runnerFlow) {
@@ -1189,8 +1204,8 @@ private:
                 bovT -= DT;
                 double nz = bovLp.lp(rng.bi()); nz = bovHp.hp(nz);
                 if (spec.bov == Valve::BlowOff) {
-                    const double t = 0.55 - bovT;
-                    y += nz * bovAmp * std::exp(-t * 8.5) * (1 - std::exp(-t * 220)) * 0.95;
+                    const double t = 0.55 * std::sqrt(bovGust) - bovT, choked = 0.12 * (bovGust - 1);     // full flow until the pressure drops
+                    y += nz * bovAmp * bovGust * std::exp(-std::max(0.0, t - choked) * 8.5 / std::pow(bovGust, 0.7)) * (1 - std::exp(-t * 220)) * 0.95;
                 } else {                                                            // compressor surge: "stu-tu-tu"
                     const double t = 0.95 - bovT;
                     bovPhase += (27 - 15 * t) * DT; bovPhase -= std::floor(bovPhase);

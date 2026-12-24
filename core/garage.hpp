@@ -125,8 +125,12 @@ static std::vector<EngineSpec> makeEngines() {
         s.litres = 1.98; s.boreStroke = 0.89; s.compression = 9.6; s.idle = 800; s.redline = 6800; s.inertia = 0.14; s.breath = 0.80;
         s.headerDia = 0.040; s.line.dia = 0.070; s.line.tip = 0.075; s.steep = 0.95; s.crackle = 0.5; s.brap = 0.6;
         turbo(s, 0.6, 0.65, Valve::BlowOff, 1.1); s.inLevel = 0.40; s.mechLevel = 0.22; car(s, 1520, 285, 6, 0.08, 0.65); s.spread = 5.0;
-        s.kit = {"K04 turbo", "The bigger turbo from the quick Audis, mapped to suit. It wakes later, then pulls all the way to the top.",
-                 {{"boost", 1.45}, {"spool", 1.0}, {"whistle", 1.35}, {"redline", 7000}, {"crackle", 0.7}, {"popWindow", 1.8}, {"brap", 0.8}}};
+        s.kits = {{"K04 turbo", "The bigger turbo from the quick Audis, mapped to suit. It wakes later, then pulls all the way to the top.",
+                   {{"boost", 1.45}, {"spool", 1.0}, {"whistle", 1.35}, {"redline", 7000}, {"crackle", 0.7}, {"popWindow", 1.8}, {"brap", 0.8}}, {}},
+                  // A real car's numbers, from its owner: 32 psi, about 420 hp and 450 lb-ft.
+                  {"K04 Extreme", "32 psi on the K04, water-methanol, a cold air intake and a catless downpipe, all through the factory muffler.",
+                   {{"boost", 2.2}, {"spool", 1.0}, {"whistle", 1.6}, {"redline", 7000}, {"crackle", 0.7}, {"popWindow", 1.8}, {"brap", 0.8}, {"water", 1}},
+                   {{"cat", 2}, {"intake", 1}}}};
     });
     add("evo-ix", "Fives and fours", "Mitsubishi Evo IX", "Mitsubishi Lancer Evolution IX", "4G63T", "2005-2007", "2.0 turbo four with flutter",
         "An iron-block four at high boost. Hard, flat and angry, with compressor surge when you lift.", [](EngineSpec& s) {
