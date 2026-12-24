@@ -29,7 +29,7 @@ cd server && go test ./...
 cd apps/mac && swift test     # also on Linux
 ```
 
-`npm run test:ui` drives the real app in Chrome: every engine, the garage, the quiz, a phone, offline, and plain http. `npm run shots` retakes the screenshots.
+`npm run test:ui` drives the real app in Chrome: every engine, the garage, the quiz, a phone, offline, and plain http. `npm run shots` retakes the screenshots, and `npm run icons` redraws every icon from `icon.svg`.
 
 ## The desktop apps
 

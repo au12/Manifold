@@ -18,6 +18,7 @@ A fork of [Meenic/firing-order](https://github.com/Meenic/firing-order). It foll
 - **The server keeps nothing:** no volume, no `TZ`, no `PUID`. That is why the template has one setting. If it ever stores data, follow the playbook's container rules in full.
 - **Port 18436** is the start of a small-block V8's firing order, 1-8-4-3-6.
 - **Bundle ID** `com.au12.manifold`. Mac is Swift with a web view, Windows is Tauri. Both hold the same `dist/` and have `--self-test`, which CI runs on the installed app.
+- **The icon** is an exhaust header that reads as a lower-case m, chosen by Adam from three. `icon.svg` is the only drawing; `npm run icons` makes the rest from it.
 - **Car names** say what was modelled. No logos, badges or maker artwork.
 
 ## Working on it
@@ -34,5 +35,4 @@ A commit on `main` that changes `VERSION`, with a `## vX.Y.Z` entry in `CHANGELO
 
 ## Open, for Adam
 
-- The icon: the shipped one still belongs to the old name. Three were drawn for Manifold and Adam is choosing. Retake the screenshots with it, then release.
 - Whether the quiz should keep household scores (needs storage on the server).
