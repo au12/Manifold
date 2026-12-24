@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Firing Order",
-  "mainBinaryName": "FiringOrder",
-  "identifier": "com.au12.firingorder",
+  "productName": "Manifold",
+  "mainBinaryName": "Manifold",
+  "identifier": "com.au12.manifold",
   "build": { "frontendDist": "../../dist" },
   "app": { "windows": [], "security": { "csp": null } },
   "bundle": {
@@ -10,7 +10,7 @@
     "targets": ["nsis"],
     "icon": ["icon.ico", "../../icon.png"],
     "publisher": "au12",
-    "homepage": "https://github.com/au12/firing-order",
+    "homepage": "https://github.com/au12/Manifold",
     "category": "Entertainment",
     "shortDescription": "Sixty engines you can hear, see into, modify and drive.",
     "windows": { "webviewInstallMode": { "type": "embedBootstrapper" }, "nsis": { "installMode": "currentUser", "installerIcon": "icon.ico" } }

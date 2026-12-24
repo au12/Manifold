@@ -14,14 +14,14 @@ FROM --platform=$BUILDPLATFORM golang:1.25-alpine AS server
 WORKDIR /src
 COPY server ./
 ARG TARGETOS TARGETARCH
-RUN go test ./... && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /firing-order .
+RUN go test ./... && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /manifold .
 
 FROM scratch
-COPY --from=server /firing-order /firing-order
+COPY --from=server /manifold /manifold
 COPY --from=web /src/dist /app
 COPY LICENSE /LICENSE
 # It stores nothing, so it needs no volume and no root: 99:100 is nobody:users on Unraid.
 USER 99:100
 EXPOSE 18436
-HEALTHCHECK --interval=30s --timeout=4s --start-period=5s CMD ["/firing-order", "-health"]
-ENTRYPOINT ["/firing-order"]
+HEALTHCHECK --interval=30s --timeout=4s --start-period=5s CMD ["/manifold", "-health"]
+ENTRYPOINT ["/manifold"]

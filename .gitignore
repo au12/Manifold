@@ -5,7 +5,7 @@
 *.exe
 *.o
 *.obj
-/firing-order
+/manifold
 .vs/
 .vscode/
 .DS_Store

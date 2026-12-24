@@ -1,4 +1,4 @@
-# Firing Order: notes for agents
+# Manifold: notes for agents
 
 **Goal:** the most convincing and best-looking engine sound toy there is. Every sound comes from the simulation; every picture shows what the simulation is doing.
 
@@ -6,8 +6,9 @@ A fork of [Meenic/firing-order](https://github.com/Meenic/firing-order). It foll
 
 ## Settled
 
+- **The name** is Manifold; until 2.0.0 it was Firing Order. In lower case a manifold is still an exhaust part and a firing order still the order cylinders fire, in the code and in the text. The `fo.` keys in browser storage and the seed of the daily quiz keep the old name, so nobody loses settings or gets a different five.
 - **No recordings, no samples.** A new sound needs a physical cause in `core/`: a pipe, a valve, a flame, a gear. Filters are for microphones and rooms only.
-- **One simulation.** `core/*.hpp` is used by the terminal program (`firing-order.cpp`), and through `core/bridge.cpp` by the web, Windows and Mac apps. Never fork the physics per platform.
+- **One simulation.** `core/*.hpp` is used by the terminal program (`manifold.cpp`), and through `core/bridge.cpp` by the web, Windows and Mac apps. Never fork the physics per platform.
 - **One list of engines:** `core/garage.hpp`. Names, notes, firing order, geometry and ratings all live there; the app reads them as `engines.json`, written by `tools/build-web.mjs`. Nothing about an engine is typed twice.
 - **The drawing is built from the same numbers** (`web/public/js/model.js`). A piston is at the top when its cylinder fires because both use `cyl[].fire`. No engine gets a hand-made model.
 - **Exhaust parts change pipes** (`core/exhaust.hpp`), and stay calibrated to the stock car, so louder parts are louder. `tests/unit.test.mjs` checks the order: stock, sport, straight, open.
@@ -16,7 +17,7 @@ A fork of [Meenic/firing-order](https://github.com/Meenic/firing-order). It foll
 - **No framework and no bundler.** Plain modules served as they are. The whole app is about 700 KB.
 - **The server keeps nothing:** no volume, no `TZ`, no `PUID`. That is why the template has one setting. If it ever stores data, follow the playbook's container rules in full.
 - **Port 18436** is the start of a small-block V8's firing order, 1-8-4-3-6.
-- **Bundle ID** `com.au12.firingorder`. Mac is Swift with a web view, Windows is Tauri. Both hold the same `dist/` and have `--self-test`, which CI runs on the installed app.
+- **Bundle ID** `com.au12.manifold`. Mac is Swift with a web view, Windows is Tauri. Both hold the same `dist/` and have `--self-test`, which CI runs on the installed app.
 - **Car names** say what was modelled. No logos, badges or maker artwork.
 
 ## Working on it
@@ -33,5 +34,5 @@ A commit on `main` that changes `VERSION`, with a `## vX.Y.Z` entry in `CHANGELO
 
 ## Open, for Adam
 
-- The icon: the shipped one joins eight bores in firing order. Two others were drawn.
+- The icon: the shipped one still belongs to the old name. Three were drawn for Manifold and Adam is choosing. Retake the screenshots with it, then release.
 - Whether the quiz should keep household scores (needs storage on the server).

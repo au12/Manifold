@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Firing Order</title>
+<title>Manifold</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
 <meta name="description" content="Sixty engines you can hear, see into, modify and drive. Every sound is simulated live, with no recordings.">
 <meta name="theme-color" content="#0f1315">
-<meta property="og:title" content="Firing Order"><meta property="og:description" content="Sixty engines you can hear, see into, modify and drive. No recordings: every sound is simulated live."><meta property="og:image" content="og.jpg">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Firing Order">
+<meta property="og:title" content="Manifold"><meta property="og:description" content="Sixty engines you can hear, see into, modify and drive. No recordings: every sound is simulated live."><meta property="og:image" content="og.jpg">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Manifold">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fonts/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css">
@@ -17,7 +17,7 @@
 <canvas id="scene" aria-label="The engine, drawn in cutaway. Drag to turn it."></canvas>
 <div id="app" hidden>
   <header id="bar">
-    <a class="brand" href="#" id="home" aria-label="Firing Order"><svg viewBox="0 0 40 40" width="26" height="26" aria-hidden="true"><use href="icon.svg#mark"/></svg><span>Firing Order</span></a>
+    <a class="brand" href="#" id="home" aria-label="Manifold"><svg viewBox="0 0 40 40" width="26" height="26" aria-hidden="true"><use href="icon.svg#mark"/></svg><span>Manifold</span></a>
     <nav class="tabs" role="tablist" aria-label="Mode"><button role="tab" id="tab-drive" aria-selected="true">Drive</button><button role="tab" id="tab-quiz" aria-selected="false">Guess the engine</button></nav>
     <div class="tools">
       <button id="b-mic" class="tool" title="Microphone (M)"></button>
@@ -57,9 +57,9 @@
   <aside id="drawer" aria-label="Exhaust and tune" hidden></aside>
   <section id="quiz" hidden aria-label="Guess the engine"></section>
 </div>
-<div id="welcome"><div><h1>Firing Order</h1><p id="w-text">Sixty engines, simulated from the crankshaft out. There are no recordings: you hear gas leaving cylinders.</p><button id="go" disabled>Loading</button><p id="w-err" role="alert"></p></div></div>
+<div id="welcome"><div><h1>Manifold</h1><p id="w-text">Sixty engines, simulated from the crankshaft out. There are no recordings: you hear gas leaving cylinders.</p><button id="go" disabled>Loading</button><p id="w-err" role="alert"></p></div></div>
 <dialog id="sheet"></dialog><div id="toast" role="status"></div>
-<noscript>Firing Order needs JavaScript to simulate engines.</noscript>
+<noscript>Manifold needs JavaScript to simulate engines.</noscript>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

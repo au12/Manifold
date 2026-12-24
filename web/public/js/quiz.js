@@ -54,7 +54,7 @@ export class Quiz {
   }
   result(d, seen) {
     this.phase = 'end'; this.app.hush(); this.app.stage.revealTo = 0; this.box.classList.remove('reveal'); const of = d.of || d.marks.length; let record = false; if (!seen) { if (this.mode === 'daily') daily.set(d); else record = quizBest.set(this.mode, d.score); }
-    const say = d.right === of ? 'Every single one.' : d.right / of >= 0.7 ? 'You have good ears.' : d.right / of >= 0.4 ? 'Not bad at all.' : 'They get easier the more you listen.', name = { daily: `Firing Order, ${d.day}`, easy: 'Firing Order, easy ten', hard: 'Firing Order, hard ten', endless: 'Firing Order, endless' }[seen ? 'daily' : this.mode];
+    const say = d.right === of ? 'Every single one.' : d.right / of >= 0.7 ? 'You have good ears.' : d.right / of >= 0.4 ? 'Not bad at all.' : 'They get easier the more you listen.', name = { daily: `Manifold, ${d.day}`, easy: 'Manifold, easy ten', hard: 'Manifold, hard ten', endless: 'Manifold, endless' }[seen ? 'daily' : this.mode];
     const text = `${name}: ${d.right} of ${of}, ${d.score} points\n${d.marks.map((m) => ({ y: '🟩', h: '🟨', n: '🟥' }[m])).join('')}`;
     this.box.replaceChildren(el('div', { class: 'card' }, el('h2', {}, `${d.right} of ${of}`), el('p', {}, `${d.score} points. ${record ? 'A new best. ' : ''}${say}`), el('div', { class: 'marks', 'aria-hidden': 'true' }, ...d.marks.map((m) => el('i', { class: m }))), el('div', { class: 'qtools' }, el('button', { class: 'second', onclick: async () => { try { await navigator.clipboard.writeText(text); toast('Result copied'); } catch { toast('This browser does not allow copying here'); } } }, 'Copy result'), el('button', { class: 'main', onclick: () => this.menu() }, 'Play again'))));
   }

@@ -40,13 +40,13 @@ jobs:
         working-directory: apps/windows
         run: |
           npx --yes @tauri-apps/cli@2 build --config version.json
-          mkdir -p ../../out && cp target/release/bundle/nsis/*-setup.exe ../../out/FiringOrder-Setup.exe
+          mkdir -p ../../out && cp target/release/bundle/nsis/*-setup.exe ../../out/Manifold-Setup.exe
           ls -la ../../out
       - name: Install it like a user would, then run the app's own test
         shell: pwsh
         run: |
-          Start-Process -Wait -FilePath out\FiringOrder-Setup.exe -ArgumentList '/S'
-          $app = Get-ChildItem "$env:LOCALAPPDATA\Firing Order" -Filter *.exe | Where-Object Name -notlike 'unins*' | Select-Object -First 1
+          Start-Process -Wait -FilePath out\Manifold-Setup.exe -ArgumentList '/S'
+          $app = Get-ChildItem "$env:LOCALAPPDATA\Manifold" -Filter *.exe | Where-Object Name -notlike 'unins*' | Select-Object -First 1
           Write-Host "Installed: $($app.FullName)"
           $p = Start-Process -PassThru -FilePath $app.FullName -ArgumentList '--self-test', "$pwd\out\self-test.json"
           Start-Sleep 14
@@ -57,8 +57,8 @@ jobs:
           if (-not (Select-String -Path out\self-test.json -SimpleMatch '"ok":true' -Quiet)) { throw 'The installed app failed its own test' }
       - uses: actions/upload-artifact@v7
         with:
-          name: FiringOrder-windows
-          path: out/FiringOrder-Setup.exe
+          name: Manifold-windows
+          path: out/Manifold-Setup.exe
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
         if: always()

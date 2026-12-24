@@ -1,4 +1,11 @@
 #!/bin/bash
 # Quit a running copy so the new version replaces it cleanly.
-/usr/bin/pkill -x FiringOrder 2>/dev/null || true
+/usr/bin/pkill -x Manifold 2>/dev/null || true
+# Until 2.0.0 the app was called Firing Order. Take that copy away so there are not two.
+OLD="/Applications/Firing Order.app"
+if [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$OLD/Contents/Info.plist" 2>/dev/null)" = com.au12.firingorder ]; then
+  /usr/bin/pkill -x FiringOrder 2>/dev/null || true
+  /bin/rm -rf "$OLD"
+  for id in app launch; do /usr/sbin/pkgutil --forget "com.au12.firingorder.$id" >/dev/null 2>&1 || true; done
+fi
 exit 0

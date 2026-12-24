@@ -1,4 +1,4 @@
-// Firing Order: ties the sound, the picture and the controls together.
+// Manifold: ties the sound, the picture and the controls together.
 import { Sound, S, FLAG } from './audio.js';
 import { Stage } from './stage.js';
 import { Trace, Spectrum, Strip, drawPV, noteOf } from './panels.js';
@@ -39,13 +39,13 @@ const app = {
   step(d) { const n = this.engines.length; this.choose(this.engines[(this.index + d + n) % n].id); },
   show() {
     const e = this.engine; $('#car').textContent = e.name; $('#code').textContent = `${e.code}, ${e.years}`; $('#blurb').textContent = e.note; const seen = new Set(), ord = e.cyl.map((c) => c.num).filter((n) => !seen.has(n) && seen.add(n)); $('#order').textContent = ord.length > 1 ? ord.join('-') : '';
-    document.title = `${e.short} - Firing Order`; this.stage.load3d(e, this.guess(), this.build.parts); this.sections = ''; this.presets(); this.strip.set(this.stage.sections, groupsFor(e, this.build.parts)); this.stage.redline = this.build.tune.redline; $('#hint').textContent = '';
+    document.title = `${e.short} - Manifold`; this.stage.load3d(e, this.guess(), this.build.parts); this.sections = ''; this.presets(); this.strip.set(this.stage.sections, groupsFor(e, this.build.parts)); this.stage.redline = this.build.tune.redline; $('#hint').textContent = '';
   },
   guess() { return (this.engine.exhaust.fixed ? [[0.4, 0.06, 1], [0.3, 0.06, 6]] : [[0.25, 0.063, 1], [0.13, 0.113, 3], [0.6, 0.063, 0], [1.5, 0.063, 0], [0.2, 0.15, 5], [0.5, 0.06, 0], [0.11, 0.075, 6]]).map(([len, dia, part]) => ({ len, dia, part, valved: 0 })); },
   presets() { const p = this.build.parts; $('#presets').replaceChildren(...presetsFor(this.engine).map((q) => el('button', { class: 'chip', 'aria-pressed': String(sameParts(q.parts, p)), onclick: () => { Object.assign(p, q.parts); this.built('parts'); if (this.garage.open) this.garage.draw(); } }, q.name))); },
   built(what) { const b = this.build; saveBuild(this.engine, b); if (what !== 'tune') { this.sound.parts(b.parts); this.presets(); } if (what !== 'parts') this.sound.tune(b.tune); this.stage.redline = b.tune.redline; trace('build', what, JSON.stringify(b.parts)); },
   compare(on) { const b = on ? stockBuild(this.engine) : this.build; this.sound.parts(b.parts); this.sound.tune(b.tune); this.stage.redline = b.tune.redline; },
-  async share() { const u = location.href.split('#')[0] + link(this.engine, this.build), url = this.shell ? `https://github.com/au12/firing-order ${link(this.engine, this.build)}` : u; try { if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: 'Firing Order', url }); else { await navigator.clipboard.writeText(url); toast('Link copied'); } } catch (e) { if (e.name !== 'AbortError') { history.replaceState(null, '', link(this.engine, this.build)); toast('Copy the link from the address bar'); } } },
+  async share() { const u = location.href.split('#')[0] + link(this.engine, this.build), url = this.shell ? `https://github.com/au12/Manifold ${link(this.engine, this.build)}` : u; try { if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: 'Manifold', url }); else { await navigator.clipboard.writeText(url); toast('Link copied'); } } catch (e) { if (e.name !== 'AbortError') { history.replaceState(null, '', link(this.engine, this.build)); toast('Copy the link from the address bar'); } } },
 
   // ---- what the simulation says ---------------------------------------------------------
   heard(s) {
@@ -87,7 +87,7 @@ const app = {
   ignition() { this.sound.resume(); this.sound.send({ ignition: true }); if (this.on && this.demo) this.setDemo(false); },
   shift(d) { if (this.demo) this.setDemo(false); this.sound.send({ shift: d }); this.revved = true; },
   view(v) { this.stage.look(v); for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === v)); },
-  async record() { const b = $('#b-record'); if (!this.recording) { this.recording = performance.now(); this.sound.record(); b.setAttribute('aria-pressed', 'true'); } else { this.recording = 0; b.setAttribute('aria-pressed', 'false'); b.textContent = 'Record'; const w = await this.sound.stopRecording(); await saveFile(w, `firing-order-${this.engine.id}-${new Date().toISOString().slice(0, 19).replaceAll(':', '')}.wav`); toast('Recording saved'); } },
+  async record() { const b = $('#b-record'); if (!this.recording) { this.recording = performance.now(); this.sound.record(); b.setAttribute('aria-pressed', 'true'); } else { this.recording = 0; b.setAttribute('aria-pressed', 'false'); b.textContent = 'Record'; const w = await this.sound.stopRecording(); await saveFile(w, `manifold-${this.engine.id}-${new Date().toISOString().slice(0, 19).replaceAll(':', '')}.wav`); toast('Recording saved'); } },
   applySettings() {
     const s = settings, d = this.sound; d.set('volume', s.volume); d.set('mic', this.quiz?.on ? 0 : s.mic); d.set('tunnel', s.tunnel && !this.quiz?.on); d.set('traction', s.traction); d.set('automatic', s.automatic); d.set('pace', this.quiz?.on ? 1 : this.pace); if (this.quiz) d.set('driver', this.demoMode());
     $('#b-mic').textContent = `Mic: ${MICS[s.mic]}`; $('#b-tunnel').setAttribute('aria-pressed', String(!!s.tunnel)); $('#b-auto').setAttribute('aria-pressed', String(!!s.automatic)); const p = $('#b-pace'); p.textContent = PACENAME[PACES.indexOf(this.pace)]; p.setAttribute('aria-pressed', String(this.pace < 1)); $('#speed i').textContent = s.units === 'mph' ? 'mph' : 'km/h';
@@ -142,5 +142,5 @@ const app = {
   async offline() { if (this.shell || !('serviceWorker' in navigator) || !window.isSecureContext) return; try { const had = !!navigator.serviceWorker.controller, r = await navigator.serviceWorker.register('sw.js'); r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && had) { this.update = w; toast('A new version is ready. Restart from Settings'); } }); }); if (r.waiting && had) this.update = r.waiting; navigator.storage?.persist?.(); } catch (e) { trace('error', 'offline copy', String(e.message)); } },
   reload() { navigator.serviceWorker.addEventListener('controllerchange', () => location.reload()); this.update?.postMessage('now'); },
 };
-window.firingOrder = app;
+window.manifold = app;
 app.boot().catch((e) => { trace('error', 'start', String(e.stack || e)); $('#go').textContent = 'Could not load'; $('#w-err').textContent = `${e.message}. Check the connection and reload.`; });

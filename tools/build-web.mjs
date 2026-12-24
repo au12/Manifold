@@ -49,7 +49,7 @@ const walk = (d) => { for (const n of readdirSync(d)) { const p = join(d, n); if
 walk(out);
 const keep = files.filter((f) => f !== 'sw.js' && f !== 'version.json' && !f.startsWith('og')).sort();
 const hash = createHash('sha256'); for (const f of keep) hash.update(f).update(readFileSync(join(out, f)));
-const sw = readFileSync(join(out, 'sw.js'), 'utf8').replace('__CACHE__', `firing-order-${version}-${hash.digest('hex').slice(0, 10)}`)
+const sw = readFileSync(join(out, 'sw.js'), 'utf8').replace('__CACHE__', `manifold-${version}-${hash.digest('hex').slice(0, 10)}`)
   .replace("['__FILES__']", JSON.stringify(['./', ...keep.filter((f) => f !== 'index.html')]));
 writeFileSync(join(out, 'sw.js'), sw);
 const size = files.reduce((n, f) => n + statSync(join(out, f)).size, 0);

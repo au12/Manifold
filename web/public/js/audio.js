@@ -32,7 +32,7 @@ export class Sound {
       if (this.ctx.audioWorklet) {
         this.mode = 'worklet';
         this.ctx.audioWorklet.addModule(new URL('./worklet.js', import.meta.url)).then(() => {
-          this.node = new AudioWorkletNode(this.ctx, 'firing-order', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm } });
+          this.node = new AudioWorkletNode(this.ctx, 'manifold', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm } });
           this.node.onprocessorerror = () => { trace('audio', 'processor stopped', 'error'); };
           this.node.port.onmessage = hear; this.port = this.node.port; this.node.connect(this.gain);
         }).catch(no);

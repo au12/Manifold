@@ -54,7 +54,7 @@ class Sim {
 }
 
 if (typeof registerProcessor === 'function') {
-  registerProcessor('firing-order', class extends AudioWorkletProcessor {
+  registerProcessor('manifold', class extends AudioWorkletProcessor {
     constructor(o) {
       super();
       try { this.sim = new Sim(o.processorOptions.wasm, (m, t) => this.port.postMessage(m, t)); this.port.postMessage({ ready: true }); }

@@ -22,8 +22,8 @@ None are needed. `PORT` changes the port inside the container from 18436. It run
 
 ## Windows
 
-[FiringOrder-Setup.exe](https://github.com/au12/firing-order/releases/latest/download/FiringOrder-Setup.exe) installs for your user, without administrator rights. It uses the WebView2 that Windows 10 and 11 already have, and fetches it if it is missing. Remove it from Settings, Apps.
+[Manifold-Setup.exe](https://github.com/au12/Manifold/releases/latest/download/Manifold-Setup.exe) installs for your user, without administrator rights. It uses the WebView2 that Windows 10 and 11 already have, and fetches it if it is missing. Remove it from Settings, Apps. If you have version 2.0.0, called Firing Order, remove that there too: Windows treats it as a separate app.
 
 ## Mac
 
-[FiringOrder.pkg](https://github.com/au12/firing-order/releases/latest/download/FiringOrder.pkg) puts Firing Order in Applications. If the release notes say it is not notarized, open it the first time from System Settings, Privacy & Security, Open Anyway. To remove it, drag it to the Trash, or run `apps/mac/uninstall.sh`.
+[Manifold.pkg](https://github.com/au12/Manifold/releases/latest/download/Manifold.pkg) puts Manifold in Applications. If the release notes say it is not notarized, open it the first time from System Settings, Privacy & Security, Open Anyway. It replaces version 2.0.0, which was called Firing Order. To remove it, drag it to the Trash, or run `apps/mac/uninstall.sh`.

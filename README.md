@@ -1,6 +1,6 @@
 <p align="center"><img src="icon.png" width="112" alt=""></p>
-<h1 align="center">Firing Order</h1>
-<p align="center">Sixty engines you can hear, see into, modify and drive.<br>There are no recordings: you hear gas leaving cylinders, worked out as you listen.</p>
+<h1 align="center">Manifold</h1>
+<p align="center">Sixty engines you can hear, see into, modify and drive.<br>A physics-based engine sound simulator. There are no recordings: you hear gas leaving cylinders, worked out as you listen.</p>
 
 ![A Ferrari 458's V8 at 9,000 rpm, drawn in cutaway on its own rev counter, with glowing headers](docs/screenshots/desktop-drive.jpg)
 
@@ -26,8 +26,8 @@
 
 | | |
 |---|---|
-| **Windows** | [FiringOrder-Setup.exe](https://github.com/au12/firing-order/releases/latest/download/FiringOrder-Setup.exe). Windows 10 or 11. It is not signed: if Windows says it protected your PC, choose More info, then Run anyway. |
-| **Mac** | [FiringOrder.pkg](https://github.com/au12/firing-order/releases/latest/download/FiringOrder.pkg), or `curl -fsSL https://raw.githubusercontent.com/au12/firing-order/main/get.sh \| bash`. macOS 13 or later, Apple Silicon or Intel. |
+| **Windows** | [Manifold-Setup.exe](https://github.com/au12/Manifold/releases/latest/download/Manifold-Setup.exe). Windows 10 or 11. It is not signed: if Windows says it protected your PC, choose More info, then Run anyway. |
+| **Mac** | [Manifold.pkg](https://github.com/au12/Manifold/releases/latest/download/Manifold.pkg), or `curl -fsSL https://raw.githubusercontent.com/au12/Manifold/main/get.sh \| bash`. macOS 13 or later, Apple Silicon or Intel. |
 | **iPhone, iPad, Android** | Open your own server's https address and add it to the home screen. After that it works offline. [How](docs/install.md#phones) |
 | **Terminal** | The original program that started it. [Build it from source](docs/development.md#the-terminal-program). |
 
@@ -36,15 +36,15 @@
 Until it is in Community Applications, add the template by hand. In a terminal on the server:
 
 ```sh
-wget -P /boot/config/plugins/dockerMan/templates-user https://raw.githubusercontent.com/au12/firing-order/main/unraid/firing-order.xml
+wget -P /boot/config/plugins/dockerMan/templates-user https://raw.githubusercontent.com/au12/Manifold/main/unraid/manifold.xml
 ```
 
-Then Docker, Add Container, and pick Firing-Order. The page is at `http://your-server:18436`.
+Then Docker, Add Container, and pick Manifold. The page is at `http://your-server:18436`.
 
 ### Docker
 
 ```sh
-docker run -d --name firing-order -p 18436:18436 --read-only --cap-drop ALL --restart unless-stopped ghcr.io/au12/firing-order:latest
+docker run -d --name manifold -p 18436:18436 --read-only --cap-drop ALL --restart unless-stopped ghcr.io/au12/manifold:latest
 ```
 
 There is a [docker-compose.yml](docker-compose.yml) too. The container keeps no data, so there is no volume and there are no settings.
@@ -60,7 +60,7 @@ Hold **W** to rev, **E** and **Q** to shift, **S** to brake, **Enter** to start 
 ## Honest limits
 
 - The physics is simplified. It aims for a believable sound, not engineering accuracy: power is scaled to each car's rated figure, and pipe lengths and cam timings are estimates.
-- The engines were tuned by measurement (harmonics, idle, rev times) more than by ear. If yours sounds wrong, [say how](https://github.com/au12/firing-order/issues).
+- The engines were tuned by measurement (harmonics, idle, rev times) more than by ear. If yours sounds wrong, [say how](https://github.com/au12/Manifold/issues).
 - The Mac and Windows apps are built, installed and started by automatic tests, but have had little use on real desks yet.
 - It has been tested in Chrome and in WebKit on Linux, not yet on a real iPhone.
 
@@ -70,7 +70,7 @@ Hold **W** to rev, **E** and **Q** to shift, **S** to brake, **Enter** to start 
 
 ## Credits
 
-- [Firing Order](https://github.com/Meenic/firing-order) by Meenic is the original: the simulation in C++ and the terminal program. This is a fork.
+- [Firing Order](https://github.com/Meenic/firing-order) by Meenic is the original: the simulation in C++ and the terminal program. This is a fork, and was called Firing Order too until version 2.0.0.
 - [keir.is/revving](https://keir.is/revving) by [@probabletrain](https://x.com/probabletrain) set the bar for how an engine page can look and feel. The idea of a live cutaway with instruments round it comes from there; the code and drawings here are new.
 - Type: [Barlow](https://tribby.com/barlow/) by Jeremy Tribby, SIL Open Font License.
 

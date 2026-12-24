@@ -1,12 +1,12 @@
 #!/bin/bash
-# Builds "build/Firing Order.app" for Apple Silicon and Intel. Needs Xcode or the Command Line Tools,
+# Builds "build/Manifold.app" for Apple Silicon and Intel. Needs Xcode or the Command Line Tools,
 # and the web app in dist/ (node tools/build-web.mjs, from the top of the repo).
 set -euo pipefail
 cd "$(dirname "$0")"
 VERSION="${VERSION:-$(cat ../../VERSION)}"
 BUILD="${BUILD:-1}"
 ARCHS="${ARCHS:-arm64 x86_64}"
-APP="build/Firing Order.app"
+APP="build/Manifold.app"
 [ -f ../../dist/engine.wasm ] || { echo "Build the web app first: node tools/build-web.mjs" >&2; exit 1; }
 
 FLAGS=()
@@ -16,7 +16,7 @@ BIN="$(swift build -c release "${FLAGS[@]}" --show-bin-path)"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN/FiringOrder" "$APP/Contents/MacOS/FiringOrder"
+cp "$BIN/Manifold" "$APP/Contents/MacOS/Manifold"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" "$APP/Contents/Info.plist"
@@ -30,5 +30,5 @@ for s in 16 32 128 256 512; do
   sips -z $((s * 2)) $((s * 2)) Resources/AppIcon.png --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
 done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
-codesign --force --sign - --identifier com.au12.firingorder "$APP"
+codesign --force --sign - --identifier com.au12.manifold "$APP"
 echo "Built $APP $VERSION"

@@ -2,8 +2,8 @@ import Foundation
 
 /// Finds the app's own files for the web view. Everything it shows comes from inside the app.
 public struct Assets {
-    public static let scheme = "firing-order"
-    public static let start = URL(string: "firing-order://app/index.html")!
+    public static let scheme = "manifold"
+    public static let start = URL(string: "manifold://app/index.html")!
     let root: URL
 
     public init(root: URL) { self.root = root.standardizedFileURL }
@@ -30,6 +30,6 @@ public struct Assets {
     public static func safeName(_ name: String) -> String {
         let keep = name.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) || " ._-".unicodeScalars.contains($0) ? Character($0) : "-" }
         let s = String(keep).trimmingCharacters(in: CharacterSet(charactersIn: ". "))
-        return s.isEmpty ? "firing-order.wav" : String(s.prefix(120))
+        return s.isEmpty ? "manifold.wav" : String(s.prefix(120))
     }
 }

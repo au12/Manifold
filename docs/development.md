@@ -6,7 +6,7 @@
 | `web/public/` | The app: plain JavaScript modules, no framework. `worklet.js` runs the simulation, `stage.js` and `model.js` draw the engine, `gl.js` renders. |
 | `server/` | A small Go server for the built files. |
 | `apps/mac`, `apps/windows` | Windows around the same app. |
-| `firing-order.cpp` | The terminal program. |
+| `manifold.cpp` | The terminal program. |
 
 ## Build and run
 
@@ -46,13 +46,13 @@ cmake -S . -B build && cmake --build build --config Release
 Or without CMake:
 
 ```sh
-g++ -O2 -std=c++17 firing-order.cpp -o firing-order -pthread -ldl                  # Linux
-clang++ -O2 -std=c++17 firing-order.cpp -o firing-order -framework AudioToolbox   # macOS
-cl /O2 /std:c++17 /EHsc /utf-8 firing-order.cpp                                    # Windows
+g++ -O2 -std=c++17 manifold.cpp -o manifold -pthread -ldl                  # Linux
+clang++ -O2 -std=c++17 manifold.cpp -o manifold -framework AudioToolbox   # macOS
+cl /O2 /std:c++17 /EHsc /utf-8 manifold.cpp                                    # Windows
 ```
 
-Run `./firing-order` to drive, `--list` for the engines, `--render 6 out.wav 30` to write a sound file, and `--test` to check every engine. The window must be at least 80 by 24. Terminals that report key releases (kitty, Ghostty, foot) give the best pedals.
+Run `./manifold` to drive, `--list` for the engines, `--render 6 out.wav 30` to write a sound file, and `--test` to check every engine. The window must be at least 80 by 24. Terminals that report key releases (kitty, Ghostty, foot) give the best pedals.
 
 ## Add an engine
 
-Copy an entry in `core/garage.hpp`, give it an `id` of its own and change the numbers. The drawing, the dyno, the quiz and the list follow. Then `npm run build && npm test`, and `./firing-order --test`.
+Copy an entry in `core/garage.hpp`, give it an `id` of its own and change the numbers. The drawing, the dyno, the quiz and the list follow. Then `npm run build && npm test`, and `./manifold --test`.

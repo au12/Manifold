@@ -1,5 +1,5 @@
 import AppKit
-import FiringOrderCore
+import ManifoldCore
 import WebKit
 
 /// Hands the web view the files inside the app.
@@ -36,7 +36,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         web.setValue(false, forKey: "drawsBackground")
 
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1320, height: 840), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        window.title = "Firing Order"
+        window.title = "Manifold"
         window.appearance = NSAppearance(named: .darkAqua)
         window.backgroundColor = NSColor(red: 0.059, green: 0.075, blue: 0.082, alpha: 1)
         window.contentMinSize = NSSize(width: 860, height: 560)
@@ -81,16 +81,16 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         exit(s.contains("\"ok\":true") ? 0 : 1)
     }
 
-    func js(_ s: String) { web.evaluateJavaScript("window.firingOrder && window.firingOrder.started && (() => { \(s) })()") }
-    @objc func startStop() { js("firingOrder.ignition()") }
-    @objc func nextEngine() { js("firingOrder.step(1)") }
-    @objc func previousEngine() { js("firingOrder.step(-1)") }
+    func js(_ s: String) { web.evaluateJavaScript("window.manifold && window.manifold.started && (() => { \(s) })()") }
+    @objc func startStop() { js("manifold.ignition()") }
+    @objc func nextEngine() { js("manifold.step(1)") }
+    @objc func previousEngine() { js("manifold.step(-1)") }
     @objc func allEngines() { js("document.querySelector('#name').click()") }
     @objc func garage() { js("document.querySelector('#b-garage').click()") }
-    @objc func quiz() { js("firingOrder.tab(firingOrder.quiz.on ? 'drive' : 'quiz')") }
-    @objc func record() { js("firingOrder.record()") }
+    @objc func quiz() { js("manifold.tab(manifold.quiz.on ? 'drive' : 'quiz')") }
+    @objc func record() { js("manifold.record()") }
     @objc func settings() { js("document.querySelector('#b-settings').click()") }
-    @objc func source() { NSWorkspace.shared.open(URL(string: "https://github.com/au12/firing-order")!) }
+    @objc func source() { NSWorkspace.shared.open(URL(string: "https://github.com/au12/Manifold")!) }
 }
 
 func menu(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem { let m = NSMenu(title: title); items.forEach(m.addItem); let i = NSMenuItem(); i.submenu = m; return i }
@@ -101,13 +101,13 @@ let delegate = App()
 app.setActivationPolicy(.regular)
 app.delegate = delegate
 let main = NSMenu()
-main.addItem(menu("Firing Order", [item("About Firing Order", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), .separator(), item("Settings…", #selector(App.settings), ","), .separator(),
-                                   item("Hide Firing Order", #selector(NSApplication.hide(_:)), "h"), item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]), .separator(), item("Quit Firing Order", #selector(NSApplication.terminate(_:)), "q")]))
+main.addItem(menu("Manifold", [item("About Manifold", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), .separator(), item("Settings…", #selector(App.settings), ","), .separator(),
+                                   item("Hide Manifold", #selector(NSApplication.hide(_:)), "h"), item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]), .separator(), item("Quit Manifold", #selector(NSApplication.terminate(_:)), "q")]))
 main.addItem(menu("Edit", [item("Cut", #selector(NSText.cut(_:)), "x"), item("Copy", #selector(NSText.copy(_:)), "c"), item("Paste", #selector(NSText.paste(_:)), "v"), item("Select All", #selector(NSText.selectAll(_:)), "a")]))
 main.addItem(menu("Engine", [item("Start or Stop", #selector(App.startStop), "\r"), .separator(), item("All Engines", #selector(App.allEngines), "k"), item("Next Engine", #selector(App.nextEngine), "]"), item("Previous Engine", #selector(App.previousEngine), "["), .separator(),
                              item("Exhaust and Tune", #selector(App.garage), "e"), item("Guess the Engine", #selector(App.quiz), "g"), .separator(), item("Record or Stop Recording", #selector(App.record), "r")]))
 let windows = menu("Window", [item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"), item("Zoom", #selector(NSWindow.performZoom(_:))), item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]), item("Close", #selector(NSWindow.performClose(_:)), "w")])
 main.addItem(windows); app.windowsMenu = windows.submenu
-main.addItem(menu("Help", [item("Firing Order on GitHub", #selector(App.source))]))
+main.addItem(menu("Help", [item("Manifold on GitHub", #selector(App.source))]))
 app.mainMenu = main
 app.run()

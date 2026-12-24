@@ -9,7 +9,7 @@ export const debugUntil = () => until;
 export function setDebug(on) { until = on ? Date.now() + WEEK : 0; write(KEY, until); trace('debug', on ? 'on' : 'off', '', true); }
 
 // Addresses, emails and file paths never reach the log.
-export const scrub = (s) => String(s).replace(/\b[\w.+-]+@[\w-]+\.[\w.]+\b/g, '[email]').replace(/\b(https?|wss?|firing-order|file):\/\/[^\s/)'"]*/g, '$1://[address]').replace(/\b\d{1,3}(\.\d{1,3}){3}(:\d+)?\b/g, '[address]').replace(/([A-Za-z]:\\|\/)(Users|home)[\\/][^\\/\s]+/g, '$1$2/[name]');
+export const scrub = (s) => String(s).replace(/\b[\w.+-]+@[\w-]+\.[\w.]+\b/g, '[email]').replace(/\b(https?|wss?|manifold|file):\/\/[^\s/)'"]*/g, '$1://[address]').replace(/\b\d{1,3}(\.\d{1,3}){3}(:\d+)?\b/g, '[address]').replace(/([A-Za-z]:\\|\/)(Users|home)[\\/][^\\/\s]+/g, '$1$2/[name]');
 
 export function trace(what, asked, came = '', always = false) {
   const bad = came === 'error' || what === 'error';
@@ -40,8 +40,8 @@ export async function checkup(app) {
   if (app.stage.r.none) add('Picture', 'bad', 'This browser cannot draw the engine: WebGL 2 is off or missing. Try turning on hardware acceleration.');
   else add('Picture', app.stage.fps > 40 ? 'ok' : 'warn', `${(app.stage.fps || 0).toFixed(0)} frames a second at ${(app.stage.quality * 100).toFixed(0)}% detail.`);
   if (app.shell) add('Offline', 'ok', 'This is the desktop app: nothing to download.');
-  else if (!window.isSecureContext) add('Offline', 'warn', 'Needs https. Open Firing Order through your reverse proxy to install it and use it offline.');
-  else { const keys = 'caches' in window ? await caches.keys() : []; add('Offline', keys.some((k) => k.startsWith('firing-order')) ? 'ok' : 'warn', keys.length ? 'Saved on this device. Works without a connection.' : 'Not saved yet. Reload once while connected.'); }
+  else if (!window.isSecureContext) add('Offline', 'warn', 'Needs https. Open Manifold through your reverse proxy to install it and use it offline.');
+  else { const keys = 'caches' in window ? await caches.keys() : []; add('Offline', keys.some((k) => k.startsWith('manifold')) ? 'ok' : 'warn', keys.length ? 'Saved on this device. Works without a connection.' : 'Not saved yet. Reload once while connected.'); }
   try { localStorage.setItem('fo.t', '1'); localStorage.removeItem('fo.t'); add('Saved builds', 'ok', 'This browser can save your builds and scores.'); } catch { add('Saved builds', 'bad', 'This browser blocks storage, so builds and scores are lost when you close it.'); }
   return out;
 }
@@ -49,7 +49,7 @@ export async function checkup(app) {
 export async function report(app) {
   const checks = await checkup(app), crash = read('fo.crash', null), bad = lines.filter((l) => l.includes(' ! ')).slice(-12), s = app.sound, snap = s.snap;
   const word = { ok: 'fine', warn: 'look at this', bad: 'broken' }, worst = checks.find((c) => c[1] === 'bad') || checks.find((c) => c[1] === 'warn');
-  return scrub(`# Firing Order report
+  return scrub(`# Manifold report
 
 Made ${new Date().toISOString()} with version ${app.version}${app.shell ? `, ${app.shell} app` : ', web app'}.
 

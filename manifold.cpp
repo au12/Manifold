@@ -1,5 +1,5 @@
 // =============================================================================
-//  FIRING ORDER  -  a physically based engine sound simulator in pure C++17
+//  MANIFOLD  -  a physically based engine sound simulator in pure C++17
 //  SPDX-License-Identifier: MIT
 // =============================================================================
 //
@@ -17,19 +17,19 @@
 //  headers, and the lumpy idle from exhaust gas diluting the next charge.
 //
 //  BUILD
-//    Linux     g++ -O2 -std=c++17 firing-order.cpp -o firing-order -pthread -ldl
-//    macOS     clang++ -O2 -std=c++17 firing-order.cpp -o firing-order -framework AudioToolbox
-//    Windows   cl /O2 /std:c++17 /EHsc /utf-8 firing-order.cpp           (Visual Studio)
-//              g++ -O2 -std=c++17 firing-order.cpp -o firing-order.exe -static -lwinmm   (MinGW)
+//    Linux     g++ -O2 -std=c++17 manifold.cpp -o manifold -pthread -ldl
+//    macOS     clang++ -O2 -std=c++17 manifold.cpp -o manifold -framework AudioToolbox
+//    Windows   cl /O2 /std:c++17 /EHsc /utf-8 manifold.cpp           (Visual Studio)
+//              g++ -O2 -std=c++17 manifold.cpp -o manifold.exe -static -lwinmm   (MinGW)
 //    (always build with optimisation on; a debug build may be too slow for live audio)
 //
 //  RUN
-//    firing-order                              interactive, live sound
-//    firing-order --list                       list the engines
-//    firing-order --render 3 out.wav 30        render engine 3 to a WAV, 30 seconds
-//    firing-order --render-all folder 30       render every engine
+//    manifold                              interactive, live sound
+//    manifold --list                       list the engines
+//    manifold --render 3 out.wav 30        render engine 3 to a WAV, 30 seconds
+//    manifold --render-all folder 30       render every engine
 //
-//    firing-order --test                       check every engine on this computer
+//    manifold --test                       check every engine on this computer
 //
 //  ADD YOUR OWN ENGINE: see core/garage.hpp. Loudness is set automatically.
 // =============================================================================
@@ -64,8 +64,8 @@
 #include <mutex>
 #include <thread>
 
-#ifndef FO_VERSION
-  #define FO_VERSION "(built by hand)"
+#ifndef MANIFOLD_VERSION
+  #define MANIFOLD_VERSION "(built by hand)"
 #endif
 
 #include "core/garage.hpp"
@@ -473,7 +473,7 @@ static int runInteractive() {
     if (!audio.start(fill, err)) {
         std::fprintf(stderr, "Live sound is not available: %s.\n"
                              "You can still write sound files, for example:\n"
-                             "    firing-order --render 1 muscle_v8.wav 30\n", err.c_str());
+                             "    manifold --render 1 muscle_v8.wav 30\n", err.c_str());
         return 1;
     }
 
@@ -540,7 +540,7 @@ static int runInteractive() {
         const EngineSpec& s = specs[current];
         std::string o = "\x1b[H"; char line[320];
         auto put = [&](const std::string& x) { o += x + "\x1b[K\r\n"; };
-        put("\x1b[1m  FIRING ORDER\x1b[0m\x1b[38;5;245m   simulated live, no samples\x1b[0m");
+        put("\x1b[1m  MANIFOLD\x1b[0m\x1b[38;5;245m   simulated live, no samples\x1b[0m");
         // Thirty engines to a page.
         const int pages = (static_cast<int>(specs.size()) + 29) / 30, page = current / 30, first = page * 30;
         const int here = std::min(30, static_cast<int>(specs.size()) - first), rows = (here + 2) / 3;
@@ -633,12 +633,12 @@ static int selfTest(const std::vector<EngineSpec>& specs) {
 }
 
 static int usage(int code) {
-    std::puts("firing-order                                   live, interactive\n"
-              "firing-order --list                            list the engines\n"
-              "firing-order --render <n> <file.wav> [sec] [mic]    write one engine (mic: 0 outside, 1 engine bay, 2 cabin, 3 roadside)\n"
-              "firing-order --render-all <folder> [sec]       write every engine\n"
-              "firing-order --test                            check every engine on this computer\n"
-              "firing-order --version");
+    std::puts("manifold                                       live, interactive\n"
+              "manifold --list                                list the engines\n"
+              "manifold --render <n> <file.wav> [sec] [mic]    write one engine (mic: 0 outside, 1 engine bay, 2 cabin, 3 roadside)\n"
+              "manifold --render-all <folder> [sec]           write every engine\n"
+              "manifold --test                                check every engine on this computer\n"
+              "manifold --version");
     return code;
 }
 
@@ -674,6 +674,6 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (cmd == "--test") return selfTest(specs);
-    if (cmd == "--version") { std::puts("firing-order " FO_VERSION); return 0; }
+    if (cmd == "--version") { std::puts("manifold " MANIFOLD_VERSION); return 0; }
     return usage(cmd == "--help" || cmd == "-h" ? 0 : 1);
 }

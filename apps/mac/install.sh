@@ -5,4 +5,4 @@ cd "$(dirname "$0")"
 (cd ../.. && node tools/build-web.mjs)
 ./build.sh
 scripts/make_pkg.sh
-open dist/FiringOrder.pkg
+open dist/Manifold.pkg

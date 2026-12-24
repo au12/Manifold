@@ -62,40 +62,40 @@ jobs:
       - name: Build the app
         run: |
           apps/mac/build.sh
-          lipo "apps/mac/build/Firing Order.app/Contents/MacOS/FiringOrder" -verify_arch arm64 x86_64
+          lipo "apps/mac/build/Manifold.app/Contents/MacOS/Manifold" -verify_arch arm64 x86_64
       - name: Sign and notarize the app
         working-directory: apps/mac
         run: |
-          scripts/apple-sign.sh app "build/Firing Order.app" Resources/FiringOrder.entitlements
-          scripts/apple-sign.sh notarize "build/Firing Order.app"
+          scripts/apple-sign.sh app "build/Manifold.app" Resources/Manifold.entitlements
+          scripts/apple-sign.sh notarize "build/Manifold.app"
       - name: Installer
         working-directory: apps/mac
         run: |
           scripts/make_pkg.sh
-          scripts/apple-sign.sh notarize dist/FiringOrder.pkg
+          scripts/apple-sign.sh notarize dist/Manifold.pkg
       - name: Check the signatures
         id: result
         working-directory: apps/mac
         run: |
           if [ "${SIGNED:-0}" = 1 ]; then
-            codesign -dvv "build/Firing Order.app" 2>&1 | tee sign.txt; grep -q "Authority=Developer ID Application" sign.txt
+            codesign -dvv "build/Manifold.app" 2>&1 | tee sign.txt; grep -q "Authority=Developer ID Application" sign.txt
           else echo "::warning::No Developer ID secrets in this repo: the app is signed ad hoc."; fi
           if [ "${NOTARIZE:-0}" = 1 ]; then
-            xcrun stapler validate "build/Firing Order.app"; xcrun stapler validate dist/FiringOrder.pkg
-            spctl --assess --type execute -vv "build/Firing Order.app" 2>&1 | tee gate.txt; grep -q "Notarized Developer ID" gate.txt
+            xcrun stapler validate "build/Manifold.app"; xcrun stapler validate dist/Manifold.pkg
+            spctl --assess --type execute -vv "build/Manifold.app" 2>&1 | tee gate.txt; grep -q "Notarized Developer ID" gate.txt
             echo "notarized=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Install it like a user would, then run the app's own test
         run: |
-          mkdir -p out && sudo installer -pkg apps/mac/dist/FiringOrder.pkg -target /
-          sleep 3; pkill -x FiringOrder || true
-          "/Applications/Firing Order.app/Contents/MacOS/FiringOrder" --self-test "$PWD/out/self-test.json" & app=$!
+          mkdir -p out && sudo installer -pkg apps/mac/dist/Manifold.pkg -target /
+          sleep 3; pkill -x Manifold || true
+          "/Applications/Manifold.app/Contents/MacOS/Manifold" --self-test "$PWD/out/self-test.json" & app=$!
           sleep 14; screencapture -x out/mac.png || true
           wait $app || { cat out/self-test.json; exit 1; }
       - uses: actions/upload-artifact@v7
         with:
-          name: FiringOrder-mac
-          path: apps/mac/dist/FiringOrder.pkg
+          name: Manifold-mac
+          path: apps/mac/dist/Manifold.pkg
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
         if: always()

@@ -148,7 +148,7 @@ func main() {
 		defer cancel()
 		_ = s.Shutdown(c)
 	}()
-	log.Printf("Firing Order is at http://localhost:%s (%d files). Put it behind https to install it on a phone.", *port, len(files))
+	log.Printf("Manifold is at http://localhost:%s (%d files). Put it behind https to install it on a phone.", *port, len(files))
 	if err := s.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
