@@ -6,7 +6,7 @@
 
 enum class Kind  { FourStroke, TwoStroke, Rotary };
 enum class Blown { None, Turbo, Roots };
-enum class Valve { None, BlowOff, Flutter };
+enum class Valve { None, BlowOff, Flutter, Hunting };   // Hunting: a blow-off that ripples slightly as it closes
 enum class Layout { Inline, V, Flat, Radial, Rotary };
 enum class Numbering { Along, Split, Alternate };   // front to back; one bank then the other; side to side
 
@@ -669,9 +669,9 @@ private:
             if (lastThr - thrLP > 0.35 && boost > 0.22e5 && bovT <= 0 && spec.bov != Valve::None) {
                 // More pressure in the same pipes takes longer to escape, and does it louder. 1 at the factory boost.
                 bovGust = clampd(boost / (std::max(0.2, stock.boostBar) * 1e5), 1, 4);
-                bovT = spec.bov == Valve::BlowOff ? 0.55 * std::sqrt(bovGust) : 0.95;
+                bovT = spec.bov != Valve::Flutter ? 0.55 * std::sqrt(bovGust) : 0.95;
                 bovAmp = clampd(boost / (spec.boostBar * 1e5), 0, 1); bovPhase = 0;
-                if (spec.bov == Valve::BlowOff) turbo *= 0.8;
+                if (spec.bov != Valve::Flutter) turbo *= 0.8;
             }
             lastThr += (thrLP - lastThr) * DT * 9;
         } else if (spec.blown == Blown::Roots) {
@@ -1203,8 +1203,12 @@ private:
             if (bovT > 0) {
                 bovT -= DT;
                 double nz = bovLp.lp(rng.bi()); nz = bovHp.hp(nz);
-                if (spec.bov == Valve::BlowOff) {
+                if (spec.bov != Valve::Flutter) {
                     const double t = 0.55 * std::sqrt(bovGust) - bovT, choked = 0.12 * (bovGust - 1);     // full flow until the pressure drops
+                    if (spec.bov == Valve::Hunting) {                               // spring and pressure near balance: the valve hunts, about 15 times a second
+                        bovPhase += (17 - 4 * t) * DT; bovPhase -= std::floor(bovPhase);
+                        nz *= 1 - (0.13 + 0.22 * smooth01(t / 0.35)) * (0.5 - 0.5 * std::cos(2 * PI * bovPhase));
+                    }
                     y += nz * bovAmp * bovGust * std::exp(-std::max(0.0, t - choked) * 8.5 / std::pow(bovGust, 0.7)) * (1 - std::exp(-t * 220)) * 0.95;
                 } else {                                                            // compressor surge: "stu-tu-tu"
                     const double t = 0.95 - bovT;

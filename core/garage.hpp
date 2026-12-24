@@ -129,7 +129,7 @@ static std::vector<EngineSpec> makeEngines() {
                    {{"boost", 1.45}, {"spool", 1.0}, {"whistle", 1.35}, {"redline", 7000}, {"crackle", 0.7}, {"popWindow", 1.8}, {"brap", 0.8}}, {}},
                   // A real car's numbers, from its owner: 32 psi, about 420 hp and 450 lb-ft.
                   {"K04 Extreme", "32 psi on the K04, water-methanol, a cold air intake and a catless downpipe, all through the factory muffler.",
-                   {{"boost", 2.2}, {"spool", 1.0}, {"whistle", 1.6}, {"redline", 7000}, {"crackle", 0.7}, {"popWindow", 1.8}, {"brap", 0.8}, {"water", 1}},
+                   {{"boost", 2.2}, {"spool", 1.0}, {"whistle", 1.6}, {"redline", 7000}, {"crackle", 0.7}, {"popWindow", 1.8}, {"brap", 0.8}, {"water", 1}, {"bov", 3}},
                    {{"cat", 2}, {"intake", 1}}}};
     });
     add("evo-ix", "Fives and fours", "Mitsubishi Evo IX", "Mitsubishi Lancer Evolution IX", "4G63T", "2005-2007", "2.0 turbo four with flutter",

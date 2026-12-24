@@ -26,7 +26,7 @@ export function link(e, b) {
 export function fromLink(hash, engines) {
   const q = new URLSearchParams(hash.replace(/^#/, '')), e = engines.find((x) => x.id === q.get('e')); if (!e) return null;
   const b = stockBuild(e), whole = { manifold: 2, cat: 2, mid: 3, muffler: 3, exit: 2, valve: 2, metal: 2, intake: 1 };
-  for (const [k, v] of q) { const n = Number(v); if (!Number.isFinite(n)) continue; if (k in whole) b.parts[k] = Math.max(0, Math.min(whole[k], Math.round(n))); else if (k === 'pipe' || k === 'tip') b.parts[k] = Math.max(0.6, Math.min(1.6, n)); else if (k in RANGE) { const [lo, hi] = RANGE[k](e); b.tune[k] = Math.max(lo, Math.min(hi, n)); } else if (k in e.tune && k !== 'e') b.tune[k] = Math.max(0, Math.min(2, Math.round(n))); }
+  for (const [k, v] of q) { const n = Number(v); if (!Number.isFinite(n)) continue; if (k in whole) b.parts[k] = Math.max(0, Math.min(whole[k], Math.round(n))); else if (k === 'pipe' || k === 'tip') b.parts[k] = Math.max(0.6, Math.min(1.6, n)); else if (k in RANGE) { const [lo, hi] = RANGE[k](e); b.tune[k] = Math.max(lo, Math.min(hi, n)); } else if (k in e.tune && k !== 'e') b.tune[k] = Math.max(0, Math.min(k === 'bov' ? 3 : 2, Math.round(n))); }
   return { engine: e, build: b };
 }
 // How far each tune slider goes, for this engine.

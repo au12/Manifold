@@ -52,7 +52,7 @@ test('the roadside mic hears the Doppler shift, and slow motion is slow', () => 
 });
 test('links carry a build, and nonsense in them is ignored', async () => {
   const { link, fromLink, stockBuild } = await js('state.js'), e = engines[0], b = stockBuild(e); b.parts.cat = 2; b.parts.pipe = 1.2; b.tune.crackle = 1.1; const r = fromLink(link(e, b), engines); assert.equal(r.engine.id, e.id); assert.deepEqual(r.build.parts, b.parts); assert.ok(Math.abs(r.build.tune.crackle - 1.1) < 1e-6);
-  assert.equal(fromLink('#e=nope', engines), null); assert.equal(fromLink('', engines), null); const w = fromLink('#e=bmw-435i&muffler=99&redline=1e9&boost=-4&idle=abc&__proto__=1', engines).build; assert.equal(w.parts.muffler, 3); assert.ok(w.tune.redline <= e.tune.redline * 1.25 && w.tune.boost >= 0 && w.tune.idle === e.tune.idle);
+  assert.equal(fromLink('#e=vw-cc&bov=3', engines).build.tune.bov, 3); assert.equal(fromLink('#e=nope', engines), null); assert.equal(fromLink('', engines), null); const w = fromLink('#e=bmw-435i&muffler=99&redline=1e9&boost=-4&idle=abc&__proto__=1', engines).build; assert.equal(w.parts.muffler, 3); assert.ok(w.tune.redline <= e.tune.redline * 1.25 && w.tune.boost >= 0 && w.tune.idle === e.tune.idle);
 });
 test('quiz rounds are fair', async () => {
   const { makeRound, alike } = await js('quiz.js'); let easy = 0, hard = 0;
