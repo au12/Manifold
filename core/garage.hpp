@@ -116,6 +116,18 @@ static std::vector<EngineSpec> makeEngines() {
         s.headerDia = 0.038; s.line.dia = 0.065; s.line.tip = 0.085; s.line.quiet = 1.2; s.crackle = 0.3; s.popWindow = 1.2; s.brap = 0.85;
         turbo(s, 1.1, 0.5, Valve::BlowOff, 0.9); s.exLevel = 0.8; s.inLevel = 0.42; s.mechLevel = 0.2; car(s, 1370, 246, 6, 0.06, 0.70); s.spread = 4.8;
     });
+    // From Meenic/firing-order #6 by HiggsWRX. There it is any EA888 hot hatch; here it is the CC with the first
+    // generation, whose exhaust manifold is a casting of its own, so each port has its own pipe to the turbo.
+    add("vw-cc", "Fives and fours", "VW CC 2.0 TSI", "Volkswagen CC 2.0 TSI", "EA888 Gen 1", "2009-2012", "2.0 turbo four, quick spool, DSG",
+        "A small turbo bolted almost to the head wakes early and rounds off every pulse. What is left is a soft four-cylinder thrum under a clear whistle.", [](EngineSpec& s) {
+        s.hp = 200;
+        fires(s, {1, 3, 4, 2}, {0.16, 0.12, 0.12, 0.16});
+        s.litres = 1.98; s.boreStroke = 0.89; s.compression = 9.6; s.idle = 800; s.redline = 6800; s.inertia = 0.14; s.breath = 0.80;
+        s.headerDia = 0.040; s.line.dia = 0.070; s.line.tip = 0.075; s.steep = 0.95; s.crackle = 0.5; s.brap = 0.6;
+        turbo(s, 0.6, 0.65, Valve::BlowOff, 1.1); s.inLevel = 0.40; s.mechLevel = 0.22; car(s, 1520, 285, 6, 0.08, 0.65); s.spread = 5.0;
+        s.kit = {"K04 turbo", "The bigger turbo from the quick Audis, mapped to suit. It wakes later, then pulls all the way to the top.",
+                 {{"boost", 1.45}, {"spool", 1.0}, {"whistle", 1.35}, {"redline", 7000}, {"crackle", 0.7}, {"popWindow", 1.8}, {"brap", 0.8}}};
+    });
     add("evo-ix", "Fives and fours", "Mitsubishi Evo IX", "Mitsubishi Lancer Evolution IX", "4G63T", "2005-2007", "2.0 turbo four with flutter",
         "An iron-block four at high boost. Hard, flat and angry, with compressor surge when you lift.", [](EngineSpec& s) {
         s.hp = 286;

@@ -1,6 +1,6 @@
 # The engines
 
-Sixty, in the order the app lists them. This page is written from `core/garage.hpp` by `npm run build -- --docs`.
+Sixty-one, in the order the app lists them. This page is written from `core/garage.hpp` by `npm run build -- --docs`.
 
 ## Sixes
 
@@ -22,6 +22,7 @@ Sixty, in the order the app lists them. This page is written from `core/garage.h
 | Audi Sport Quattro S1 (Group B) | 2.1 20V Turbo | 1985-1986 | 476 hp | 8,000 | Five cylinders fire every 144 degrees, so pulses overlap in a pattern that never settles: the warble. Anti-lag burns fuel in the manifold. |
 | Audi RS3 | DAZA 2.5 TFSI | 2017-today | 394 hp | 7,000 | The same 1-2-4-5-3 as the old Quattro, now with a dual-clutch box that lights a charge late on every shift: the brap. |
 | Volkswagen Golf GTI (Mk7) | EA888 Gen 3 | 2013-2020 | 220 hp | 6,800 | Four pulses in two turns make a plain, buzzy note. The turbo mutes it, and the DSG's late spark puts a thud between gears. |
+| Volkswagen CC 2.0 TSI | EA888 Gen 1 | 2009-2012 | 200 hp | 6,800 | A small turbo bolted almost to the head wakes early and rounds off every pulse. What is left is a soft four-cylinder thrum under a clear whistle. |
 | Mitsubishi Lancer Evolution IX | 4G63T | 2005-2007 | 286 hp | 7,300 | An iron-block four at high boost. Hard, flat and angry, with compressor surge when you lift. |
 | Honda S2000 (AP1) | F20C | 1999-2003 | 240 hp | 9,000 | Two engines in one: at 6,000 rpm it switches to a second, wilder set of cam lobes and the note hardens at once. |
 | Honda Integra Type R (DC5) | K20A | 2001-2006 | 217 hp | 8,400 | Induction noise leads here: a short intake and big cams make it bark through the airbox past 5,800. |

@@ -139,6 +139,10 @@ EXPORT(fo_json) const char* fo_json(int i) {
     o += "\"tune\":{"; num("idle", t.idle); num("redline", t.redline); num("boost", t.boost); num("spool", t.spool); num("whistle", t.whistle); num("crackle", t.crackle); num("popLoud", t.popLoud);
     num("popSharp", t.popSharp); num("popWindow", t.popWindow); num("popFrom", t.popFrom); num("brap", t.brap); num("launch", t.launch); num("lope", 0); num("flywheel", 1); num("finalDrive", 1);
     num("bov", t.bov); num("antiLag", t.antiLag); num("softLimit", t.softLimit); num("fuelCut", 1); o.back() = '}'; o += ",";
+    if (!s.kit.name.empty()) {
+        o += "\"kit\":{"; str("name", s.kit.name); str("text", s.kit.text); o += "\"tune\":{"; for (auto& [k, v] : s.kit.tune) num(k.c_str(), v);
+        o.back() = '}'; o += "},";
+    }
     o += "\"cyl\":[";
     for (int k = 0; k < n; ++k) {
         const int number = s.order[k]; const bool rot = s.kind == Kind::Rotary;

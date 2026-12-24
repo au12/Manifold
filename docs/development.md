@@ -55,4 +55,4 @@ Run `./manifold` to drive, `--list` for the engines, `--render 6 out.wav 30` to 
 
 ## Add an engine
 
-Copy an entry in `core/garage.hpp`, give it an `id` of its own and change the numbers. The drawing, the dyno, the quiz and the list follow. Then `npm run build && npm test`, and `./manifold --test`.
+Copy an entry in `core/garage.hpp`, give it an `id` of its own and change the numbers. The drawing, the dyno, the quiz and the list follow. A well-known upgrade can go in `kit`; it appears next to the maps. Then `npm run build && npm test`, and `./manifold --test`.

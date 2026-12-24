@@ -9,7 +9,7 @@ let selfTest = """
     a.begin(); for (let i = 0; i < 100 && !a.started; i++) await wait(100);
     await wait(6000); out.audio = a.sound.ctx && a.sound.ctx.state; out.mode = a.sound.mode; out.rpm = Math.round(a.snap ? a.snap[0] : 0); out.fps = Math.round(a.stage.fps || 0); out.load = a.snap ? +a.snap[28].toFixed(3) : null;
     out.webgl = !a.stage.r.none; out.error = document.querySelector('#w-err') ? document.querySelector('#w-err').textContent : '';
-    out.ok = out.engines === 60 && out.secure && out.worklet && a.started && out.mode === 'worklet' && !out.error && (out.audio !== 'running' || out.rpm > 300);
+    out.ok = out.engines === 61 && out.secure && out.worklet && a.started && out.mode === 'worklet' && !out.error && (out.audio !== 'running' || out.rpm > 300);
   } catch (e) { out.why = String(e && e.stack || e); }
   send();
 })(); 0

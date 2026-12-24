@@ -29,7 +29,7 @@ Each change is measured in the background: nine speeds, flat out, against stock.
 
 ## The tune
 
-- **Maps:** Stock, Street, Pops and bangs, Race.
+- **Maps:** Stock, Street, Pops and bangs, Race. The Volkswagen CC adds a K04 turbo: more boost, later.
 - **Pops and burble:** on or off, how many, how loud, thud to crack, how long after you lift, and the speed below which it stays quiet.
 - **Shifts and launch:** brap between gears, launch rpm.
 - **Cut fuel when coasting:** what road cars do. Off, it burbles all the way down.

@@ -12,6 +12,9 @@ enum class Numbering { Along, Split, Alternate };   // front to back; one bank t
 
 struct CylSpec  { double fireDeg; int bank; double headerLen; int header; }; // header -1 = its own
 
+// A well-known upgrade for one engine, offered next to the maps: names as in Tune, and their new values.
+struct Kit { std::string name, text; std::vector<std::pair<std::string, double>> tune; };
+
 struct EngineSpec {
     std::string name, blurb;                     // the terminal's name (20 characters) and one line about it
     std::string id, car, code, years, note;      // for the app: slug, full name, engine code, why it sounds like this
@@ -73,6 +76,7 @@ struct EngineSpec {
     double squeal = 1.0;                         // tyre noise (0 on dirt)
     double pedalTime = 0.20;                     // seconds for the foot to push the gas right down
     bool   propeller = false;                    // propeller load instead of a car
+    Kit    kit;                                  // no name = none
     double propGear = 1.0; int propBlades = 3; double propLevel = 0.5;
 };
 
