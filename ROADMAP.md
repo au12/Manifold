@@ -2,6 +2,7 @@
 
 ## Shipped
 
+- **2.2.0:** K04 Extreme for the CC, cold air intake, water-methanol injection and light flutter.
 - **2.1.0:** the name Manifold and its logo, the Volkswagen CC 2.0 TSI, and its K04 turbo.
 - **2.0.0:** the app itself. Cutaway engines, sixty of them, exhaust parts, tune, dyno, slow motion, quiz, roadside mic and tunnel, Windows, Mac, Docker and phones.
 - **1.x (upstream):** the simulation and the terminal program, by Meenic.

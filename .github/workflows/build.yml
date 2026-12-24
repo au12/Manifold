@@ -164,7 +164,7 @@ jobs:
     if: needs.version.outputs.release == 'true'
     uses: ./.github/workflows/mac.yml
     with:
-      runner: ${{ inputs.mac_runner || 'macos-26' }}
+      runner: ${{ inputs.mac_runner || 'macos-26-intel' }}   # GitHub's Apple silicon machines are often all taken; this builds the same universal app
       version: ${{ needs.version.outputs.version }}
     secrets: inherit
 

@@ -1,5 +1,20 @@
 # Changelog
 
+## v2.2.0 — 2026-12-24
+
+A real car's build for the Volkswagen CC, and two new things to bolt on: a cold air intake and water-methanol injection.
+
+### Added
+
+- **K04 Extreme for the CC.** The build of a real car: 32 psi on the K04, water-methanol, a cold air intake and a catless downpipe, all through the factory muffler. About 420 hp.
+- **Cold air intake** on road cars. It lets the intake be heard.
+- **Water-methanol injection** on turbocharged and supercharged road cars. It cools the charge.
+- **Light flutter,** a fourth choice for the blow-off: mostly clean, with a slight ripple as the valve closes. K04 Extreme uses it.
+
+### Changed
+
+- **Turbos behave more like their size.** A bigger one needs more exhaust to wake, and more boost makes the blow-off louder and longer. The plain K04 now shows about 295 hp instead of 310.
+
 ## v2.1.0 — 2026-12-24
 
 Firing Order is now called Manifold. It has a new logo and a sixty-first engine: the Volkswagen CC's 2.0 TSI, with a K04 turbo to bolt on.
