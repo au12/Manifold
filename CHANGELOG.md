@@ -1,5 +1,21 @@
 # Changelog
 
+## v2.1.0 — 2026-12-24
+
+Firing Order is now called Manifold. It has a new logo and a sixty-first engine: the Volkswagen CC's 2.0 TSI, with a K04 turbo to bolt on.
+
+**If you already run Firing Order:** on Unraid and Docker, switch to the new image, `ghcr.io/au12/manifold`. On Windows, uninstall the old app yourself. On a Mac, the new installer removes it. The Windows and Mac apps start with fresh settings; in the browser, your settings and quiz scores stay, as long as the address stays the same.
+
+### Added
+
+- **Volkswagen CC 2.0 TSI.** The first-generation EA888, from Meenic's original, where HiggsWRX added it. A small turbo bolted almost to the head wakes early and rounds off every pulse.
+- **A K04 turbo for the CC,** next to the maps under Exhaust and tune. On the dyno it goes from about 200 to about 310 hp and gets about 3 dB louder, but takes about a quarter longer to spool. The boost and spool are estimates, not published figures.
+
+### Changed
+
+- **The name.** The web, Windows and Mac apps, the Docker image and the Unraid template are all called Manifold.
+- **The logo.** An exhaust header that reads as an m, hottest at the ports.
+
 ## v2.0.0 — 2026-12-24
 
 Firing Order leaves the terminal. It now has a face, sixty engines, an exhaust and a tune you can change, a guessing game, and versions for Windows, Mac, Unraid and phones.
