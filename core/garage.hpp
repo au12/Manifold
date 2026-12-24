@@ -161,7 +161,7 @@ static std::vector<EngineSpec> makeEngines() {
         s.diesel = true; fires(s, {1, 3, 4, 2}, {0.24, 0.25, 0.20, 0.21});
         s.litres = 1.9; s.boreStroke = 0.83; s.compression = 19; s.idle = 900; s.redline = 4700; s.inertia = 0.15; s.breath = 0.85; cams(s, 128, 372, 348, 578); s.burnVar = 0.05;
         s.headerDia = 0.036; s.line.dia = 0.055; s.line.tip = 0.055; s.line.quiet = 1.1; s.steep = 0.8; turbo(s, 1.2, 0.75, Valve::None, 1.4);
-        s.inLevel = 0.32; s.mechLevel = 0.50; car(s, 1350, 255, 6, 0.25, 0.65); s.spread = 5.6; s.block = {{800, 1750, 3300}};
+        s.inLevel = 0.32; s.mechLevel = 0.50; s.plain = true; s.pumpInjector = true; car(s, 1350, 255, 6, 0.25, 0.65); s.spread = 5.6; s.block = {{800, 1750, 3300}};
     });
 
     // ---- V6 and VR6 ------------------------------------------------------------------
@@ -246,7 +246,7 @@ static std::vector<EngineSpec> makeEngines() {
         vee(s, 90, Numbering::Alternate); fires(s, {1, 8, 4, 3, 6, 5, 7, 2}, {0.75, 0.76, 0.85, 0.70, 0.72, 0.78, 0.88, 0.80});
         s.litres = 6.6; s.boreStroke = 1.10; s.compression = 8.8; s.idle = 950; s.redline = 7200; s.inertia = 0.42; cams(s, 108, 392, 328, 604); s.burnVar = 0.09;
         s.headerDia = 0.052; s.line.fixed = true; s.exhaust = {{0.45, 0.089, 12000, 0.99, 0, Part::Collector}, {0.35, 0.089, 12000, 0.99, 0, Part::Tip}};
-        s.steep = 1.25; s.exNoise = 1.3; s.crackle = 0.55; s.blown = Blown::Roots; s.boostBar = 0.8; s.whistle = 1.3; s.inLevel = 0.5; car(s, 1450, 300, 4, 0.16, 1.30); s.spread = 2.9;
+        s.steep = 1.25; s.exNoise = 1.3; s.crackle = 0.55; s.blown = Blown::Roots; s.boostBar = 0.8; s.whistle = 1.3; s.inLevel = 0.5; s.bare = 1; car(s, 1450, 300, 4, 0.16, 1.30); s.spread = 2.9;
     });
     add("c63-amg", "V8", "Mercedes C63 AMG", "Mercedes-Benz C 63 AMG (W204)", "M156 6.2", "2007-2015", "6.2 naturally aspirated V8",
         "A cross-plane V8 that revs like a race engine. Deep at idle, thunder at 7,000, with snaps on the way down.", [](EngineSpec& s) {
@@ -307,7 +307,7 @@ static std::vector<EngineSpec> makeEngines() {
         "Equal-length titanium headers and an intake shaped by Yamaha's instrument makers keep only the pure firing notes.", [](EngineSpec& s) {
         s.hp = 553;
         vee(s, 72, Numbering::Split); fires(s, {1, 6, 5, 10, 2, 7, 3, 8, 4, 9}, {0.640, 0.641, 0.640, 0.639, 0.640, 0.641, 0.639, 0.640, 0.640, 0.641});
-        s.litres = 4.8; s.boreStroke = 1.114; s.compression = 12; s.idle = 850; s.redline = 9000; s.inertia = 0.115; s.breath = 1.22; cams(s, 120, 383, 337, 602); s.burnVar = 0.02;
+        s.litres = 4.8; s.boreStroke = 1.114; s.compression = 12; s.idle = 850; s.redline = 9000; s.inertia = 0.13; s.breath = 1.22; cams(s, 121, 381, 340, 600); s.burnVar = 0.02;
         s.headerDia = 0.043; s.line.dia = 0.063; s.line.tip = 0.080; s.line.cross = 1; s.line.crossMix = 0.75; s.line.quiet = 0.4; s.line.valve = true; s.line.valveRpm = 0.33; s.line.mid = 1.6; s.steep = 1.0; s.crackle = 0.4;
         s.runnerLen = 0.25; s.inLevel = 0.72; car(s, 1480, 325, 6, 0.15, 1.0); s.pedalTime = 0.12;
     });
@@ -423,7 +423,7 @@ static std::vector<EngineSpec> makeEngines() {
         "Two big pistons a quarter-turn apart: 270 degrees, then 450. A gallop low down, a hard drum roll up high.", [](EngineSpec& s) {
         s.hp = 160;
         vee(s, 90, Numbering::Alternate); fires(s, {1, 2}, {0.75, 0.90}, {270, 450}, true);
-        s.litres = 1.1; s.boreStroke = 1.607; s.compression = 12.5; s.idle = 1250; s.redline = 10300; s.inertia = 0.032; s.breath = 1.25; cams(s, 112, 392, 328, 608); s.burnVar = 0.07; s.friction = 1.2; s.rodRatio = 1.9;
+        s.litres = 1.1; s.boreStroke = 1.607; s.compression = 12.5; s.idle = 1300; s.redline = 10300; s.inertia = 0.046; s.breath = 1.25; cams(s, 116, 386, 336, 604); s.burnVar = 0.06; s.friction = 1.2; s.rodRatio = 1.9;
         s.headerDia = 0.050; s.line.fixed = true; s.exhaust = {{0.40, 0.058, 13000, 0.985, 0, Part::Collector}, {0.35, 0.082, 3400, 0.91, 0.22, Part::Muffler}, {0.08, 0.054, 13000, 0.99, 0, Part::Tip}};
         s.steep = 1.35; s.crackle = 0.6; s.runnerLen = 0.16; s.plenum = 1.4; s.inLevel = 0.5; s.mechLevel = 0.3; car(s, 260, 280, 6, 0.09, 0.95); s.spread = 2.6; s.squeal = 0.7; s.block = {{1200, 3100, 5200}}; s.pedalTime = 0.13;
     });

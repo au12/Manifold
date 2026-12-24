@@ -32,7 +32,7 @@ The exhaust, the intake, the machinery and the road are four separate signals, m
 
 - Each engine starts, idles within 12% of its target and reaches its redline.
 - The strongest notes match the firing order. A Subaru's stock headers put most of the sound at 1.5 times crank speed; equal-length ones move it to 2, as a plain four has.
-- Averaged over the rev range, a Golf GTI goes up by about 6 dB with a sport cat-back, 15 with a straight pipe and 20 with open headers.
+- Averaged over the rev range, a Golf GTI goes up by about 6 dB with a sport cat-back, 16 with a straight pipe and 21 with open headers.
 - Simulated peak power lands within about a third of the rated figure for most of the road cars. Bikes, race engines and a few others are further off. The numbers on screen are scaled to match the rating.
 
 The model is simplified: gas moves in one dimension, chemistry is a burn curve, and pipe lengths and cam timings are estimates.
