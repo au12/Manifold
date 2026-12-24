@@ -1,0 +1,68 @@
+/* SPDX-License-Identifier: MIT
+   Everything the iPhone and Android apps ask of the shared C++, in plain C. The apps draw buttons and hand over a
+   screen and a loudspeaker; the simulation, the engine, the instruments, the quiz and the dyno are behind these calls.
+   Only mf_audio belongs on the audio thread. The rest may be called from any other thread. */
+#pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct mf mf;
+enum { MF_BUILD = 60 };                              /* a build: parts at 20 to 29, tune at 40 to 59, numbered as in core/host.hpp */
+
+/* settings for mf_set; the first ones are core/host.hpp's own numbers */
+enum { MF_VOLUME = 3, MF_MIC = 4, MF_PACE = 5, MF_TUNNEL = 6, MF_TRACTION = 8,
+       MF_DEMO = 100, MF_LEVER, MF_MPH, MF_CALM, MF_DETAIL, MF_POINT };       /* lever: 0 neutral, 1 automatic, 2 manual; detail: 0 automatic, 1 high, 2 low; point: parts to outline, as bits */
+/* what mf_state fills in */
+enum { MF_RPM, MF_GEAR, MF_SPEED, MF_FLAGS, MF_HP, MF_NM, MF_BOOST, MF_MAP, MF_EGT, MF_PEDAL, MF_BRAKE, MF_THROTTLE, MF_HEAT, MF_GLOW, MF_STROBE, MF_FPS, MF_QUALITY, MF_LOAD, MF_HZ,
+       MF_POPS, MF_TOO_FAST, MF_RECORDING, MF_REDLINE, MF_TOP, MF_CAR_X, MF_LEVER_NOW, MF_DEMO_NOW, MF_MIC_NOW, MF_HUM, MF_ON, MF_PEAK, MF_LEVEL, MF_DYNO, MF_DEG, MF_SLIP, MF_STATE };
+/* drawings for mf_ink */
+enum { MF_TRACE, MF_PRESSURE, MF_SPECTRUM, MF_FINGERPRINT, MF_STRIP, MF_DYNO_SHEET, MF_EMBLEM, MF_EMBLEM_LIVE };
+/* words for mf_text */
+enum { MF_HINT, MF_NOTE, MF_DYNO_POWER, MF_DYNO_LOUD, MF_QUIZ_HINT, MF_QUIZ_VERDICT, MF_QUIZ_SHARE, MF_QUIZ_MARKS, MF_VALUE = 1000 };  /* MF_VALUE + a build number: that setting, as people say it */
+/* what mf_quiz fills in */
+enum { MQ_PHASE, MQ_AT, MQ_SIZE, MQ_SCORE, MQ_POINTS, MQ_HINTED, MQ_ANSWER, MQ_PICKED, MQ_RIGHT, MQ_LAST, MQ_OPTION, MQ_STATE = MQ_OPTION + 6 };
+
+mf*  mf_new(void);
+void mf_free(mf*);
+int  mf_count(void);
+
+void mf_stock(mf*, int engine, double* build);
+void mf_choose(mf*, int engine, const double* build, int start);              /* start: 0 stays off, 1 turns it over, 2 already running */
+void mf_build(mf*, const double* build);
+void mf_compare(mf*, int stock);
+void mf_set(mf*, int what, double v);
+void mf_pedals(mf*, double gas, double brake);
+void mf_ignition(mf*);
+void mf_shift(mf*, int dir);
+
+void mf_audio(mf*, float* stereo, int frames);                                /* 48 kHz, left and right in turn */
+
+void mf_layout(mf*, double w, double h, double density, double x, double y, double aw, double ah);   /* the whole screen, and the part of it the engine should fill, in points */
+void mf_view(mf*, int view);                                                  /* 0 engine, 1 exhaust, 2 taken apart */
+void mf_drag(mf*, double dx, double dy);
+void mf_fling(mf*);
+void mf_pinch(mf*, double k);
+void mf_tilt(mf*, double x, double y);
+void mf_tick(mf*, double dt);                                                 /* moves the picture on; the renderer draws what it left */
+
+int  mf_state(mf*, float* out, int room);
+int  mf_ink(mf*, int what, int engine, double w, double h, const float** orders);     /* valid until this thread asks again */
+const char* mf_text(mf*, int what, double value);                             /* likewise */
+
+void mf_dyno(mf*);                                                            /* measures the build against stock in the background */
+int  mf_record(mf*, const char* path);
+double mf_record_stop(mf*);                                                   /* seconds saved */
+
+void mf_quiz_begin(mf*, int mode, const char* today);                         /* 0 today's five, 1 easy, 2 hard, 3 endless */
+void mf_quiz_answer(mf*, int engine);
+void mf_quiz_hint(mf*);
+void mf_quiz_replay(mf*);
+void mf_quiz_next(mf*);
+void mf_quiz_rev(mf*, int down);
+void mf_quiz_end(mf*, int engine, const double* build);                       /* back to driving this one */
+void mf_quiz(mf*, int* out);
+
+#ifdef __cplusplus
+}
+#endif

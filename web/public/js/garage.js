@@ -14,8 +14,8 @@ export const OPTIONS = {
   muffler: { title: 'Muffler', options: [O(0, 'Factory muffler', 'Chambers that bounce sound back on itself.'), O(1, 'Sport cat-back', 'One packed chamber. Louder, still civil.'), O(2, 'Race muffler', 'Straight through with thin packing.'), O(3, 'No muffler', 'Just pipe.')] },
   exit: { title: 'Where it ends', options: [O(0, 'Rear exit', 'Behind the car.'), O(1, 'Side exit', 'Ahead of the rear wheel: a shorter pipe, a harder note.'), O(2, 'Open headers', 'Nothing after the collector. Drag strip only.')] },
 };
-const has = (e) => ({ manifold: e.layout !== 'radial' && new Set(e.cyl.map((c) => c.bank)).size <= 2 && (e.cyl.length > 1), cat: !!e.exhaust.cats, mid: !e.exhaust.fixed, muffler: !!e.exhaust.muffler, exit: !e.exhaust.fixed });
-const breathes = (e) => e.kind === 'four-stroke' && !e.diesel && !!e.exhaust.cats;             // road cars with an airbox to take off
+export const has = (e) => ({ manifold: e.layout !== 'radial' && new Set(e.cyl.map((c) => c.bank)).size <= 2 && (e.cyl.length > 1), cat: !!e.exhaust.cats, mid: !e.exhaust.fixed, muffler: !!e.exhaust.muffler, exit: !e.exhaust.fixed });
+export const breathes = (e) => e.kind === 'four-stroke' && !e.diesel && !!e.exhaust.cats;             // road cars with an airbox to take off
 const banks = (e) => new Set(e.cyl.map((c) => c.bank)).size;
 export function optionsFor(e, key) {
   return OPTIONS[key].options.filter((o) => { if (key === 'mid') return o.value === 1 ? e.exhaust.resonator : o.value >= 2 ? banks(e) === 2 : true; if (key === 'manifold') return o.value !== 2 || (e.blown === 'none' && e.kind !== 'two-stroke'); return true; })
@@ -34,7 +34,7 @@ export function presetsFor(e) {
 }
 export const sameParts = (a, b) => Object.keys(EXHAUST).every((k) => a[k] === b[k]);
 
-const TUNES = (e) => [
+export const TUNES = (e) => [
   ['Stock', 'As the maker mapped it.', {}],
   ['Street', e.blown === 'none' ? 'A few more revs and a little life on the overrun.' : 'More boost and a little life on the overrun.', { crackle: Math.max(e.tune.crackle, 0.45), popWindow: 1.6, boost: e.tune.boost * 1.15, redline: e.tune.redline * 1.02 }],
   ['Pops and bangs', 'Fuel left on after you lift, lit as late as possible.', { crackle: 1.3, popLoud: 1.5, popWindow: 4.5, popFrom: 0.2, brap: Math.max(e.tune.brap, 0.8) }],
