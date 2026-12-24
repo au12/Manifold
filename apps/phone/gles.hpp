@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: MIT
+// Draws the stage with OpenGL ES 3, on Android and in the tests. The shaders are the web's own: tools/build-phone.mjs
+// copies them out of web/public/js/gl.js into shaders.hpp. The order of the passes is the same as in gl.js.
+#pragma once
+#include <GLES3/gl3.h>
+#include <string>
+#include <unordered_map>
+#include "shaders.hpp"
+#include "stage.hpp"
+
+namespace draw {
+
+class Gles {
+public:
+    std::string error;
+    bool ready() const { return made; }
+
+    // Call with a current context. Everything the last context held is gone, so nothing is freed.
+    bool make() {
+        made = false; error.clear(); meshes.clear(); w = h = 0; for (GLuint* t : {&tC, &tN, &tE, &tD, &sN, &sF, &sD, &q0, &q1, &r0, &r1}) *t = 0;
+        const std::string flat = "#version 300 es\nlayout(location=0) in vec2 p; layout(location=1) in vec4 c; out vec4 k; void main(){ k = c; gl_Position = vec4(p,0.,1.); }", paint = "#version 300 es\nprecision mediump float; in vec4 k; out vec4 o; void main(){ o = k; }";
+        solid = program(shader::VS, shader::FS); shell = program(shader::VS, shader::SHELL); glow = program(shader::VS, shader::GLOW); blur = program(shader::QUAD, shader::BLUR); last = program(shader::QUAD, shader::FINAL); ink = program(flat.c_str(), paint.c_str());
+        glGenVertexArrays(1, &empty); glGenVertexArrays(1, &inkArray); glGenBuffers(1, &inkBuffer); glBindVertexArray(inkArray); glBindBuffer(GL_ARRAY_BUFFER, inkBuffer);
+        glEnableVertexAttribArray(0); glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(Corner), nullptr); glEnableVertexAttribArray(1); glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(Corner), reinterpret_cast<void*>(8)); glBindVertexArray(0);
+        return made = error.empty();
+    }
+
+    // W, H: the surface in pixels. The engine may be drawn smaller, the floor and the edges never are.
+    void frame(Stage& s, int W, int H, GLuint screen = 0) {
+        if (!made || W < 8 || H < 8) return;
+        const double k = std::min(1.0, s.scale() * s.W / W); size(std::max(8, static_cast<int>(std::lround(W * k))), std::max(8, static_cast<int>(std::lround(H * k))));
+        if (s.model && s.reveal > 0.004) engine(s);
+        glBindFramebuffer(GL_FRAMEBUFFER, screen); glViewport(0, 0, W, H); glDisable(GL_DEPTH_TEST); glClearColor(0.0588f, 0.0745f, 0.0824f, 1); glClear(GL_COLOR_BUFFER_BIT); glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        paint(s.floor);
+        if (s.model && s.reveal > 0.004) {
+            use(last); glBindVertexArray(empty); int unit = 0;
+            for (auto [name, t] : {std::pair<const char*, GLuint>{"tC", tC}, {"tN", tN}, {"tE", tE}, {"tD", tD}, {"sN", sN}, {"sF", sF}, {"sD", sD}, {"b1", q1}, {"b2", r1}}) { glActiveTexture(GL_TEXTURE0 + unit); glBindTexture(GL_TEXTURE_2D, t); glUniform1i(at(name), unit++); }
+            glUniform2f(at("px"), static_cast<float>(s.line() / w), static_cast<float>(s.line() / h)); one("ink", 0.85); one("ghost", s.ghost()); one("reveal", s.reveal); glDrawArrays(GL_TRIANGLES, 0, 3); glActiveTexture(GL_TEXTURE0);
+        }
+        paint(s.over); glDisable(GL_BLEND); glBindVertexArray(0); sweep();
+    }
+    std::string name() const { const auto* s = reinterpret_cast<const char*>(glGetString(GL_RENDERER)); return s ? s : "unknown"; }
+
+private:
+    struct Program { GLuint id = 0; std::unordered_map<std::string, GLint> at; };
+    struct Loaded { std::weak_ptr<Mesh> of; GLuint array = 0, points = 0, order = 0; GLsizei n = 0; };
+    Program solid, shell, glow, blur, last, ink; const Program* now = nullptr; std::unordered_map<int, Loaded> meshes; bool made = false; int w = 0, h = 0;
+    GLuint empty = 0, inkArray = 0, inkBuffer = 0, tC = 0, tN = 0, tE = 0, tD = 0, sN = 0, sF = 0, sD = 0, q0 = 0, q1 = 0, r0 = 0, r1 = 0, fSolid = 0, fGlow = 0, fShell = 0, fq0 = 0, fq1 = 0, fr0 = 0, fr1 = 0;
+
+    Program program(const char* vs, const char* fs) {
+        Program p; p.id = glCreateProgram(); char log[1024];
+        for (auto [type, text] : {std::pair<GLenum, const char*>{GL_VERTEX_SHADER, vs}, {GL_FRAGMENT_SHADER, fs}}) {
+            const GLuint s = glCreateShader(type); glShaderSource(s, 1, &text, nullptr); glCompileShader(s); GLint ok = 0; glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
+            if (!ok) { glGetShaderInfoLog(s, sizeof log, nullptr, log); error += log; } glAttachShader(p.id, s); glDeleteShader(s);
+        }
+        glLinkProgram(p.id); GLint ok = 0; glGetProgramiv(p.id, GL_LINK_STATUS, &ok); if (!ok) { glGetProgramInfoLog(p.id, sizeof log, nullptr, log); error += log; return p; }
+        GLint n = 0; glGetProgramiv(p.id, GL_ACTIVE_UNIFORMS, &n); for (GLint k = 0; k < n; ++k) { char name[64]; GLint many; GLenum type; glGetActiveUniform(p.id, k, sizeof name, nullptr, &many, &type, name); std::string q = name; if (q.size() > 3 && q.substr(q.size() - 3) == "[0]") q.resize(q.size() - 3); p.at[q] = glGetUniformLocation(p.id, name); }
+        return p;
+    }
+    void use(const Program& p) { glUseProgram(p.id); now = &p; }
+    GLint at(const char* n) const { const auto f = now->at.find(n); return f == now->at.end() ? -1 : f->second; }
+    void one(const char* n, double v) { glUniform1f(at(n), static_cast<float>(v)); }
+    void three(const char* n, V3 v) { glUniform3f(at(n), static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z)); }
+
+    void draw(const Item& it) {
+        glUniformMatrix4fv(at("model"), 1, GL_FALSE, it.m.data()); Loaded& l = meshes[it.mesh->id];
+        if (!l.array) {
+            l.of = it.mesh; l.n = static_cast<GLsizei>(it.mesh->i.size()); glGenVertexArrays(1, &l.array); glBindVertexArray(l.array); glGenBuffers(1, &l.points); glBindBuffer(GL_ARRAY_BUFFER, l.points); glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(it.mesh->v.size() * 4), it.mesh->v.data(), GL_STATIC_DRAW);
+            for (GLuint k = 0; k < 3; ++k) { glEnableVertexAttribArray(k); glVertexAttribPointer(k, k < 2 ? 3 : 1, GL_FLOAT, GL_FALSE, 28, reinterpret_cast<void*>(static_cast<uintptr_t>(k * 12))); }
+            glGenBuffers(1, &l.order); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, l.order); glBufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(it.mesh->i.size() * 4), it.mesh->i.data(), GL_STATIC_DRAW);
+        }
+        glBindVertexArray(l.array); glDrawElements(GL_TRIANGLES, l.n, GL_UNSIGNED_INT, nullptr);
+    }
+    void sweep() { for (auto it = meshes.begin(); it != meshes.end();) { if (it->second.of.expired()) { glDeleteVertexArrays(1, &it->second.array); glDeleteBuffers(1, &it->second.points); glDeleteBuffers(1, &it->second.order); it = meshes.erase(it); } else ++it; } }
+
+    void size(int W, int H) {
+        if (W == w && H == h) return;
+        w = W; h = H; const GLuint old[] = {tC, tN, tE, tD, sN, sF, sD, q0, q1, r0, r1}; glDeleteTextures(11, old); const GLuint gone[] = {fSolid, fGlow, fShell, fq0, fq1, fr0, fr1}; glDeleteFramebuffers(7, gone);
+        const auto tex = [](int x, int y, GLenum f) { GLuint t; glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D, t); glTexStorage2D(GL_TEXTURE_2D, 1, f, std::max(1, x), std::max(1, y)); const GLint q = f == GL_RGBA8 ? GL_LINEAR : GL_NEAREST; glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, q); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, q); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); return t; };
+        const auto target = [](std::initializer_list<GLuint> colours, GLuint depth) { GLuint f; glGenFramebuffers(1, &f); glBindFramebuffer(GL_FRAMEBUFFER, f); std::vector<GLenum> to; for (GLuint c : colours) { to.push_back(GL_COLOR_ATTACHMENT0 + static_cast<GLenum>(to.size())); glFramebufferTexture2D(GL_FRAMEBUFFER, to.back(), GL_TEXTURE_2D, c, 0); } if (depth) glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depth, 0); glDrawBuffers(static_cast<GLsizei>(to.size()), to.data()); return f; };
+        for (GLuint* t : {&tC, &tN, &tE, &sN, &sF}) *t = tex(w, h, GL_RGBA8);
+        for (GLuint* t : {&tD, &sD}) *t = tex(w, h, GL_DEPTH_COMPONENT24);
+        q0 = tex(w >> 2, h >> 2, GL_RGBA8); q1 = tex(w >> 2, h >> 2, GL_RGBA8); r0 = tex(w >> 3, h >> 3, GL_RGBA8); r1 = tex(w >> 3, h >> 3, GL_RGBA8);
+        fSolid = target({tC, tN, tE}, tD); fGlow = target({tE}, tD); fShell = target({sN, sF}, sD); fq0 = target({q0}, 0); fq1 = target({q1}, 0); fr0 = target({r0}, 0); fr1 = target({r1}, 0);
+    }
+
+    template <class F> static void each(const Stage& s, Layer layer, const F& f) { for (const auto* list : {&s.model->items, &s.model->exhaustItems}) for (const auto& it : *list) if (it->layer == layer && !it->hide) f(*it); }
+
+    void engine(const Stage& s) {
+        const GLfloat none[4] = {0, 0, 0, 0}, far = 1; const auto clear = [&](GLuint f, int n) { glBindFramebuffer(GL_FRAMEBUFFER, f); for (GLint k = 0; k < n; ++k) glClearBufferfv(GL_COLOR, k, none); glClearBufferfv(GL_DEPTH, 0, &far); };
+        const auto view = [&] { glUniformMatrix4fv(at("vp"), 1, GL_FALSE, s.cam.vp.data()); three("eye", s.cam.eye); }; const double light = 0.42 + 0.58 * s.lit;
+        glViewport(0, 0, w, h); glDisable(GL_BLEND); glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LESS); glDepthMask(GL_TRUE);
+        clear(fSolid, 3); use(solid); view(); three("sun", s.cam.sun); int id = 0;
+        each(s, Layer::Solid, [&](const Item& it) {
+            id = id % 250 + 1; three("color", it.color * light); three("emit", it.emit); glUniform2f(at("hot"), static_cast<float>(it.hot0), static_cast<float>(it.hot1)); one("id", id / 255.0); one("rough", it.rough); one("waveOn", it.wave ? 1 : 0); one("cold", it.cold ? 1 : 0); if (it.wave) glUniform1fv(at("wave"), 8, it.wave->data()); draw(it); });
+        glBindFramebuffer(GL_FRAMEBUFFER, fGlow); use(glow); glDepthMask(GL_FALSE); glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE); view();
+        each(s, Layer::Glow, [&](const Item& it) { three("color", it.color); one("soft", it.soft); draw(it); });
+        glDisable(GL_BLEND); glDepthMask(GL_TRUE); clear(fShell, 2); use(shell); view(); id = 0;
+        if (s.ghost() > 0.01) each(s, Layer::Shell, [&](const Item& it) { id = id % 250 + 1; one("id", id / 255.0); draw(it); });
+        glDisable(GL_DEPTH_TEST); glBindVertexArray(empty); use(blur); glActiveTexture(GL_TEXTURE0); glUniform1i(at("t"), 0);
+        const auto pass = [&](GLuint f, GLuint from, int W, int H, double dx, double dy) { W = std::max(1, W); H = std::max(1, H); glBindFramebuffer(GL_FRAMEBUFFER, f); glViewport(0, 0, W, H); glBindTexture(GL_TEXTURE_2D, from); glUniform2f(at("d"), static_cast<float>(dx / W), static_cast<float>(dy / H)); glDrawArrays(GL_TRIANGLES, 0, 3); };
+        const int qw = w >> 2, qh = h >> 2, rw = w >> 3, rh = h >> 3;
+        pass(fq0, tE, qw, qh, 1, 0); pass(fq1, q0, qw, qh, 0, 1); pass(fq0, q1, qw, qh, 1.6, 0); pass(fq1, q0, qw, qh, 0, 1.6);
+        pass(fr0, q1, rw, rh, 1.5, 0); pass(fr1, r0, rw, rh, 0, 1.5); pass(fr0, r1, rw, rh, 2.8, 0); pass(fr1, r0, rw, rh, 0, 2.8);
+    }
+    void paint(const Painter& p) {
+        if (p.v.empty()) return;
+        use(ink); glBindVertexArray(inkArray); glBindBuffer(GL_ARRAY_BUFFER, inkBuffer); glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(p.v.size() * sizeof(Corner)), p.v.data(), GL_STREAM_DRAW); glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(p.v.size()));
+    }
+};
+
+}  // namespace draw

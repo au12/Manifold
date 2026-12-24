@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: MIT
+// One engine being played: the pedals, the parts, the tune, the driver and the microphones around it.
+// Every app runs the simulation through this class: the web, Windows and Mac apps through bridge.cpp, the
+// iPhone and Android apps through apps/phone. The numbers below must match web/public/js/audio.js.
+#pragma once
+#include <memory>
+#include "garage.hpp"
+#include "studio.hpp"
+#include "driver.hpp"
+
+enum Param { P_THROTTLE, P_BRAKE, P_CLUTCH, P_VOLUME, P_MIC, P_PACE, P_TUNNEL, P_AUTOMATIC, P_TRACTION, P_DRIVER,
+             // parts, applied by fit
+             P_MANIFOLD = 20, P_CAT, P_MID, P_MUFFLER, P_EXIT, P_VALVE, P_METAL, P_PIPE, P_TIP, P_INTAKE,
+             // tune, applied by retune
+             P_IDLE = 40, P_REDLINE, P_BOOST, P_SPOOL, P_WHISTLE, P_CRACKLE, P_POPLOUD, P_POPSHARP, P_POPWINDOW, P_POPFROM, P_BRAP,
+             P_LAUNCH, P_LOPE, P_FLYWHEEL, P_FINAL, P_BOV, P_ANTILAG, P_SOFTLIMIT, P_FUELCUT, P_WATER };
+
+[[maybe_unused]] static const std::vector<EngineSpec>& garage() { static const std::vector<EngineSpec> g = makeEngines(); return g; }
+
+class Host {
+public:
+    static constexpr int SNAP = 700, BLOCK = 1024;           // floats in a snapshot, frames in one render at most
+    std::unique_ptr<Engine> engine;
+    Studio studio;
+    Parts  parts;
+    Tune   tune;
+
+    void select(int i, double ex, double in, double mech) {
+        engine = std::make_unique<Engine>(garage()[i], ex <= 0);
+        if (ex > 0) engine->setLevels(ex, in, mech);
+        parts = Parts(); tune = Tune::of(garage()[i]); driver.reset(); level = 0; throttle = brake = clutch = 0;
+    }
+    int  shift(int dir) { const auto r = engine->userShift(dir); if (r == Engine::Shift::TooFast) tooFast = true; return static_cast<int>(r); }
+    void fit() { engine->fit(parts); level = std::min(level, 0.25); }
+    void retune() { engine->retune(tune); }
+
+    void set(int id, double v) {
+        const int i = static_cast<int>(v); const bool on = v > 0.5;
+        switch (id) {
+            case P_THROTTLE: throttle = v; break;   case P_BRAKE: brake = v; break;       case P_CLUTCH: clutch = v; break;
+            case P_VOLUME: studio.volume = v; break; case P_MIC: studio.mic = i; break; case P_PACE: studio.pace = v; break;
+            case P_TUNNEL: studio.tunnel = on; break; case P_AUTOMATIC: automatic = on; break; case P_TRACTION: traction = on; break;
+            case P_DRIVER: if (mode != i) { mode = i; driver.reset(); throttle = brake = 0; if (i != 2) studio.carX = -160; if (!i && engine) engine->neutral(); } break;
+            case P_MANIFOLD: parts.manifold = i; break; case P_CAT: parts.cat = i; break; case P_MID: parts.mid = i; break;
+            case P_MUFFLER: parts.muffler = i; break; case P_EXIT: parts.exit = i; break; case P_VALVE: parts.valve = i; break;
+            case P_METAL: parts.metal = i; break; case P_INTAKE: parts.intake = on; break; case P_PIPE: parts.pipe = clampd(v, 0.6, 1.6); break; case P_TIP: parts.tip = clampd(v, 0.5, 2); break;
+            case P_IDLE: tune.idle = v; break; case P_REDLINE: tune.redline = v; break; case P_BOOST: tune.boost = v; break;
+            case P_SPOOL: tune.spool = v; break; case P_WHISTLE: tune.whistle = v; break; case P_CRACKLE: tune.crackle = v; break;
+            case P_POPLOUD: tune.popLoud = v; break; case P_POPSHARP: tune.popSharp = v; break; case P_POPWINDOW: tune.popWindow = v; break;
+            case P_POPFROM: tune.popFrom = v; break; case P_BRAP: tune.brap = v; break; case P_LAUNCH: tune.launch = v; break;
+            case P_LOPE: tune.lope = v; break; case P_FLYWHEEL: tune.flywheel = v; break; case P_FINAL: tune.finalDrive = v; break;
+            case P_BOV: tune.bov = i; break; case P_ANTILAG: tune.antiLag = on; break; case P_SOFTLIMIT: tune.softLimit = on; break;
+            case P_FUELCUT: tune.fuelCut = on; break; case P_WATER: tune.water = on; break;
+            default: break;
+        }
+    }
+
+    // Stereo, interleaved, 48 kHz. Valid until the next call.
+    float* render(int frames) {
+        if (!engine) { std::fill(audio, audio + frames * 2, 0.0f); return audio; }
+        engine->setTraction(traction);
+        if (mode == 1) driver.drive(*engine, frames * studio.pace / RATE);
+        else if (mode == 2) passes();
+        else { engine->setThrottle(throttle); engine->setBrake(brake); engine->setClutch(clutch); engine->setAutomatic(automatic); }
+        const double to = std::min(1.0, level + 0.03);
+        studio.render(*engine, audio, frames, level, to); level = to;
+        return audio;
+    }
+
+    // Everything the screen needs, about sixty times a second.
+    void snapshot(float* snap) {
+        std::fill(snap, snap + SNAP, 0.0f);
+        if (!engine) return;
+        const Engine& e = *engine; const Telemetry t = e.telemetry(); const Fitted& f = e.system();
+        int flags = 0; int bit = 0;
+        for (bool b : {t.running, t.limiter, t.shifting, t.clutchSlip, t.traction, t.launch, t.automatic, t.tcOn, t.cam2, tooFast, studio.tunnel.load()}) flags |= b << bit++;
+        tooFast = false;
+        const int nc = std::min(12, e.cylinders()), nh = std::min(12, e.headerCount()), nb = e.bankCount(), ns = std::min<int>(12, static_cast<int>(f.pipes.size()));
+        const double head[] = {t.rpm, t.throttle, t.pedal, t.brake, t.clutch, t.map, t.boost, t.kmh, t.kw, t.nm, t.slip, t.g, static_cast<double>(t.gear), static_cast<double>(flags),
+                               t.valve, t.egt, e.crankDeg(), e.cycleDeg(), std::fmod(e.seconds(), 1000.0), studio.carX, studio.distance(), studio.doppler(),
+                               static_cast<double>(nc), static_cast<double>(nh), static_cast<double>(nb), static_cast<double>(ns), static_cast<double>(f.crossAfter),
+                               static_cast<double>(e.eventCount & 0xFFFFF), 0, e.heatNow(), e.spoolNow(), e.spec.redline};
+        for (int i = 0; i < 32; ++i) snap[i] = static_cast<float>(head[i]);
+        auto put = [&](int at, double v) { snap[at] = static_cast<float>(v); };
+        for (int i = 0; i < nc; ++i) { put(32 + i * 4, e.cylPressure(i) * 1e-5); put(33 + i * 4, e.cylTemp(i)); put(34 + i * 4, e.cylGlow(i)); }
+        for (int h = 0; h < nh; ++h) for (int k = 0; k < 8; ++k) put(80 + h * 8 + k, e.headerWave(h, (k + 0.5) / 8) * 1e-5);
+        for (int k = 0; k < ns; ++k) { const PipeSpec& p = f.pipes[k]; put(176 + k * 4, p.len); put(177 + k * 4, p.dia); put(178 + k * 4, static_cast<int>(p.part)); put(179 + k * 4, p.valved); }
+        for (int b = 0; b < std::min(2, nb); ++b) for (int k = 0; k < ns; ++k) for (int j = 0; j < 4; ++j) put(224 + (b * 12 + k) * 4 + j, e.pipeWave(b, k, (j + 0.5) / 4) * 1e-5);
+        for (int i = 0; i < Engine::PV; ++i) snap[320 + i] = e.pv[i];
+        for (uint32_t i = 0; i < 32 && i < e.eventCount; ++i) {
+            const FireEvent& v = e.events[(e.eventCount - 1 - i) & 255];
+            put(500 + i * 3, e.seconds() - v.t); put(501 + i * 3, v.cyl); put(502 + i * 3, v.kind);
+        }
+        for (int i = 0; i < nc; ++i) for (int k = 0; k < 4; ++k) put(596 + i * 4 + k, e.intakeWave(i, (k + 0.5) / 4) * 1e-5);
+    }
+
+private:
+    AutoDriver driver;
+    double throttle = 0, brake = 0, clutch = 0, level = 0;
+    bool automatic = false, traction = true, tooFast = false;
+    int  mode = 0;                                     // 0 the person drives, 1 the demo, 2 passes the roadside mic
+    float audio[BLOCK * 2];
+
+    // Laps past the roadside microphone: flat out until it is behind, then slow for the next pass.
+    void passes() {
+        const double x = studio.carX, v = engine->speed(), slow = std::min(22.0, engine->spec.vmax / 3.6 * 0.4);
+        engine->setAutomatic(true); engine->setClutch(0);
+        const bool go = x > -Studio::ROAD * 0.80 && x < 60;
+        engine->setThrottle(go || v < slow * 0.8 ? 1.0 : 0.0);
+        engine->setBrake(!go && v > slow ? 0.7 : 0.0);
+    }
+};

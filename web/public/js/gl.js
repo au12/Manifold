@@ -141,6 +141,8 @@ void main(){
   c = c / (1. + .18*max(c.r,max(c.g,c.b)));
   o = vec4(c, clamp(a,0.,1.)) * reveal; }`;
 
+export const SHADERS = { VS, FS, SHELL, GLOW, QUAD, BLUR, FINAL };       // the Android app draws with these too, see apps/phone/gles.hpp
+
 const prog = (gl, vs, fs) => {
   const p = gl.createProgram();
   for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(p, h); }
