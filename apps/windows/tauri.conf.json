@@ -12,7 +12,7 @@
     "publisher": "au12",
     "homepage": "https://github.com/au12/Manifold",
     "category": "Entertainment",
-    "shortDescription": "Sixty engines you can hear, see into, modify and drive.",
+    "shortDescription": "Sixty-one engines you can hear, see into, modify and drive.",
     "windows": { "webviewInstallMode": { "type": "embedBootstrapper" }, "nsis": { "installMode": "currentUser", "installerIcon": "icon.ico" } }
   }
 }
