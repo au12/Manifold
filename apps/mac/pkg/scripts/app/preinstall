@@ -1,0 +1,4 @@
+#!/bin/bash
+# Quit a running copy so the new version replaces it cleanly.
+/usr/bin/pkill -x FiringOrder 2>/dev/null || true
+exit 0

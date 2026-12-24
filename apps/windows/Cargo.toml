@@ -1,0 +1,19 @@
+[package]
+name = "firing-order"
+version = "0.0.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+open = "5"
+
+[profile.release]
+lto = true
+opt-level = "s"
+codegen-units = 1
+strip = true

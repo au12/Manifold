@@ -1,77 +1,37 @@
-# Working on Firing Order
+# Firing Order: notes for agents
 
-A fun, MIT-licensed hobby project: engine sounds simulated live in C++, driven from
-a terminal. Meenic owns it and decides what gets merged, and anyone can contribute.
-No deadlines. When something gets complicated, cut it down.
+**Goal:** the most convincing and best-looking engine sound toy there is. Every sound comes from the simulation; every picture shows what the simulation is doing.
 
-Read [README.md](README.md) for what it does and how to build it, and
-[ROADMAP.md](ROADMAP.md) for what comes next.
+A fork of [Meenic/firing-order](https://github.com/Meenic/firing-order). It follows Adam's app playbook, not upstream's working rules. Upstream's engines and physics can still be merged into `core/`.
 
-## Keep it simple
+## Settled
 
-- All the code is in `firing-order.cpp`, split into 12 numbered sections. New
-  code goes in the section it belongs to.
-- No third-party libraries and no audio samples. That is the point of the project.
-- It has to build and run on Windows, Linux and macOS.
-- The dashboard fits in 80 x 24 and has room for 30 engines. A 31st needs pages.
-  Engine names fit up to 20 characters.
-- Comments are short: the fact, not the story.
+- **No recordings, no samples.** A new sound needs a physical cause in `core/`: a pipe, a valve, a flame, a gear. Filters are for microphones and rooms only.
+- **One simulation.** `core/*.hpp` is used by the terminal program (`firing-order.cpp`), and through `core/bridge.cpp` by the web, Windows and Mac apps. Never fork the physics per platform.
+- **One list of engines:** `core/garage.hpp`. Names, notes, firing order, geometry and ratings all live there; the app reads them as `engines.json`, written by `tools/build-web.mjs`. Nothing about an engine is typed twice.
+- **The drawing is built from the same numbers** (`web/public/js/model.js`). A piston is at the top when its cylinder fires because both use `cyl[].fire`. No engine gets a hand-made model.
+- **Exhaust parts change pipes** (`core/exhaust.hpp`), and stay calibrated to the stock car, so louder parts are louder. `tests/unit.test.mjs` checks the order: stock, sport, straight, open.
+- **Above about 3 turns a second the picture is slowed** like a timing light, and says so. In slow motion nothing is faked: angle, flame and pressure come from the simulation.
+- **Colour means temperature.** Iron, chalk, then red to white for hot and pale blue for cold. Buttons and panels are chalk, never orange. No glass effects.
+- **No framework and no bundler.** Plain modules served as they are. The whole app is about 700 KB.
+- **The server keeps nothing:** no volume, no `TZ`, no `PUID`. That is why the template has one setting. If it ever stores data, follow the playbook's container rules in full.
+- **Port 18436** is the start of a small-block V8's firing order, 1-8-4-3-6.
+- **Bundle ID** `com.au12.firingorder`. Mac is Swift with a web view, Windows is Tauri. Both hold the same `dist/` and have `--self-test`, which CI runs on the installed app.
+- **Car names** say what was modelled. No logos, badges or maker artwork.
 
-## How we work
+## Working on it
 
-Helping a contributor? Follow [CONTRIBUTING.md](CONTRIBUTING.md) instead of these
-steps. The rest of this file still applies.
+- `npm run build`, `npm test`, `npm run test:ui`, `cmake -S . -B build && cmake --build build && ctest --test-dir build`. All must pass before a push. See `docs/development.md`.
+- The numbers in `core/bridge.cpp` (parameters and snapshot layout) must match `web/public/js/audio.js`.
+- A chat cannot hear. Measure (levels, harmonics, share of samples near the limit), say what was measured, and let Adam judge the sound.
+- In shaders keep `precision highp sampler2D`. Without it phones and WebKit read depth roughly and draw false lines.
+- After a visible change run `npm run build && npm run shots`.
 
-1. Take the first unchecked item in the roadmap, unless the owner picks another.
-2. Give a short plan and wait for "go".
-3. Work on a branch (`feat/`, `fix/`, `docs/`, `chore/`), one item per pull request.
-4. Test it, reread the whole diff, and say what was not tested.
-5. The owner reviews. Ask before committing, pushing or merging.
-6. Tick the item in the roadmap in the same pull request.
+## Releases
 
-New ideas go on the roadmap, not into the current branch. Bugs go in GitHub Issues.
+A commit on `main` that changes `VERSION`, with a `## vX.Y.Z` entry in `CHANGELOG.md`, is a release. `build.yml` does the rest: image, Windows, Mac, tag, GitHub release.
 
-Commits and pull request titles look like `feat: add fart engine and g-meter`:
-a type, then a short summary in lower case.
+## Open, for Adam
 
-## Testing
-
-Always:
-
-- It builds without warnings. The commands are in the README; add `-Wall -Wextra`.
-- `./firing-order --test` passes for every engine.
-
-When the sound code changes:
-
-- Engines that were not meant to change must sound exactly the same. Build `main`
-  and the branch on one computer with one compiler, run `--render <n> out.wav 6`
-  with both, and compare the files byte for byte.
-- AI tools can't hear. Measure what you can, then give a person a WAV to listen to.
-  The owner has the final say on the sound.
-
-When the dashboard or keys change, run it live and check that it still fits in
-80 x 24.
-
-## Adding an engine
-
-- Add it at the end of `makeEngines()`, so the other engines keep their numbers.
-- Update the engine count and the table in the README. The owner updates the GitHub
-  description.
-
-## Other people's pull requests
-
-- Read the code before building or running it, and before approving its checks.
-- For a new engine, the owner listens to a WAV before merging.
-- A big rewrite starts as an issue, not a pull request.
-
-## Releasing
-
-Pushing a `v` tag publishes a release straight away, so only the owner does it.
-
-1. Change the version in `CMakeLists.txt` and in `--version` in `firing-order.cpp`.
-2. Merge, and wait for the builds on `main` to pass.
-3. Tag that commit `vX.Y.Z` and push the tag.
-4. Add a sentence or two about what is new above the "Full Changelog" link. Editing
-   the notes replaces all of the text, so keep the link.
-
-The demo video in the README is a GitHub upload, not a file in the repository.
+- The icon: the shipped one joins eight bores in firing order. Two others were drawn.
+- Whether the quiz should keep household scores (needs storage on the server).

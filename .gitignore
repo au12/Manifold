@@ -9,3 +9,11 @@
 .vs/
 .vscode/
 .DS_Store
+/dist/
+node_modules/
+/apps/mac/.build/
+/apps/mac/build/
+/apps/mac/dist/
+/apps/windows/target/
+/apps/windows/gen/
+/out/

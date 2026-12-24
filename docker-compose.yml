@@ -1,0 +1,11 @@
+services:
+  firing-order:
+    image: ghcr.io/au12/firing-order:latest
+    container_name: firing-order
+    ports:
+      - "18436:18436"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

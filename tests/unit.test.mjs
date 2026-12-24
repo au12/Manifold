@@ -1,0 +1,53 @@
+// The parts that can be checked without a browser: the simulation module, links, the quiz.
+// Needs dist/ (node tools/build-web.mjs).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+globalThis.addEventListener ||= () => {};
+const root = new URL('../', import.meta.url), engines = JSON.parse(readFileSync(new URL('dist/engines.json', root))), bytes = readFileSync(new URL('dist/engine.wasm', root));
+const js = (f) => import(new URL(`web/public/js/${f}`, root));
+const mod = new WebAssembly.Module(bytes), need = {}; for (const i of WebAssembly.Module.imports(mod)) (need[i.module] ||= {})[i.name] = () => 52;
+const fresh = () => { const x = new WebAssembly.Instance(mod, need).exports; x._initialize?.(); return x; };
+const at = (id) => engines.findIndex((e) => e.id === id);
+const { S, FLAG, PARTS, TUNE } = await js('audio.js');
+const snap = (x) => new Float32Array(x.memory.buffer, x.fo_snapshot(), 644).slice();
+const run = (x, secs) => { let peak = 0; for (let i = 0; i < secs * 375; i++) { const p = x.fo_render(128), a = new Float32Array(x.memory.buffer, p, 256); for (const v of a) { assert.ok(Number.isFinite(v)); peak = Math.max(peak, Math.abs(v)); } } return peak; };
+
+test('sixty engines, each with what the screen needs', () => {
+  assert.equal(engines.length, 60);
+  for (const e of engines) { assert.match(e.id, /^[a-z0-9-]+$/); assert.ok(e.name && e.code && e.years && e.note && e.hp > 0 && e.scale > 0, e.id); assert.ok(e.levels.every((l) => l > 0 && Number.isFinite(l)), e.id); assert.ok(e.note.length < 190, `${e.id} note is ${e.note.length} long`); assert.doesNotMatch(e.note, /—/); }
+});
+test('pistons, crank pins and firing order agree', () => {
+  for (const e of engines) { const nums = [...new Set(e.cyl.map((c) => c.num))]; assert.equal(nums.length, e.kind === 'rotary' ? e.cyl.length / 3 : e.cyl.length, e.id); assert.equal(e.cyl[0].fire, 0, e.id); }
+});
+test('it starts, idles, revs and stays within bounds', () => {
+  for (const id of ['bmw-435i', 'corvette-c6', 'rx7-fd', 'ktm-200']) {
+    const x = fresh(), i = at(id), e = engines[i]; x.fo_select(i, ...e.levels); x.fo_start(0); run(x, 9); let s = snap(x); assert.ok(Math.abs(s[S.rpm] - e.idle) < e.idle * 0.2, `${id} idles at ${s[S.rpm]}`); assert.ok(s[S.flags] & FLAG.running);
+    x.fo_set(0, 1); const peak = run(x, 3); s = snap(x); assert.ok(peak > 0.2 && peak <= 1, `${id} peak ${peak}`); assert.ok(s[S.rpm] > e.redline * 0.85, `${id} reached ${s[S.rpm]}`);
+  }
+});
+test('a freer exhaust is louder, step by step', () => {
+  for (const id of ['bmw-435i', 'corvette-c6', 'ferrari-458', 'golf-gti']) {
+    const x = fresh(), i = at(id), e = engines[i], loud = (set) => { let t = 0; for (const f of [0.35, 0.6, 0.85]) { x.fo_select(i, ...e.levels); for (const k in set) x.fo_set(PARTS[k], set[k]); x.fo_fit(); t += new Float32Array(x.memory.buffer, x.fo_dyno(e.redline * f), 2)[1]; } return t / 3; };
+    const stock = loud({}), sport = loud({ cat: 1, mid: 1, muffler: 1 }), straight = loud({ cat: 2, mid: 1, muffler: 3 }), open = loud({ exit: 2 }); assert.ok(stock + 2 < sport && sport + 1 < straight && straight - 3 < open, `${id}: ${[stock, sport, straight, open].map((v) => v.toFixed(1))}`);
+  }
+});
+test('pops can be turned off, and up', () => {
+  const pops = (crackle) => { const x = fresh(), i = at('golf-gti'); x.fo_select(i, ...engines[i].levels); x.fo_set(PARTS.cat, 2); x.fo_fit(); x.fo_set(TUNE.crackle, crackle); x.fo_set(TUNE.popWindow, 5); x.fo_retune(); x.fo_start(1); run(x, 1); let n = 0; for (let k = 0; k < 4; k++) { x.fo_set(0, 1); run(x, 1.2); const a = snap(x)[S.events]; x.fo_set(0, 0); run(x, 0.8); const s = snap(x); for (let q = 0; q < Math.min(32, s[S.events] - a); q++) if (s[S.event + q * 3 + 2] % 2) n++; } return n; };
+  const none = pops(0), many = pops(1.4); assert.ok(many > none * 3 + 5, `${none} then ${many}`);
+});
+test('the roadside mic hears the Doppler shift, and slow motion is slow', () => {
+  const x = fresh(), i = at('bmw-435i'); x.fo_select(i, ...engines[i].levels); x.fo_start(1); x.fo_set(4, 3); x.fo_set(9, 2); let hi = 0, lo = 2; for (let k = 0; k < 120; k++) { run(x, 0.25); const s = snap(x); if (s[S.distance] < 150) { hi = Math.max(hi, s[S.doppler]); lo = Math.min(lo, s[S.doppler]); } } assert.ok(hi > 1.03 && lo < 0.97, `${hi} ${lo}`);
+  x.fo_set(9, 0); x.fo_set(4, 0); x.fo_set(5, 0.02); const a = snap(x)[S.seconds]; run(x, 2); const d = snap(x)[S.seconds] - a; assert.ok(Math.abs(d - 0.04) < 0.005, `two seconds took ${d}`);
+});
+test('links carry a build, and nonsense in them is ignored', async () => {
+  const { link, fromLink, stockBuild } = await js('state.js'), e = engines[0], b = stockBuild(e); b.parts.cat = 2; b.parts.pipe = 1.2; b.tune.crackle = 1.1; const r = fromLink(link(e, b), engines); assert.equal(r.engine.id, e.id); assert.deepEqual(r.build.parts, b.parts); assert.ok(Math.abs(r.build.tune.crackle - 1.1) < 1e-6);
+  assert.equal(fromLink('#e=nope', engines), null); assert.equal(fromLink('', engines), null); const w = fromLink('#e=bmw-435i&muffler=99&redline=1e9&boost=-4&idle=abc&__proto__=1', engines).build; assert.equal(w.parts.muffler, 3); assert.ok(w.tune.redline <= e.tune.redline * 1.25 && w.tune.boost >= 0 && w.tune.idle === e.tune.idle);
+});
+test('quiz rounds are fair', async () => {
+  const { makeRound, alike } = await js('quiz.js'); let easy = 0, hard = 0;
+  for (let k = 0; k < 40; k++) for (const h of [false, true]) for (const q of makeRound(engines, 10, h, Math.random)) { assert.equal(q.options.length, 6); assert.equal(new Set(q.options.map((o) => o.id)).size, 6); assert.ok(q.options.includes(q.answer)); const a = q.options.filter((o) => o !== q.answer).reduce((t, o) => t + alike(q.answer, o), 0); if (h) hard += a; else easy += a; } assert.ok(hard > easy * 1.4, `${hard} against ${easy}`);
+});
+test('the report leaves out addresses and names', async () => {
+  const { scrub } = await js('debug.js'); const s = scrub('http://10.0.10.4:18436/js/app.js by me@example.com in /Users/sam/x and C:\\Users\\sam\\y at 192.168.1.9'); for (const bad of ['10.0.10.4', 'example.com', 'sam', '192.168']) assert.ok(!s.includes(bad), s);
+});

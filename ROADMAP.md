@@ -1,26 +1,23 @@
 # Roadmap
 
-What comes next, in order. This is a hobby project, so there are no dates.
+## Shipped
 
-## v1.2
+- **2.0.0:** the app itself. Cutaway engines, sixty of them, exhaust parts, tune, dyno, slow motion, quiz, roadside mic and tunnel, Windows, Mac, Docker and phones.
+- **1.x (upstream):** the simulation and the terminal program, by Meenic.
 
-- [x] Room for more than 20 engines on the dashboard
-- [ ] A 3.6 L flat-plane V8 in the style of the Ferrari 360 Challenge
-- [ ] Peak reading on the g-meter
-- [ ] A different colour for acceleration, so the g-meter stands out from the bars around it
+## Ideas
 
-## v2.0: play it in a browser
+- **Quiz scores for a household.** A leaderboard on the server, or through au12 Arcade's shared players. Needs the container to start keeping data.
+- **Drive by GPS.** The phone follows the real car's speed and plays another engine through its speakers. Upstream had this idea first.
+- **Read a real car.** Take rpm and throttle from an OBD dongle, so the simulated engine mirrors the one you are driving.
+- **Match a recording.** Record your car, and let the app adjust pipe lengths and mufflers until the spectra agree.
+- **Build your own engine.** Cylinders, bank angle, crank and firing order from scratch, with the drawing following along.
+- **A and B, side by side.** Two builds or two cars on one screen, swapped mid-rev.
+- **Drag race.** Two engines, one strip, using the cars' masses, gears and grip.
+- **Spatial audio** for headphones, with the exhaust behind you and the intake in front.
 
-- [ ] Compile the simulation to WebAssembly and play its sound on a web page
-- [ ] A dashboard for the page, with pedals that work on a phone
-- [ ] Put it online and link it from the README
+## Deferred
 
-## Later
-
-- GPS mode: the engine follows the speed of a real car. Needs the browser version.
-- One key that holds both pedals, so launch control works in every terminal.
-- Engines loaded from a file, so adding one needs no compiler.
-
-## Not planned
-
-- An Android app. The browser version should work on phones, with far less upkeep.
+- **Native iPhone and Android apps.** The installed web app does the same job. Look again if iOS starts interrupting the sound, or if GPS and OBD need it.
+- **Sound recordings of real engines.** Never: working it out is the point.
+- **Accurate lap or dyno figures.** The model is built for sound. Power is scaled to the rated figure.

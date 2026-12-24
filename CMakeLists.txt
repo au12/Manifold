@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.15)
-project(firing-order VERSION 1.1.1 LANGUAGES CXX)
+file(READ ${CMAKE_CURRENT_SOURCE_DIR}/VERSION FO_VERSION)
+string(STRIP "${FO_VERSION}" FO_VERSION)
+project(firing-order VERSION ${FO_VERSION} LANGUAGES CXX)
 
 # The simulation needs optimisation to keep up with live audio.
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -11,6 +13,7 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 add_executable(firing-order firing-order.cpp)
 target_compile_features(firing-order PRIVATE cxx_std_17)
+target_compile_definitions(firing-order PRIVATE FO_VERSION="${FO_VERSION}")
 set_target_properties(firing-order PROPERTIES CXX_EXTENSIONS OFF)
 
 if(MSVC)

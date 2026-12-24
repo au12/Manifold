@@ -1,0 +1,104 @@
+name: Mac app
+
+# Only for releases (called by build.yml) and runs started by hand, never on pull requests or pushes.
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: Apple silicon machines are sometimes all taken; Intel ones build and test the same app
+        type: choice
+        options: [macos-26, macos-26-intel]
+        default: macos-26
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      runner:
+        type: string
+        default: macos-26
+    outputs:
+      notarized:
+        value: ${{ jobs.build.outputs.notarized }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test, build, install and try the Mac app
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: 60
+    outputs:
+      notarized: ${{ steps.result.outputs.notarized }}
+    # For the whole job: apple-sign.sh signs only in steps that can see the certificate. Without
+    # these secrets everything still builds, signed ad hoc.
+    env:
+      DEVELOPER_ID_APP_P12: ${{ secrets.DEVELOPER_ID_APP_P12 }}
+      DEVELOPER_ID_INSTALLER_P12: ${{ secrets.DEVELOPER_ID_INSTALLER_P12 }}
+      DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+      APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+      APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+      BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Version
+        run: |
+          v="${{ inputs.version }}"; if [ -z "$v" ]; then v="$(tr -d '[:space:]' < VERSION)"; fi
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+          for f in apps/mac/*.sh apps/mac/scripts/*.sh get.sh; do /bin/bash -n "$f"; done
+      - name: Signing setup
+        run: bash apps/mac/scripts/apple-sign.sh setup
+      - name: Unit tests
+        run: cd apps/mac && swift test
+      - name: Web app
+        run: |
+          python3 -m pip install --break-system-packages ziglang==0.17.1
+          node tools/build-web.mjs
+      - name: Build the app
+        run: |
+          apps/mac/build.sh
+          lipo "apps/mac/build/Firing Order.app/Contents/MacOS/FiringOrder" -verify_arch arm64 x86_64
+      - name: Sign and notarize the app
+        working-directory: apps/mac
+        run: |
+          scripts/apple-sign.sh app "build/Firing Order.app" Resources/FiringOrder.entitlements
+          scripts/apple-sign.sh notarize "build/Firing Order.app"
+      - name: Installer
+        working-directory: apps/mac
+        run: |
+          scripts/make_pkg.sh
+          scripts/apple-sign.sh notarize dist/FiringOrder.pkg
+      - name: Check the signatures
+        id: result
+        working-directory: apps/mac
+        run: |
+          if [ "${SIGNED:-0}" = 1 ]; then
+            codesign -dvv "build/Firing Order.app" 2>&1 | tee sign.txt; grep -q "Authority=Developer ID Application" sign.txt
+          else echo "::warning::No Developer ID secrets in this repo: the app is signed ad hoc."; fi
+          if [ "${NOTARIZE:-0}" = 1 ]; then
+            xcrun stapler validate "build/Firing Order.app"; xcrun stapler validate dist/FiringOrder.pkg
+            spctl --assess --type execute -vv "build/Firing Order.app" 2>&1 | tee gate.txt; grep -q "Notarized Developer ID" gate.txt
+            echo "notarized=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install it like a user would, then run the app's own test
+        run: |
+          mkdir -p out && sudo installer -pkg apps/mac/dist/FiringOrder.pkg -target /
+          sleep 3; pkill -x FiringOrder || true
+          "/Applications/Firing Order.app/Contents/MacOS/FiringOrder" --self-test "$PWD/out/self-test.json" & app=$!
+          sleep 14; screencapture -x out/mac.png || true
+          wait $app || { cat out/self-test.json; exit 1; }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: FiringOrder-mac
+          path: apps/mac/dist/FiringOrder.pkg
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-mac
+          path: out/

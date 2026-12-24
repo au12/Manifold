@@ -1,0 +1,7 @@
+*
+!VERSION
+!LICENSE
+!core
+!web
+!server
+!tools/build-web.mjs

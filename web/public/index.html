@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Firing Order</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="description" content="Sixty engines you can hear, see into, modify and drive. Every sound is simulated live, with no recordings.">
+<meta name="theme-color" content="#0f1315">
+<meta property="og:title" content="Firing Order"><meta property="og:description" content="Sixty engines you can hear, see into, modify and drive. No recordings: every sound is simulated live."><meta property="og:image" content="og.jpg">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Firing Order">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preload" href="fonts/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<canvas id="floor" aria-hidden="true"></canvas>
+<canvas id="scene" aria-label="The engine, drawn in cutaway. Drag to turn it."></canvas>
+<div id="app" hidden>
+  <header id="bar">
+    <a class="brand" href="#" id="home" aria-label="Firing Order"><svg viewBox="0 0 40 40" width="26" height="26" aria-hidden="true"><use href="icon.svg#mark"/></svg><span>Firing Order</span></a>
+    <nav class="tabs" role="tablist" aria-label="Mode"><button role="tab" id="tab-drive" aria-selected="true">Drive</button><button role="tab" id="tab-quiz" aria-selected="false">Guess the engine</button></nav>
+    <div class="tools">
+      <button id="b-mic" class="tool" title="Microphone (M)"></button>
+      <button id="b-tunnel" class="tool" aria-pressed="false" title="Drive through a tunnel (T)">Tunnel</button>
+      <button id="b-pace" class="tool" title="Slow motion (P)"></button>
+      <button id="b-record" class="tool" aria-pressed="false" title="Record to a WAV file (R)">Record</button>
+    </div>
+    <button id="b-settings" class="tool icon" aria-label="Settings"></button>
+  </header>
+
+  <section id="left" class="panel" aria-label="Engine">
+    <button id="name" aria-haspopup="dialog"><span id="car"></span><span id="code"></span></button>
+    <div class="row"><button id="prev" class="sq" aria-label="Previous engine"></button><button id="next" class="sq" aria-label="Next engine"></button><button id="all" class="plain">All engines</button></div>
+    <p id="blurb"></p>
+    <figure><figcaption>Firing <span id="order"></span></figcaption><canvas id="c-trace"></canvas></figure>
+    <figure><figcaption>Cylinder 1 pressure <span id="peak"></span></figcaption><canvas id="c-pv"></canvas></figure>
+  </section>
+
+  <section id="right" class="panel" aria-label="Instruments">
+    <figure><figcaption>Spectrum <span id="notehz"></span></figcaption><canvas id="c-fft"></canvas></figure>
+    <dl id="nums"></dl>
+    <div class="views" role="group" aria-label="View"><button data-view="engine" aria-pressed="true">Engine</button><button data-view="exhaust" aria-pressed="false">Exhaust</button><button data-view="apart" aria-pressed="false">Taken apart</button></div>
+  </section>
+
+  <div id="cluster" aria-live="off"><div id="gear"><b></b><i>gear</i></div><div id="rpm"><b></b><i>rpm</i></div><div id="speed"><b></b><i></i></div></div>
+  <p id="hint" role="status"></p>
+
+  <section id="dock" aria-label="Controls">
+    <div id="pedals">
+      <button id="down" class="paddle" aria-label="Shift down"><span>&minus;</span><kbd>Q</kbd></button><button id="up" class="paddle" aria-label="Shift up"><span>+</span><kbd>E</kbd></button>
+      <button id="brake" class="pedal" aria-label="Brake"><span class="fill"></span><b>Brake</b><kbd>S</kbd></button>
+      <button id="gas" class="pedal" aria-label="Throttle"><span class="fill"></span><b>Throttle</b><kbd>W</kbd></button>
+    </div>
+    <div id="system"><div class="sysbar"><button id="b-garage" class="plain">Exhaust and tune</button><div id="presets"></div></div><div id="strip"><canvas id="c-strip"></canvas><div id="parts"></div></div></div>
+    <div id="starter"><button id="start"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle id="ring" cx="50" cy="50" r="47" pathLength="100"/></svg><b>Start</b></button><div class="switches"><button id="b-demo" aria-pressed="false" title="Let it drive itself (A)">Demo drive</button><button id="b-auto" aria-pressed="false" title="Automatic gearbox (G)">Automatic</button></div></div>
+  </section>
+  <aside id="drawer" aria-label="Exhaust and tune" hidden></aside>
+  <section id="quiz" hidden aria-label="Guess the engine"></section>
+</div>
+<div id="welcome"><div><h1>Firing Order</h1><p id="w-text">Sixty engines, simulated from the crankshaft out. There are no recordings: you hear gas leaving cylinders.</p><button id="go" disabled>Loading</button><p id="w-err" role="alert"></p></div></div>
+<dialog id="sheet"></dialog><div id="toast" role="status"></div>
+<noscript>Firing Order needs JavaScript to simulate engines.</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

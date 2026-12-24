@@ -1,0 +1,108 @@
+# The engines
+
+Sixty, in the order the app lists them. This page is written from `core/garage.hpp` by `npm run build -- --docs`.
+
+## Sixes
+
+| Engine | Code | Years | Rated | Redline | Why it sounds like that |
+|---|---|---|---|---|---|
+| BMW 435i | N55B30 | 2013-2016 | 306 hp | 7,000 | Six even pulses every two turns cancel the odd harmonics, so it hums where a V6 growls. One twin-scroll turbo smooths it further. |
+| BMW M3 (E46) | S54B32 | 2000-2006 | 338 hp | 8,000 | Six throttle bodies sit right at the ports, so you hear each cylinder inhale. Thin-wall headers add the metallic rasp above 5,000. |
+| Toyota Supra RZ (A80) | 2JZ-GTE | 1993-2002 | 600 hp | 7,800 | A closed-deck iron six with one large turbo: slow to wake, then a deep, clean howl and a long blow-off. |
+| Nissan Skyline GT-R (R34) | RB26DETT | 1999-2002 | 330 hp | 8,000 | Twin turbos, one per three cylinders, and six throttles. Lift off and the air chops back through the compressors: the flutter. |
+| Alfa Romeo 156 GTA | 3.2 Busso V6 | 2002-2005 | 247 hp | 7,000 | An even-firing 60-degree V6 with long, separate intake runners that sing. Two rows of three, a third apart. |
+| Nissan 350Z | VQ35DE | 2002-2006 | 287 hp | 6,600 | Two short, separate exhausts join late. The mismatch between them is the trombone rasp people love or hate. |
+| Nissan GT-R (R35) | VR38DETT | 2007-2024 | 565 hp | 7,100 | Two turbos close to the block and a dual-clutch box. More machine than music: whoosh, gear whine and a flat, hard bark. |
+| Volkswagen Golf VR6 (Mk3) | 2.8 VR6 | 1992-1997 | 172 hp | 6,500 | Six cylinders staggered 15 degrees apart under one head. Every port is a different length, which gives the hollow, growling moan. |
+
+## Fives and fours
+
+| Engine | Code | Years | Rated | Redline | Why it sounds like that |
+|---|---|---|---|---|---|
+| Audi Sport Quattro S1 (Group B) | 2.1 20V Turbo | 1985-1986 | 476 hp | 8,000 | Five cylinders fire every 144 degrees, so pulses overlap in a pattern that never settles: the warble. Anti-lag burns fuel in the manifold. |
+| Audi RS3 | DAZA 2.5 TFSI | 2017-today | 394 hp | 7,000 | The same 1-2-4-5-3 as the old Quattro, now with a dual-clutch box that lights a charge late on every shift: the brap. |
+| Volkswagen Golf GTI (Mk7) | EA888 Gen 3 | 2013-2020 | 220 hp | 6,800 | Four pulses in two turns make a plain, buzzy note. The turbo mutes it, and the DSG's late spark puts a thud between gears. |
+| Mitsubishi Lancer Evolution IX | 4G63T | 2005-2007 | 286 hp | 7,300 | An iron-block four at high boost. Hard, flat and angry, with compressor surge when you lift. |
+| Honda S2000 (AP1) | F20C | 1999-2003 | 240 hp | 9,000 | Two engines in one: at 6,000 rpm it switches to a second, wilder set of cam lobes and the note hardens at once. |
+| Honda Integra Type R (DC5) | K20A | 2001-2006 | 217 hp | 8,400 | Induction noise leads here: a short intake and big cams make it bark through the airbox past 5,800. |
+| Toyota Sprinter Trueno (AE86) | 4A-GE on throttle bodies | 1983-1987 | 160 hp | 8,000 | Open trumpets on each port: more intake than exhaust, and a cam that stumbles at idle. |
+| Mazda MX-5 (NA) | B6-ZE | 1989-1993 | 115 hp | 7,200 | Mazda tuned the exhaust to sound like an old British roadster. A tubular header helps. |
+| Volkswagen Golf 1.9 TDI (Mk4) | 1.9 PD | 1999-2004 | 130 hp | 4,700 | No spark: fuel sprayed in at enormous pressure lights all at once, and that first bang is the clatter. |
+
+## Racing
+
+| Engine | Code | Years | Rated | Redline | Why it sounds like that |
+|---|---|---|---|---|---|
+| Formula 1 car (2014-2025) | 1.6 V6 Turbo Hybrid | 2014-2025 | 850 hp | 12,500 | Three crankpins for six cylinders, so pulses land 90 and 150 degrees apart. The turbine swallows most of the scream. |
+| NASCAR Cup Series stock car | 358 pushrod V8 | 1990s-today | 750 hp | 9,000 | Two valves, pushrods and 9,000 rpm. Both banks share one X-pipe, which irons the burble into a tearing drone. |
+| Formula 1 car (2004) | 3.0 V10 | 1996-2005 | 900 hp | 18,500 | 1,540 power strokes a second. Pressure waves in the short, open pipes pile up into shocks, and that tears the sound. |
+
+## V8
+
+| Engine | Code | Years | Rated | Redline | Why it sounds like that |
+|---|---|---|---|---|---|
+| Chevrolet Corvette (C6) | LS3 6.2 | 2008-2013 | 430 hp | 6,600 | On each side two cylinders fire 90 degrees apart and then nothing for 270. That stumble, on both sides, is the burble. |
+| Ford Mustang GT | 5.0 Coyote | 2015-2023 | 435 hp | 7,500 | The same uneven beat as any American V8, but four valves per cylinder let it rev on to 7,500 and turn from burble to roar. |
+| Ford Mustang Shelby GT350 | 5.2 Voodoo | 2015-2020 | 526 hp | 8,250 | An American V8 with a flat-plane crank: the banks take turns, the burble goes, and a harder, higher bark takes its place. |
+| Dodge Challenger SRT Hellcat | 6.2 Hemi supercharged | 2015-2023 | 707 hp | 6,200 | The whine is the supercharger's rotors meshing, tied exactly to engine speed. Under it sits a cross-plane rumble. |
+| Ford Mustang Mach 1 (1969) | 428 Cobra Jet | 1969-1970 | 335 hp | 5,800 | Seven litres, a big cam and carburettors. At idle exhaust leaks back into the intake, so it lopes and never beats the same way twice. |
+| Chevrolet Bel Air drag gasser (1955) | Blown 400 small-block | drag strip | 750 hp | 7,200 | No mufflers at all: a pipe per cylinder into a short collector, and a belt-driven blower on top. |
+| Mercedes-Benz C 63 AMG (W204) | M156 6.2 | 2007-2015 | 451 hp | 7,200 | A cross-plane V8 that revs like a race engine. Deep at idle, thunder at 7,000, with snaps on the way down. |
+| BMW M3 (E92) | S65B40 | 2007-2013 | 414 hp | 8,300 | Small cylinders, a stiff block and a throttle for each: a cross-plane V8 that wails instead of rumbling. |
+| Ferrari 458 Italia | F136 FB 4.5 | 2009-2015 | 562 hp | 9,000 | Left, right, left, right: each bank is an even four-cylinder, and the two add up to one smooth scream at eight pulses a cycle. |
+| Ferrari F40 | F120A 2.9 | 1987-1992 | 471 hp | 7,800 | A small flat-plane V8 behind two IHI turbos, with almost no silencing. Long lag, then everything at once, wastegates chattering. |
+
+## V10 and V12
+
+| Engine | Code | Years | Rated | Redline | Why it sounds like that |
+|---|---|---|---|---|---|
+| BMW M5 (E60) | S85B50 | 2005-2010 | 500 hp | 8,250 | Ten cylinders, ten throttles, five pulses per turn. Like a race car heard through a good door. |
+| Lamborghini Huracán | 5.2 V10 | 2014-2024 | 602 hp | 8,700 | Two five-cylinder banks answering each other. The five's warble is still in there, one octave up. |
+| Lexus LFA | 1LR-GUE 4.8 | 2010-2012 | 553 hp | 9,000 | Equal-length titanium headers and an intake shaped by Yamaha's instrument makers keep only the pure firing notes. |
+| Dodge Viper GTS | 8.0 V10 | 1996-2002 | 450 hp | 6,000 | A 90-degree block with shared crankpins fires at uneven 54 and 90 degree gaps. Loping and truck-like, nothing like an exotic V10. |
+| Lamborghini Aventador | L539 6.5 | 2011-2022 | 691 hp | 8,500 | Six pulses a turn, loud and barely muffled, with a brutal single-clutch shift and flames on the way down. |
+| Ferrari 812 Superfast | F140 GA 6.5 | 2017-2024 | 789 hp | 8,900 | Overlapping, perfectly even pulses. The only thing left to hear is one rising note, with silk around it. |
+| McLaren F1 | BMW S70/2 6.1 | 1992-1998 | 618 hp | 7,500 | The air intake runs over the driver's head, so the induction is the loudest thing in the car. Switch the mic to Cabin. |
+
+## Boxers
+
+| Engine | Code | Years | Rated | Redline | Why it sounds like that |
+|---|---|---|---|---|---|
+| Porsche 911 Carrera (993) | M64 3.6 | 1994-1998 | 272 hp | 6,800 | Cooling fins, a fan and no water jacket: you hear the metal. Two threes, breathing out behind the rear axle. |
+| Porsche 911 GT3 (992) | 4.0 flat-six | 2021-today | 502 hp | 9,000 | Individual throttles and a race-bred valvetrain. Below 5,000 it growls, above 7,000 it shrieks. |
+| Subaru Impreza WRX STI | EJ257 | 2004-2021 | 300 hp | 6,900 | The rumble is a plumbing accident: two cylinders have a metre more pipe to the turbo. Fit equal-length headers and it vanishes. |
+| Volkswagen Beetle 1600 | Type 1 1600 | 1971-1979 | 50 hp | 4,600 | Two pea-shooter tailpipes with tiny silencers whistle along with every pulse. The fan does the rest. |
+
+## Rotaries
+
+| Engine | Code | Years | Rated | Redline | Why it sounds like that |
+|---|---|---|---|---|---|
+| Mazda RX-7 (FD) | 13B-REW | 1992-2002 | 255 hp | 8,000 | No pistons and no valves. Each rotor face uncovers the port suddenly, so every pulse starts with an edge. |
+| Mazda RX-3 (peripheral port) | 13B peripheral port | track car | 300 hp | 9,200 | Ports cut straight through the housing leave intake and exhaust open together. At idle it misses in rhythm: brap, brap, brap. |
+| Mazda 787B (Le Mans 1991) | R26B four-rotor | 1991 | 700 hp | 9,000 | Four rotors fire every 90 degrees, as often as a V8, but with the rotary's hard edge. Nothing else sounds like it. |
+
+## Bikes
+
+| Engine | Code | Years | Rated | Redline | Why it sounds like that |
+|---|---|---|---|---|---|
+| Harley-Davidson Softail | Milwaukee-Eight 107 | 2018-today | 86 hp | 5,600 | Both rods share one crankpin, so it fires, waits 315 degrees, fires again and waits 405: potato, potato. |
+| Ducati 1098 | Testastretta 1099 | 2007-2009 | 160 hp | 10,300 | Two big pistons a quarter-turn apart: 270 degrees, then 450. A gallop low down, a hard drum roll up high. |
+| Ducati Panigale V4 | Desmosedici Stradale | 2018-today | 214 hp | 14,500 | Pairs of cylinders fire 90 degrees apart, like a twin with an echo. Then it revs to 14,500. |
+| Yamaha YZF-R1 | CP4 crossplane | 2009-2024 | 197 hp | 13,700 | Pistons a quarter-turn apart fire at 270, 180, 90 and 180 degrees. An inline four that growls like a V4. |
+| Suzuki GSX-R1000 | 999 cc four | 2005-2024 | 199 hp | 14,000 | The classic even-firing superbike: a perfectly regular four spun to 14,000. Pure pitch. |
+| Triumph Street Triple | 765 triple | 2017-today | 121 hp | 12,600 | Fires every 240 degrees: 1.5 pulses per turn, between a twin's thump and a four's scream. |
+| KTM 450 SX-F | 450 single | 2013-today | 60 hp | 11,200 | One big piston, one bang every two turns. You can count them at idle; at 11,000 they blur into a bark. |
+| KTM 200 EXC two-stroke | 200 two-stroke | 1998-2016 | 40 hp | 9,200 | Fires every turn. The fat pipe is a tuned echo that pushes fresh mixture back in, but only near one speed: that is the powerband. |
+
+## Heavy and odd
+
+| Engine | Code | Years | Rated | Redline | Why it sounds like that |
+|---|---|---|---|---|---|
+| Volvo FH semi-truck | D13 diesel | 2005-today | 500 hp | 2,150 | Thirteen litres that never pass 2,150 rpm. Clatter from the injection, and a turbo whistling the tune. |
+| Dodge Ram 2500 Cummins | 5.9 24-valve | 1998-2007 | 325 hp | 3,300 | A truck engine in a pickup. Big mechanical clatter at idle, then the turbo takes over completely. |
+| John Deere Model B tractor | 2.9 twin | 1935-1952 | 25 hp | 1,350 | Two sideways cylinders fire 180 degrees apart, then rest for 540. Farmers called it Johnny Popper. |
+| Ford Model T | 2.9 flathead four | 1908-1927 | 20 hp | 1,900 | Low compression, tiny valves and a pipe out of the back. It putters. Fifteen million were sold sounding like this. |
+| Professional chainsaw | 70 cc two-stroke | any forest | 5.6 hp | 13,000 | A two-stroke with a box instead of a tuned pipe. No gears, no road: just revs and a chain to drag round. |
+| Supermarine Spitfire | Rolls-Royce Merlin | 1936-1948 | 1470 hp | 3,000 | Twelve cylinders, twelve stubby pipes, no silencer. The propeller turns at half speed and chops everything. |
+| Wright R-1820 Cyclone | R-1820 radial | 1931-1950s | 1000 hp | 2,400 | Nine cylinders in a star around one crankpin, firing every second one: 1-3-5-7-9-2-4-6-8. The pipes differ in length, so it chuffs. |
+| The Fart Engine | 100 cc, natural gas | after lunch | 1 hp | 8,000 | Gas pressure pushes a flap open, the pressure drops, it slaps shut, and again. Nothing sets the pitch but tension. Physically accurate, sadly. |

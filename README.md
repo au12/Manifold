@@ -1,105 +1,79 @@
-# Firing Order
+<p align="center"><img src="icon.png" width="112" alt=""></p>
+<h1 align="center">Firing Order</h1>
+<p align="center">Sixty engines you can hear, see into, modify and drive.<br>There are no recordings: you hear gas leaving cylinders, worked out as you listen.</p>
 
-Twenty-one engines you can drive from your terminal. Every sound is simulated live in C++, with no audio samples and no third-party libraries.
+![A Ferrari 458's V8 at 9,000 rpm, drawn in cutaway on its own rev counter, with glowing headers](docs/screenshots/desktop-drive.jpg)
 
-![The dashboard with the Exotic V10 at 8,400 rpm](media/screenshot.png)
+## What it does
 
-**Demo** (78 seconds, starts muted, so turn the sound on):
+- **Sixty engines.** V8s, sixes, fives, rotaries, boxers, bikes, an F1 V10, a Spitfire, a tractor. [The full list](docs/engines.md).
+- **A real exhaust to change.** Equal-length headers, high-flow cats, catless downpipes, X- and H-pipes, sport and race mufflers, straight pipes, open headers. Each one changes the pipes in the simulation, so the sound changes for the same reason it does on a car. A built-in dyno shows the power and loudness next to stock. [How parts work](docs/exhaust-and-tune.md).
+- **A tune to change.** Pops and burble: how many, how loud, how sharp, for how long. The brap between dual-clutch shifts. Anti-lag, launch control, boost, blow-off valves, cams, redline. [Every setting](docs/exhaust-and-tune.md#the-tune).
+- **An engine you can see into.** Pistons, valves, cams and turbos move in step with the simulation, headers glow with the heat, and you can turn it, take it apart, or slow time down by 50 and watch the pressure waves run through the pipes.
+- **Guess the engine.** You hear one, you pick from six. Easy, hard, endless, and five a day that are the same for everyone.
+- **Places to listen.** Behind it, in the engine bay, in the cabin, by the side of the road with real Doppler shift, or in a tunnel. Record any of it to a WAV file.
 
-https://github.com/user-attachments/assets/74216b72-36c0-47c5-95ef-14dddc2c9f09
-
-## Download
-
-Get your system's file from the [latest release](https://github.com/Meenic/firing-order/releases/latest), unpack it, open a terminal in that folder and [drive](#drive).
-
-- **Windows:** 64-bit Intel or AMD. If Windows says it protected your PC, choose "More info", then "Run anyway".
-- **macOS:** 11 or later, Apple Silicon or Intel. The program isn't signed by Apple, so run `xattr -c firing-order` once before you start it.
-- **Linux:** x86-64, Ubuntu 22.04 or Debian 12 and newer. It needs ALSA (`libasound.so.2`), which most desktops already have.
-
-## How it makes sound
-
-The program simulates each engine 96,000 times a second, and the sound comes out of that:
-
-- Every cylinder has a volume, pressure, temperature and gas mass.
-- Valves open by crank angle, and gas flows through them.
-- Fuel burns and pushes the piston, which turns the crankshaft.
-- Pressure waves run through the headers, mufflers and tailpipes and bounce off every joint.
-- A clutch, gearbox, tyres and car set the load on the engine.
-
-So the V8 burble comes from its firing order, and the boxer rumble from headers of unequal length. The physics is simplified: it aims for believable sound, not engineering accuracy.
-
-## The engines
-
-| Type | Engines |
+| | |
 |---|---|
-| **V engines** | Muscle V8, Supercharged V8, Flat-plane V8, Exotic V10, Grand Tourer V12, Grand Prix V10 |
-| **Sixes, fives and fours** | Air-cooled Flat-six, Turbo Straight-six, Rally Five-cylinder, Hot Hatch Four, Boxer Four Turbo, 1.9 TDI |
-| **Bikes and oddballs** | Twin-rotor Rotary, Cruiser V-twin, Superbike Four, Street Triple, Two-stroke Dirt Bike, Fart Engine |
-| **Heavy and airborne** | Semi-truck Diesel, Radial Aircraft, Fighter-plane V12 |
+| ![Exhaust parts with pressure waves in slow motion](docs/screenshots/desktop-exhaust.jpg) | ![Pops and burble settings](docs/screenshots/desktop-tune.jpg) |
+| ![The engine taken apart](docs/screenshots/desktop-apart.jpg) | ![Guess the engine](docs/screenshots/desktop-quiz.jpg) |
 
-## Build
+| | | | |
+|---|---|---|---|
+| ![Driving on a phone](docs/screenshots/mobile-drive.jpg) | ![Changing the exhaust on a phone](docs/screenshots/mobile-exhaust.jpg) | ![The quiz on a phone](docs/screenshots/mobile-quiz.jpg) | ![A radial aircraft engine](docs/screenshots/mobile-radial.jpg) |
 
-You can also build it yourself from the one source file. With CMake, on any system:
+## Get it
+
+| | |
+|---|---|
+| **Windows** | [FiringOrder-Setup.exe](https://github.com/au12/firing-order/releases/latest/download/FiringOrder-Setup.exe). Windows 10 or 11. It is not signed: if Windows says it protected your PC, choose More info, then Run anyway. |
+| **Mac** | [FiringOrder.pkg](https://github.com/au12/firing-order/releases/latest/download/FiringOrder.pkg), or `curl -fsSL https://raw.githubusercontent.com/au12/firing-order/main/get.sh \| bash`. macOS 13 or later, Apple Silicon or Intel. |
+| **iPhone, iPad, Android** | Open your own server's https address and add it to the home screen. After that it works offline. [How](docs/install.md#phones) |
+| **Terminal** | The original program that started it. [Build it from source](docs/development.md#the-terminal-program). |
+
+### Unraid
+
+Until it is in Community Applications, add the template by hand. In a terminal on the server:
 
 ```sh
-cmake -S . -B build
-cmake --build build --config Release
+wget -P /boot/config/plugins/dockerMan/templates-user https://raw.githubusercontent.com/au12/firing-order/main/unraid/firing-order.xml
 ```
 
-Or directly:
+Then Docker, Add Container, and pick Firing-Order. The page is at `http://your-server:18436`.
+
+### Docker
 
 ```sh
-# Linux
-g++ -O2 -std=c++17 firing-order.cpp -o firing-order -pthread -ldl
-# macOS
-clang++ -O2 -std=c++17 firing-order.cpp -o firing-order -framework AudioToolbox
-# Windows (Visual Studio developer prompt)
-cl /O2 /std:c++17 /EHsc /utf-8 firing-order.cpp
+docker run -d --name firing-order -p 18436:18436 --read-only --cap-drop ALL --restart unless-stopped ghcr.io/au12/firing-order:latest
 ```
 
-CMake puts the program in `build/`, or in `build\Release\` with Visual Studio. The direct commands put it in the current folder.
+There is a [docker-compose.yml](docker-compose.yml) too. The container keeps no data, so there is no volume and there are no settings.
 
-Keep optimisation on. An unoptimised build may be too slow for live sound.
+### Reverse proxy
+
+**Use https.** Browsers only allow the fast sound path, installing and offline use on https. On plain http it still plays, with pedals about 50 ms later. In Nginx Proxy Manager, point a host at port 18436 and turn on SSL; WebSockets are not needed. [More](docs/install.md#https)
 
 ## Drive
 
-In the program's folder, run `./firing-order` (just `firing-order` in the Windows Command Prompt). The terminal must be at least 80 x 24.
+Hold **W** to rev, **E** and **Q** to shift, **S** to brake, **Enter** to start and stop. **C** lists the engines, **X** opens the exhaust and tune, **P** is slow motion. Phones get pedals, and gamepads work. [All the controls](docs/controls.md)
 
-| Key | Action | Key | Action |
-|---|---|---|---|
-| `W` / `↑` | Gas | `←` `→` | Change engine |
-| `S` / `↓` | Brake | `G` | Automatic gearbox |
-| `X` / `Z` | Gear up / down | `T` | Traction control |
-| `V` | Clutch | `C` | Microphone: outside, engine bay, cabin |
-| `Space` | Blip the throttle | `A` | Let it drive itself |
-| `0`-`9` | Hold a throttle position | `R` | Record to a WAV file |
-| `E` | Ignition | `+` `-` / `Q` | Volume / quit |
+## Honest limits
 
-**Launch control:** in first gear, hold the brake and the gas together, then let go of the brake. Most of the cars and bikes have it.
+- The physics is simplified. It aims for a believable sound, not engineering accuracy: power is scaled to each car's rated figure, and pipe lengths and cam timings are estimates.
+- The engines were tuned by measurement (harmonics, idle, rev times) more than by ear. If yours sounds wrong, [say how](https://github.com/au12/firing-order/issues).
+- The Mac and Windows apps are built, installed and started by automatic tests, but have had little use on real desks yet.
+- It has been tested in Chrome and in WebKit on Linux, not yet on a real iPhone.
 
-**The g-meter** fills to the right when the car speeds up and to the left when it brakes.
+## More
 
-**On Linux and macOS**, use a terminal that reports key releases, such as kitty, Ghostty or foot. WezTerm can too, once you set [`config.enable_kitty_keyboard = true`](https://wezterm.org/config/lua/config/enable_kitty_keyboard.html). Others work, but the pedals are less precise and you can't hold two at once, so there is no launch control.
+[Engines](docs/engines.md) · [Exhaust and tune](docs/exhaust-and-tune.md) · [Controls](docs/controls.md) · [Installing](docs/install.md) · [How it makes sound](docs/how-it-works.md) · [When something is wrong](docs/troubleshooting.md) · [Development](docs/development.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
 
-## Write sound files
+## Credits
 
-```sh
-./firing-order --list                       # numbered list of engines
-./firing-order --render 6 v10.wav 30        # 30 seconds of engine 6
-./firing-order --render-all sounds 30       # every engine
-./firing-order --test                       # check every engine on this computer
-```
+- [Firing Order](https://github.com/Meenic/firing-order) by Meenic is the original: the simulation in C++ and the terminal program. This is a fork.
+- [keir.is/revving](https://keir.is/revving) by [@probabletrain](https://x.com/probabletrain) set the bar for how an engine page can look and feel. The idea of a live cutaway with instruments round it comes from there; the code and drawings here are new.
+- Type: [Barlow](https://tribby.com/barlow/) by Jeremy Tribby, SIL Open Font License.
 
-## Add your own engine
+Car and engine names say what each model was based on. None of the makers are involved.
 
-Copy an entry in `makeEngines()` in `firing-order.cpp` and change the numbers: firing order, displacement, pipe lengths, redline and so on. Loudness sets itself.
-
-Want it in the project? See [CONTRIBUTING.md](CONTRIBUTING.md). What's planned next is in the [roadmap](ROADMAP.md).
-
-## How it was made
-
-Claude Opus 5.6 wrote and tested the original code from my prompts and feedback. It can't hear, so it tuned the sound by measuring it: harmonics, idle speed, rev times and noise.
-
-## Licence
-
-[MIT](LICENSE)
+[MIT licence](LICENSE)

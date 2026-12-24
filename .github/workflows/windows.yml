@@ -1,0 +1,69 @@
+name: Windows app
+
+# Only for releases (called by build.yml) and runs started by hand, never on pull requests or pushes.
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build, install and try the Windows app
+    runs-on: windows-latest
+    timeout-minutes: 50
+    defaults:
+      run:
+        shell: bash
+    env:
+      ZIG: python -m ziglang
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Version
+        run: |
+          v="${{ inputs.version }}"; if [ -z "$v" ]; then v="$(tr -d '[:space:]' < VERSION)"; fi
+          echo "VERSION=$v" >> "$GITHUB_ENV"; echo "{\"version\":\"$v\"}" > apps/windows/version.json
+      - name: Web app
+        run: |
+          python -m pip install ziglang==0.17.1
+          node tools/build-web.mjs
+          rm -f dist/sw.js
+      - name: Build the installer
+        working-directory: apps/windows
+        run: |
+          npx --yes @tauri-apps/cli@2 build --config version.json
+          mkdir -p ../../out && cp target/release/bundle/nsis/*-setup.exe ../../out/FiringOrder-Setup.exe
+          ls -la ../../out
+      - name: Install it like a user would, then run the app's own test
+        shell: pwsh
+        run: |
+          Start-Process -Wait -FilePath out\FiringOrder-Setup.exe -ArgumentList '/S'
+          $app = Get-ChildItem "$env:LOCALAPPDATA\Firing Order" -Filter *.exe | Where-Object Name -notlike 'unins*' | Select-Object -First 1
+          Write-Host "Installed: $($app.FullName)"
+          $p = Start-Process -PassThru -FilePath $app.FullName -ArgumentList '--self-test', "$pwd\out\self-test.json"
+          Start-Sleep 14
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          try { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object Drawing.Bitmap $b.Width, $b.Height; $g = [Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(0, 0, 0, 0, $i.Size); $i.Save("$pwd\out\windows.png") } catch { Write-Host "No screenshot: $_" }
+          $p.WaitForExit(130000) | Out-Null
+          Get-Content out\self-test.json
+          if (-not (Select-String -Path out\self-test.json -SimpleMatch '"ok":true' -Quiet)) { throw 'The installed app failed its own test' }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: FiringOrder-windows
+          path: out/FiringOrder-Setup.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-windows
+          path: |
+            out/self-test.json
+            out/windows.png
