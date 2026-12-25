@@ -18,6 +18,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.outlined.*
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -195,7 +196,7 @@ fun speed(p: Double) = if (p > 0.45) "Half" else "1/${(1 / p).roundToInt()}"
     Column(Modifier.padding(12.dp), Arrangement.spacedBy(9.dp)) {
         Segments(Machine.MICS.mapIndexed { i, (n, _) -> i to n }, m.mic, Modifier.fillMaxWidth()) { m.mic(it) }
         Text(Machine.MICS[m.mic].second, style = T.small, color = C.soft, maxLines = 2)
-        Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Outlined.VolumeUp, null, Modifier.size(20.dp), C.quiet); Slide(m.settings.let { m.store.volume }, { v -> m.setting { volume = v } }, modifier = Modifier.weight(1f).padding(horizontal = 6.dp), name = "Volume"); Text("Tunnel", Modifier.padding(horizontal = 8.dp), style = T.item); Flip(m.tunnel) { m.tunnel(it) } }
+        Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.AutoMirrored.Outlined.VolumeUp, null, Modifier.size(20.dp), C.quiet); Slide(m.settings.let { m.store.volume }, { v -> m.setting { volume = v } }, modifier = Modifier.weight(1f).padding(horizontal = 6.dp), name = "Volume"); Text("Tunnel", Modifier.padding(horizontal = 8.dp), style = T.item); Flip(m.tunnel) { m.tunnel(it) } }
     }
 }
 @Composable private fun SlowPanel(m: Machine) = Card(Modifier.widthIn(max = 520.dp)) {

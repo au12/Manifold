@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.outlined.*
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -64,9 +65,9 @@ const val REPO = "https://github.com/au12/Manifold"
 @Composable private fun ColumnScope.Home(m: Machine, open: (Sub) -> Unit) { val c = LocalContext.current; val s = m.store; val built = s.builds().size; val crash = remember { Crash.last(c) != null }
     if (crash) Notice("Manifold closed by itself last time", "Make a report so it can be fixed.") { open(Sub.HELP) }
     if (s.volume < 0.02f) Notice("The volume is all the way down", "Turn it up under Sound.") { open(Sub.SOUND) }
-    Group("Hear and see") { NavRow(Icons.Outlined.VolumeUp, "Sound", "Volume ${(s.volume * 100).toInt()}%, vibration ${if (s.haptics) "on" else "off"}") { open(Sub.SOUND) }; Rule(); NavRow(Icons.Outlined.ViewInAr, "Picture", listOf("Detail adjusts itself", "High detail", "Low detail")[s.detail]) { open(Sub.PICTURE) } }
+    Group("Hear and see") { NavRow(Icons.AutoMirrored.Outlined.VolumeUp, "Sound", "Volume ${(s.volume * 100).toInt()}%, vibration ${if (s.haptics) "on" else "off"}") { open(Sub.SOUND) }; Rule(); NavRow(Icons.Outlined.ViewInAr, "Picture", listOf("Detail adjusts itself", "High detail", "Low detail")[s.detail]) { open(Sub.PICTURE) } }
     Group("Drive") { NavRow(Icons.Outlined.Speed, "Driving", "${if (s.mph) "Miles" else "Kilometres"}, gas on the ${if (s.lefty) "left" else "right"}") { open(Sub.DRIVING) }; Rule(); NavRow(Icons.Outlined.Build, "Your builds", if (built == 0) "Every engine is stock" else if (built == 1) "One engine changed from stock" else "$built engines changed from stock") { open(Sub.BUILDS) } }
-    Group("Help") { NavRow(Icons.Outlined.HelpOutline, "Help and support", if (Trace.on) "Debug mode is on" else "Check everything, send a report", if (Trace.on) C.warn else null) { open(Sub.HELP) }; Rule(); NavRow(Icons.Outlined.History, "Activity", "What the app has been doing") { open(Sub.ACTIVITY) }; Rule(); NavRow(Icons.Outlined.Info, "About", "Version ${BuildConfig.VERSION_NAME}") { open(Sub.ABOUT) } }
+    Group("Help") { NavRow(Icons.AutoMirrored.Outlined.HelpOutline, "Help and support", if (Trace.on) "Debug mode is on" else "Check everything, send a report", if (Trace.on) C.warn else null) { open(Sub.HELP) }; Rule(); NavRow(Icons.Outlined.History, "Activity", "What the app has been doing") { open(Sub.ACTIVITY) }; Rule(); NavRow(Icons.Outlined.Info, "About", "Version ${BuildConfig.VERSION_NAME}") { open(Sub.ABOUT) } }
     Text("Manifold ${BuildConfig.VERSION_NAME} · github.com/au12/Manifold", Modifier.align(Alignment.CenterHorizontally).clip(Small).clickable { browse(c, REPO) }.padding(12.dp), style = T.small)
 }
 
@@ -96,7 +97,7 @@ const val REPO = "https://github.com/au12/Manifold"
 }
 @Composable private fun ColumnScope.Help(m: Machine, onShare: (File) -> Unit) { val c = LocalContext.current; val scope = rememberCoroutineScope(); var found by remember { mutableStateOf<List<Finding>?>(null) }; var busy by remember { mutableStateOf(false) }; var debug by remember { mutableStateOf(Trace.on) }; var crash by remember { mutableStateOf(Crash.last(c)) }
     Says("Most problems show up here in a few seconds.")
-    Plain(if (busy) "Checking" else "Check everything", { if (!busy) { busy = true; scope.launch { found = withContext(Dispatchers.Default) { Report.check(Report.facts(c, m)) }; busy = false } } }, Modifier.fillMaxWidth(), on = true, icon = Icons.Outlined.FactCheck)
+    Plain(if (busy) "Checking" else "Check everything", { if (!busy) { busy = true; scope.launch { found = withContext(Dispatchers.Default) { Report.check(Report.facts(c, m)) }; busy = false } } }, Modifier.fillMaxWidth(), on = true, icon = Icons.AutoMirrored.Outlined.FactCheck)
     found?.let { list -> Card { list.forEachIndexed { i, f -> if (i > 0) Rule(); Row(Modifier.fillMaxWidth().padding(16.dp, 12.dp)) { Dot(when (f.good) { true -> C.good; false -> C.red; null -> C.warn }, Modifier.padding(top = 7.dp)); Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(f.title, style = T.item); Text(f.text, style = T.small, color = C.soft)
         if (f.fix != null) Plain(f.fix, { when (f.title) { "Sound" -> m.setting { volume = 0.8f }; "Picture" -> m.setting { detail = 2 }; "Vibration" -> m.setting { haptics = true } }; scope.launch { found = withContext(Dispatchers.Default) { Report.check(Report.facts(c, m)) } } }, Modifier.padding(top = 8.dp)) } } } } }
     Card { Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) { Text("Report", style = T.strong); Text((if (crash != null) "The last crash is on record and will be in it. " else "") + "One file that says how the app is doing on this phone. It holds no recording and nothing that says who or where you are, and it goes nowhere unless you send it.", style = T.small, color = C.soft)

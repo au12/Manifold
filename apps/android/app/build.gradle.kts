@@ -71,6 +71,7 @@ android {
             it.inputs.dir(native).optional()
             it.systemProperty("shots", project.findProperty("shots")?.toString() ?: "")
             it.maxHeapSize = "2g"
+            it.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
         }
     }
 

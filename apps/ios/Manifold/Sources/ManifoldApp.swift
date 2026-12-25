@@ -41,7 +41,7 @@ struct Root: View { let m: Machine; @State private var parcel: Parcel?, lean = L
 }
 
 /// Keeps the engine out from under the controls: it is drawn in the space between them.
-@MainActor @Observable final class Stage { var top = 0.0, bottom = 0.0, right = 0.0
+@MainActor @Observable final class Stage { var top = 0.0; var bottom = 0.0; var right = 0.0
     func key(_ g: GeometryProxy) -> [Double] { [top, bottom, right, g.size.width, g.size.height, g.safeAreaInsets.top, g.safeAreaInsets.leading] }
     func lay(_ m: Machine, _ g: GeometryProxy, _ scale: Double) {
         let e = g.safeAreaInsets, w = g.size.width + e.leading + e.trailing, h = g.size.height + e.top + e.bottom, t = top + e.top, b = bottom > top ? bottom + e.top : h, r = right > 0 ? right + e.leading : w; guard w > 1, h > 1 else { return }

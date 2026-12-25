@@ -7,18 +7,52 @@ enum Panel { case none, build, listen, slow }
 
 /// Everything the screens show and every button does. The work itself happens in the shared C++ (apps/phone). As Machine.kt.
 @MainActor @Observable final class Machine {
-    @ObservationIgnored let core: OpaquePointer, garage: Garage, store: Store, buzz = Buzz(), speaker: Speaker
-    private(set) var car: Car, build: [Double]
-    var page = Page.drive; private(set) var panel = Panel.none, view = 0, mic = 0, tunnel = false, pace = 1.0, stock = false
+    let core: OpaquePointer, garage: Garage, store: Store, buzz = Buzz(), speaker: Speaker
+    private(set) var car: Car
+    private(set) var build: [Double]
+    var page = Page.drive
+    private(set) var panel = Panel.none
+    private(set) var view = 0
+    private(set) var mic = 0
+    private(set) var tunnel = false
+    private(set) var pace = 1.0
+    private(set) var stock = false
     /// The first start: until then there is one button on the screen.
-    private(set) var awake = false, favourites: Set<String>, toast: String?
+    private(set) var awake = false
+    private(set) var favourites: Set<String>
+    private(set) var toast: String?
     /// Counts up whenever a setting is changed, for screens that show settings.
-    private(set) var settings = 0, quiz = [Int32](repeating: 0, count: Int(MQ_STATE)), best = false, paused = false
+    private(set) var settings = 0
+    private(set) var quiz = [Int32](repeating: 0, count: Int(MQ_STATE))
+    private(set) var best = false
+    private(set) var paused = false
     /// What the numbers on the screen say. They change only when what they show changes.
-    private(set) var rpm = 0, gear = 0, speed = 0, over = false, on = false, lever = 0, demo = false, recording = false, tapeSeconds = 0, hint = "", note = "", dynoRuns = 0, power = "", loud = "", numbers: [String] = Array(repeating: "", count: 6), peak = 0
+    private(set) var rpm = 0
+    private(set) var gear = 0
+    private(set) var speed = 0
+    private(set) var over = false
+    private(set) var on = false
+    private(set) var lever = 0
+    private(set) var demo = false
+    private(set) var recording = false
+    private(set) var tapeSeconds = 0
+    private(set) var hint = ""
+    private(set) var note = ""
+    private(set) var dynoRuns = 0
+    private(set) var power = ""
+    private(set) var loud = ""
+    private(set) var numbers: [String] = Array(repeating: "", count: 6)
+    private(set) var peak = 0
     /// What the simulation is doing, copied once a frame.
     @ObservationIgnored private(set) var now = [Float](repeating: 0, count: Int(MF_STATE))
-    @ObservationIgnored private var frames = 0, pops = -1, tooFast = -1, tape: URL?, tapes: URL, quizMode_ = 0, toastAt = 0, feet = [0.0, 0.0]
+    @ObservationIgnored private var frames = 0
+    @ObservationIgnored private var pops = -1
+    @ObservationIgnored private var tooFast = -1
+    @ObservationIgnored private var tape: URL?
+    @ObservationIgnored private var tapes: URL
+    @ObservationIgnored private var quizMode_ = 0
+    @ObservationIgnored private var toastAt = 0
+    @ObservationIgnored private var feet = [0.0, 0.0]
 
     subscript<T: BinaryInteger>(_ k: T) -> Float { now[Int(k)] }
     func flag(_ bit: Int) -> Bool { Int(self[MF_FLAGS]) & bit != 0 }

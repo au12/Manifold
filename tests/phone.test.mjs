@@ -2,20 +2,25 @@
 // same five questions a day, and the whole app driven through its C interface. Needs dist/, build/phone/ and a C++ compiler.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 
 globalThis.addEventListener ||= () => {};
 const root = fileURLToPath(new URL('../', import.meta.url)), engines = JSON.parse(readFileSync(join(root, 'dist/engines.json'))), phone = JSON.parse(readFileSync(join(root, 'build/phone/assets/phone.json'))).engines, exe = join(root, 'build/phone/check');
 const gl = existsSync('/usr/include/EGL/egl.h') && existsSync('/usr/include/GLES3/gl3.h');
-execFileSync(process.env.CXX || 'c++', ['-std=c++17', '-O2', '-Wall', '-Wextra', ...(gl ? ['-DMANIFOLD_GL'] : []), '-I', join(root, 'build/phone'), join(root, 'apps/phone/check.cpp'), join(root, 'apps/phone/manifold.cpp'), '-o', exe, ...(gl ? ['-lEGL', '-lGLESv2'] : []), '-lpthread'], { stdio: 'inherit' });
-const check = (...a) => execFileSync(exe, a, { maxBuffer: 1 << 28, encoding: 'utf8' });
+const run = promisify(execFile), cxx = process.env.CXX || 'c++', obj = (f) => join(root, 'build/phone', f.replace('.cpp', '.o'));
+// Compiled side by side, then every part of the check runs at once.
+await Promise.all(['check.cpp', 'manifold.cpp'].map((f) => run(cxx, ['-std=c++17', '-O2', '-Wall', '-Wextra', '-Werror', ...(gl ? ['-DMANIFOLD_GL'] : []), '-I', join(root, 'build/phone'), '-c', join(root, 'apps/phone', f), '-o', obj(f)])));
+await run(cxx, [obj('check.cpp'), obj('manifold.cpp'), '-o', exe, ...(gl ? ['-lEGL', '-lGLESv2'] : []), '-lpthread']);
+const check = (...a) => run(exe, a, { maxBuffer: 1 << 28 }).then((r) => r.stdout), DAYS = ['2026-01-31', '2026-12-25', '2027-02-28', '2028-02-29', '2030-07-04'];
+const model = check('model'), app = check('app'), days = DAYS.map((d) => check('quiz', d)), shots = gl ? ['vw-cc', 'mazda-787b'].map((e) => check('shot', '--engine', e, '--d', '1', '--secs', '2')) : []; for (const p of [model, app, ...days, ...shots]) p.catch(() => {});
 
 test('every engine is drawn as on the web, corner for corner', async () => {
   const { EngineModel } = await import('../web/public/js/model.js'), r = { mesh: (g) => ({ g, free() {} }) }, models = {}; let worst = 0, n = 0;
-  for (const row of check('model').trim().split('\n').map((l) => JSON.parse(l))) {
+  for (const row of (await model).trim().split('\n').map((l) => JSON.parse(l))) {
     const m = models[row.id] ||= new EngineModel(r, engines.find((e) => e.id === row.id)); m.crossAt = row.cross; m.exhaust(row.pipes, row.parts); for (const it of m.items) it.fresh = 0;
     [0, 37.5, 251.25, 500.5, 1433.25].forEach((deg, i) => {
       m.update({ deg, heat: 0.7, load: 0.8, fuel: 0.9, late: 0, spool: 1.1, explode: 0.3, rock: 0.02 }, 0.016); let pos = 0, nor = 0, look = 0, corners = 0; const all = (a) => (a || []).reduce((t, v) => t + v, 0);
@@ -28,10 +33,14 @@ test('every engine is drawn as on the web, corner for corner', async () => {
 test('today\'s five are the same five', async () => {
   const { makeRound } = await import('../web/public/js/quiz.js');
   const seedOf = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h; }, rng = (s) => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-  for (const day of ['2026-01-31', '2026-12-25', '2027-02-28', '2028-02-29', '2030-07-04']) assert.equal(check('quiz', day).trim(), makeRound(engines, 5, false, rng(seedOf(`firing-order ${day}`))).map((q) => [q.answer, ...q.options].map((e) => e.id).join(' ')).join('\n'), day);
+  for (const [i, day] of DAYS.entries()) assert.equal((await days[i]).trim(), makeRound(engines, 5, false, rng(seedOf(`firing-order ${day}`))).map((q) => [q.answer, ...q.options].map((e) => e.id).join(' ')).join('\n'), day);
 });
-test('the app starts, drives, records, measures and plays the quiz', () => { const out = check('app'); assert.match(out, /\nok\n$/, out); });
-test('it draws a picture with OpenGL ES', { skip: !gl && 'no EGL here' }, () => { for (const e of ['vw-cc', 'mazda-787b']) assert.match(check('shot', '--engine', e, '--d', '1', '--secs', '2'), /bright pixels/); });
+test('the app starts, drives, records, measures and plays the quiz', async () => { const out = await app; assert.match(out, /\nok\n$/, out); });
+test('it draws a picture with OpenGL ES', { skip: !gl && 'no EGL here' }, async () => { for (const p of shots) assert.match(await p, /bright pixels/); });
+test('the iPhone\'s shaders have the web\'s numbers', async () => {
+  const { SHADERS } = await import('../web/public/js/gl.js'), msl = readFileSync(join(root, 'apps/ios/Manifold/Sources/Shaders.h'), 'utf8'), numbers = (t) => t.replace(/#version.*/, '').match(/(?<![\w.])(?:\d*\.\d+|\d+\.(?!\d))/g).map(Number);
+  for (const name of ['FS', 'SHELL', 'GLOW', 'BLUR', 'FINAL']) { const at = msl.indexOf(`//${name}\n`); assert.ok(at > 0, name); const body = msl.slice(at + name.length + 3), end = body.search(/\n\/\/[A-Z]+\n/); assert.deepEqual(numbers(body.slice(0, end)), numbers(SHADERS[name]), name); }
+});
 test('the garage lists fit every engine', () => {
   assert.equal(phone.length, engines.length);
   phone.forEach((p, i) => {

@@ -120,7 +120,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable fun App(m: Machine, paused: Boolean, onResume: () -> Unit, onShare: (File) -> Unit, onScreen: (EngineView?) -> Unit) {
     val stage = remember { Stage() }; var size by remember { mutableStateOf(IntSize.Zero) }; val density = LocalDensity.current.density
-    LaunchedEffect(Unit) { while (true) { withFrameNanos { }; m.frame() } }
+    val still = androidx.compose.ui.platform.LocalInspectionMode.current // a test turns the clock itself
+    LaunchedEffect(Unit) { while (!still) { withFrameNanos { }; m.frame() } }
     LaunchedEffect(m.page, m.panel, size) { stage.right = 0f }
     LaunchedEffect(stage.top, stage.bottom, stage.right, size, m.page, m.panel) {
         if (size == IntSize.Zero) return@LaunchedEffect
@@ -128,7 +129,7 @@ class MainActivity : ComponentActivity() {
         Core.layout(w.toDouble(), h.toDouble(), density.toDouble(), 0.0, top.toDouble(), right.toDouble(), (bottom - top).coerceAtLeast(80f).toDouble())
     }
     Box(Modifier.fillMaxSize().background(C.floor).onSizeChanged { size = it }) {
-        if (!androidx.compose.ui.platform.LocalInspectionMode.current) AndroidView({ c -> EngineView(c).also(onScreen) }, Modifier.fillMaxSize(), onRelease = { onScreen(null) })
+        if (!still) AndroidView({ c -> EngineView(c).also(onScreen) }, Modifier.fillMaxSize(), onRelease = { onScreen(null) })
         Box(Modifier.fillMaxSize().turnable())
         BackHandler(m.page != Page.DRIVE || m.panel != Panel.NONE) { when { m.page == Page.QUIZ -> m.quizLeave(m.asked == 0); m.page != Page.DRIVE -> m.page = Page.DRIVE; else -> m.open(m.panel) } }
         if (m.page == Page.DRIVE) DriveScreen(m, stage, onShare)
