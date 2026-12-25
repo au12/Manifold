@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The walk through the simulation, from air to sound. core/show.hpp draws it and has the words. As Tour.kt, and as tour.js on the web.
+/// The walk through the simulation. core/show.hpp draws it and has the words. As Tour.kt, and as tour.js on the web.
 struct TourScreen: View { let m: Machine
     var body: some View { GeometryReader { g in
         let flat = g.size.flat, beside = g.size.width > g.size.height, side: CGFloat = beside && !flat ? 32 : 16
@@ -13,18 +13,17 @@ struct TourScreen: View { let m: Machine
             else { VStack(spacing: 12) { picture; ZStack(alignment: .topTrailing) { TourWords(m: m, flat: false); close }.frame(maxWidth: 620); TourButtons(m: m, dots: true).frame(maxWidth: 620) } }
         }.padding(.horizontal, side).padding(.vertical, flat ? 8 : 14)
     }.background(C.floor.ignoresSafeArea()) }
-    private var picture: some View { Instrument(m, MF_SHOW).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle()).gesture(DragGesture(minimumDistance: 20).onEnded { d in if abs(d.translation.width) > 48 { m.turn(to: m.tour + (d.translation.width < 0 ? 1 : -1)) } }) }
+    private var picture: some View { Instrument(m, MF_SHOW).frame(maxWidth: .infinity, maxHeight: .infinity).clipped().contentShape(Rectangle()).gesture(DragGesture(minimumDistance: 20).onEnded { d in if abs(d.translation.width) > 48 { m.turn(to: m.tour + (d.translation.width < 0 ? 1 : -1)) } }) }
     private var close: some View { IconPress(icon: "xmark", name: "Close") { m.leaveTour() }.scaleEffect(0.84, anchor: .topTrailing) }
 }
 /// Every page's words lie on one place, so nothing moves when one follows the other.
 private struct TourWords: View { let m: Machine, flat: Bool
-    var body: some View { ZStack(alignment: .topLeading) { ForEach(0...Machine.live, id: \.self) { i in let now = i == m.tour, sum = m.text(MF_SHOW_SUM, Double(i))
+    var body: some View { ZStack(alignment: .topLeading) { ForEach(0...Machine.live, id: \.self) { i in let now = i == m.tour, live = i == Machine.live, small = m.text(MF_SHOW_SMALL, Double(i))
         VStack(alignment: .leading, spacing: 0) {
-            Text(i == 0 ? m.text(MF_SHOW_ENGINE) : "Step \(i) of \(Machine.live)").small().lineLimit(1).padding(.trailing, 48)
+            Text(small.isEmpty ? m.text(MF_SHOW_ENGINE) : small).small().lineLimit(1).padding(.trailing, 48)
             Text(m.text(MF_SHOW_HEAD, Double(i))).modifier(Face(name: "Barlow-SemiBold", size: flat ? 21 : 26, color: C.chalk, fixed: false)).padding(.trailing, i == 0 && !flat ? 44 : 0).padding(.bottom, 4).accessibilityAddTraits(.isHeader)
-            Text(m.text(MF_SHOW_TEXT, Double(i))).modifier(Face(name: "Barlow-Regular", size: flat ? 13.5 : 15, color: C.soft, fixed: false))
-            if !sum.isEmpty { Text(sum).small(C.chalk).padding(.top, 6) }
-            if i == Machine.live { HoldButton(text: "Hold the gas") { m.press(0, $0 ? 1 : 0) }.frame(width: 190).padding(.top, flat ? 4 : 10) }
+            Text(m.text(live && !m.canUnmuffle ? MF_SHOW_OTHER : MF_SHOW_TEXT, Double(i))).modifier(Face(name: "Barlow-Regular", size: flat ? 13.5 : 15, color: C.soft, fixed: false))
+            if live { HStack(spacing: 8) { HoldButton(text: "Hold the gas") { m.press(0, $0 ? 1 : 0) }; if m.canUnmuffle { Plain(text: m.text(m.unmuffled ? MF_SHOW_ON : MF_SHOW_OFF, Double(i)), height: 56) { m.muffler(off: !m.unmuffled) }.fixedSize() } }.frame(maxWidth: 380, alignment: .leading).padding(.top, flat ? 4 : 10) }
         }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).opacity(now ? 1 : 0).allowsHitTesting(now).accessibilityHidden(!now)
     } } }
 }
@@ -32,5 +31,5 @@ private struct TourButtons: View { let m: Machine, dots: Bool
     var body: some View { let at = m.tour
         HStack { Plain(text: at == 0 ? "Skip" : "Back") { if at == 0 { m.leaveTour() } else { m.turn(to: at - 1) } }.fixedSize(); Spacer(minLength: 6)
             if dots { HStack(spacing: 7) { ForEach(0...Machine.live, id: \.self) { i in Circle().fill(i == at ? C.chalk : C.line2).frame(width: 7, height: 7) } }.accessibilityHidden(true); Spacer(minLength: 6) }
-            Plain(text: at == 0 ? "Follow the air" : at == Machine.live ? "Start driving" : "Next", on: true) { if at == Machine.live { m.leaveTour() } else { m.turn(to: at + 1) } }.fixedSize() } }
+            Plain(text: m.text(MF_SHOW_BUTTON, Double(at)), on: true) { if at == Machine.live { m.leaveTour() } else { m.turn(to: at + 1) } }.fixedSize() } }
 }

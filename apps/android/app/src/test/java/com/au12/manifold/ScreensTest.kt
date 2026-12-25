@@ -67,7 +67,7 @@ class ScreensTest {
     /** A twentieth of a second of it. What blinks goes by the clock on the wall, so whoever counts blinks says what time it is, or a slow computer sees others than a fast one. */
     private fun step(at: Double = System.nanoTime() / 1e9) { Core.pump(2400); Core.tick(0.05); rule.runOnUiThread { m.frame(at) }; turn() }
     /** The walk through the simulation runs by the clock on the wall, and only while it is drawn. */
-    private fun watch(seconds: Double) { val from = System.nanoTime(); var made = 0.0; while (made < seconds) { val now = (System.nanoTime() - from) / 1e9; Core.pump(((now - made) * 48000).toInt()); Core.tick((now - made).coerceAtMost(0.1)); made = now; rule.runOnUiThread { m.frame() }; turn(); drawn(); Thread.sleep(8) } }
+    private fun watch(seconds: Double) { val from = System.nanoTime(); var made = 0.0; while (made < seconds) { val now = (System.nanoTime() - from) / 1e9; Core.pump(((now - made) * 48000).toInt()); Core.tick((now - made).coerceAtMost(0.1)); made = now; rule.runOnUiThread { m.frame() }; turn(); drawn().recycle(); Thread.sleep(8) } }
     private fun tap(says: String) { rule.onNodeWithContentDescription(says).performClick(); go() }
     /** Something further down the page. Scrolling needs the clock to run by itself. */
     private fun press(says: String) { rule.mainClock.autoAdvance = true; rule.onNodeWithText(says).performScrollTo(); rule.mainClock.autoAdvance = false; rule.onNodeWithText(says).performClick() }
@@ -82,13 +82,13 @@ class ScreensTest {
         // A phone shows sixty pictures a second, each with a trace of the ones before. The README shows what a phone shows.
         var px = Bench.picture(w, h); if (album) repeat(10) { Core.pump(800); Core.tick(1.0 / 60); rule.runOnUiThread { m.frame() }; px = Bench.picture(w, h) }
         engine = Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888).asImageBitmap(); turn()
-        val b = drawn(); File(to).mkdirs(); File(to, if (album) "$name.jpg" else "$name.png").outputStream().use { b.compress(if (album) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG, 86, it) }
+        val b = drawn(); File(to).mkdirs(); File(to, if (album) "$name.jpg" else "$name.png").outputStream().use { b.compress(if (album) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG, 86, it) }; b.recycle(); System.gc()        // a computer does not count what the pictures hold outside the heap, as a phone does
     }
 
     private fun everything(size: String) {
         open(); rule.runOnUiThread { m.openTour() }; go(0.1); watch(1.2); sees("Just physics"); shot("$size-0-tour-0"); tapText("Skip"); assertFalse("skipped, it stays off", m.on); sees("START"); shot("$size-1-cold"); tapText("How the sound is made")
-        for (i in 1..Machine.LIVE) { tapText(if (i == 1) "Follow the air" else "Next"); watch(if (i == 6) 3.0 else 1.6); sees("Step $i of 7"); shot("$size-0-tour-$i") }
-        rule.runOnUiThread { m.pedals(1.0, 0.0) }; watch(1.5); assertTrue("the gas is yours", m[S.RPM] > 3500); tapText("Start driving"); go(1.0); assertTrue("it goes on running", m.on && m[S.RPM] < 3500 && m.store.toured); tap("Stop the engine"); go(3.0); assertFalse(m.on)
+        for (i in 1..Machine.LIVE) { tapText(when (i) { 1 -> "Start the engine"; 2 -> "Slow it down"; else -> "Next" }); watch(when (i) { 1 -> 2.5; 7 -> 5.0; else -> 2.2 }); sees(listOf("You are hearing math", "Intake", "Compression", "Combustion", "Exhaust", "Shaped by the exhaust", "Pulses become a note", "Now change the engine")[i - 1]); shot("$size-0-tour-$i") }
+        rule.runOnUiThread { m.pedals(1.0, 0.0) }; watch(1.5); assertTrue("the gas is yours", m[S.RPM] > 3500); tapText("Remove muffler"); watch(0.6); assertTrue(m.unmuffled); shot("$size-0-tour-9"); tapText("Put it back"); assertFalse(m.unmuffled); tapText("Start driving"); go(1.0); assertTrue("it goes on running", m.on && m[S.RPM] < 3500 && m.store.toured); tap("Stop the engine"); go(3.0); assertFalse(m.on)
         tap("Start the engine"); go(2.0); assertTrue(m.on); rule.onNodeWithContentDescription("Brake").assertExists(); shot("$size-2-drive"); rule.runOnUiThread { m.pedals(1.0, 0.0) }; go(2.5); assertTrue(m[S.RPM] > 4000); shot("$size-2-flat-out")
         if (size == "phone" || size == "small") { next("rpm"); sees("torque"); next("torque"); shot("$size-2-order"); next("Firing order"); sees("Fires at"); shot("$size-2-spectrum"); next("Fires at"); sees("bar at the peak"); shot("$size-2-pressure") } else if (size == "sideways") { next("rpm"); next("torque"); rule.onNodeWithContentDescription("Firing order ${m.car.order}").assertExists(); shot("$size-2-order") } else sees("Firing order"); rule.runOnUiThread { m.pedals(0.0, 0.0) }; go(1.0)
         tap("Where you listen from"); sees("Tunnel"); tapText("Cabin"); assertEquals(2, m.mic); shot("$size-3-listen"); tap("Slow motion"); assertTrue("one tap slows it", m.pace < 0.2); m.pace(0.02); go(); sees("50 times slower"); shot("$size-4-slow"); tapText("Back to real time"); tap("Slow motion"); tap("View: engine"); assertEquals(1, m.view); go(2.0); shot("$size-4-exhaust"); tap("View: exhaust"); go(2.0); shot("$size-4-apart"); tap("View: taken apart"); assertEquals(0, m.view)
@@ -109,7 +109,7 @@ class ScreensTest {
         car("mazda-787b", 0, 1.0, 3.0); rule.runOnUiThread { m.pedals(0.0, 0.0) }; go(0.35); shot("app-rotary")
         car("bmw-m3-e46".takeIf { m.garage[it] != null } ?: "vw-cc", 0, 0.0, 2.0); rule.runOnUiThread { m.open(Panel.BUILD); m.fit(m.car.presets.first { it.name == "Straight pipe" }) }; go(3.0); rule.runOnUiThread { m.pedals(1.0, 0.0) }; go(2.0); shot("app-build"); rule.runOnUiThread { m.pedals(0.0, 0.0); m.reset(); m.open(Panel.BUILD) }
         car("wright-cyclone", 0, 0.8, 4.0); shot("app-radial"); rule.runOnUiThread { m.pedals(0.0, 0.0); m.page = Page.GARAGE }; go(); shot("app-garage")
-        rule.runOnUiThread { m.page = Page.DRIVE; m.choose(m.garage["ferrari-458"]!!); m.openTour(); m.tour(3) }; watch(2.5); shot("app-tour"); rule.runOnUiThread { m.leaveTour() }; go()          // the engine outlives this test
+        rule.runOnUiThread { m.page = Page.DRIVE; m.choose(m.garage["ferrari-458"]!!); m.openTour(); m.tour(4) }; watch(2.5); shot("app-tour"); rule.runOnUiThread { m.leaveTour() }; go()          // the engine outlives this test
     }
     @Test @Config(qualifiers = "w800dp-h360dp-land-xhdpi") fun albumSideways() { open(); tap("Start the engine"); car("ford-mustang-gt".takeIf { m.garage[it] != null } ?: "ferrari-458", 1, 1.0, 7.0); shot("app-sideways") }
     /** The controls and the Build panel slide in, and the engine makes room for them. It goes straight to its new place, without growing or shrinking too far on the way, also when the panel is shut before it has arrived. */

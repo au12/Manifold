@@ -36,7 +36,7 @@ class TourTest {
 
     @Test fun tour() {
         app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); machine { m -> m.setting { mph = true; detail = 2 }; m.openTour(); Trace.set(true) }
-        find("Follow the air"); Thread.sleep(3000); shot("00-tour"); machine { it.tour(3) }; Thread.sleep(3500); shot("00-tour-fire"); machine { it.tour(7) }; Thread.sleep(2500); shot("00-tour-live"); tap("Close"); machine { if (it.on) it.ignition() }
+        find("Start the engine"); Thread.sleep(3000); shot("00-tour"); machine { it.tour(4) }; Thread.sleep(3500); shot("00-tour-fire"); machine { it.tour(8) }; Thread.sleep(2500); shot("00-tour-live"); tap("Close"); machine { if (it.on) it.ignition() }
         find("Start the engine"); Thread.sleep(3000); shot("01-cold"); tap("Start the engine", 5000); assertTrue("it runs", machine { it.on }); shot("02-idle"); drawn("02-idle")
         hold("Gas", 5000) { shot("03-gas") }; assertTrue("it revved", machine { it[S.POPS] >= 0 })
         tap("D"); hold("Gas", 8000) { shot("04-drive") }; assertTrue("it moved", machine { it[S.SPEED] > 3 }); tap("N")

@@ -71,7 +71,11 @@ public:
         const double from = engine->inside(0).after, turn = engine->rpm() * 6 * studio.pace / RATE * (engine->cycleDeg() == 360 ? 2 : engine->cycleDeg() == 1080 ? 2.0 / 3 : 1);
         const double to = std::min(1.0, level + 0.03);
         studio.render(*engine, audio, frames, level, to); level = to;
-        if (watch) for (int i = 0; i < frames; ++i) heard[static_cast<int>(std::fmod(from + i * turn, 720.0) * (Engine::SCOPE / 720.0)) % Engine::SCOPE] = 0.5f * (audio[2 * i] + audio[2 * i + 1]);
+        if (watch) for (int i = 0; i < frames; ++i) {
+            const float y = 0.5f * (audio[2 * i] + audio[2 * i + 1]); low = std::min(low, y); high = std::max(high, y);
+            if (++part == 96) { const float by = static_cast<float>(1 / std::max(0.05, studio.volume.load())); sent[played % HIST][0] = low * by; sent[played % HIST][1] = high * by; ++played; part = 0; low = 9; high = -9; }      // whatever the volume
+            heard[static_cast<int>(std::fmod(from + i * turn, 720.0) * (Engine::SCOPE / 720.0)) % Engine::SCOPE] = y;
+        }
         return audio;
     }
 
@@ -106,7 +110,7 @@ public:
     }
 
     // What the walk through the simulation (show.hpp) draws: everything about cylinder 1, the waves in its pipe all the way to the tip, and one cycle at five places.
-    static constexpr int INSIDE = 1128, WAVES = 72, CYL_AT = 32, SEC_AT = 48, OUT_AT = 84, BACK_AT = 156, SCOPE_AT = 228;
+    static constexpr int WAVES = 72, HIST = 512, CYL_AT = 32, SEC_AT = 48, OUT_AT = 84, BACK_AT = 156, SCOPE_AT = 228, HIST_AT = SCOPE_AT + 5 * Engine::SCOPE, INSIDE = HIST_AT + HIST * 2;      // HIST: the last second of what goes to the speakers, the lowest and the highest of every 2 ms
     void inside(float* o) const {
         std::fill(o, o + INSIDE, 0.0f); if (!engine) return;
         const Engine& e = *engine; const Fitted& f = e.system(); const Engine::Inside c = e.inside(0); const Telemetry t = e.telemetry();
@@ -123,12 +127,13 @@ public:
             o[OUT_AT + i] = static_cast<float>(a * 1e-3); o[BACK_AT + i] = static_cast<float>(b * 1e-3);
         }
         float* s = o + SCOPE_AT; std::copy(e.pv, e.pv + Engine::PV, s); for (int q = 0; q < 3; ++q) std::copy(e.seen[q], e.seen[q] + Engine::SCOPE, s + (q + 1) * Engine::SCOPE); std::copy(heard, heard + Engine::SCOPE, s + 4 * Engine::SCOPE);
+        o[28] = static_cast<float>(played % 65536); for (int i = 0; i < HIST; ++i) for (int q = 0; q < 2; ++q) o[HIST_AT + i * 2 + q] = sent[(played + i) % HIST][q];
     }
 
 private:
     AutoDriver driver;
     double throttle = 0, brake = 0, clutch = 0, level = 0;
-    double held = 0; bool watch = false; float heard[Engine::SCOPE]{};
+    double held = 0; bool watch = false; float heard[Engine::SCOPE]{}, sent[HIST][2]{}, low = 9, high = -9; int part = 0; unsigned played = 0;
     bool automatic = false, traction = true, tooFast = false;
     int  mode = 0;                                     // 0 the person drives, 1 the demo, 2 passes the roadside mic
     float audio[BLOCK * 2];

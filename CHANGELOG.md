@@ -7,6 +7,8 @@
 - **The air in the cylinders never stands still.** It streams in past the valve, winds up into a spiral and keeps turning while the piston turns around at the bottom. As the piston squeezes it flat, it spins faster.
 - **Spark and fire are clearer, most of all in slow motion.** The spark comes first and lights up the plug, the valves and the piston. The flame starts as a crisp, folded sheet of blue, and golden tongues with dark gaps between them follow. What is left streams to the exhaust valve in streaks, and its pattern no longer jumps when that valve opens.
 - **Zoom in on the fire.** Zooming in now goes to the cylinders that face you, and up to three times closer, so you can watch the air curl and the flame spread. Until now it went to the middle of everything, and the cylinders slid off the screen. Slow motion reminds you of it.
+- **How the sound is made, told anew.** You start the engine and hear it first, then slow it down and follow one cylinder through intake, compression, combustion and exhaust. The flame grows from the plug as a thin blue sheet with curling golden flames behind it, as far as the simulation has burnt the charge. The last pages follow the pressure pulse through the exhaust, then speed the clock up from slow motion to real time until the single pulses are a note. You see the very wave that goes to your speakers, and each page has one sum with the engine's own numbers.
+- **Take the muffler off while it runs,** on the last page of that walk, and hear and see what the pipe does. There is no sound file to swap, only a pipe in the simulation.
 
 ## v2.4.0 — 2026-12-25
 

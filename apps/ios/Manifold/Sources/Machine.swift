@@ -170,9 +170,12 @@ enum Panel { case none, build, listen, slow }
     private(set) var tour = 0
     /// The last page, where the gas is yours.
     static let live = Int(MF_PAGES) - 1
-    func openTour() { if panel != .none { open(panel) }; if pace != 1 { setPace(1) }; if stock { compare(false) }; if recording { _ = record() }; tour = 0; page = .tour; mf_show(core, 0); Trace.log("tour", "opened") }
+    func openTour() { if panel != .none { open(panel) }; if pace != 1 { setPace(1) }; if stock { compare(false) }; if recording { _ = record() }; tour = 0; page = .tour; mf_show(core, 0); canUnmuffle = mf_show_muffler(core, -1) == 1; unmuffled = false; Trace.log("tour", "opened") }
     /// Whoever goes past the first page has heard the engine, and finds it running afterwards.
-    func turn(to: Int) { guard (0...Machine.live).contains(to) else { return }; if tour == Machine.live { lift() }; tour = to; if to > 0 { awake = true }; mf_show(core, Int32(to)); buzz.click() }
+    func turn(to: Int) { guard (0...Machine.live).contains(to) else { return }; if tour == Machine.live { lift() }; unmuffled = false; tour = to; if to > 0 { awake = true }; mf_show(core, Int32(to)); buzz.click() }
+    /// On the last page: the muffler off, and back on.
+    private(set) var canUnmuffle = false, unmuffled = false
+    func muffler(off: Bool) { _ = mf_show_muffler(core, off ? 1 : 0); unmuffled = off; buzz.click() }
     func leaveTour() { lift(); store.toured = true; mf_show(core, awake ? -2 : -1); page = .drive; pops = -1; buzz.click() }
 
     // MARK: settings
