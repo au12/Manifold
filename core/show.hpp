@@ -232,7 +232,7 @@ private:
     // Specks carried along by the gas, as many as there is mass. They move by the crank, so in slow motion they are slow too.
     void specks(double py, double a, double in, double ex, bool burnt) {
         const double step = clampd(moved, 0, 60), full = 74; int inside = 0; for (const Bit& b : bits) inside += b.where == 1;
-        const double most = std::max(1.0, spec().litres / count * 1e6 * 1.19e-3 * (1 + now[19])), want = clampd(now[8] / most, 0.05, 1.4) * full; if (bits.empty()) for (int i = 0; i < static_cast<int>(want); ++i) bits.push_back({roll() - 0.5, roll() * std::max(0.02, py), 0, 0, burnt ? 1.0 : 0.0, 1, 1});
+        const double most = std::max(1.0, spec().litres / count * 1e6 * 1.19e-3 * (1 + now[19])), want = clampd(now[8] / most, 0.05, 1.4) * full; if (bits.empty()) { shown = py; for (int i = 0; i < static_cast<int>(want); ++i) bits.push_back({roll() - 0.5, roll() * std::max(0.02, py), 0, 0, burnt ? 1.0 : 0.0, 1, 1}); }
         if (in > 0.01 && a > 330) { double due = step * 0.80 * std::sqrt(in); while (due > roll() && bits.size() < 190) { due -= 1; bits.push_back({0, 0, 0, 0, 0, 1 + roll() * 0.35, 0}); bits.back().vx = roll() * 2 - 1; } }
         const double push = clampd(now[17] / 60, 0, 6); const double drop = shown > 0 ? (py - shown) : 0; const bool jump = std::fabs(drop) > 0.4; const double from = std::max(0.02, shown); shown = py; const double R = roof();
         size_t n = 0;
@@ -263,7 +263,7 @@ private:
         val[0] = fixed(now[5], now[5] < 9.95 ? 1 : 0) + " bar"; name[0] = "pressure"; val[1] = fixed(std::round((T - 273) / 10) * 10, 0) + C; name[1] = "temperature";
         switch (page) {
             case Intake: val[2] = fixed(now[8] * now[9], 0) + " mg"; name[2] = "fresh air inside"; break; case Squeeze: val[2] = fixed(now[7], 0) + " cc"; name[2] = "space left"; break;
-            case Fire: val[2] = fixed(clampd(now[10], 0, 1) * 100, 0) + "%"; name[2] = "burnt"; break; default: val[2] = fixed(std::max(0.0f, now[17]), 0) + " l/s"; name[2] = "out of the valve"; break;
+            case Fire: val[2] = fixed(after < 340 || now[11] > 0.5 ? clampd(now[10], 0, 1) * 100 : 0, 0) + "%"; name[2] = "burnt"; break; default: val[2] = fixed(std::max(0.0f, now[17]), 0) + " l/s"; name[2] = "out of the valve"; break;
         }
         const bool slim = w < 250 && h > 150; const double big = clampd(w * 0.062, 17, 26), top = slim ? 3 * big + 26 : big + 20; for (int i = 0; i < 3; ++i) if (slim) { const double Y = y + (big + 5) * i + big * 0.8; words(val[i], x, Y, big, -1, CHALK); words(name[i], x + w, Y, 12, 1, QUIET); } else { const double X = x + w * i / 3; words(val[i], X, y + big * 0.8, big, -1, CHALK); words(name[i], X, y + big * 0.8 + 16, 12, -1, QUIET); }
         static const double part[][2] = {{0, 720}, {360, 588}, {560, 720}, {690, 800}, {120, 360}}; const double from = part[std::min(page, 4)][0], to = part[std::min(page, 4)][1];
