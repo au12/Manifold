@@ -22,7 +22,7 @@ Manifold for Android phones and tablets, and for iPhone and iPad. They are nativ
 - **On its side** the pedals move under your thumbs and the engine takes the middle.
 - **A keyboard or a gamepad** works on Android: W and S or the triggers, Q and E or the bumpers, Enter or Start for the ignition.
 
-Along the bottom: **Build** changes the exhaust and the engine, the next button shows the exhaust from below or takes the engine apart, then where you **listen** from, **slow** motion, a **demo** drive, and **record**, which ends by offering the WAV file to share.
+Along the bottom: **Build** changes the exhaust and the engine, the next button walks round behind the tailpipes or takes the engine apart, then where you **listen** from, **slow** motion, a **demo** drive, and **record**, which ends by offering the WAV file to share.
 
 ## What is kept, and what leaves the phone
 

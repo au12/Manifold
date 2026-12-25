@@ -3,7 +3,11 @@ import base64, io, pathlib, sys
 from PIL import Image
 
 for f in sorted(pathlib.Path(sys.argv[1]).rglob("*.png")):
-    p = Image.open(f).convert("RGB")
+    try:
+        p = Image.open(f).convert("RGB")
+    except OSError:
+        print(f"{f} is not a picture")
+        continue
     p.thumbnail((1000, 1000))
     b = io.BytesIO()
     p.save(b, "JPEG", quality=60)

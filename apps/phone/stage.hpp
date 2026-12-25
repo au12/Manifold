@@ -162,7 +162,7 @@ private:
     Shot shot() const {
         const bool tall = area.h > area.w * 0.86, rotary = spec.kind == Kind::Rotary;
         switch (view) {
-            case View::Exhaust: return tall ? Shot{1.02, 0.56} : Shot{0.50, 0.30};
+            case View::Exhaust: return tall ? Shot{1.38, 0.24} : Shot{0.50, 0.30};
             case View::Apart: return tall ? Shot{1.08, 0.34} : Shot{-0.62, 0.26};
             case View::Cover: return {0.72, 0.34};
             default: return rotary ? (tall ? Shot{0.86, 0.42} : Shot{0.80, 0.26}) : tall ? Shot{0.96, 0.50} : Shot{0.62, 0.32};
