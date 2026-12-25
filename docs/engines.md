@@ -1,6 +1,6 @@
 # The engines
 
-Sixty-one, in the order the app lists them. This page is written from `core/garage.hpp` by `npm run build -- --docs`.
+Sixty-two, in the order the app lists them. This page is written from `core/garage.hpp` by `npm run build -- --docs`.
 
 ## Sixes
 
@@ -24,6 +24,7 @@ Sixty-one, in the order the app lists them. This page is written from `core/gara
 | Volkswagen Golf GTI (Mk7) | EA888 Gen 3 | 2013-2020 | 220 hp | 6,800 | Four pulses in two turns make a plain, buzzy note. The turbo mutes it, and the DSG's late spark puts a thud between gears. |
 | Volkswagen CC 2.0 TSI | EA888 Gen 1 | 2009-2012 | 200 hp | 6,800 | A small turbo bolted almost to the head wakes early and rounds off every pulse. What is left is a soft four-cylinder thrum under a clear whistle. |
 | Mitsubishi Lancer Evolution IX | 4G63T | 2005-2007 | 286 hp | 7,300 | An iron-block four at high boost. Hard, flat and angry, with compressor surge when you lift. |
+| Mini Cooper S (R53) | W11 1.6 supercharged | 2002-2006 | 168 hp | 6,950 | A belt turns two rotors twice as fast as the engine, twelve gulps of air per turn of the crank: the whine. Lift, and a bypass opens and hushes it. |
 | Honda S2000 (AP1) | F20C | 1999-2003 | 240 hp | 9,000 | Two engines in one: at 6,000 rpm it switches to a second, wilder set of cam lobes and the note hardens at once. |
 | Honda Integra Type R (DC5) | K20A | 2001-2006 | 217 hp | 8,400 | Induction noise leads here: a short intake and big cams make it bark through the airbox past 5,800. |
 | Toyota Sprinter Trueno (AE86) | 4A-GE on throttle bodies | 1983-1987 | 160 hp | 8,000 | Open trumpets on each port: more intake than exhaust, and a cam that stumbles at idle. |

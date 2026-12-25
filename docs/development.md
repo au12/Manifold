@@ -44,7 +44,7 @@ cd apps/mac && swift test     # also on Linux
 
 ## The phone apps
 
-`npm run build && npm run phone` writes `build/phone`: the engine list, the parts and maps, and the shaders, all taken from `core/` and `web/`. Both apps are built from it, so nothing about an engine is typed in Kotlin or Swift. `npm test` then checks that the C++ draws all 61 engines the way the web app does, corner by corner, also at the many moments one picture of a fast engine is made of, and the firing order mark for mark, that the camera stands in the same place with every engine and its rev counter in full view, and that the quiz of the day is the same.
+`npm run build && npm run phone` writes `build/phone`: the engine list, the parts and maps, and the shaders, all taken from `core/` and `web/`. Both apps are built from it, so nothing about an engine is typed in Kotlin or Swift. `npm test` then checks that the C++ draws all 62 engines the way the web app does, corner by corner, also at the many moments one picture of a fast engine is made of, and the firing order mark for mark, that the camera stands in the same place with every engine and its rev counter in full view, and that the quiz of the day is the same.
 
 - **Android:** open `apps/android` in Android Studio, or run `./gradlew :app:assembleDebug` there. It needs NDK 29 and CMake 3.31.
 - **Android's screens on a computer:** build the shared library for it, then run the tests. They tap through every screen at five sizes, with the engine drawn by the app's own renderer. Add `-Pshots=/some/folder` to keep the pictures.

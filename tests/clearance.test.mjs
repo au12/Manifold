@@ -18,7 +18,7 @@ const HOLDS = pairs({ block: 'case liner piston rod crank camshaft pushrod valve
 // the parts of one cylinder
 const CYLINDER = pairs({ piston: 'rod', liner: 'piston rod valve', fins: 'liner piston rod valve', flange: 'header stub', housing: 'chamber rotor', chamber: 'rotor' });
 // one bolted or welded to the next, on the same bank or between the two
-const JOINED = pairs({ crank: 'flywheel pulley prop impeller', plenum: 'runner trunk throttle charge', blower: 'throttle scoop', throttle: 'hose charge', hose: 'filter airbox compressor', charge: 'compressor blowoff', header: 'log merge ring collector pipe', turbine: 'log merge join', join: 'merge collector muffler', ring: 'pipe' });
+const JOINED = pairs({ crank: 'flywheel pulley prop impeller', plenum: 'runner trunk throttle charge duct', blower: 'throttle scoop duct', throttle: 'hose charge', hose: 'filter airbox compressor', charge: 'compressor blowoff', header: 'log merge ring collector pipe', turbine: 'log merge join', join: 'merge collector muffler', ring: 'pipe' });
 const SECTION = new Set(['pipe', 'collector', 'cat', 'resonator', 'muffler', 'tip', 'chamberpipe']);
 function belong(a, b) {
   const p = `${a.name} ${b.name}`, bank = a.bank === undefined || b.bank === undefined || a.bank === b.bank, one = SECTION.has(a.name), two = SECTION.has(b.name);

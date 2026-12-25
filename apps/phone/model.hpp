@@ -217,12 +217,12 @@ private:
     // ---- intake: a plenum, and a runner to each port on the cool side --------------------------------
     Geo tank(double r, double l) const { return Geo().lathe({{0, -l}, {r * 0.75, -l}, {r, -l + r * 0.4}, {r, l - r * 0.4}, {r * 0.75, l}, {0, l}}, 24); }
     void inlet() {
-        const int n = static_cast<int>(place.size()); const double flow = B * 0.13, rr = B * (n < 3 ? 0.27 : 0.33); const bool roots = s.blown == Blown::Roots && !s.propeller, side = s.train == Valvetrain::SideValves; const double reach = std::max(span * 0.94, B * 1.1); const V3 M = Y * std::cos(lean * RAD) + S * std::sin(lean * RAD), N = cross(A, M); const double hi = D + B * (two ? -0.46 : 0.217), f = B * (vr ? 1.14 : two ? (s.finned ? 0.67 : 0.575) : 0.56);
+        const int n = static_cast<int>(place.size()); const double flow = B * 0.13, rr = B * (n < 3 ? 0.27 : 0.33); const bool low = lowBlower(), roots = s.blown == Blown::Roots && !s.propeller && !low, side = s.train == Valvetrain::SideValves; const double reach = std::max(span * 0.94, B * 1.1); const V3 M = Y * std::cos(lean * RAD) + S * std::sin(lean * RAD), N = cross(A, M); const double hi = D + B * (two ? -0.46 : 0.217), f = B * (vr ? 1.14 : two ? (s.finned ? 0.67 : 0.575) : 0.56);
         const double h = (D + B * 0.217) * std::cos(half * RAD) + B * 0.56 * std::sin(half * RAD) + B * 0.62, cool = -f - B * 1.06; const V3 up = vee || flat ? M : side ? S : S * -1;
         const V3 middle = vee ? M * (roots ? blowerAt() - B * 0.32 : h) : flat ? Y * (B * 1.62) : side ? Y * (D + B * 0.34) + S * (face + B * 0.62) : Y * (D + B * (two ? 0.1 : 0.5)) + S * cool;
         // where the air comes in: at the end away from the flywheel, or next to a turbo that sits behind the engine; on a motorcycle behind the plenum or above it, on a Harley at your side
         std::set<int> all; for (auto& c : s.cyl) all.insert(c.bank); const bool beside = vee || flat; const double e = s.blown == Blown::Turbo && beside && all.size() < 2 ? 1 : -1; const V3 fly = roots ? Y * 0.9 : up * (beside ? 0.9 : side ? 0.7 : 0.6);
-        if (!s.propeller) mouth = roots ? Mouth{Y * (blowerAt() + B * 0.40), Y, X * -1, fly, 0, true} : !across ? Mouth{mad(middle, X, e * reach / 2), X * e, beside ? Z : Y * -1, fly, beside ? std::max(B * 0.34, length + B * 0.16 - reach / 2) : 0, true}
+        if (!s.propeller) mouth = roots ? Mouth{Y * (blowerAt() + B * 0.40), Y, X * -1, fly, 0, true} : low ? Mouth{{0, blowerAt(), blowerZ() - B * 0.40}, Z * -1, Y * -1, S * -0.6, 0, true} : !across ? Mouth{mad(middle, X, e * reach / 2), X * e, beside ? Z : Y * -1, fly, beside ? std::max(B * 0.34, length + B * 0.16 - reach / 2) : 0, true}
             : !vee ? Mouth{mad(middle, S, -rr * 0.9), norm(S * -1 + Y * 0.35), {}, fly, 0, true} : s.train == Valvetrain::Pushrods ? Mouth{mad(middle, A, -back * reach / 2), A * -back, {}, fly, 0, true} : Mouth{mad(middle, M, rr * 0.9), M, {}, fly, 0, true};
         plenum = middle; if (!roots) add("plenum", tank(rr, reach / 2).mesh(), frame(middle, Y, A, S), Style().color(DARK).rough(0.7).out(fly));
         if (s.propeller) add("trunk", Geo().pipe({{drumX + B * 0.30, drum, 0}, {drumX + B * 0.30, h, 0}, {reach / 2 - rr * 0.1, h, 0}}, B * 0.22, B * 0.4, 16).mesh(), here(), Style().color(DARK).rough(0.7).out(M * 0.9));
@@ -244,17 +244,21 @@ private:
     }
 
     // Two rotors that roll on one another without touching, as in the real thing: tips and hollows are cut by the same small circle.
-    double blowerAt() const { return (D + B * 0.62) * 0.94; }
+    // On top of a V. Beside a row of cylinders it hangs on the cool side, one rotor above the other, and blows up into the plenum.
+    bool lowBlower() const { return s.blown == Blown::Roots && s.layout == Layout::Inline; }
+    double blowerAt() const { return lowBlower() ? D - B * 0.80 : (D + B * 0.62) * 0.94; }
+    double blowerZ() const { return lowBlower() ? -B * 1.10 : 0; }
     void blower() {
-        const double l = span * 0.86, a = B * 0.27, y = blowerAt(), rate = 2.15, small = a / 6, rc = B * 0.40; Outline lob, skin;
+        const double l = span * 0.86, a = B * 0.27, y = blowerAt(), z0 = blowerZ(), q0 = lowBlower() ? -1 : 1, turned = lowBlower() ? PI / 2 : 0, rate = s.drive, small = a / 6, rc = B * 0.40; const V3 E{0, std::sin(turned), std::cos(turned)}, F{0, std::cos(turned), -std::sin(turned)}, fly = lowBlower() ? V3{0, 0, -0.6} : V3{0, 0.9, 0}; Outline lob, skin;
         for (int j = 0; j < 60; ++j) { const double t = j / 60.0 * TURN; const bool tip = j / 10 % 2 == 0; const double q = tip ? 7 : 5, big = tip ? a + small : a - small, f = tip ? -1 : 1, x = big * std::cos(t) + f * small * std::cos(q * t), z = big * std::sin(t) - small * std::sin(q * t), h = std::hypot(x, z), m = (h - B * 0.006) / h; lob.push_back({x * m, z * m}); }
-        for (int q : {-1, 1}) { Geo g; for (int j = 0; j < 8; ++j) { const double b = q * j * 0.13 + (q > 0 ? PI / 3 : 0); g.put(Geo().extrude(lob, -l / 2 + j * l / 8, -l / 2 + (j + 1) * l / 8, j == 0 || j == 7), frame({}, {0, std::sin(b), std::cos(b)}, {0, std::cos(b), -std::sin(b)}, X)); } turns(add("lobe", g.mesh(), still(), Style().color(ALLOY).rough(0.25).out({0, 0.9, 0})), rate * q, {0, y, q * a}); }
+        for (int q : {-1, 1}) { Geo g; for (int j = 0; j < 8; ++j) { const double b = q * j * 0.13 + (q > 0 ? PI / 3 : 0) + turned; g.put(Geo().extrude(lob, -l / 2 + j * l / 8, -l / 2 + (j + 1) * l / 8, j == 0 || j == 7), frame({}, {0, std::sin(b), std::cos(b)}, {0, std::cos(b), -std::sin(b)}, X)); } turns(add("lobe", g.mesh(), still(), Style().color(ALLOY).rough(0.25).out(fly)), rate * q * q0, V3{0, y, z0} + E * (q * a)); }
         for (int j = 0; j < 32; ++j) { const double t = (j + 0.5) / 32 * TURN; skin.push_back({(std::cos(t) > 0 ? a : -a) + std::cos(t) * rc, std::sin(t) * rc}); }
-        shell("blower", Geo().extrude(skin, -l / 2 - B * 0.04, l / 2 + B * 0.04), frame({0, y, 0}, Z, Y, X * -1), {0, 0.9, 0});
+        shell("blower", Geo().extrude(skin, -l / 2 - B * 0.04, l / 2 + B * 0.04), frame({0, y, z0}, E, F, X * -1), fly);
+        if (lowBlower()) add("duct", Geo().pipe({{0, y + B * 0.66, z0}, {0, D + B * 0.02, z0 - B * 0.08}, {0, D + B * 0.32, z0 - B * 0.46}}, B * 0.15, B * 0.2, 14).mesh(), here(), Style().color(COLD).rough(0.5).out(fly));
         // driven by a belt from the crank
-        const double r0 = B * 0.40, r1 = r0 / rate, x0 = -back * (xEnd + B * 0.05), way = std::atan2(y, a), part = std::acos((r0 - r1) / std::hypot(a, y)); Geo p;
-        const auto belt = [&](double e) { Outline o; for (int j = 0; j <= 20; ++j) { const double t = way + part + (PI - part) * j / 10; o.push_back({std::cos(t) * (r0 + e), std::sin(t) * (r0 + e)}); } for (int j = 0; j <= 10; ++j) { const double t = way - part + part * j / 5; o.push_back({a + std::cos(t) * (r1 + e), y + std::sin(t) * (r1 + e)}); } return o; };
-        round(p, x0 - B * 0.06, 1, {{0, 0}, {r1, 0}, {r1, 0}, {r1, B * 0.12}, {r1, B * 0.12}, {0, B * 0.12}}, 22).rod({x0, 0, 0}, {-l / 2, 0, 0}, B * 0.05, 12); turns(add("snout", p.mesh(), still(), Style().color(IRON).out({0, 0.9, 0})), rate, {0, y, a});
+        const double r0 = B * 0.40, r1 = r0 / rate, x0 = -back * (xEnd + B * 0.05), zc = z0 + E.z * a * q0, yc = y + E.y * a * q0, way = std::atan2(yc, zc), part = std::acos((r0 - r1) / std::hypot(zc, yc)); Geo p;
+        const auto belt = [&](double e) { Outline o; for (int j = 0; j <= 20; ++j) { const double t = way + part + (PI - part) * j / 10; o.push_back({std::cos(t) * (r0 + e), std::sin(t) * (r0 + e)}); } for (int j = 0; j <= 10; ++j) { const double t = way - part + part * j / 5; o.push_back({zc + std::cos(t) * (r1 + e), yc + std::sin(t) * (r1 + e)}); } return o; };
+        round(p, x0 - B * 0.06, 1, {{0, 0}, {r1, 0}, {r1, 0}, {r1, B * 0.12}, {r1, B * 0.12}, {0, B * 0.12}}, 22).rod({x0, 0, 0}, {-l / 2, 0, 0}, B * 0.05, 12); turns(add("snout", p.mesh(), still(), Style().color(IRON).out(fly)), rate, {0, yc, zc});
         add("belt", Geo().band(belt(B * 0.035), belt(B * 0.005), -B * 0.045, B * 0.045).mesh(), frame({x0, 0, 0}, Z, Y, X * -1), Style().color(DARK).rough(0.8).out({-0.5 * back, 0.2, 0}));
     }
 
