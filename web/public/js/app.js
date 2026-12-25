@@ -121,7 +121,7 @@ const app = {
     const box = (s) => place($(s)), top = box('#bar')?.bottom || 0; if (this.quiz.on) return this.quiz.room(W, H); if (bare && B.contains('side')) return { x, y: top, w: free, h: H - top - 10 };
     if (fit === 'flat' && !this.started) return { x, y: top, w: free * 0.56, h: H - top - 10 };
     // What opens above the tools leaves the engine little room below the dials, and it comes up to where they were.
-    if (fit === 'flat' && this.deck.card) { const c = box('#card'), mid = (c.left + c.right) / 2, w = 2 * Math.min(mid - (box('#next') || box('#name')).right, box('#more').left - mid) - 16; return { x: mid - w / 2, y: 4, w, h: c.top - 10 }; }
+    if (fit === 'flat' && this.deck.card) { const c = box('#card'), mid = (c.left + c.right) / 2, w = 2 * Math.min(mid - Math.max(box('#next')?.right || 0, box('#name')?.right || 0), box('#more').left - mid) - 16; return { x: mid - w / 2, y: 4, w, h: c.top - 10 }; }
     if (fit === 'flat') { const a = box(settings.lefty ? '#right' : '#left'), z = box(settings.lefty ? '#left' : '#right'); return { x: a.right + 6, y: top, w: z.left - a.right - 12, h: box('#tools').top - top - 26 }; }
     const low = box(!this.started ? '#welcome' : bare ? '#drawer' : '#deck'), y = top + 4; return { x, y, w: free, h: Math.max(120, (low?.top ?? H) - y - 6) };
   },

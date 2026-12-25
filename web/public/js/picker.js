@@ -1,5 +1,5 @@
 // The list of engines, to look through or to search.
-import { el, emblem, icon, sheet } from './ui.js';
+import { el, icon, portrait, sheet } from './ui.js';
 import { built, stars } from './state.js';
 
 const layoutName = (e) => { const n = e.kind === 'rotary' ? e.cyl.length / 3 : e.cyl.length; return e.kind === 'rotary' ? `${['', 'Single', 'Twin', 'Three', 'Four'][n]}-rotor` : e.layout === 'radial' ? `Radial ${n}` : n === 1 ? 'Single' : e.layout === 'inline' ? `Inline ${n}` : e.layout === 'flat' ? `Flat ${n}` : e.bankAngle < 30 ? `VR${n}` : `V${n}`; };
@@ -11,12 +11,12 @@ export function pick(app) {
   const choose = (e) => { d.close(); if (app.quiz.on) app.tab('drive'); app.choose(e.id); }, mark = (k) => { shown[at]?.n.classList.remove('at'); at = k; const n = shown[at]?.n; n?.classList.add('at'); n?.scrollIntoView({ block: 'nearest' }); };
   const card = (e) => {
     const n = el('div', { class: 'car', 'aria-current': e.id === app.engine.id ? 'true' : undefined }), star = el('button', { class: 'star', html: icon.star }), say = (on) => { star.setAttribute('aria-pressed', String(on)); star.title = on ? 'Not a favourite any more' : 'Add to favourites'; star.setAttribute('aria-label', `${star.title}: ${e.short}`); }; say(stars.has(e.id)); star.onclick = () => { say(stars.flip(e.id)); if (family === '*') draw(); };
-    n.append(el('div', { class: 'above' }, emblem(e, 62), changed.has(e.id) && el('span', { class: 'was', title: 'Changed from stock', html: icon.wrench }), star), el('button', { class: 'open', title: e.name, onclick: () => choose(e) }, el('b', {}, e.short), el('em', {}, [layoutName(e), e.litres && `${e.litres.toFixed(1)} L`, e.hp && `${e.hp.toLocaleString('en-US')} hp`].filter(Boolean).join(' \u00b7 ')), el('span', {}, e.blurb))); return n;
+    n.append(portrait(e), el('button', { class: 'open', title: `${e.name}: ${e.blurb}`, onclick: () => choose(e) }, el('b', {}, e.short), el('em', {}, [layoutName(e), e.litres && `${e.litres.toFixed(1)} L`, e.hp && `${e.hp.toLocaleString('en-US')} hp`].filter(Boolean).join(' \u00b7 '))), ...(changed.has(e.id) ? [el('span', { class: 'was', title: 'Changed from stock', html: icon.wrench })] : []), star); return n;
   };
   const draw = () => {
     const q = find.value.toLowerCase().split(/[\s,]+/).filter(Boolean), fam = new Map(); shown = []; at = -1;
     for (const e of app.engines) if ((!family || (family === '*' ? stars.has(e.id) : e.family === family)) && q.every((w) => words(e).includes(w))) { if (!fam.has(e.family)) fam.set(e.family, []); fam.get(e.family).push(e); }
-    list.replaceChildren(...[...fam].map(([name, es]) => el('section', {}, el('h3', {}, name), el('div', { class: 'grid' }, ...es.map((e) => { const n = card(e); shown.push({ n, e }); return n; }))))); if (!fam.size) list.replaceChildren(el('div', { class: 'none' }, el('h3', {}, family === '*' && !q.length ? 'No favourites yet' : 'No engine matches'), el('p', {}, family === '*' && !q.length ? 'Press the star on an engine to keep it here.' : 'Try a maker, a layout like V8, a code like 2JZ, or a word like turbo.')));
+    list.replaceChildren(...[...fam].map(([name, es]) => el('section', {}, el('h3', {}, name, el('small', {}, String(es.length))), el('div', { class: 'grid' }, ...es.map((e) => { const n = card(e); shown.push({ n, e }); return n; }))))); if (!fam.size) list.replaceChildren(el('div', { class: 'none' }, el('h3', {}, family === '*' && !q.length ? 'No favourites yet' : 'No engine matches'), el('p', {}, family === '*' && !q.length ? 'Press the star on an engine to keep it here.' : 'Try a maker, a layout like V8, a code like 2JZ, or a word like turbo.')));
     if (q.length) mark(0); list.parentNode && (list.parentNode.scrollTop = 0);
   };
   const tabs = [['', 'All'], ['*', 'Favourites'], ...[...new Set(app.engines.map((e) => e.family))].map((f) => [f, f])]; chips.append(...tabs.map(([k, t]) => el('button', { class: 'chip', 'aria-pressed': String(k === ''), onclick: (q) => { family = k; for (const b of chips.children) b.setAttribute('aria-pressed', String(b === q.currentTarget)); draw(); } }, t)));

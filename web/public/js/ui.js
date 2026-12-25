@@ -92,13 +92,5 @@ export async function saveFile(blob, name) {
   const a = el('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
 }
 
-// An engine's emblem: the block seen from its end, inside a ring with a mark where each cylinder fires. As in apps/phone/sheet.hpp.
-export function emblem(e, side = 74) {
-  const R = 48, rad = Math.PI / 180, cyc = e.kind === 'two-stroke' ? 360 : e.kind === 'rotary' ? 1080 : 720, f = (v) => v.toFixed(1), at = (x, y) => `${f(50 + x)} ${f(50 + y)}`; let d = '', marks = '';
-  for (const c of e.cyl) { const a = c.fire / cyc * 2 * Math.PI - Math.PI / 2; marks += `M${at(Math.cos(a) * R, Math.sin(a) * R)}L${at(Math.cos(a) * R * 0.8, Math.sin(a) * R * 0.8)}`; }
-  if (e.kind === 'rotary') { for (let k = 0; k <= 36; k++) { const a = k / 18 * Math.PI, r = R * (0.40 + 0.09 * Math.cos(3 * a)); d += `${k ? 'L' : 'M'}${at(Math.sin(a) * r, -Math.cos(a) * r)}`; } d += `M${at(R * 0.12, 0)}a${f(R * 0.12)} ${f(R * 0.12)} 0 1 0 .01 .01`; } else {
-    const radial = e.layout === 'radial', flat = e.layout === 'flat', dirs = radial ? e.cyl.map((_, k) => k * 360 / e.cyl.length) : flat ? [-90, 90] : e.layout === 'v' ? [-e.bankAngle / 2, e.bankAngle / 2] : [0], off = radial || flat ? 0 : R * 0.34, w = R * (radial ? 0.13 : 0.21), l0 = R * 0.24, l1 = R * (flat || radial ? 0.68 : 0.98), z = l0 + (l1 - l0) * 0.62;
-    for (const q of dirs) { const a = q * rad, p = (r, k) => at(Math.sin(a) * r + Math.cos(a) * k, off - Math.cos(a) * r + Math.sin(a) * k); d += `M${p(l0, -w)}L${p(l1, -w)}L${p(l1, w)}L${p(l0, w)}M${p(z, -w)}L${p(z, w)}M${p(z, 0)}L${p(0, 0)}`; } d += `M${f(50 + R * 0.13)} ${f(50 + off)}a${f(R * 0.13)} ${f(R * 0.13)} 0 1 0 .01 .01`;
-  }
-  return el('span', { class: 'emblem', style: `width:${side}px;height:${side}px`, 'aria-hidden': 'true', html: `<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-linejoin="round"><circle cx="50" cy="50" r="${R}" stroke-width="1.300" opacity=".22"/><path d="${marks}" stroke-width="2.600" opacity=".85"/><path d="${d}" stroke-width="2.200"/></svg>` });
-}
+// An engine's portrait: its own model, drawn once by tools/portraits.mjs when the app is built.
+export const portrait = (e) => el('img', { class: 'portrait', src: `portraits/${e.id}.png`, width: 360, height: 240, alt: '', loading: 'lazy', decoding: 'async', draggable: false });

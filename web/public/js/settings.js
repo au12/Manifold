@@ -1,5 +1,5 @@
 // Settings, laid out like the other au12 apps: a short list, a page behind each row.
-import { el, emblem, icon, sheet, toggle, toast, saveFile } from './ui.js';
+import { el, portrait, icon, sheet, toggle, toast, saveFile } from './ui.js';
 import { settings, saveSettings, built, loadBuild, diff, forgetBuilds } from './state.js';
 import { volume } from './deck.js';
 import { checkup, report, debugOn, debugUntil, setDebug, mark, logLines, clearLog, trace } from './debug.js';
@@ -49,7 +49,7 @@ export function openSettings(app) {
   function builds() {
     const ids = built(), list = app.engines.filter((e) => ids.includes(e.id)); if (!list.length) return page('Your builds', says('What you change on an engine is kept with that engine, on this device.'), state('', 'Every engine is stock', 'Press Build under the engine to change its exhaust, its tune or its cam.'));
     const ask = el('div', { class: 'rows ask' }), quiet = () => ask.replaceChildren(el('button', { class: 'set danger', onclick: sure }, el('b', {}, 'Put every engine back to stock'))), sure = () => ask.replaceChildren(el('div', { class: 'set tall' }, el('p', {}, `This forgets the builds of ${list.length === 1 ? 'one engine' : `${list.length} engines`}. Favourites and quiz scores stay.`), el('div', { class: 'two' }, el('button', { class: 'main red', onclick: () => { forgetBuilds(); app.build = loadBuild(app.engine); app.built('all'); toast('Every engine is stock again'); builds(); } }, 'Back to stock'), el('button', { class: 'plain', onclick: quiet }, 'Keep')))); quiet();
-    page('Your builds', says('What you change on an engine is kept with that engine, on this device. Press one to drive it.'), card(...list.map((e) => { const n = diff(e, loadBuild(e)).n; return el('button', { class: 'set', onclick: () => { document.querySelector('#sheet').close(); app.choose(e.id); } }, emblem(e, 38), el('span', {}, el('b', {}, e.short), el('small', {}, n === 1 ? 'One change' : `${n} changes`)), el('span', { class: 'go', html: icon.right })); })), ask);
+    page('Your builds', says('What you change on an engine is kept with that engine, on this device. Press one to drive it.'), card(...list.map((e) => { const n = diff(e, loadBuild(e)).n; return el('button', { class: 'set', onclick: () => { document.querySelector('#sheet').close(); app.choose(e.id); } }, portrait(e), el('span', {}, el('b', {}, e.short), el('small', {}, n === 1 ? 'One change' : `${n} changes`)), el('span', { class: 'go', html: icon.right })); })), ask);
   }
   function offline() {
     const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
