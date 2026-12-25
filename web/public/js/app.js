@@ -107,17 +107,20 @@ const app = {
 
   // ---- where everything stands. The page is measured here and nowhere else -----------------------------------------------
   layout() {
-    if (!this.deck) return; const W = innerWidth, H = innerHeight, B = document.body, flat = H < 520 && W > H, open = this.garage.open, side = flat || (W >= 760 && W > H), panel = open && side ? (flat ? 360 : 420) : 0, free = this.free = W - panel, fit = flat ? 'flat' : free < 850 ? 'tall' : free < 1180 ? 'mid' : free < 1700 ? 'wide' : 'vast', bare = open && (!side || free < 640);
-    this.small = W <= 640 || H <= 520; B.style.setProperty('--panel', `${panel}px`); B.style.setProperty('--free', `${free}px`); B.classList.toggle('side', side); B.classList.toggle('short', H < 720); B.classList.toggle('bare', bare); this.deck.arrange(fit); this.title(); this.garage.toggleFoot();
-    this.stage.words = place($('#blurb')); this.stage.size(W, H, devicePixelRatio || 1, this.area ? this.area() : this.room(W, H, free, fit, bare));
+    if (!this.deck) return; const W = innerWidth, H = innerHeight, B = document.body, css = getComputedStyle(B), inset = (k) => parseFloat(css.getPropertyValue(k)) || 0, left = inset('--l'), wide = W - left - inset('--r');        // a phone on its side has its camera at one end
+    const flat = H < 520 && W > H, open = this.garage.open, side = flat || (W >= 760 && W > H), panel = open && side ? (flat ? 360 : 420) : 0, free = this.free = wide - panel, fit = flat ? 'flat' : free < 850 ? 'tall' : free < 1180 ? 'mid' : free < 1700 ? 'wide' : 'vast', bare = open && (!side || free < 640);
+    this.small = W <= 640 || H <= 520; B.style.setProperty('--panel', `${panel}px`); B.style.setProperty('--free', `${free}px`); B.classList.toggle('side', side); B.classList.toggle('short', H < 720); B.classList.toggle('tiny', fit === 'tall' && H - inset('--t') - inset('--b') < 680); B.classList.toggle('tight', flat && wide < 836); B.classList.toggle('tighter', flat && wide < 662); B.classList.toggle('bare', bare); this.deck.arrange(fit); this.title(); this.garage.toggleFoot();
+    this.stage.words = place($('#blurb')); this.stage.size(W, H, devicePixelRatio || 1, this.area ? this.area() : this.room(W, H, left, free, fit, bare));
   },
   // The part of the window nothing stands on: the engine goes there.
-  room(W, H, free, fit, bare) {
+  room(W, H, x, free, fit, bare) {
     const B = document.body.classList;
-    const box = (s) => place($(s)), top = box('#bar')?.bottom || 0; if (this.quiz.on) return this.quiz.room(W, H); if (bare && B.contains('side')) return { x: 0, y: top, w: free, h: H - top - 10 };
-    if (fit === 'flat' && !this.started) return { x: 0, y: top, w: W * 0.56, h: H - top - 10 };
-    if (fit === 'flat') { const a = box(settings.lefty ? '#right' : '#left'), z = box(settings.lefty ? '#left' : '#right'), c = this.deck.card ? box('#card') : null; return { x: a.right + 6, y: top, w: z.left - a.right - 12, h: c ? c.top - top - 4 : box('#tools').top - top - 26 }; }
-    const low = box(!this.started ? '#welcome' : bare ? '#drawer' : '#deck'), y = top + 4; return { x: 0, y, w: free, h: Math.max(120, (low?.top ?? H) - y - 6) };
+    const box = (s) => place($(s)), top = box('#bar')?.bottom || 0; if (this.quiz.on) return this.quiz.room(W, H); if (bare && B.contains('side')) return { x, y: top, w: free, h: H - top - 10 };
+    if (fit === 'flat' && !this.started) return { x, y: top, w: free * 0.56, h: H - top - 10 };
+    // What opens above the tools leaves the engine little room below the dials, and it comes up to where they were.
+    if (fit === 'flat' && this.deck.card) { const c = box('#card'), mid = (c.left + c.right) / 2, w = 2 * Math.min(mid - (box('#next') || box('#name')).right, box('#more').left - mid) - 16; return { x: mid - w / 2, y: 4, w, h: c.top - 10 }; }
+    if (fit === 'flat') { const a = box(settings.lefty ? '#right' : '#left'), z = box(settings.lefty ? '#left' : '#right'); return { x: a.right + 6, y: top, w: z.left - a.right - 12, h: box('#tools').top - top - 26 }; }
+    const low = box(!this.started ? '#welcome' : bare ? '#drawer' : '#deck'), y = top + 4; return { x, y, w: free, h: Math.max(120, (low?.top ?? H) - y - 6) };
   },
 
   // ---- quiz ------------------------------------------------------------------------------------------
