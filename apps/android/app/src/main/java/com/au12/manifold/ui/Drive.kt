@@ -170,7 +170,8 @@ fun speed(p: Double) = if (p > 0.45) "Half" else "1/${(1 / p).roundToInt()}"
 
 @Composable private fun Dials(m: Machine, size: Int = 68) = Row(Modifier.fillMaxSize(), Arrangement.SpaceEvenly, Alignment.Bottom) {
     val rpm by remember { derivedStateOf { m.beat; (m[S.RPM] / 10).roundToInt() * 10 } }; val gear by remember { derivedStateOf { m.beat; m[S.GEAR].toInt() } }; val speed by remember { derivedStateOf { m.beat; m[S.SPEED].roundToInt() } }; val over by remember { derivedStateOf { m.beat; m.flag(2) || m[S.RPM] > m[S.REDLINE] * 0.985f } }
-    Dial(if (m.car.gears == 0) "–" else if (gear == 0) "N" else "$gear", "gear", if (size < 50) 27 else 44, Modifier.width(64.dp)); Dial(commas(rpm), "rpm", size, Modifier.width((size * 2.6f).dp), if (over) C.hot else C.chalk); Dial("$speed", if (m.settings.let { m.store.mph }) "mph" else "km/h", if (size < 50) 27 else 44, Modifier.width(76.dp))
+    val drives = m.car.gears > 0      // a chainsaw has no gears and goes nowhere
+    if (drives) Dial(if (gear == 0) "N" else "$gear", "gear", if (size < 50) 27 else 44, Modifier.width(64.dp)); Dial(commas(rpm), "rpm", size, Modifier.width((size * 2.6f).dp), if (over) C.hot else C.chalk); if (drives) Dial("$speed", if (m.settings.let { m.store.mph }) "mph" else "km/h", if (size < 50) 27 else 44, Modifier.width(76.dp))
 }
 @Composable private fun Dial(v: String, unit: String, size: Int, modifier: Modifier, color: androidx.compose.ui.graphics.Color = C.chalk) = Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) { Text(v, style = T.number(size, color), maxLines = 1, softWrap = false); Text(unit, style = T.label) }
 

@@ -133,12 +133,13 @@ export class Strip {
 }
 
 // ---- power against revs: the build, and stock behind it. A new measurement grows out of the last one --------------------------------
+const round2 = (v) => { const s = 10 ** Math.max(0, Math.floor(Math.log10(v)) - 1); return Math.floor(v / s) * s; };      // where its axis starts: 1,600 for 1,632
 export class Sheet {
   constructor(c) { this.b = new Board(c); this.now = null; }
   show(stock, now) { const top = Math.max(...stock.map((q) => q[1]), ...now.map((q) => q[1])) * 1.12; this.to = { stock, now, top }; this.from = this.now?.now.length === now.length ? this.now : { stock, now: stock.length === now.length ? stock : now, top }; this.t = 0; }
   draw(dt) {
     const b = this.b, dirty = b.fresh; if (!this.to || (this.t >= 1 && !dirty)) return; const x = b.open(); if (!x) return; this.t = Math.min(1, this.t + dt * 2.6); const u = 1 - (1 - this.t) ** 3, blend = (A, B) => B.map((q, i) => [mix(A[i]?.[0] ?? q[0], q[0], u), mix(A[i]?.[1] ?? q[1], q[1], u)]);
-    const now = this.now = { stock: this.to.stock, now: blend(this.from.now, this.to.now), top: mix(this.from.top, this.to.top, u) }, { w } = b, h = b.h - 18, A = now.stock, B = now.now, r0 = Math.min(A[0][0], B[0][0]), r1 = Math.max(A.at(-1)[0], B.at(-1)[0]), X = (r) => (r - r0) / (r1 - r0) * w, Y = (v) => h - v / now.top * (h - 6), n = (v) => Math.round(v).toLocaleString('en-US');
+    const now = this.now = { stock: this.to.stock, now: blend(this.from.now, this.to.now), top: mix(this.from.top, this.to.top, u) }, { w } = b, h = b.h - 18, A = now.stock, B = now.now, r0 = round2(Math.min(A[0][0], B[0][0])), r1 = Math.max(A.at(-1)[0], B.at(-1)[0]), X = (r) => (r - r0) / (r1 - r0) * w, Y = (v) => h - v / now.top * (h - 6), n = (v) => Math.round(v).toLocaleString('en-US');
     x.font = FONT; x.textBaseline = 'alphabetic'; x.fillStyle = QUIET; x.textAlign = 'left'; x.fillText(`${n(r0)} rpm`, 0, b.h - 3); x.textAlign = 'right'; x.fillText(n(r1), w, b.h - 3); x.fillStyle = LINE; for (let q = 0; q <= 3; q++) x.fillRect(0, h - q / 3 * (h - 6), w, 1);
     const line = (d, c, l, dash) => { x.beginPath(); d.forEach(([r, v], i) => { const px = X(r), py = Y(v); if (!i) x.moveTo(px, py); else { const [a, q] = d[i - 1], m = (X(a) + px) / 2; x.bezierCurveTo(m, Y(q), m, py, px, py); } }); x.setLineDash(dash || []); x.strokeStyle = c; x.lineWidth = l; x.stroke(); x.setLineDash([]); };
     line(A, '#7f9096', 1.5, [4, 4]); line(B, INK, 2.4); const best = B.reduce((a, q) => (q[1] > a[1] ? q : a)); x.fillStyle = INK; x.beginPath(); x.arc(X(best[0]), Y(best[1]), 3.5, 0, 7); x.fill();

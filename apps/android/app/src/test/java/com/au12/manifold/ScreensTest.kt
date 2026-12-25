@@ -74,6 +74,7 @@ class ScreensTest {
         tap("Guess the engine"); sees("Today's five"); shot("$size-10-quiz"); tapText("Easy ten"); go(1.5); sees("Which engine is this?"); shot("$size-11-question"); rule.runOnIdle { m.quizAnswer(m.ear(Q.ANSWER)) }; go(); sees("Right"); shot("$size-12-answer"); repeat(9) { rule.runOnIdle { m.quizNext(); m.quizAnswer(m.quiz[Q.OPTION.ordinal]) } }; rule.runOnIdle { m.quizNext() }; go(); sees("of 10"); shot("$size-13-result"); press("Back to the engine"); go()
         tap("Settings"); for (page in listOf("Sound", "Picture", "Driving", "Your builds", "Help and support", "Activity", "About")) { if (page == "Sound") shot("$size-14-settings"); press(page); go(); shot("$size-15-${page.lowercase().replace(' ', '-')}"); tap("Settings") }
         tap("Back to the engine"); assertEquals(Page.DRIVE, m.page)
+        val speed = if (m.store.mph) "mph" else "km/h"; car("vw-cc", 0, 0.0, 0.5); sees(speed); car("chainsaw", 0, 0.5, 1.0); sees("rpm"); for (no in listOf(speed, "gear")) assertTrue("a chainsaw has no $no", rule.onAllNodesWithText(no).fetchSemanticsNodes().isEmpty()); shot("$size-16-no-gears"); rule.runOnUiThread { m.pedals(0.0, 0.0) }
     }
     /** The pictures in the README. Retaken with npm run shots:phone. */
     private fun car(id: String, lever: Int, gas: Double, seconds: Double) { rule.runOnUiThread { m.choose(m.garage[id]!!); m.mic(0); m.lever(lever); m.pedals(gas, 0.0) }; go(seconds) }

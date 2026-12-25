@@ -232,14 +232,16 @@ private:
         }
     }
     static double hp(const Dyno::Point& p) { return std::max(0.0, p.nm) * p.rpm / 7127; }
+    static double round2(double v) { const double s = std::pow(10, std::max(0.0, std::floor(std::log10(v)) - 1)); return std::floor(v / s) * s; }      // where the dyno's axis starts: 1,600 for 1,632
     std::string measured(bool loud) {
         Dyno::Sheet a, b; if (!dyno.result(engine, a, b)) return loud ? "" : "Measuring"; const double k = LEVELS[engine][3]; const auto best = [](const Dyno::Sheet& s) { return *std::max_element(s.begin(), s.end(), [](auto& p, auto& q) { return hp(p) < hp(q); }); }; const auto A = best(a), B = best(b);
-        if (!loud) { const long gain = std::fabs(hp(B) / hp(A) - 1) < 0.006 ? 0 : std::lround((hp(B) - hp(A)) * k); return commas(hp(B) * k) + " hp at " + commas(std::round(B.rpm / 10) * 10) + " rpm" + (gain ? ", " + commas(std::labs(gain)) + (gain > 0 ? " more" : " less") + " than stock" : ""); }
+        if (!loud) { const long gain = std::fabs(hp(B) / hp(A) - 1) < 0.006 ? 0 : std::lround(hp(B) * k) - std::lround(hp(A) * k); return commas(hp(B) * k) + " hp at " + commas(std::round(B.rpm / 10) * 10) + " rpm" + (gain ? ", " + commas(std::labs(gain)) + (gain > 0 ? " more" : " less") + " than stock" : ""); }
+        const Build s = stockBuild(garage()[engine]); if (std::equal(s.begin() + P_MANIFOLD, s.end(), build.begin() + P_MANIFOLD, [](double p, double q) { return std::fabs(p - q) < 1e-6; })) return "As it left the factory";
         double db = 0; for (int i = 0; i < 9; ++i) db += (b[i].db - a[i].db) / 9; return std::fabs(db) < 0.7 ? "About as loud as stock" : commas(std::fabs(db)) + " dB " + (db > 0 ? "louder" : "quieter") + " than stock" + (db > 5 ? ": " + fixed(std::pow(2, db / 10), 1) + " times as loud to the ear" : "");
     }
     void sheet(draw::Sheet& x) {
         Dyno::Sheet a, b; const double h = x.h - 18; for (int q = 0; q <= 3; ++q) x.box(0, h - q / 3.0 * (h - 6), x.w, 1, draw::RULE); if (!dyno.result(engine, a, b)) return;
-        double top = 1; for (auto* s : {&a, &b}) for (auto& p : *s) top = std::max(top, hp(p) * 1.12); const double r0 = a[0].rpm, r1 = std::max(a[8].rpm, b[8].rpm); x.words(commas(r0) + " rpm", 0, x.h - 3, 12, -1, draw::QUIET); x.words(commas(r1), x.w, x.h - 3, 12, 1, draw::QUIET);
+        double top = 1; for (auto* s : {&a, &b}) for (auto& p : *s) top = std::max(top, hp(p) * 1.12); const double r0 = round2(std::min(a[0].rpm, b[0].rpm)), r1 = std::max(a[8].rpm, b[8].rpm); x.words(commas(r0) + " rpm", 0, x.h - 3, 12, -1, draw::QUIET); x.words(commas(r1), x.w, x.h - 3, 12, 1, draw::QUIET);
         const auto curve = [&](const Dyno::Sheet& s) { std::vector<draw::P2> p; for (int i = 0; i < 8; ++i) for (int q = i ? 1 : 0; q <= 8; ++q) { const double t = q / 8.0; p.push_back({((s[i].rpm + (s[i + 1].rpm - s[i].rpm) * t) - r0) / (r1 - r0) * x.w, h - draw::mix(hp(s[i]), hp(s[i + 1]), draw::smooth(t)) / top * (h - 6)}); } return p; };
         const auto was = curve(a); for (size_t i = 0; i + 1 < was.size(); i += 2) x.line({was[i], was[i + 1]}, 1.5, draw::rgb(127, 144, 150)); auto now = curve(b); x.line(now, 2.4, draw::CHALK); now.insert(now.begin(), {now[0].x, h}); now.push_back({now.back().x, h}); x.shape(now, draw::CHALK.fade(0.08));
     }

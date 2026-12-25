@@ -99,7 +99,8 @@ private struct Cluster: View { let m: Machine, height: CGFloat; var small = fals
 }
 private struct Named<Inside: View>: View { let title: String, inside: Inside; init(_ t: String, @ViewBuilder _ i: () -> Inside) { title = t; inside = i() }; var body: some View { VStack(alignment: .leading, spacing: 4) { Text(title).small(C.soft).lineLimit(1); inside } } }
 private struct Dials: View { let m: Machine; var size: CGFloat = 68
-    var body: some View { let _ = m.settings; let less: CGFloat = size < 50 ? 27 : 44; HStack(alignment: .lastTextBaseline, spacing: 0) { dial(m.car.gears == 0 ? "–" : m.gear == 0 ? "N" : "\(m.gear)", "gear", less).frame(maxWidth: .infinity); dial(commas(Double(m.rpm)), "rpm", size, m.over ? C.hot : C.chalk).frame(width: size * 2.6); dial("\(m.speed)", m.store.mph ? "mph" : "km/h", less).frame(maxWidth: .infinity) }.frame(maxHeight: .infinity) }
+    var body: some View { let _ = m.settings; let less: CGFloat = size < 50 ? 27 : 44, drives = m.car.gears > 0      // a chainsaw has no gears and goes nowhere
+        HStack(alignment: .lastTextBaseline, spacing: 0) { if drives { dial(m.gear == 0 ? "N" : "\(m.gear)", "gear", less).frame(maxWidth: .infinity) }; dial(commas(Double(m.rpm)), "rpm", size, m.over ? C.hot : C.chalk).frame(width: size * 2.6); if drives { dial("\(m.speed)", m.store.mph ? "mph" : "km/h", less).frame(maxWidth: .infinity) } }.frame(maxWidth: .infinity, maxHeight: .infinity) }
     private func dial(_ v: String, _ unit: String, _ size: CGFloat, _ c: Color = C.chalk) -> some View { VStack(spacing: -2) { Text(v).number(size, c).fixedSize(); Text(unit).label() }.accessibilityElement(children: .combine) }
 }
 private struct Numbers: View { let m: Machine; var rows = [0, 3]

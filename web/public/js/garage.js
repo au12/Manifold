@@ -135,7 +135,7 @@ export class Garage {
     }, 160);
   }
   plot({ stock, now }) {
-    const e = this.app.engine, hp = (r) => r.map(([n, t]) => [n, Math.max(0, t) * n / 7127 * e.scale]), A = hp(stock), B = hp(now), best = (d) => d.reduce((a, q) => (q[1] > a[1] ? q : a)), a = best(A), b = best(B), db = now.reduce((t, q) => t + q[2], 0) / now.length - stock.reduce((t, q) => t + q[2], 0) / stock.length, gain = Math.abs(b[1] / a[1] - 1) < 0.006 ? 0 : Math.round(b[1] - a[1]); this.sheet.show(A, B);
-    this.words.replaceChildren(el('b', {}, `${fmt(b[1])} hp`), el('span', {}, ` at ${fmt(Math.round(b[0] / 10) * 10)} rpm${gain ? `, ${Math.abs(gain)} ${gain > 0 ? 'more' : 'less'} than stock` : ''}`), el('small', {}, Math.abs(db) < 0.7 ? 'About as loud as stock' : `${Math.abs(db).toFixed(0)} dB ${db > 0 ? 'louder' : 'quieter'} than stock${db > 5 ? `: ${(2 ** (db / 10)).toFixed(1)} times as loud to the ear` : ''}`));
+    const e = this.app.engine, hp = (r) => r.map(([n, t]) => [n, Math.max(0, t) * n / 7127 * e.scale]), A = hp(stock), B = hp(now), best = (d) => d.reduce((a, q) => (q[1] > a[1] ? q : a)), a = best(A), b = best(B), db = now.reduce((t, q) => t + q[2], 0) / now.length - stock.reduce((t, q) => t + q[2], 0) / stock.length, gain = Math.abs(b[1] / a[1] - 1) < 0.006 ? 0 : Math.round(b[1]) - Math.round(a[1]); this.sheet.show(A, B);
+    this.words.replaceChildren(el('b', {}, `${fmt(b[1])} hp`), el('span', {}, ` at ${fmt(Math.round(b[0] / 10) * 10)} rpm${gain ? `, ${Math.abs(gain)} ${gain > 0 ? 'more' : 'less'} than stock` : ''}`), el('small', {}, !this.app.changes ? 'As it left the factory' : Math.abs(db) < 0.7 ? 'About as loud as stock' : `${Math.abs(db).toFixed(0)} dB ${db > 0 ? 'louder' : 'quieter'} than stock${db > 5 ? `: ${(2 ** (db / 10)).toFixed(1)} times as loud to the ear` : ''}`));
   }
 }
