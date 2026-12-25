@@ -57,12 +57,12 @@ test('the CC with its K04 kits makes the power its owner measured', () => {
 });
 test('the roadside mic hears the Doppler shift, and slow motion is slow', () => {
   const x = fresh(), i = at('bmw-435i'); x.fo_select(i, ...engines[i].levels); x.fo_start(1); x.fo_set(4, 3); x.fo_set(9, 2); let hi = 0, lo = 2; for (let k = 0; k < 120; k++) { run(x, 0.25); const s = snap(x); if (s[S.distance] < 150) { hi = Math.max(hi, s[S.doppler]); lo = Math.min(lo, s[S.doppler]); } } assert.ok(hi > 1.03 && lo < 0.97, `${hi} ${lo}`);
-  x.fo_set(9, 3); run(x, 0.3); assert.ok(snap(x)[S.gear] > 0, 'whoever takes over in D or M stays in gear'); x.fo_set(9, 1); x.fo_set(9, 0); run(x, 0.5); assert.equal(snap(x)[S.gear], 0, 'and in N it goes out of gear'); x.fo_set(4, 0); x.fo_set(5, 0.02); const a = snap(x)[S.seconds]; run(x, 2); const d = snap(x)[S.seconds] - a; assert.ok(Math.abs(d - 0.04) < 0.005, `two seconds took ${d}`);
+  x.fo_set(9, 3); run(x, 0.3); assert.ok(snap(x)[S.gear] > 0, 'whoever takes over in D or M stays in gear'); x.fo_set(9, 1); x.fo_set(9, 0); run(x, 0.5); assert.equal(snap(x)[S.gear], 0, 'and in N it goes out of gear'); x.fo_set(4, 0); for (const pace of [0.02, 0.001]) { x.fo_set(5, pace); const a = snap(x)[S.seconds]; run(x, 2); const d = snap(x)[S.seconds] - a; assert.ok(Math.abs(d / pace - 2) < 0.25, `two seconds, ${1 / pace} times slower, took ${d}`); }
 });
 test('in slow motion the spark comes first and then the flame, and a rotary keeps its air blue while it burns', () => {
   for (const id of ['ktm-450', 'corvette-c6', 'ktm-200', 'rx7-fd']) {
     const x = fresh(), i = at(id); x.fo_select(i, ...engines[i].levels); x.fo_start(1); run(x, 2); const m = drawing(x, i); x.fo_set(0, 0.4); run(x, 0.6);
-    let was = all(x)[S.crank], deg = was, early = 0, before = 0, blue = 9, fire = 0, flames = 0; const lit = []; x.fo_set(5, 100 / all(x)[S.rpm] / 6);
+    let was = all(x)[S.crank], deg = was, early = 0, before = 0, blue = 9, fire = 0, flames = 0; const lit = []; x.fo_set(5, Math.max(0.004, 100 / all(x)[S.rpm] / 6));
     // the picture may be a few degrees behind the simulation
     for (let k = 0; k < 900; k++) {
       run(x, 1 / 60); const s = all(x), by = (s[S.crank] - was + m.cycle) % m.cycle; deg += by; was = s[S.crank]; m.update({ deg: deg - 4, by, fresh: 1, heat: 0.5, load: 0.8, fuel: 1, late: 0, spool: 0, vent: 0, explode: 0, rock: 0, gas: s, pipe: s.subarray(S.pipe, S.pipe + 96) }, 1 / 60); assert.ok(m.own);

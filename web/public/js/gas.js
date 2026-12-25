@@ -103,7 +103,7 @@ function set(m, st, q, i, turn, by, H, far) {
 // The spark: a thousandth of a second or two in slow motion, from when the simulation has it, even if the picture is a few degrees behind; and at speed in the moment it falls into. The three chambers of a rotor share their plugs. Says how bright this one's is.
 function spark(m, st, q, i, by, deg, more) {
   if (!q.sparks) return 0; let f = 0; if (m.awake > 0.01) { const ms = st.gas[S.gas + i * 7 + 6], since = wrap(q.a - q.start), late = since > 705 ? 0 : since; f = m.whole < 10 ? (ms >= 0 && ms < 2 && late < 24 ? 1 - 0.6 * Math.max(ms / 2, late / 24) : 0) : since < q.swept ? 0.8 * Math.min(1, m.swept * by / q.swept) : 0; f *= m.awake; }
-  for (const it of q.sparks) { if (more && !(f > it.g[0])) continue; it.g[0] = f; it.g[23] = m.whole < 10 ? Math.floor(deg * 0.7) % 97 : q.space.g[23]; it.hide = f < 0.01; }
+  for (const it of q.sparks) { if (more && !(f > it.g[0])) continue; it.g[0] = f; it.g[23] = m.whole < 10 ? deg * 0.7 % 97 : Math.floor(q.space.g[23] * 7); it.hide = f < 0.01; }
   return f;
 }
 // Behind the valve it runs on down the header: each bit is pushed along by what follows it, and cools on the way. How far a bit has come is told by how much has left since.

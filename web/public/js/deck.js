@@ -7,7 +7,7 @@ import { clamp, heatCss, mix } from './math.js';
 import { niceTop } from './stage.js';
 
 export const MICS = [['Outside', 'Behind the car, where the exhaust is.'], ['Engine bay', 'Hood up: valves, gears, belts and the intake.'], ['Cabin', 'From the driver\'s seat, through glass and carpet.'], ['Roadside', 'Beside the road. The car goes past by itself, and the pitch falls as it does.']];
-export const PACES = [1, 0.5, 0.1, 0.02, 0.005], VIEWS = [['engine', 'Engine'], ['exhaust', 'Exhaust'], ['apart', 'Taken apart']];
+export const PACES = [1, 0.5, 0.1, 0.02, 0.005, 0.001], VIEWS = [['engine', 'Engine'], ['exhaust', 'Exhaust'], ['apart', 'Taken apart']];
 export const speed = (p) => (p > 0.99 ? 'Slow' : p > 0.45 ? 'Half' : `1/${Math.round(1 / p)}`);
 const LEVER = ['Neutral, revs freely', 'Shifts by itself', 'You shift'], TITLES = { order: 'Firing order', pv: 'Pressure', fft: 'Spectrum', strip: 'Exhaust', dials: 'Rev counter', nums: 'Numbers', about: 'About' }, SHORT = { order: 'Firing', strip: 'Pipes' };
 // Which instruments stand side by side. Those in one place share it, and you pick one.

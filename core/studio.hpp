@@ -46,7 +46,7 @@ public:
     void render(Engine& e, float* out, int frames, double fade0 = 1, double fade1 = 1) {
         const int want = mic.load();
         if (heard < 0) heard = want;
-        const double loud = volume.load(), speed = clampd(pace.load(), 0.004, 1.0);
+        const double loud = volume.load(), speed = clampd(pace.load(), 0.001, 1.0);
         const bool slow = speed < 0.999, inTunnel = tunnel.load();
         for (int n = 0; n < frames; ++n) {
             // Another microphone is a cut in a film: the old one fades out, then the new one comes in.

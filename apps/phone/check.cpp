@@ -123,7 +123,8 @@ static int stand() {
             std::printf("{\"id\":\"%s\",\"view\":%d,\"screen\":[%g,%g,%g,%g,%g,%g],\"redline\":%g,\"cross\":%d,\"pipes\":[", g.id.c_str(), v, q[0], q[1], q[2], q[3], q[4], q[5], t.redline, e.system().crossAfter); const char* c = "";
             for (auto& p : e.system().pipes) { std::printf("%s{\"len\":%.9g,\"dia\":%.9g,\"part\":%d}", c, p.len, p.dia, static_cast<int>(p.part)); c = ","; }
             std::printf("],\"stand\":["); c = ""; for (double x : t.stand()) { std::printf("%s%.9g", c, x); c = ","; }
-            t.drag(-300, 40); t.pinch(30); t.frame(0.016, nullptr, 1, 0); std::printf("],\"near\":[%.9g,%.9g,%.9g,%.9g,%.9g,%.9g]}\n", t.cam.eye.x, t.cam.eye.y, t.cam.eye.z, t.cam.back.x, t.cam.back.y, t.cam.back.z);      // turned, and as close as it goes
+            t.drag(-300, 40); t.pinch(30); t.frame(0.016, nullptr, 1, 0); std::printf("],\"near\":[%.9g,%.9g,%.9g,%.9g,%.9g,%.9g],\"over\":[", t.cam.eye.x, t.cam.eye.y, t.cam.eye.z, t.cam.back.x, t.cam.back.y, t.cam.back.z);      // turned, and as close as it goes; then what lies over the engine
+            c = ""; for (const auto& k : t.over.v) { std::printf("%s[%.7g,%.7g,%d,%d,%d,%d]", c, k.x, k.y, k.r, k.g, k.b, k.a); c = ","; } std::puts("]}");
         }
     }
     return 0;
