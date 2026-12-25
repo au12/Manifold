@@ -61,7 +61,7 @@ private struct BuildsPage: View { let m: Machine
             Danger(title: "Put every engine back to stock", text: "This forgets the builds of \(cars.count) \(cars.count == 1 ? "engine" : "engines"). Favourites and quiz scores stay.", action: "Back to stock") { m.forgetBuilds(); m.say("Every engine is stock again") } }
     }
 }
-private struct HelpPage: View { let m: Machine, share: ([Any]) -> Void; @State private var found: [Finding]?, busy = false, debug = Trace.on, crash = Crash.last != nil, record = Trace.bytes() > 0
+private struct HelpPage: View { let m: Machine, share: ([Any]) -> Void; @State private var found: [Finding]?; @State private var busy = false; @State private var debug = Trace.on; @State private var crash = Crash.last != nil; @State private var record = Trace.bytes() > 0
     var body: some View {
         Text("Most problems show up here in a few seconds.").words()
         Plain(text: busy ? "Checking" : "Check everything", on: true, icon: "checklist") { check() }

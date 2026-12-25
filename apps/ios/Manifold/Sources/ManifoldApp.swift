@@ -11,7 +11,7 @@ import SwiftUI
 }
 
 /// The engine behind, the controls over it, and the pages that cover both.
-struct Root: View { let m: Machine; @State private var parcel: Parcel?, lean = Lean(), beat: Beat?, stage = Stage(), turned = CGSize.zero, zoomed = 1.0; @Environment(\.accessibilityReduceMotion) private var calm; @Environment(\.displayScale) private var scale
+struct Root: View { let m: Machine; @State private var parcel: Parcel?; @State private var lean = Lean(); @State private var beat: Beat?; @State private var stage = Stage(); @State private var turned = CGSize.zero; @State private var zoomed = 1.0; @Environment(\.accessibilityReduceMotion) private var calm; @Environment(\.displayScale) private var scale
     var body: some View {
         GeometryReader { whole in
             ZStack(alignment: .top) {

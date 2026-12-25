@@ -203,7 +203,7 @@ fun speed(p: Double) = if (p > 0.45) "Half" else "1/${(1 / p).roundToInt()}"
     val least = Machine.DETENTS.last(); val u = (kotlin.math.ln(m.pace) / kotlin.math.ln(least)).toFloat()
     Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(if (m.pace >= 1) "Real time" else if (m.pace > 0.45) "Half speed" else "${commas(1 / m.pace)} times slower", Modifier.weight(1f), style = T.strong); if (m.pace < 1) Text("Back to real time", Modifier.clip(Small).clickable { m.pace(1.0) }.padding(8.dp), style = T.button.copy(fontSize = T.small.fontSize)) }
-        Slide(u, { m.pace(Math.pow(least, it.toDouble())) }, name = "Slow motion")
+        Slide(u, { m.pace(Math.pow(least, it.toDouble())) }, name = "How fast time goes")
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) { Machine.DETENTS.forEachIndexed { i, d -> Text(if (i == 0) "Real" else speed(d), Modifier.clickable { m.pace(d) }.padding(vertical = 4.dp), style = T.label, color = if (abs(m.pace - d) < 1e-6) C.chalk else C.quiet); if (i < Machine.DETENTS.size - 1) Spacer(Modifier.weight((kotlin.math.ln(Machine.DETENTS[i + 1] / d) / kotlin.math.ln(least)).toFloat())) } }
         Text("Nothing is faked: the sound, flames and pressure are the same simulation, stretched.", Modifier.padding(top = 4.dp), style = T.small)
     }

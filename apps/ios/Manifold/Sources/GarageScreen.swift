@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Every engine, to look through or to search.
-struct GarageScreen: View { let m: Machine; @State private var text = "", family = "", built: Set<String> = []; @FocusState private var typing: Bool
+struct GarageScreen: View { let m: Machine; @State private var text = ""; @State private var family = ""; @State private var built: Set<String> = []; @FocusState private var typing: Bool
     private static let starred = "*"
     private var found: [Car] { m.garage.find(text).filter { family.isEmpty || $0.family == family || family == Self.starred && m.favourites.contains($0.id) } }
     var body: some View { let found = found, none = family == Self.starred && text.isEmpty

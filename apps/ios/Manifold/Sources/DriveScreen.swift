@@ -129,7 +129,7 @@ private struct ListenPanel: View { let m: Machine
 private struct SlowPanel: View { let m: Machine
     var body: some View { let least = Machine.detents.last!; Card { VStack(alignment: .leading, spacing: 2) {
         HStack { Text(m.pace >= 1 ? "Real time" : m.pace > 0.45 ? "Half speed" : "\(commas(1 / m.pace)) times slower").strong(); Spacer(); if m.pace < 1 { Button { m.setPace(1) } label: { Text("Back to real time").small(C.chalk).padding(6) }.buttonStyle(Quiet()) } }
-        Slide(value: log(m.pace) / log(least), name: "Slow motion") { m.setPace(pow(least, $0)) }
+        Slide(value: log(m.pace) / log(least), name: "How fast time goes") { m.setPace(pow(least, $0)) }
         GeometryReader { g in ForEach(Machine.detents, id: \.self) { d in Button { m.setPace(d) } label: { Text(d == 1 ? "Real" : speedName(d)).label(abs(m.pace - d) < 1e-6 ? C.chalk : C.quiet) }.buttonStyle(Quiet()).position(x: 11 + log(d) / log(least) * (g.size.width - 22), y: 9) } }.frame(height: 18)
         Text("Nothing is faked: the sound, flames and pressure are the same simulation, stretched.").small().padding(.top, 4)
     }.padding(.horizontal, 14).padding(.vertical, 10) }.frame(maxWidth: 520) }

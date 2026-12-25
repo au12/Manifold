@@ -111,3 +111,22 @@ FN(void, pictureDraw, jint w, jint h) { const auto t = std::chrono::steady_clock
     const Lock l(app()->m); app()->tick(std::min(dt, 0.1)); picture().frame(app()->stage, w, h); }
 FN(void, tick, jdouble dt) { mf_tick(app(), dt); }
 FN(jstring, pictureName) { const Lock l(app()->m); return say(e, rendererName); }
+
+#ifndef __ANDROID__
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
+// For the screen tests: the picture as it is now, drawn without a window.
+extern "C" JNIEXPORT jintArray JNICALL Java_com_au12_manifold_Bench_picture(JNIEnv* e, jobject, jint w, jint h) {
+    static EGLDisplay d; static EGLContext c;
+    if (!c) {
+        const auto platform = reinterpret_cast<PFNEGLGETPLATFORMDISPLAYEXTPROC>(eglGetProcAddress("eglGetPlatformDisplayEXT")); d = platform(EGL_PLATFORM_SURFACELESS_MESA, nullptr, nullptr); eglInitialize(d, nullptr, nullptr); eglBindAPI(EGL_OPENGL_ES_API);
+        const EGLint want[] = {EGL_SURFACE_TYPE, EGL_PBUFFER_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT, EGL_NONE}, three[] = {EGL_CONTEXT_MAJOR_VERSION, 3, EGL_NONE}; EGLConfig f; EGLint n; eglChooseConfig(d, want, &f, 1, &n); c = eglCreateContext(d, f, EGL_NO_CONTEXT, three);
+    }
+    eglMakeCurrent(d, EGL_NO_SURFACE, EGL_NO_SURFACE, c); static draw::Gles gl; static const bool ok = gl.make(); if (!ok) { std::fprintf(stderr, "%s\n", gl.error.c_str()); return nullptr; }
+    GLuint t, f; glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D, t); glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, w, h); glGenFramebuffers(1, &f); glBindFramebuffer(GL_FRAMEBUFFER, f); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t, 0);
+    { const Lock l(app()->m); gl.frame(app()->stage, w, h, f); }
+    std::vector<uint8_t> px(static_cast<size_t>(w) * h * 4); glBindFramebuffer(GL_FRAMEBUFFER, f); glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); glDeleteFramebuffers(1, &f); glDeleteTextures(1, &t); eglMakeCurrent(d, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    std::vector<jint> out(static_cast<size_t>(w) * h); for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) { const uint8_t* p = &px[(static_cast<size_t>(h - 1 - y) * w + x) * 4]; out[static_cast<size_t>(y) * w + x] = static_cast<jint>(0xff000000u | p[0] << 16 | p[1] << 8 | p[2]); }
+    const jintArray a = e->NewIntArray(w * h); e->SetIntArrayRegion(a, 0, w * h, out.data()); return a;
+}
+#endif

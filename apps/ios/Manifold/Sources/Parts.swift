@@ -76,7 +76,7 @@ struct Pedal: View { let name: String, holes: Int; let glow: () -> Double, chang
         g.fill(p, with: .color(v > 0 ? C.iron : C.iron2)); g.stroke(p, with: .color(v > 0 ? C.line2 : C.line), lineWidth: 1.5)
         let cols = w > 90 ? 4 : 3, top = drop + h * 0.12, bottom = h * 0.80, heat = min(1, max(0, glow()))
         for row in 0..<holes { let t = holes == 1 ? 0 : Double(row) / Double(holes - 1), y = top + (bottom - top) * t, inset = far * (1 - y / h); for c in 0..<cols {
-            let x = inset + (w - 2 * inset) * (Double(c) + 0.5 + (row % 2 == 1 ? 0.18 : -0.18)) / Double(cols), q = 5.2 * (1 - v * 0.12 * (1 - t)), hole = Path(ellipseIn: CGRect(x: x - q, y: y - q, width: q * 2, height: q * 2)); g.fill(hole, with: .color(C.floor))
+            let x = inset + w * 0.07 + (w * 0.86 - 2 * inset) * (Double(c) + 0.5 + (row % 2 == 1 ? 0.2 : -0.2)) / Double(cols), q = 5.2 * (1 - v * 0.12 * (1 - t)), hole = Path(ellipseIn: CGRect(x: x - q, y: y - q, width: q * 2, height: q * 2)); g.fill(hole, with: .color(C.floor))
             if heat > 0.02 { var b = g; b.opacity = min(1, heat * 1.4); b.fill(Path(ellipseIn: CGRect(x: x - q * 0.86, y: y - q * 0.86, width: q * 1.72, height: q * 1.72)), with: .color(C.heat(0.25 + heat * 0.7))) }; g.stroke(hole, with: .color(C.line2.opacity(0.7)), lineWidth: 1) } }
     }
 }
