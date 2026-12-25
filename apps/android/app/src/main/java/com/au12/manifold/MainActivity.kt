@@ -126,12 +126,7 @@ class MainActivity : ComponentActivity() {
     val stage = remember { Stage() }; var size by remember { mutableStateOf(IntSize.Zero) }; val density = LocalDensity.current.density
     val still = androidx.compose.ui.platform.LocalInspectionMode.current // a test turns the clock itself
     LaunchedEffect(Unit) { while (!still) m.frame(withFrameNanos { it } / 1e9) }
-    LaunchedEffect(m.page, m.panel, size) { stage.right = 0f }
-    LaunchedEffect(stage.top, stage.bottom, stage.right, size, m.page, m.panel) {
-        if (size == IntSize.Zero) return@LaunchedEffect
-        val w = size.width / density; val h = size.height / density; val top = stage.top / density; val right = if (stage.right > 0) stage.right / density else w; val bottom = if (stage.bottom > stage.top) stage.bottom / density else h
-        Core.layout(w.toDouble(), h.toDouble(), density.toDouble(), 0.0, top.toDouble(), right.toDouble(), (bottom - top - (if (m.panel == Panel.BUILD) 14f else 0f)).coerceAtLeast(80f).toDouble())
-    }
+    val room = stage.room(m.panel, size, density); LaunchedEffect(room) { if (size != IntSize.Zero) Core.layout(room[0], room[1], density.toDouble(), room[2], room[3], room[4], room[5]) }
     Box(Modifier.fillMaxSize().background(C.floor).onSizeChanged { size = it }) {
         picture()
         Box(Modifier.fillMaxSize().turnable())

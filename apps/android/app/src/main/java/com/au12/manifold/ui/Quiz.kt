@@ -55,7 +55,7 @@ private fun dots(marks: String) = marks.count { it != 'n' }.let { "$it of ${mark
 @Composable private fun Marks(m: Machine) { val marks = remember(m.quiz) { Core.text(Core.QUIZ_MARKS, 0.0) }; val n = m.ear(Q.SIZE); if (n <= 10) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { repeat(n) { i -> Box(Modifier.size(9.dp).clip(CircleShape).background(when (marks.getOrNull(i)) { 'y' -> C.good; 'h' -> C.warn; 'n' -> C.red; else -> if (i == m.ear(Q.AT)) C.chalk else C.line2 })) } } }
 
 @Composable private fun Question(m: Machine, stage: Stage) = BoxWithConstraints(Modifier.fillMaxSize()) {
-    val flat = maxHeight < 520.dp; val told = m.asked == 2; val a = m.garage.cars[m.ear(Q.ANSWER)]; val right = m.ear(Q.PICKED) == a.index
+    val flat = maxHeight.flat; val told = m.asked == 2; val a = m.garage.cars[m.ear(Q.ANSWER)]; val right = m.ear(Q.PICKED) == a.index
     Top(m, if (m.ear(Q.SIZE) > 10) "In a row: ${m.ear(Q.RIGHT)}" else "${m.ear(Q.AT) + 1} of ${m.ear(Q.SIZE)}", { m.quizLeave(false) }, Modifier.align(Alignment.TopCenter).below(stage)) { Marks(m); Text(commas(m.ear(Q.SCORE)), style = T.number(26)) }
     val sheet: @Composable (Modifier) -> Unit = { mod -> Column(mod.widthIn(max = 560.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = 14.dp).padding(bottom = 12.dp), Arrangement.spacedBy(10.dp)) {
         if (told) Card { Column(Modifier.padding(16.dp)) {

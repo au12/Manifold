@@ -2,26 +2,39 @@ import SwiftUI
 
 struct DriveScreen: View { let m: Machine, stage: Stage, share: ([Any]) -> Void
     var body: some View { GeometryReader { g in
-        let flat = g.size.height < 500, beside = flat || g.size.width >= 1000, wide = !flat && g.size.width >= 700, short = g.size.height < 660
+        let flat = g.size.flat, beside = flat || g.size.width >= 1000, wide = !flat && g.size.width >= 700, short = g.size.height < 660, build = m.awake && m.panel == .build
         ZStack(alignment: .top) {
-            Header(m: m, dials: flat && m.awake && m.panel != .build).below(stage)
+            Header(m: m, flat: flat && m.awake, stage: stage).below(stage)
             if !m.awake { Starter(m: m, flat: flat).above(stage).frame(maxHeight: .infinity, alignment: .bottom) }
-            else if m.panel == .build {
-                if beside { BuildPanel(m: m).frame(width: flat ? 400 : 460).beside(stage).frame(maxWidth: .infinity, alignment: .trailing).transition(.move(edge: .trailing).combined(with: .opacity)) }
-                else { BuildPanel(m: m).frame(height: g.size.height * (short ? 0.59 : 0.62)).above(stage).frame(maxHeight: .infinity, alignment: .bottom).transition(.move(edge: .bottom).combined(with: .opacity)) }
-            } else if flat { FlatControls(m: m, stage: stage, share: share).frame(height: g.size.height * 0.80).frame(maxHeight: .infinity, alignment: .bottom).transition(.move(edge: .bottom).combined(with: .opacity)) }
-            else if beside && g.size.width > g.size.height { SideControls(m: m, stage: stage, share: share).frame(maxHeight: .infinity, alignment: .bottom).transition(.move(edge: .bottom).combined(with: .opacity)) }
-            else { TallControls(m: m, stage: stage, wide: wide, short: short, share: share).frame(maxHeight: .infinity, alignment: .bottom).transition(.move(edge: .bottom).combined(with: .opacity)) }
+            Sliding(shown: build, from: beside ? .trailing : .bottom, whole: g.size, stage: stage) { report in
+                BuildPanel(m: m).frame(width: beside ? (flat ? 400 : 460) : nil, height: beside ? nil : g.size.height * (short ? 0.59 : 0.62)).measured(report)
+            }
+            // On its side a phone has the pedals at the corners and the engine between them: what counts is the top of the tools, and nothing covers the name above.
+            Sliding(shown: m.awake && !build, from: .bottom, whole: g.size, stage: stage) { report in
+                if flat { FlatControls(m: m, tools: report, share: share).frame(height: min(g.size.height * 0.80, g.size.height - stage.top)) }
+                else if beside && g.size.width > g.size.height { SideControls(m: m, share: share).measured(report) }
+                else { TallControls(m: m, wide: wide, short: short, share: share).measured(report) }
+            }
         }.animation(.spring(duration: 0.38, bounce: 0.12), value: m.panel == .build).animation(.spring(duration: 0.5, bounce: 0.15), value: m.awake)
     } }
 }
+/// Something that slides in. The engine is told where this will stand, not where it is on its way there, and so goes straight to its own new place.
+/// That is reckoned from its size: SwiftUI's answer to where something is swings about while it slides.
+private struct Sliding<V: View>: View { let shown: Bool, from: Edge, whole: CGSize, stage: Stage; @ViewBuilder let content: (@escaping (CGSize) -> Void) -> V; @State private var size: CGSize?
+    var body: some View { let up = from == .bottom, corner = shown ? size.map { up ? CGPoint(x: 0, y: whole.height - $0.height) : CGPoint(x: whole.width - $0.width, y: 0) } : nil
+        ZStack { if shown { content { size = $0 }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: up ? .bottom : .trailing).transition(.move(edge: from).combined(with: .opacity)) } }
+            .onChange(of: corner, initial: true) { _, c in if let c { stage.right = c.x; stage.bottom = c.y } } }
+}
 
-private struct Header: View { let m: Machine, dials: Bool
+private struct Header: View { let m: Machine, flat: Bool, stage: Stage
     var body: some View { HStack(spacing: 8) {
         Button { m.buzz.click(); m.page = .garage } label: { HStack(spacing: 12) { Mark(side: 34)
             VStack(alignment: .leading, spacing: 0) { HStack(spacing: 5) { Text(m.car.short).head().lineLimit(1); Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(C.quiet) }; Text([m.car.code, m.car.layout].filter { !$0.isEmpty }.joined(separator: " · ")).small().lineLimit(1) } }.padding(6) }
             .buttonStyle(Quiet()).accessibilityLabel("\(m.car.name). Choose an engine")
-        Spacer(minLength: 4); if dials { Cluster(m: m, height: 56, small: true).frame(width: 320) }; IconPress(icon: "ear", name: "Guess the engine") { m.openQuiz() }; IconPress(icon: "gearshape", name: "Settings") { m.buzz.click(); m.page = .settings }
+        Spacer(minLength: 4)
+        // A phone on its side has its dials here. What opens above the tools leaves the engine little room below, and it comes up to where they were.
+        if flat { ZStack { if m.panel == .none { Cluster(m: m, height: 56, small: true) } }.frame(width: 320, height: 56).whereabouts { stage.dials = $0 } }
+        IconPress(icon: "ear", name: "Guess the engine") { m.openQuiz() }; IconPress(icon: "gearshape", name: "Settings") { m.buzz.click(); m.page = .settings }
     }.padding(.horizontal, 12).padding(.vertical, 6) }
 }
 
@@ -43,7 +56,7 @@ struct StartButton: View { let m: Machine, side: CGFloat
 }
 
 // MARK: the controls on an upright phone, and on a tablet
-private struct TallControls: View { let m: Machine, stage: Stage, wide: Bool, short: Bool, share: ([Any]) -> Void
+private struct TallControls: View { let m: Machine, wide: Bool, short: Bool, share: ([Any]) -> Void
     var body: some View { let _ = m.settings; let lefty = m.store.lefty, foot: CGFloat = wide ? 132 : 104
         VStack(spacing: 0) {
             Hint(m: m); PanelOr(m: m) { if wide { WideInstruments(m: m) } else { Cluster(m: m, height: short ? 88 : 104) } }
@@ -53,7 +66,7 @@ private struct TallControls: View { let m: Machine, stage: Stage, wide: Bool, sh
                 VStack { Lever(m: m).frame(maxWidth: 260); Spacer(minLength: 0); StartButton(m: m, side: short ? 72 : 88); Spacer(minLength: 0); if !short { Text(m.on ? "\(commas(Double(m.car.redline))) redline" : "Ignition off").label().lineLimit(1) } }.frame(maxWidth: .infinity)
                 Foot(m: m, gas: !lefty).frame(width: foot)
             }.frame(height: short ? 148 : 190)
-        }.above(stage).padding(.horizontal, 12).padding(.bottom, 8) }
+        }.padding(.horizontal, 12).padding(.bottom, 8) }
 }
 /// One pedal, with a paddle above it when you change gear yourself.
 private struct Foot: View { let m: Machine, gas: Bool
@@ -115,7 +128,7 @@ private struct WideInstruments: View { let m: Machine
 }
 
 // MARK: a tablet on its side: the pedals under the thumbs, the instruments between them
-private struct SideControls: View { let m: Machine, stage: Stage, share: ([Any]) -> Void
+private struct SideControls: View { let m: Machine, share: ([Any]) -> Void
     var body: some View { let _ = m.settings; let lefty = m.store.lefty
         HStack(alignment: .bottom, spacing: 22) {
             Foot(m: m, gas: lefty).frame(width: 140, height: 250)
@@ -124,17 +137,17 @@ private struct SideControls: View { let m: Machine, stage: Stage, share: ([Any])
                 HStack(spacing: 18) { Lever(m: m).frame(width: 200); Tools(m: m, share: share).frame(maxWidth: 480); StartButton(m: m, side: 72) }.padding(.top, 12)
             }.frame(maxWidth: .infinity)
             Foot(m: m, gas: !lefty).frame(width: 140, height: 250)
-        }.above(stage).padding(.horizontal, 14).padding(.bottom, 10) }
+        }.padding(.horizontal, 14).padding(.bottom, 10) }
 }
 
 // MARK: a phone on its side: the pedals at the corners, everything else between them
-private struct FlatControls: View { let m: Machine, stage: Stage, share: ([Any]) -> Void
+private struct FlatControls: View { let m: Machine, tools: (CGSize) -> Void, share: ([Any]) -> Void
     var body: some View { let _ = m.settings; let lefty = m.store.lefty
         HStack(alignment: .bottom, spacing: 12) {
-            VStack(spacing: 8) { Spacer(minLength: 0); Lever(m: m); Foot(m: m, gas: lefty).frame(maxHeight: 200) }.frame(width: 112)
-            VStack(spacing: 6) { if m.panel == .none { Hint(m: m) } else { PanelOr(m: m, brief: true) { EmptyView() } }; Tools(m: m, share: share).frame(maxWidth: 480) }.above(stage).frame(maxWidth: .infinity)
-            VStack(spacing: 8) { Spacer(minLength: 0); StartButton(m: m, side: 64); Foot(m: m, gas: !lefty).frame(maxHeight: 200) }.frame(width: 112)
-        }.padding(.horizontal, 10).padding(.bottom, 6) }
+            VStack(spacing: 8) { Spacer(minLength: 0); Lever(m: m); Foot(m: m, gas: lefty).frame(maxHeight: 200) }.padding(.bottom, 6).frame(width: 112)
+            VStack(spacing: 6) { if m.panel == .none { Hint(m: m) } else { PanelOr(m: m, brief: true) { EmptyView() } }; Tools(m: m, share: share).frame(maxWidth: 480) }.padding(.bottom, 6).measured(tools).frame(maxWidth: .infinity)
+            VStack(spacing: 8) { Spacer(minLength: 0); StartButton(m: m, side: 64); Foot(m: m, gas: !lefty).frame(maxHeight: 200) }.padding(.bottom, 6).frame(width: 112)
+        }.padding(.horizontal, 10) }
 }
 
 // MARK: where you listen from, and how fast time goes

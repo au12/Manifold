@@ -3,6 +3,7 @@ package com.au12.manifold.ui
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -23,29 +24,40 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.au12.manifold.Core
 import com.au12.manifold.Machine
 import com.au12.manifold.Page
@@ -57,9 +69,19 @@ import kotlin.math.roundToInt
 
 fun commas(v: Number) = "%,d".format(Locale.US, v.toDouble().let { Math.round(it) })
 
-/** Keeps the engine out from under the controls: it is drawn in the space between [Stage.top] and [Stage.bottom]. */
-class Stage { var top by mutableFloatStateOf(0f); var bottom by mutableFloatStateOf(0f); var left by mutableFloatStateOf(0f); var right by mutableFloatStateOf(0f) }
-fun Modifier.above(s: Stage) = onGloballyPositioned { s.bottom = it.boundsInRoot().top }
+/** A phone on its side. */
+val Dp.flat get() = this < 520.dp
+
+/** Keeps the engine out from under the controls: it is drawn in the space between [top] and [bottom], left of [right], or where the [dials] are on a phone on its side. */
+class Stage { var top by mutableFloatStateOf(0f); var bottom by mutableFloatStateOf(0f); var right by mutableFloatStateOf(0f); var dials by mutableStateOf(Rect.Zero)
+    /** The size of the whole screen and the engine's place on it, in dp: width, height, then x, y, width and height. */
+    fun room(panel: Panel, size: IntSize, density: Float): List<Double> {
+        val d = density.toDouble(); val w = size.width / d; val h = size.height / d
+        if (h.dp.flat && (panel == Panel.LISTEN || panel == Panel.SLOW)) return listOf(w, h, dials.left / d, 0.0, dials.width / d, (bottom / d).coerceAtLeast(80.0))
+        val low = (if (bottom > top) bottom / d else h) - if (panel == Panel.BUILD) 14 else 0; return listOf(w, h, 0.0, top / d, if (right > 0) right / d else w, (low - top / d).coerceAtLeast(80.0))
+    }
+}
+fun Modifier.above(s: Stage) = onGloballyPositioned { s.bottom = it.boundsInRoot().top; s.right = 0f }
 fun Modifier.onRight(s: Stage) = onGloballyPositioned { s.right = it.boundsInRoot().left; s.bottom = 0f }
 fun Modifier.below(s: Stage) = onGloballyPositioned { s.top = it.boundsInRoot().bottom }
 
@@ -73,25 +95,36 @@ fun Modifier.turnable(): Modifier = pointerInput(Unit) {
 }
 
 @Composable fun DriveScreen(m: Machine, stage: Stage, onShare: (java.io.File) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
-    val flat = maxHeight < 520.dp; val wide = !flat && maxWidth >= 700.dp; val short = maxHeight < 720.dp
+    val flat = maxHeight.flat; val wide = !flat && maxWidth >= 700.dp; val short = maxHeight < 720.dp
     val side = !flat && maxWidth >= 1000.dp && maxWidth > maxHeight
-    Header(m, Modifier.align(Alignment.TopCenter).below(stage), flat && m.awake && m.panel != Panel.BUILD)
+    Header(m, Modifier.align(Alignment.TopCenter).below(stage), flat && m.awake, stage)
     if (!m.awake) Starter(m, Modifier.align(Alignment.BottomCenter).above(stage), flat)
-    AnimatedVisibility(m.awake && m.panel == Panel.BUILD, Modifier.align(if (flat || maxWidth >= 1000.dp) Alignment.CenterEnd else Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it / 3 }, exit = fadeOut()) {
-        if (flat || this@BoxWithConstraints.maxWidth >= 1000.dp) BuildPanel(m, Modifier.fillMaxHeight().width(if (flat) 400.dp else 460.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical)).onRight(stage))
-        else BuildPanel(m, Modifier.fillMaxWidth().height(this@BoxWithConstraints.maxHeight * if (short) 0.58f else 0.62f).above(stage))
+    val build = m.awake && m.panel == Panel.BUILD; val beside = flat || maxWidth >= 1000.dp; val high = maxHeight
+    Sliding(build, beside, Modifier.align(if (beside) Alignment.CenterEnd else Alignment.BottomCenter), stage) { mark ->
+        BuildPanel(m, if (beside) Modifier.fillMaxHeight().width(if (flat) 400.dp else 460.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical)).then(mark) else mark.fillMaxWidth().height(high * if (short) 0.58f else 0.62f))
     }
-    AnimatedVisibility(m.awake && m.panel != Panel.BUILD, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
-        if (flat) FlatControls(m, stage, onShare) else if (side) SideControls(m, stage, onShare) else TallControls(m, stage, wide, short, onShare)
+    // On its side a phone has the pedals at the corners and the engine between them: what counts is the top of the tools, and nothing covers the name above.
+    val name = with(LocalDensity.current) { stage.top.toDp() }
+    Sliding(m.awake && !build, false, Modifier.align(Alignment.BottomCenter), stage) { mark ->
+        if (flat) FlatControls(m, Modifier.height(minOf(high * 0.80f, high - name)), mark, onShare) else if (side) SideControls(m, mark, onShare) else TallControls(m, mark, wide, short, onShare)
+    }
+}
+/** Something that slides in, from below or from the side. The engine is told where what [content] marks will stand, not where it is on its way there, and so goes straight to its own new place. What leaves is underneath, so a finger never lands on it. */
+@Composable private fun Sliding(shown: Boolean, beside: Boolean, place: Modifier, stage: Stage, content: @Composable (mark: Modifier) -> Unit) {
+    var rest by remember { mutableStateOf(Offset.Unspecified) }; var inside by remember { mutableStateOf(Offset.Zero) }; val box = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    LaunchedEffect(shown, beside, rest, inside) { if (shown && rest.isSpecified) { val at = rest + inside; stage.bottom = if (beside) 0f else at.y; stage.right = if (beside) at.x else 0f } }
+    AnimatedVisibility(shown, place.zIndex(if (shown) 1f else 0f).onGloballyPositioned { rest = it.positionInRoot() }, enter = fadeIn() + if (beside) slideInHorizontally { it / 2 } else slideInVertically { it / 2 }, exit = fadeOut()) {
+        Box(Modifier.onPlaced { box[0] = it }) { content(Modifier.onGloballyPositioned { m -> box[0]?.let { inside = it.localPositionOf(m, Offset.Zero) } }) }
     }
 }
 
-@Composable private fun Header(m: Machine, modifier: Modifier, dials: Boolean) = Row(modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+@Composable private fun Header(m: Machine, modifier: Modifier, flat: Boolean, stage: Stage) = Row(modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
     Row(Modifier.weight(1f).clip(Round).clickable(onClickLabel = "Choose an engine", role = Role.Button) { m.buzz.click(); m.page = Page.GARAGE }.semantics { contentDescription = "${m.car.name}. Choose an engine" }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Mark(34.dp); Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f, fill = false)) { Row(verticalAlignment = Alignment.CenterVertically) { Text(m.car.short, Modifier.weight(1f, fill = false), style = T.head, maxLines = 1, overflow = TextOverflow.Ellipsis); Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(24.dp), C.quiet) }; Text(listOf(m.car.code, m.car.layout).filter { it.isNotEmpty() }.joinToString(" · "), style = T.small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
-    if (dials) Cluster(m, 56.dp, Modifier.width(320.dp), small = true)
+    // A phone on its side has its dials here. What opens above the tools leaves the engine no room below, and it comes up to where they were.
+    if (flat) Box(Modifier.size(320.dp, 56.dp).onGloballyPositioned { stage.dials = it.boundsInRoot() }) { if (m.panel == Panel.NONE) Cluster(m, 56.dp, small = true) }
     Spacer(Modifier.width(8.dp)); IconPress(Icons.Outlined.Hearing, "Guess the engine", { m.openQuiz() }); Spacer(Modifier.width(8.dp)); IconPress(Icons.Outlined.Settings, "Settings", { m.buzz.click(); m.page = Page.SETTINGS })
 }
 
@@ -100,7 +133,7 @@ fun Modifier.turnable(): Modifier = pointerInput(Unit) {
     StartButton(m, if (flat) 104.dp else 148.dp) { m.start() }
     if (!flat) Text("${m.garage.cars.size} engines, simulated from the crankshaft out. No recordings: you hear gas leaving cylinders.", Modifier.padding(top = 22.dp).widthIn(max = 320.dp), style = T.body, textAlign = TextAlign.Center)
 }
-@Composable fun StartButton(m: Machine, side: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+@Composable fun StartButton(m: Machine, side: Dp, onClick: () -> Unit) {
     val big = side > 90.dp; val name = if (m.on) "Stop" else "Start"
     Box(Modifier.size(side).clip(CircleShape).background(C.iron2).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = "$name the engine" }, Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) { m.beat; val w = (if (big) 4 else 2.5f.toInt()).dp.toPx(); val r = size.minDimension / 2 - w; drawCircle(C.line2, r, style = Stroke(w)); if (m.on || m[S.RPM] > 20) drawArc(C.chalk, -90f, 360f * (m[S.RPM] / m[S.TOP].coerceAtLeast(1f)).coerceIn(0f, 1f), false, Offset(center.x - r, center.y - r), Size(2 * r, 2 * r), style = Stroke(w, cap = StrokeCap.Round)) }
@@ -109,9 +142,9 @@ fun Modifier.turnable(): Modifier = pointerInput(Unit) {
 }
 
 // ---- the controls on an upright phone, and on a tablet ----------------------------------------------------------------
-@Composable private fun TallControls(m: Machine, stage: Stage, wide: Boolean, short: Boolean, onShare: (java.io.File) -> Unit) {
+@Composable private fun TallControls(m: Machine, mark: Modifier, wide: Boolean, short: Boolean, onShare: (java.io.File) -> Unit) {
     val tall = if (short) 148.dp else 190.dp; val leftGas = m.settings.let { m.store.lefty }
-    Column(Modifier.fillMaxWidth().above(stage).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = 12.dp).padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(mark.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = 12.dp).padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Hint(m); PanelOr(m) { if (wide) WideInstruments(m) else Cluster(m, if (short) 88.dp else 104.dp) }
         Spacer(Modifier.height(8.dp)); Tools(m, Modifier.widthIn(max = 560.dp).fillMaxWidth(), onShare); Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth().height(tall), verticalAlignment = Alignment.Bottom) {
@@ -153,7 +186,7 @@ fun speed(p: Double) = if (p > 0.45) "Half" else "1/${(1 / p).roundToInt()}"
 // ---- the instruments --------------------------------------------------------------------------------------------------------
 @Composable private fun PanelOr(m: Machine, brief: Boolean = false, cluster: @Composable () -> Unit) = when (m.panel) { Panel.LISTEN -> ListenPanel(m, brief); Panel.SLOW -> SlowPanel(m, brief); else -> cluster() }
 
-@Composable fun Cluster(m: Machine, height: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, small: Boolean = false) {
+@Composable fun Cluster(m: Machine, height: Dp, modifier: Modifier = Modifier, small: Boolean = false) {
     val pager = rememberPagerState { 5 }
     Column(modifier.widthIn(max = 520.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         HorizontalPager(pager, Modifier.fillMaxWidth().height(height), pageSpacing = 24.dp) { p -> when (p) {
@@ -187,7 +220,7 @@ fun speed(p: Double) = if (p > 0.45) "Half" else "1/${(1 / p).roundToInt()}"
 }
 
 // ---- a tablet on its side: the pedals under the thumbs, the instruments between them ---------------------------------------------
-@Composable private fun SideControls(m: Machine, stage: Stage, onShare: (java.io.File) -> Unit) = Row(Modifier.fillMaxWidth().above(stage).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = 14.dp).padding(bottom = 12.dp), verticalAlignment = Alignment.Bottom) {
+@Composable private fun SideControls(m: Machine, mark: Modifier, onShare: (java.io.File) -> Unit) = Row(mark.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = 14.dp).padding(bottom = 12.dp), verticalAlignment = Alignment.Bottom) {
     val lefty = m.settings.let { m.store.lefty }
     Foot(m, lefty, Modifier.width(140.dp).height(250.dp))
     Column(Modifier.weight(1f).padding(horizontal = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -198,10 +231,10 @@ fun speed(p: Double) = if (p > 0.45) "Half" else "1/${(1 / p).roundToInt()}"
 }
 
 // ---- a phone on its side: the pedals at the corners, everything else between them -----------------------------------------------
-@Composable private fun FlatControls(m: Machine, stage: Stage, onShare: (java.io.File) -> Unit) = Row(Modifier.fillMaxWidth().fillMaxHeight(0.80f).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = 10.dp).padding(bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
+@Composable private fun FlatControls(m: Machine, modifier: Modifier, mark: Modifier, onShare: (java.io.File) -> Unit) = Row(modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = 10.dp).padding(bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
     val lefty = m.settings.let { m.store.lefty }
     Column(Modifier.width(112.dp).fillMaxHeight(), Arrangement.spacedBy(8.dp, Alignment.Bottom)) { Lever(m, Modifier.fillMaxWidth()); Foot(m, lefty, Modifier.fillMaxWidth().weight(1f)) }
-    Column(Modifier.weight(1f).padding(horizontal = 12.dp).above(stage), horizontalAlignment = Alignment.CenterHorizontally) { if (m.panel == Panel.NONE) Hint(m); PanelOr(m, true) { }; Spacer(Modifier.height(6.dp)); Tools(m, Modifier.widthIn(max = 480.dp).fillMaxWidth(), onShare) }
+    Column(Modifier.weight(1f).padding(horizontal = 12.dp).then(mark), horizontalAlignment = Alignment.CenterHorizontally) { if (m.panel == Panel.NONE) Hint(m); PanelOr(m, true) { }; Spacer(Modifier.height(6.dp)); Tools(m, Modifier.widthIn(max = 480.dp).fillMaxWidth(), onShare) }
     Column(Modifier.width(112.dp).fillMaxHeight(), Arrangement.spacedBy(8.dp, Alignment.Bottom), Alignment.CenterHorizontally) { StartButton(m, 64.dp) { m.ignition() }; Foot(m, !lefty, Modifier.fillMaxWidth().weight(1f)) }
 }
 

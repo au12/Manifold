@@ -30,6 +30,8 @@
 - **The chainsaw and the aircraft engines** no longer show a gear and a speed.
 - **Light engines keep idling.** With the Race map the superbikes and the KTM 450 kept stalling, and the starter had to turn them over again. Now the idle speed is one their light flywheel can hold.
 - **Flames at the tailpipe** can be seen from every side. Seen from behind the car they almost vanished.
+- **Phones held sideways** show the whole engine while Listen or Slow is open. It used to shrink to a thumbnail, on Android half hidden by the panel. On Android the lever and the stop button no longer touch the engine's name and the buttons beside it.
+- **The engine goes straight to its place** when the controls or the Build panel slide in on a phone. It used to swell first and then shrink again.
 
 ## v2.3.0 — 2026-12-24
 

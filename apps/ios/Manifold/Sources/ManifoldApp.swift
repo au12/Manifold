@@ -23,7 +23,7 @@ struct Root: View { let m: Machine; @State private var parcel: Parcel?; @State p
                 if m.paused { VStack(spacing: 6) { Text("Paused").title(); Text("Another app took the sound, or your headphones came out.").words().multilineTextAlignment(.center); Plain(text: "Go on", on: true, icon: "play.fill") { m.resume() }.frame(width: 180).padding(.top, 14) }.padding(32).frame(maxWidth: .infinity, maxHeight: .infinity).background(C.floor.opacity(0.88).ignoresSafeArea()) }
                 if let t = m.toast { Text(t).item(C.floor).padding(.horizontal, 18).padding(.vertical, 11).background(C.chalk, in: RoundedRectangle(cornerRadius: 16)).padding(.top, 70).transition(.opacity).allowsHitTesting(false) }
             }.animation(.easeOut(duration: 0.18), value: m.page).animation(.easeOut(duration: 0.18), value: m.toast)
-            .onChange(of: stage.key(whole), initial: true) { _, _ in stage.lay(m, whole, scale) }
+            .onChange(of: stage.room(m, whole.size, whole.safeAreaInsets), initial: true) { _, r in if r[0] > 1, r[1] > 1 { mf_layout(m.core, r[0], r[1], scale, r[2], r[3], r[4], r[5]) } }
         }
         .coordinateSpace(.named("whole")).preferredColorScheme(.dark).statusBarHidden(false).persistentSystemOverlays(.hidden).defersSystemGestures(on: .bottom).dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .sheet(item: $parcel) { Share(things: $0.things).presentationDetents([.medium, .large]) }
@@ -43,18 +43,24 @@ struct Root: View { let m: Machine; @State private var parcel: Parcel?; @State p
     private final class Target: NSObject { let go: @MainActor (Double) -> Void; init(_ g: @escaping @MainActor (Double) -> Void) { go = g }; @objc func step(_ l: CADisplayLink) { let at = l.timestamp; MainActor.assumeIsolated { go(at) } } }
 }
 
-/// Keeps the engine out from under the controls: it is drawn in the space between them.
-@MainActor @Observable final class Stage { var top = 0.0; var bottom = 0.0; var right = 0.0
-    func key(_ g: GeometryProxy) -> [Double] { [top, bottom, right, g.size.width, g.size.height, g.safeAreaInsets.top, g.safeAreaInsets.leading] }
-    func lay(_ m: Machine, _ g: GeometryProxy, _ scale: Double) {
-        let e = g.safeAreaInsets, w = g.size.width + e.leading + e.trailing, h = g.size.height + e.top + e.bottom, t = top + e.top, b = (bottom > top ? bottom + e.top : h) - (m.panel == .build ? 14 : 0), r = right > 0 ? right + e.leading : w; guard w > 1, h > 1 else { return }
-        mf_layout(m.core, w, h, scale, 0, t, r, max(80, b - t))
+/// A phone on its side.
+extension CGSize { var flat: Bool { height < 500 } }
+
+/// Keeps the engine out from under the controls: it is drawn in the space between `top` and `bottom`, left of `right`, or where the `dials` are on a phone on its side.
+@MainActor @Observable final class Stage { var top = 0.0; var bottom = 0.0; var right = 0.0; var dials = CGRect.zero
+    /// The size of the whole screen and the engine's place on it: width, height, then x, y, width and height.
+    func room(_ m: Machine, _ size: CGSize, _ e: EdgeInsets) -> [Double] {
+        let left = Double(e.leading), over = Double(e.top), w = Double(size.width + e.leading + e.trailing), h = Double(size.height + e.top + e.bottom)
+        if size.flat && (m.panel == .listen || m.panel == .slow) { return [w, h, Double(dials.minX) + left, 0, Double(dials.width), max(80, bottom + over)] }
+        let low = (bottom > top ? bottom + over : h) - (m.panel == .build ? 14 : 0); return [w, h, 0, top + over, right > 0 ? right + left : w, max(80, low - top - over)]
     }
 }
 extension View {
     /// The engine stays above this, below it, or to the left of it.
-    func above(_ s: Stage) -> some View { edge { s.bottom = $0.minY; s.right = 0 } }
-    func below(_ s: Stage) -> some View { edge { s.top = $0.maxY } }
-    func beside(_ s: Stage) -> some View { edge { s.right = $0.minX; s.bottom = 0 } }
-    private func edge(_ f: @escaping (CGRect) -> Void) -> some View { background(GeometryReader { g in Color.clear.onChange(of: g.frame(in: .named("whole")), initial: true) { _, r in f(r) } }) }
+    func above(_ s: Stage) -> some View { whereabouts { s.bottom = $0.minY; s.right = 0 } }
+    func below(_ s: Stage) -> some View { whereabouts { s.top = $0.maxY } }
+    func beside(_ s: Stage) -> some View { whereabouts { s.right = $0.minX; s.bottom = 0 } }
+    /// Says where this is on the whole screen, or how big, now and whenever it changes.
+    func whereabouts(_ f: @escaping (CGRect) -> Void) -> some View { background(GeometryReader { g in Color.clear.onChange(of: g.frame(in: .named("whole")), initial: true) { _, r in f(r) } }) }
+    func measured(_ f: @escaping (CGSize) -> Void) -> some View { background(GeometryReader { g in Color.clear.onChange(of: g.size, initial: true) { _, s in f(s) } }) }
 }

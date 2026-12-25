@@ -43,9 +43,9 @@ import XCTest
     /// With SCREENS set to a folder a picture of each is kept there. The engine isn't on them, it has a test of its own.
     func testEveryScreenOpens() throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first), nowhere: ([Any]) -> Void = { _ in }, two = UIGraphicsImageRendererFormat(); two.scale = 2
-        for size in [CGSize(width: 375, height: 667), CGSize(width: 402, height: 874), CGSize(width: 874, height: 402), CGSize(width: 820, height: 1180)] { let m = try machine(); for name in ["start", "drive", "build", "garage", "quiz", "settings"] {
+        for size in [CGSize(width: 375, height: 667), CGSize(width: 402, height: 874), CGSize(width: 874, height: 402), CGSize(width: 820, height: 1180)] { let m = try machine(); for name in ["start", "drive", "listen", "slow", "build", "garage", "quiz", "settings"] {
             m.page = name == "garage" ? .garage : name == "quiz" ? .quiz : name == "settings" ? .settings : .drive; var best = Double.infinity
-            if name == "drive" { m.ignition(); run(m, 2); m.press(0, 0.7); run(m, 1) } else if name == "build" { m.lift(); m.open(.build); run(m, 0.5) } else if name == "garage" { m.open(.build) }
+            if name == "drive" { m.ignition(); run(m, 2); m.press(0, 0.7); run(m, 1) } else if name == "listen" || name == "slow" { m.open(name == "slow" ? .slow : .listen); run(m, 0.5) } else if name == "build" { m.lift(); m.open(.build); run(m, 0.5) } else if name == "garage" { m.open(.build) }
             for _ in 0..<3 where best >= 15 {
                 let w = UIWindow(windowScene: scene), from = Date(); w.frame = CGRect(origin: .zero, size: size)
                 switch m.page { case .drive: w.rootViewController = UIHostingController(rootView: DriveScreen(m: m, stage: Stage(), share: nowhere)); case .garage: w.rootViewController = UIHostingController(rootView: GarageScreen(m: m)); case .quiz: w.rootViewController = UIHostingController(rootView: QuizScreen(m: m, stage: Stage(), share: nowhere)); case .settings: w.rootViewController = UIHostingController(rootView: SettingsScreen(m: m, share: nowhere)) }
@@ -55,6 +55,30 @@ import XCTest
             }
             XCTAssertLessThan(best, 15, name)
         } }
+    }
+    /// The controls and the Build panel slide in, and the engine makes room for them. It goes straight to its new place, without
+    /// growing or shrinking too far on the way, also when the panel is shut before it has arrived.
+    func testTheEngineGoesStraightToItsPlace() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        for size in [CGSize(width: 402, height: 874), CGSize(width: 874, height: 402), CGSize(width: 1194, height: 834)] {
+            let m = try machine(), stage = Stage(), w = UIWindow(windowScene: scene), shape = "\(Int(size.width))x\(Int(size.height))"; w.frame = CGRect(origin: .zero, size: size)
+            w.rootViewController = UIHostingController(rootView: DriveScreen(m: m, stage: stage, share: { _ in }).coordinateSpace(.named("whole"))); w.isHidden = false; w.layoutIfNeeded(); RunLoop.main.run(until: Date(timeIntervalSinceNow: 1))
+            func room() -> CGPoint { CGPoint(x: stage.right > 0 ? stage.right : size.width, y: stage.bottom > 0 ? stage.bottom : size.height) }
+            func watch(_ name: String, for wait: Double = 1.5, _ change: () -> Void) -> [CGPoint] {
+                var at = [room()]; change(); let end = Date(timeIntervalSinceNow: wait); while Date() < end { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01)); if room() != at.last! { at.append(room()) } }
+                print("SCREEN room \(shape) \(name): \(at.map { "\(Int($0.x)),\(Int($0.y))" }.joined(separator: " "))"); return at
+            }
+            for (name, change) in [("start", { m.ignition() }), ("build", { m.open(.build) }), ("done", { m.open(.build) })] {
+                let at = watch(name, change), a = at.first!, b = at.last!, across = min(a.x, b.x) - 2...max(a.x, b.x) + 2, down = min(a.y, b.y) - 2...max(a.y, b.y) + 2
+                XCTAssertTrue(at.allSatisfy { across.contains($0.x) && down.contains($0.y) }, "\(shape) \(name): \(at)")
+            }
+            let before = room(); _ = watch("build again", for: 0.12) { m.open(.build) }; let after = watch("shut at once") { m.open(.build) }.last!
+            XCTAssertEqual(after.y, before.y, accuracy: 1, shape); XCTAssertEqual(after.x, before.x, accuracy: 1, shape)
+            // What opens above the tools leaves room for the engine too, and doesn't lie over it.
+            _ = watch("listen") { m.open(.listen) }; let place = stage.room(m, size, EdgeInsets()); print("SCREEN room \(shape): the engine gets \(place.map { Int($0) })")
+            XCTAssertGreaterThan(place[5], 110, shape); XCTAssertLessThanOrEqual(place[3] + place[5], stage.bottom + 1, shape)
+            w.isHidden = true; w.rootViewController = nil
+        }
     }
     /// The engine as Metal draws it: whole, its exhaust, and taken apart. The shaders are a translation by hand and the phone
     /// itself compiles them, so nothing else says whether they work. With SCREENS set to a folder the pictures are kept there.

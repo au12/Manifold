@@ -12,18 +12,27 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import com.au12.manifold.ui.DriveScreen
 import com.au12.manifold.ui.ManifoldTheme
+import com.au12.manifold.ui.Stage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -44,10 +53,11 @@ class ScreensTest {
     private lateinit var m: Machine; private lateinit var root: View; private var engine by mutableStateOf<ImageBitmap?>(null)
     init { System.loadLibrary("manifold") }
 
-    private fun open() {
+    /** The whole app, or with a [stage] only the engine's own screen, which then says where it wants the engine. */
+    private fun open(stage: Stage? = null) {
         val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("s", 0).edit().clear().commit()
         m = Machine(Garage(app.assets.open("phone.json").bufferedReader().readText()), Store(app.getSharedPreferences("s", 0)), app.cacheDir, Buzz(null)); m.choose(m.garage["vw-cc"]!!, 0); m.mic(0); m.lever(0); Core.set(Core.LEVER, 0.0); m.pace(1.0); m.setting { detail = 1 }; m.reset()
-        rule.setContent { CompositionLocalProvider(LocalInspectionMode provides true) { ManifoldTheme { root = LocalView.current.rootView; App(m, false, {}, {}) { engine?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) } } } } }; rule.mainClock.autoAdvance = false; go()
+        rule.setContent { CompositionLocalProvider(LocalInspectionMode provides true) { ManifoldTheme { root = LocalView.current.rootView; if (stage != null) DriveScreen(m, stage) {} else App(m, false, {}, {}) { engine?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) } } } } }; rule.mainClock.autoAdvance = false; go()
     }
     private fun turn() { Snapshot.sendApplyNotifications(); rule.mainClock.advanceTimeBy(50); shadowOf(Looper.getMainLooper()).idle() }
     /** Half a second of the app's life. */
@@ -57,11 +67,12 @@ class ScreensTest {
     private fun press(says: String) { rule.mainClock.autoAdvance = true; rule.onNodeWithText(says).performScrollTo(); rule.mainClock.autoAdvance = false; rule.onNodeWithText(says).performClick() }
     private fun tapText(says: String) { rule.onNodeWithText(says).performClick(); go() }
     private fun sees(text: String) = assertTrue("\"$text\" is on the screen", rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty())
+    private fun drawn(): Bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888).also { b -> rule.runOnUiThread { root.draw(Canvas(b)) } }
     /** The whole screen as a picture. The engine in it is drawn by the app's own renderer, on the computer's OpenGL. */
     private fun shot(name: String) {
         val to = System.getProperty("shots").orEmpty(); if (to.isEmpty()) return; val w = root.width; val h = root.height
         engine = Bitmap.createBitmap(Bench.picture(w, h), w, h, Bitmap.Config.ARGB_8888).asImageBitmap(); turn()
-        rule.runOnUiThread { val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); root.draw(Canvas(b)); File(to).mkdirs(); val album = name.startsWith("app-"); File(to, if (album) "$name.jpg" else "$name.png").outputStream().use { b.compress(if (album) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG, 86, it) } }
+        val b = drawn(); File(to).mkdirs(); val album = name.startsWith("app-"); File(to, if (album) "$name.jpg" else "$name.png").outputStream().use { b.compress(if (album) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG, 86, it) }
     }
 
     private fun everything(size: String) {
@@ -85,6 +96,28 @@ class ScreensTest {
         car("wright-cyclone", 0, 0.8, 4.0); shot("app-radial"); rule.runOnUiThread { m.pedals(0.0, 0.0); m.page = Page.GARAGE }; go(); shot("app-garage")
     }
     @Test @Config(qualifiers = "w800dp-h360dp-land-xhdpi") fun albumSideways() { open(); tap("Start the engine"); car("ford-mustang-gt".takeIf { m.garage[it] != null } ?: "ferrari-458", 1, 1.0, 7.0); shot("app-sideways") }
+    /** The controls and the Build panel slide in, and the engine makes room for them. It goes straight to its new place, without growing or shrinking too far on the way, also when the panel is shut before it has arrived. */
+    private fun straight() {
+        val stage = Stage(); open(stage); val room = { Offset(if (stage.right > 0) stage.right else root.width.toFloat(), if (stage.bottom > 0) stage.bottom else root.height.toFloat()) }; val rooms = mutableListOf<Offset>()
+        for ((tap, pictures) in listOf("Start the engine" to 60, "Exhaust and engine" to 60, "Done" to 60, "Exhaust and engine" to 6, "Done" to 60)) {
+            val a = room(); rule.onNodeWithContentDescription(tap).performClick(); val at = List(pictures) { Snapshot.sendApplyNotifications(); rule.mainClock.advanceTimeBy(16); shadowOf(Looper.getMainLooper()).idle(); room() }; val b = at.last(); rooms += b
+            assertTrue("$tap: from $a to $at", at.all { it.x in minOf(a.x, b.x) - 1..maxOf(a.x, b.x) + 1 && it.y in minOf(a.y, b.y) - 1..maxOf(a.y, b.y) + 1 })
+        }
+        assertEquals("shut again", rooms[0], rooms[2]); assertEquals("shut before it was open", rooms[0], rooms[4]); assertFalse("the panel takes room", rooms[0] == rooms[1])
+    }
+    /** On a real phone the clock and the swipe line take their share. Held sideways, the controls still begin below the engine's name and the buttons beside it. */
+    @Test @Config(qualifiers = "w800dp-h360dp-land-xhdpi") fun nothingCoversTheName() {
+        val stage = Stage(); open(stage); val d = root.resources.displayMetrics.density; val bar = (24 * d).toInt()
+        val bars = WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, bar, 0, 0)).setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, bar)).build()
+        rule.runOnUiThread { ViewCompat.dispatchApplyWindowInsets(root, bars) }; turn(); drawn(); tap("Start the engine"); go(1.0)
+        val name = rule.onNodeWithContentDescription("${m.car.name}. Choose an engine").getBoundsInRoot(); assertTrue("$name is under the clock", name.top >= 24.dp)
+        for (under in listOf(rule.onNodeWithText("D"), rule.onNodeWithContentDescription("Stop the engine"))) assertTrue("${under.getBoundsInRoot()} touches $name", under.getBoundsInRoot().top >= name.bottom + 4.dp)
+        // What opens above the tools leaves room for the engine too, and doesn't lie over it.
+        for (open in listOf("Where you listen from", "Slow motion")) { tap(open); val room = stage.room(m.panel, IntSize(root.width, root.height), d); assertTrue("$open leaves $room above ${stage.bottom / d}", room[5] > 110 && room[3] + room[5] <= stage.bottom / d + 1 && room[2] > name.right.value - 1) }
+    }
+    @Test @Config(qualifiers = "w393dp-h852dp-port-xhdpi") fun straightOnAPhone() = straight()
+    @Test @Config(qualifiers = "w800dp-h360dp-land-xhdpi") fun straightSideways() = straight()
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi") fun straightOnATablet() = straight()
     @Test @Config(qualifiers = "w393dp-h852dp-port-xhdpi") fun phone() = everything("phone")
     @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi") fun small() = everything("small")
     @Test @Config(qualifiers = "w800dp-h360dp-land-xhdpi") fun sideways() = everything("sideways")
