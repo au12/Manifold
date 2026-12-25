@@ -62,6 +62,9 @@ jobs:
           adb pull /sdcard/Android/data/com.au12.manifold.debug/files/screens out/ || true
           adb logcat -d > out/logcat.txt; grep -E "FATAL|AndroidRuntime|DEBUG   :|libmanifold" out/logcat.txt | head -40 || true
           grep -q "^OK" out/result.txt
+      - name: Small copies in the log
+        if: always()
+        run: pip install --break-system-packages pillow > /dev/null && python3 tools/print-pictures.py out
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -96,6 +99,9 @@ jobs:
           grep -E "error:|Test Case .* (failed|skipped)|Executed [0-9]+ tests|(TEST|BUILD) (SUCCEEDED|FAILED)" test.log | sort -u | head -60 || true
           cp test.log "$RUNNER_TEMP/screens/"; ls -la "$RUNNER_TEMP/screens"
           grep -q "TEST SUCCEEDED" test.log
+      - name: Small copies in the log
+        if: always()
+        run: python3 -m pip install --break-system-packages pillow > /dev/null && python3 tools/print-pictures.py "$RUNNER_TEMP/screens"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
