@@ -29,10 +29,10 @@ public:
     void select(int i, double ex, double in, double mech, double power) {
         engine = std::make_unique<Engine>(garage()[i], ex <= 0);
         if (ex > 0) engine->setLevels(ex, in, mech, power);
-        parts = Parts(); tune = Tune::of(garage()[i]); driver.reset(); level = 0; throttle = brake = clutch = 0; engine->watched = watch;
+        parts = Parts(); tune = Tune::of(garage()[i]); driver.reset(); level = 0; refit = false; throttle = brake = clutch = 0; engine->watched = watch;
     }
     int  shift(int dir) { const auto r = engine->userShift(dir); if (r == Engine::Shift::TooFast) tooFast = true; return static_cast<int>(r); }
-    void fit() { engine->fit(parts); level = std::min(level, 0.25); }
+    void fit() { if (watch && level > 0.1) { refit = true; return; } engine->fit(parts); level = std::min(level, 0.25); }      // in the walk through the sound it fades out for a moment first, because there you listen to nothing but the change
     void retune() { engine->retune(tune); }
 
     void set(int id, double v) {
@@ -69,8 +69,8 @@ public:
         else { engine->setThrottle(throttle); engine->setBrake(brake); engine->setClutch(clutch); engine->setAutomatic(automatic); }
         if (held > 0) engine->hold(held);
         const double from = engine->inside(0).after, turn = engine->rpm() * 6 * studio.pace / RATE * (engine->cycleDeg() == 360 ? 2 : engine->cycleDeg() == 1080 ? 2.0 / 3 : 1);
-        const double to = std::min(1.0, level + 0.03);
-        studio.render(*engine, audio, frames, level, to); level = to;
+        const double to = refit ? std::max(0.0, level - 0.12) : std::min(1.0, level + 0.03);
+        studio.render(*engine, audio, frames, level, to); level = to; if (refit && level <= 0) { refit = false; engine->fit(parts); }
         if (watch) for (int i = 0; i < frames; ++i) {
             const float y = 0.5f * (audio[2 * i] + audio[2 * i + 1]); low = std::min(low, y); high = std::max(high, y);
             if (++part == 96) { const float by = static_cast<float>(1 / std::max(0.05, studio.volume.load())); sent[played % HIST][0] = low * by; sent[played % HIST][1] = high * by; ++played; part = 0; low = 9; high = -9; }      // whatever the volume
@@ -133,7 +133,7 @@ public:
 private:
     AutoDriver driver;
     double throttle = 0, brake = 0, clutch = 0, level = 0;
-    double held = 0; bool watch = false; float heard[Engine::SCOPE]{}, sent[HIST][2]{}, low = 9, high = -9; int part = 0; unsigned played = 0;
+    double held = 0; bool watch = false, refit = false; float heard[Engine::SCOPE]{}, sent[HIST][2]{}, low = 9, high = -9; int part = 0; unsigned played = 0;
     bool automatic = false, traction = true, tooFast = false;
     int  mode = 0;                                     // 0 the person drives, 1 the demo, 2 passes the roadside mic
     float audio[BLOCK * 2];
