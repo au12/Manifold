@@ -45,11 +45,11 @@ export class Stage {
       const dx = e.clientX - p[0], dy = e.clientY - p[1]; far += Math.abs(dx) + Math.abs(dy);
       if (pts.size === 1 && far > 4) { this.back = null; t.yaw -= dx * 0.007; t.pitch = clamp(t.pitch + dy * 0.005, -0.75, 0.95); const dt = Math.max(1, e.timeStamp - at) / 1000; v = mix(v, -dx * 0.007 / dt, 0.4); at = e.timeStamp; }
       p[0] = e.clientX; p[1] = e.clientY;
-      if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) { this.back = null; t.zoom = t.to = clamp(t.zoom * pinch / d, 0.38, 1.7); } pinch = d; }
+      if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) { this.back = null; t.zoom = t.to = clamp(t.zoom * pinch / d, this.closest(), 1.7); } pinch = d; }
     });
     const up = (e) => { if (!pts.delete(e.pointerId)) return; pinch = 0; if (!pts.size && e.type === 'pointerup') { if (far <= 4) this.onTap?.(e.clientX, e.clientY); else if (e.timeStamp - at < 60) this.spin = clamp(v, -9, 9); } }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
     c.addEventListener('pointerleave', () => { this.leanTo[0] = this.leanTo[1] = 0; this.onHover?.(-1, -1); });
-    c.addEventListener('wheel', (e) => { e.preventDefault(); this.back = null; t.to = clamp(t.to * Math.exp(clamp(e.deltaY, -120, 120) * 0.0012), 0.38, 1.7); }, { passive: false }); c.addEventListener('dblclick', () => this.look(this.view));
+    c.addEventListener('wheel', (e) => { e.preventDefault(); this.back = null; t.to = clamp(t.to * Math.exp(clamp(e.deltaY, -120, 120) * 0.0012), this.closest(), 1.7); }, { passive: false }); c.addEventListener('dblclick', () => this.look(this.view));
   }
   look(view) { this.view = view; const t = this.turn; this.spin = 0; this.back = { yaw: t.yaw - TURN * Math.round(t.yaw / TURN), pitch: t.pitch, zoom: t.zoom, t: 0 }; this.boxes = null; }
 
@@ -159,8 +159,12 @@ export class Stage {
     // The dial is as wide as the space allows, whatever the engine.
     const sy = high(d), most = wide / tan * H / W; let r0 = LEAST, r1 = 1.5;
     for (let k = 0; k < 12; k++) { const r = (r0 + r1) / 2; let ok = true; for (let j = 0; j < 24 && ok; j++) { const t = j / 24 * TURN; project(cam.vp, at[0] + Math.cos(t) * r * RIM, low, at[2] + Math.sin(t) * r * RIM); ok = pw > 0.2 && Math.abs(px - sx) < most && py > end; } if (ok) r0 = r; else r1 = r; }
-    this.want = { yaw, pitch, x: at[0], y: at[1], z: at[2], dist: d, sx, sy, low, radius: r0 };
+    this.want = { yaw, pitch, x: at[0], y: at[1], z: at[2], dist: d, sx, sy, low, radius: r0, fire: main ? 1 : 0, bore: this.model.B / (Math.min(a.w, a.h) * px2) };
   }
+  // How far you can zoom in: until a cylinder fills the space, but not into the engine. A rotor is as large as that already.
+  closest() { const w = this.want || this.now; return w && w.fire && this.spec.kind !== 'rotary' ? Math.min(0.38, Math.max(1.05, w.bore * 1.25) / w.dist) : 0.38; }
+  // Zooming in goes to the fire: to the middle of the cylinders, and of those most of all to the ones that face you.
+  fire(b) { let x = 0, y = 0, z = 0, sum = 0; for (const p of this.model.fires) { const w = Math.exp(2.5 * (p[0] * b[0] + p[1] * b[1] + p[2] * b[2])); x += p[0] * w; y += p[1] * w; z += p[2] * w; sum += w; } return [x / sum, y / sum, z / sum]; }
   // Whether a part of the engine is drawn over a place on the page.
   covers(cam, r) {
     const B = this.boxes, { W, H } = this; for (let k = 0; k < this.solid; k += 24) {
@@ -172,8 +176,9 @@ export class Stage {
     if (!this.boxes) this.collect(); if (!this.want) this.solve(); const w = this.want, n = this.now ||= { ...w }, q = ease(dt, 4.2), t = this.turn; for (const k in w) n[k] = mix(n[k], w[k], q);
     if (this.back) { const s = this.back; s.t = Math.min(1, s.t + dt * 1.6); const f = smooth(s.t); t.yaw = mix(s.yaw, 0, f); t.pitch = mix(s.pitch, 0, f); t.zoom = t.to = mix(s.zoom, 1, f); if (s.t >= 1) this.back = null; }
     if (this.spin) { t.yaw += this.spin * dt; this.spin *= Math.exp(-dt * 3.2); if (Math.abs(this.spin) < 0.02) this.spin = 0; }
-    t.zoom = mix(t.zoom, t.to, ease(dt, 14)); for (let k = 0; k < 2; k++) this.lean[k] = mix(this.lean[k], this.calm ? 0 : this.leanTo[k], ease(dt, 5));
-    this.cam = camera([n.x, n.y, n.z], n.yaw + t.yaw + this.lean[0], clamp(n.pitch + t.pitch + this.lean[1], -0.05, 1.45), n.dist * t.zoom, FOV, this.W / this.H, [n.sx, n.sy]);
+    t.to = Math.max(t.to, this.closest()); t.zoom = mix(t.zoom, t.to, ease(dt, 14)); for (let k = 0; k < 2; k++) this.lean[k] = mix(this.lean[k], this.calm ? 0 : this.leanTo[k], ease(dt, 5));
+    const yaw = n.yaw + t.yaw + this.lean[0], pitch = clamp(n.pitch + t.pitch + this.lean[1], -0.05, 1.45), near = n.fire * smooth((1 - t.zoom) / 0.45), f = this.fire([Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)]);
+    this.cam = camera([mix(n.x, f[0], near), mix(n.y, f[1], near), mix(n.z, f[2], near)], yaw, pitch, n.dist * t.zoom, FOV, this.W / this.H, [n.sx, n.sy]);
   }
 
   // ---- the floor ------------------------------------------------------------------------------------------------------
@@ -181,9 +186,9 @@ export class Stage {
   drawFloor(cam, dt, flags, snap, pace) {
     const x = this.floor, { W, H, rpm, spec, lit } = this, { radius: R, x: mx, z: mz, low } = this.now, vp = cam.vp, turned = Math.atan2(cam.right[2], cam.right[0]); let X = 0, Y = 0;
     const ground = (gx, gz) => { project(vp, gx, low, gz); X = (px * 0.5 + 0.5) * W; Y = (0.5 - py * 0.5) * H; }, at = (r, a) => ground(mx + Math.cos(turned + a) * r, mz + Math.sin(turned + a) * r);      // 0: screen right, 90 degrees: towards you
-    // light from the engine pooling on the floor
-    at(R, 0); const xr = X; at(R, Math.PI); const half = Math.abs(xr - X) / 2, rad = half * 1.32; at(0, 0); const depth = pw, g = this.glow * 0.35 + this.heat * 0.28, on = 0.45 + 0.55 * lit;
-    x.pool(X, Y, rad, rad * Math.max(0.30, Math.abs(cam.back[1]) * 0.95), rgba(70 + 150 * g, 80 + 40 * g, 86 - 30 * g, (0.24 + g * 0.36) * on), rgba(50 + 90 * g, 60 + 10 * g, 66, (0.12 + g * 0.10) * on), 0);
+    // light from the engine pooling on the floor. Close up, its near side would come behind you, and the dial's too. Both fade before that
+    at(R, 0); const xr = X; at(R, Math.PI); const half = Math.abs(xr - X) / 2, rad = half * 1.32; at(0, 0); const depth = pw, ahead = clamp((depth - R * RIM * Math.hypot(cam.back[0], cam.back[2]) - 0.25) * 2), g = this.glow * 0.35 + this.heat * 0.28, on = (0.45 + 0.55 * lit) * ahead;
+    if (ahead) x.pool(X, Y, rad, rad * Math.max(0.30, Math.abs(cam.back[1]) * 0.95), rgba(70 + 150 * g, 80 + 40 * g, 86 - 30 * g, (0.24 + g * 0.36) * on), rgba(50 + 90 * g, 60 + 10 * g, 66, (0.12 + g * 0.10) * on), 0);
 
     // The road under a moving car. Its marks are drawn as long as the way they have come since the last picture, and that much fainter.
     const gap = 2.6, v = snap ? snap[S.kmh] / 3.6 * pace * 2.4 : 0, fast = clamp(v / 24), way = (this.lamp && pace >= 0.3 ? follow(v, 3, 1.7) : v) * dt, l = 0.35 + 1.1 * fast, m = Math.min(l, way), far = clamp(way / gap), tail = mix(0.15, 1, far), whole = way >= gap, long = whole ? 6 * gap : l + way; this.road = (this.road + way) % (6 * gap);
@@ -193,7 +198,7 @@ export class Stage {
       const run = (a, b, s, t) => { const N = Math.ceil((b - a) / 0.9); for (let j = 1; j <= N; j++) { const u = j / N, q = mix(a, b, u); put(q, mix(s, t, u) * mix(tail, 1, (q - x0) / long)); } };        // from a to b, as bright as s there and t here
       if (whole) { put(x0, l / gap); run(x0, x1, l / gap, l / gap); } else { const e = m / Math.max(way, 1e-6), soft = way > 0.02; put(x0, soft ? 0 : tail); if (soft) run(x0, x0 + m, 0, e); run(x0 + (soft ? m : 0), x1 - (soft ? m : 0), e, e); if (soft) run(x1 - m, x1, e, 0); } if (clear) x.band(P, Q, C, n);
     }
-    const show = this.secret ? 0 : clamp(1.4 - this.explode * 2.4); if (show <= 0) return;                                // it leaves while the engine is taken apart
+    const show = this.secret ? 0 : clamp(1.4 - this.explode * 2.4) * ahead; if (show <= 0) return;                                // it leaves while the engine is taken apart
 
     const a0 = 206 * RAD, a1 = -26 * RAD, red = this.redline || spec.redline, top = this.top = niceTop(red), f = clamp(rpm / top, 0, 1.02), dim = (0.72 + 0.28 * lit) * show, lim = flags & FLAG.limiter, ang = (t) => a0 + (a1 - a0) * t;
     const arc = (r0, r1, f0, f1, colour) => { const n = clamp(Math.ceil(Math.abs(f1 - f0) * 90), 2, 94); for (let k = 0; k <= n; k++) { const t = mix(f0, f1, k / n), a = ang(t); at(r0, a); P[k * 2] = X; P[k * 2 + 1] = Y; at(r1, a); Q[k * 2] = X; Q[k * 2 + 1] = Y; C[k] = colour(t); } x.band(P, Q, C, n + 1); };

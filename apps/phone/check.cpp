@@ -100,10 +100,11 @@ static int stand() {
     draw::Stage t; for (const EngineSpec& g : garage()) {
         Engine e(g, false); t.load3d(g, e.system().pipes, Parts(), e.system().crossAfter); t.redline = Tune::of(g).redline;
         for (const auto& q : std::vector<std::array<double, 6>>{{390, 844, 0, 72, 390, 430}, {360, 640, 0, 72, 360, 262}, {844, 390, 168, 60, 508, 210}, {1280, 800, 0, 64, 1280, 440}}) for (int v = 0; v < 3; ++v) {
-            t.W = q[0]; t.H = q[1]; t.area = {q[2], q[3], q[4], q[5]}; t.look(static_cast<draw::View>(v)); t.frame(0.016, nullptr, 1, 0);
+            t.W = q[0]; t.H = q[1]; t.area = {q[2], q[3], q[4], q[5]}; t.look(static_cast<draw::View>(v)); t.frame(9, nullptr, 1, 0);
             std::printf("{\"id\":\"%s\",\"view\":%d,\"screen\":[%g,%g,%g,%g,%g,%g],\"redline\":%g,\"cross\":%d,\"pipes\":[", g.id.c_str(), v, q[0], q[1], q[2], q[3], q[4], q[5], t.redline, e.system().crossAfter); const char* c = "";
             for (auto& p : e.system().pipes) { std::printf("%s{\"len\":%.9g,\"dia\":%.9g,\"part\":%d}", c, p.len, p.dia, static_cast<int>(p.part)); c = ","; }
-            std::printf("],\"stand\":["); c = ""; for (double x : t.stand()) { std::printf("%s%.9g", c, x); c = ","; } std::puts("]}");
+            std::printf("],\"stand\":["); c = ""; for (double x : t.stand()) { std::printf("%s%.9g", c, x); c = ","; }
+            t.drag(-300, 40); t.pinch(30); t.frame(0.016, nullptr, 1, 0); std::printf("],\"near\":[%.9g,%.9g,%.9g,%.9g,%.9g,%.9g]}\n", t.cam.eye.x, t.cam.eye.y, t.cam.eye.z, t.cam.back.x, t.cam.back.y, t.cam.back.z);      // turned, and as close as it goes
         }
     }
     return 0;
@@ -137,7 +138,7 @@ static int app() {
         OK(told, "the hint never spoke of it, ESC %d", esc); OK(esc ? slip < 0.2f && blinks >= 3 : slip > 0.4f && !blinks, "ESC %d: slip %g, %d blinks", esc, slip, blinks); mf_pedals(a, 0, 0); mf_set(a, MF_LEVER, 0);
     };
     pull(true); pull(false); mf_set(a, MF_TRACTION, 1); mf_stock(a, cc, b); mf_choose(a, cc, b, 2); run(1);
-    mf_set(a, MF_PACE, 0.02); run(1); OK(std::string(mf_text(a, MF_HINT, 0)).find("The glow in the pipes") == 0, "%s", mf_text(a, MF_HINT, 0)); mf_set(a, MF_PACE, 1);
+    mf_set(a, MF_PACE, 0.02); run(1); OK(std::string(mf_text(a, MF_HINT, 0)).find("Pinch to zoom in") == 0, "%s", mf_text(a, MF_HINT, 0)); mf_pinch(a, 3); run(0.1); OK(std::string(mf_text(a, MF_HINT, 0)).find("The glow in the pipes") == 0, "%s", mf_text(a, MF_HINT, 0)); mf_view(a, 0); mf_set(a, MF_PACE, 1);
     mf_set(a, MF_DEMO, 1); run(9); OK(s[MF_DEMO_NOW] == 1, "demo"); mf_pedals(a, 0.5, 0); run(0.2); OK(s[MF_DEMO_NOW] == 0, "a pedal ends the demo"); mf_pedals(a, 0, 0);
     mf_set(a, MF_DEMO, 1); run(1); mf_set(a, MF_LEVER, s[MF_LEVER_NOW]); run(0.2); OK(s[MF_DEMO_NOW] == 0, "the lever ends the demo, also where it already stands"); mf_set(a, MF_MIC, 3); run(1); mf_set(a, MF_LEVER, 1); run(0.2); OK(s[MF_MIC_NOW] == 0 && s[MF_LEVER_NOW] == 1, "the lever takes over at the roadside"); mf_set(a, MF_LEVER, 0); run(0.2);
     mf_set(a, MF_LEVER, 2); mf_set(a, MF_MIC, 3); run(4); mf_pedals(a, 0.5, 0); run(0.5); OK(s[MF_MIC_NOW] == 0 && s[MF_GEAR] > 0 && s[MF_SPEED] > 10, "whoever takes over at speed stays in gear: gear %g at %g", s[MF_GEAR], s[MF_SPEED]); mf_pedals(a, 0, 1); mf_set(a, MF_LEVER, 0); run(6); mf_pedals(a, 0, 0);

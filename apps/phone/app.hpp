@@ -241,7 +241,7 @@ private:
         if (f & draw::flag::launch) return "Launch control. Let go of the brake";
         if (std::fabs(s[S::slip]) > 0.3 && s[S::kmh] > 1) return s[S::slip] > 0 ? "Wheelspin" : "Wheels locking";
         if (f & draw::flag::traction) return "ESC is easing the throttle";
-        if (pace < 0.999) return std::string("The glow in the pipes is the pressure in them");
+        if (pace < 0.999) return stage.far() ? "Pinch to zoom in on the fire" : "The glow in the pipes is the pressure in them";
         if (!revved && !demo) return "Hold the gas. Higher up is harder";
         if (f & draw::flag::cam2 && e.camRpm > 0) return "High-lift cam";
         if (stage.strobe > 1.6 && stage.view != draw::View::Exhaust) return "Drawn " + (stage.strobe < 10 ? fixed(stage.strobe, 1) : commas(stage.strobe)) + " times slower so you can follow it";

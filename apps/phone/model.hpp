@@ -11,7 +11,7 @@ namespace draw {
 
 class Model : public Body {
 public:
-    explicit Model(const Look& look) : Body(look) { if (s.kind == Kind::Rotary) rotary(); else build(); engineLow = low; }
+    explicit Model(const Look& look) : Body(look) { if (s.kind == Kind::Rotary) rotary(); else build(); engineLow = low; for (std::size_t i = 0; i < place.size(); ++i) fires.push_back(gas[i].tip + place[i].u * (B * -0.4)); if (fires.empty()) fires.push_back({}); }
 
 private:
     using Outline = std::vector<P2>;

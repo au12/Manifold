@@ -95,7 +95,7 @@ public:
     double strobe = 1, glow = 0, heat = 0, load = 0, reveal = 1, revealTo = 1, lit = 0, explode = 0, fuel = 0, late = 0, quality = 1, fps = 0, deg = 0, top = 8000; int fixed = 0;
     double turned = 0, speed = 0, flare = 0;                                         // how far it has turned in all, and how fast in degrees a second. flare: a pop in the exhaust
     double flash = 1, fresh = 1;                                                     // how much brighter than iron a flash is; how much of what turns is from this picture, 1 is all of it, less leaves a trace of the ones before
-    enum { YAW, PITCH, AT_X, AT_Y, AT_Z, DIST, MID_X, MID_Y, LOW, RADIUS, PLACES }; using Stand = std::array<double, PLACES>;      // where the camera stands, and the dial under what it looks at
+    enum { YAW, PITCH, AT_X, AT_Y, AT_Z, DIST, MID_X, MID_Y, LOW, RADIUS, FIRE, BORE, PLACES }; using Stand = std::array<double, PLACES>;      // where the camera stands, and the dial under what it looks at. FIRE: whether zooming in goes to it, BORE: how much of the space a cylinder takes from 1 away
     const Stand& stand() const { return want; }
     double line() const { return std::max(1.0, scale() * 0.62); }
     double scale() const { return std::min(density, 2.0) * quality; }
@@ -121,7 +121,8 @@ public:
         turnBy.yaw -= dx * 0.0075; turnBy.pitch = clamp(turnBy.pitch + dy * 0.0055, -0.75, 0.95); spin = mix(spin, -dx * 0.0075 / dt, 0.4);
     }
     void fling() { gliding = clock() - dragged < 0.06; spin = clamp(spin, -9, 9); }   // it only runs on when the finger was still moving
-    void pinch(double k) { settling = false; turnBy.zoom = clamp(turnBy.zoom / std::max(0.2, k), 0.38, 1.7); }
+    void pinch(double k) { settling = false; turnBy.zoom = clamp(turnBy.zoom / std::max(0.2, k), closest(), 1.7); }
+    bool far() const { return view == View::Engine && turnBy.zoom > 0.8; }           // too far away to see into a cylinder
     void tilt(double x, double y) { lean = {x, y}; }
     // Too many pictures come late (rhythm.hpp): draw fewer pixels. A level that turned out too much is not tried again for a while, and then for longer.
     bool lighter() { if (fixed || covered || level + 1 == static_cast<int>(LEVELS.size())) return false; ceiling = level++; quality = LEVELS[level]; held = hold; hold = std::min(600.0, hold * 2); frames = slowOnes = 0; time = 0; return true; }
@@ -237,8 +238,12 @@ private:
         // It is as wide as the space allows, whatever the engine.
         const Camera c = camera(at, s.yaw, s.pitch, d, FOV, W / H, sx, sy); const double most = wide / tan * H / W; double r0 = LEAST, r1 = 1.5;
         for (int k = 0; k < 12; ++k) { const double r = (r0 + r1) / 2; bool ok = true; for (int j = 0; j < 24 && ok; ++j) { const double t = j / 24.0 * TURN; const Seen e = project(c.vp, {at.x + std::cos(t) * r * RIM, low, at.z + std::sin(t) * r * RIM}); ok = e.w > 0.2 && std::fabs(e.x - sx) < most && e.y > end; } if (ok) r0 = r; else r1 = r; }
-        want = {s.yaw, s.pitch, at.x, at.y, at.z, d, sx, sy, low, r0};
+        want = {s.yaw, s.pitch, at.x, at.y, at.z, d, sx, sy, low, r0, first && view == View::Engine ? 1.0 : 0.0, model->B / (std::min(a.w, a.h) * px2)};
     }
+    // How far you can zoom in: until a cylinder fills the space, but not into the engine. A rotor is as large as that already.
+    double closest() const { return want[FIRE] > 0 && spec.kind != Kind::Rotary ? std::min(0.38, std::max(1.05, want[BORE] * 1.25) / want[DIST]) : 0.38; }
+    // Zooming in goes to the fire: to the middle of the cylinders, and of those most of all to the ones that face you.
+    V3 fire(V3 b) const { V3 p{}; double sum = 0; for (V3 f : model->fires) { const double w = std::exp(2.5 * (f.x * b.x + f.y * b.y + f.z * b.z)); p = p + f * w; sum += w; } return p * (1 / sum); }
     void aim(double dt) {
         const Rect a = area.w > 1 ? area : Rect{0, 0, W, H}; const std::array<double, 9> key{a.x, a.y, a.w, a.h, W, H, static_cast<double>(view), secret ? 1.0 : 0.0, redline};
         if (boxes.empty() || boxed != view) { collect(); wanted = {}; } if (key != wanted) { solve(a); wanted = key; }
@@ -246,7 +251,9 @@ private:
         if (settling) { back0.t = std::min(1.0, back0.t + dt * 1.6); const double f = smooth(back0.t); turnBy = {mix(back0.yaw, 0, f), mix(back0.pitch, 0, f), mix(back0.zoom, 1, f)}; if (back0.t >= 1) settling = false; }
         if (gliding) { turnBy.yaw += spin * dt; spin *= std::exp(-dt * 3.2); if (std::fabs(spin) < 0.02) gliding = false; }
         leanNow = {mix(leanNow.x, lean.x, ease(dt, 6)), mix(leanNow.y, lean.y, ease(dt, 6))};
-        cam = camera({now[AT_X], now[AT_Y], now[AT_Z]}, now[YAW] + turnBy.yaw + leanNow.x, clamp(now[PITCH] + turnBy.pitch + leanNow.y, -0.05, 1.45), now[DIST] * turnBy.zoom, FOV, W / H, now[MID_X], now[MID_Y]);
+        if (turnBy.zoom < closest()) turnBy.zoom = mix(turnBy.zoom, closest(), q);
+        const double yaw = now[YAW] + turnBy.yaw + leanNow.x, pitch = clamp(now[PITCH] + turnBy.pitch + leanNow.y, -0.05, 1.45), near = now[FIRE] * smooth((1 - turnBy.zoom) / 0.45); const V3 f = fire({std::sin(yaw) * std::cos(pitch), std::sin(pitch), std::cos(yaw) * std::cos(pitch)});
+        cam = camera({mix(now[AT_X], f.x, near), mix(now[AT_Y], f.y, near), mix(now[AT_Z], f.z, near)}, yaw, pitch, now[DIST] * turnBy.zoom, FOV, W / H, now[MID_X], now[MID_Y]);
     }
 
     // The rev counter lies on the floor under the engine and always faces you.
@@ -254,9 +261,9 @@ private:
         const double right = std::atan2(cam.right.z, cam.right.x), R = now[RADIUS], mx = now[AT_X], mz = now[AT_Z], low = now[LOW]; Painter& x = floor;
         const auto ground = [&](double gx, double gz) { const Seen p = project(cam.vp, {gx, low, gz}); return P2{(p.x * 0.5 + 0.5) * W, (0.5 - p.y * 0.5) * H}; };
         const auto at = [&](double r, double a) { return ground(mx + std::cos(right + a) * r, mz + std::sin(right + a) * r); };               // 0: screen right, 90 degrees: towards you
-        // light from the engine pooling on the floor
-        const P2 mid = at(0, 0); const double g = glow * 0.35 + heat * 0.28, on = 0.45 + 0.55 * lit, half = std::fabs(at(R, 0).x - at(R, PI).x) / 2, rad = half * 1.32, depth = project(cam.vp, {mx, low, mz}).w, squash = std::max(0.30, std::fabs(cam.back.y) * 0.95);
-        x.pool(mid, rad, rad * squash, rgb(70 + 150 * g, 80 + 40 * g, 86 - 30 * g, (0.24 + g * 0.36) * on), rgb(50 + 90 * g, 60 + 10 * g, 66, (0.12 + g * 0.10) * on), rgb(20, 26, 28, 0));
+        // light from the engine pooling on the floor. Close up, its near side would come behind you, and the dial's too. Both fade before that
+        const P2 mid = at(0, 0); const double depth = project(cam.vp, {mx, low, mz}).w, ahead = clamp((depth - R * RIM * std::hypot(cam.back.x, cam.back.z) - 0.25) * 2), g = glow * 0.35 + heat * 0.28, on = (0.45 + 0.55 * lit) * ahead, half = std::fabs(at(R, 0).x - at(R, PI).x) / 2, rad = half * 1.32, squash = std::max(0.30, std::fabs(cam.back.y) * 0.95);
+        if (ahead > 0) x.pool(mid, rad, rad * squash, rgb(70 + 150 * g, 80 + 40 * g, 86 - 30 * g, (0.24 + g * 0.36) * on), rgb(50 + 90 * g, 60 + 10 * g, 66, (0.12 + g * 0.10) * on), rgb(20, 26, 28, 0));
 
         // The road under a moving car. Its marks are drawn as long as the way they have come since the last picture, and that much fainter.
         const double gap = 2.6, v = s ? s[snap::kmh] / 3.6 * pace * 2.4 : 0, fast = clamp(v / 24), way = (lamp && pace >= 0.3 ? follow(v, 3, 1.7) : v) * dt, l = 0.35 + 1.1 * fast, m = std::min(l, way), tail = mix(0.15, 1, clamp(way / gap)); const bool whole = way >= gap; const double span = whole ? 6 * gap : l + way; road = std::fmod(road + way, 6 * gap);
@@ -268,7 +275,7 @@ private:
             if (whole) { put(x0, l / gap); run(x0, x1, l / gap, l / gap); } else { const double e = m / std::max(way, 1e-6); const bool soft = way > 0.02; put(x0, soft ? 0 : tail); if (soft) run(x0, x0 + m, 0, e); run(x0 + (soft ? m : 0), x1 - (soft ? m : 0), e, e); if (soft) run(x1 - m, x1, e, 0); }
             if (clear) x.band(p, q, c);
         }
-        const double show = secret ? 0 : clamp(1.4 - explode * 2.4); if (show <= 0) return;                                             // it leaves while the engine is taken apart
+        const double show = secret ? 0 : clamp(1.4 - explode * 2.4) * ahead; if (show <= 0) return;                                             // it leaves while the engine is taken apart
 
         const double a0 = 206 * RAD, a1 = -26 * RAD, red = redline > 0 ? redline : spec.redline; top = niceTop(red); const double f = clamp(rpm / top, 0, 1.02), dim = (0.72 + 0.28 * lit) * show; const bool lim = flags & flag::limiter;
         const auto ang = [&](double t) { return a0 + (a1 - a0) * t; };

@@ -86,7 +86,7 @@ struct Body {
     // gasR: the radius of the space it fills. whole: how many of the 720 degrees of a cycle the picture shows, awake: how clearly the gas shows, own: whether it is each cylinder's own
     // opens and shuts: when its way in does, swirls: whether the charge goes round the bore instead of rolling over. flow: how far it has, and how far it has streamed in and out (momentum in gas.hpp)
     struct Flow { std::vector<float> roll, into, out; };
-    std::vector<Charge> gas; double gasR = 1, whole = 0, awake = 0, opens = 0, shuts = 0; bool own = false, swirls = false; Flow flow;
+    std::vector<Charge> gas; double gasR = 1, whole = 0, awake = 0, opens = 0, shuts = 0; bool own = false, swirls = false; Flow flow; std::vector<V3> fires;      // fires: where it burns, in every cylinder
     std::vector<Gear> valves; std::vector<float> lobes[2]; bool row = false; int to = -1; double coil = 0;
     double time = 0, swept = 0, thin = 1, faint = 1, went = 0, fresh = 1, gain = 1, spool = 0, whirl = 0;         // went: how far the crank came since the last picture, and swept in one moment of it. gain: how much brighter than the rest a flash is taken for
     std::vector<double> at{1};

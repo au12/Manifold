@@ -21,7 +21,7 @@ export class EngineModel {
     this.pulse = spec.cyl.map(() => new Float32Array(8)); this.suck = spec.cyl.map(() => new Float32Array(8)); this.flash = spec.cyl.map(() => 0);
     this.cycle = spec.kind === 'two-stroke' ? 360 : spec.kind === 'rotary' ? 1080 : 720; this.run = this.time = this.spool = this.whirl = 0; this.gain = 1;
     if (spec.kind === 'rotary') this.rotary(); else this.build();
-    this.engineLow = this.low;
+    this.engineLow = this.low; this.fires = this.gas[0].tip ? this.gas.map((q) => mad(q.tip, q.c.u, -this.B * 0.4)) : [[0, 0, 0]];      // where the fire is, in every cylinder
   }
   free() { this.meshes.forEach((m) => m.free()); this.meshes = []; }
   mesh(g) { const m = this.r.mesh(g); this.meshes.push(m); return m; }
