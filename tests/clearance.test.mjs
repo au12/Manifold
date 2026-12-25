@@ -54,7 +54,7 @@ const box = (it) => { const s = solid(it.mesh).box, M = it.m, o = []; for (let r
 function look(i, list = Object.entries(choices(engines[i])), spoil = null) {
   const found = [], named = (it) => (it.cyl === undefined ? it.name : `${it.name} ${it.cyl + 1}`);
   for (const [name, choice] of list) {
-    const m = build(i, choice), { B } = m, worst = new Map(), fitted = new Set(m.exhaustItems), all = m.items.filter((it) => it.layer !== 'glow'), still = all.filter((it) => !MOVES.has(it.name)), moves = all.filter((it) => MOVES.has(it.name)), gas = still.filter((it) => fitted.has(it)), rest = still.filter((it) => !fitted.has(it)); spoil?.(m);
+    const m = build(i, choice), { B } = m, worst = new Map(), fitted = new Set(m.exhaustItems), all = m.items.filter((it) => it.layer !== 'glow' && it.layer !== 'gas'), still = all.filter((it) => !MOVES.has(it.name)), moves = all.filter((it) => MOVES.has(it.name)), gas = still.filter((it) => fitted.has(it)), rest = still.filter((it) => !fitted.has(it)); spoil?.(m);
     const note = (a, b, d, at, how) => { const key = `${named(a)} and ${b}, ${how}`; if (!worst.has(key) || worst.get(key).d < d) worst.set(key, { d, at }); };
     // every part of one list against every part of another, or of the same list
     const check = (list, others, how) => {

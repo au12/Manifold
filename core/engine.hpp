@@ -212,6 +212,13 @@ public:
     double cylPressure(int i) const { return cyls[i].P; }
     double cylTemp(int i) const { return cyls[i].T; }
     double cylGlow(int i) const { return cyls[i].burning ? cyls[i].xb * (1 - cyls[i].xb) * 4 : 0; }
+    // The gas in a cylinder: how dense it is next to the air outside, its temperature in K, the share of it that is fresh, the share of its charge
+    // that has burnt, and what streams in and out, where 1 empties a cylinder full of outside air in half a turn.
+    static constexpr int GAS = 6, NOTES = 90;
+    std::array<float, GAS> cylGas(int i) const { return gasIn(cyls[i]); }
+    double cylSpark(int i) const { const Cylinder& c = cyls[i]; return c.burning || c.xb > 0 ? (c.lastPh - c.burnStart) / std::max(1.0, rpm() * 0.006 * norm) : -1; }      // milliseconds since its spark; below 0 there was none yet
+    double sparkNow() const { return sparkLP; }      // where the plugs fire, degrees after the top
+    float  notes[NOTES][GAS]{};                      // the same through a whole cycle, from the top where it fires: what the last few cylinders to pass that place had
     int    headerCount() const { return static_cast<int>(headers.size()); }
     int    bankCount() const { return static_cast<int>(banks.size()); }
     double headerWave(int h, double u) const { return headers[h].pipe.at(u); }
@@ -353,6 +360,7 @@ private:
         double trim = 1;                                   // each cylinder is a little different
         double Pcc = PATM;                                 // crankcase pressure (two-stroke)
         double lastPh = 0;
+        double fresh = 0, in = 0, out = 0; int note = -1;   // for the picture: how fresh the charge was before it burnt, the flow through its valves in kg/s, and the last place noted down
         Pipe   runner;
     };
     struct Header { Pipe pipe; int bank = 0; double U = 0, Ulast = 0, J = 0, Uj = 0, Yj = 0; };      // J, Uj, Yj: the loss where it joins the others
@@ -394,6 +402,7 @@ private:
     double Aex = 0, Ain = 0, Athr = 0, Vpl = 0;
 
     double omega = 0, thetaDeg = 0;
+    double sparkLP = -15;                         // for the picture, see sparkNow()
     // First guess at the air an idle needs. A Rotary with its ports in the rim breathes its own exhaust, and needs more.
     double idleTrim = spec.diesel ? 0.15 : spec.kind == Kind::Rotary ? std::max(0.015, 0.0007 * (spec.evc - spec.ivo)) : 0.015;
     double pedal = 0, thr = 0, thrLP = 0, idleAir = 0, idleSpark = 1, rateLP = 0, lastRpm = 0, turning = 0, brake = 0;
@@ -848,7 +857,7 @@ private:
         const double fresh = clampd(c.mf / std::max(c.m, 1e-9), 0, 1), residual = 1 - fresh;
         const double fuelMix = 2.55e6;                                   // J per kg of mixture
         double eff = 1, late = 0;
-        c.burning = false;
+        c.burning = false; c.xb = 0; c.fresh = fresh;
 
         if (spec.diesel) {
             if (!ignition || catchT > 0) return;
@@ -856,7 +865,7 @@ private:
             c.Q = full * std::min(1.0, thr) * (1 + spec.burnVar * rng.gauss()) * c.trim;
             if (rpm() > spec.redline * 0.97) c.Q *= clampd((spec.redline * 1.03 - rpm()) / (spec.redline * 0.06), 0, 1);
             c.burnStart = -9 - 7 * n; c.burnDur = 62;
-            c.burning = c.Q > 0; c.xb = 0; if (c.burning) log(static_cast<int>(&c - cyls.data()), 0);
+            c.burning = c.Q > 0; if (c.burning) log(static_cast<int>(&c - cyls.data()), 0);
             c.mf *= 1 - 0.9 * clampd(c.Q / std::max(full, 1e-9), 0, 1);      // oxygen used up
             return;
         }
@@ -904,7 +913,7 @@ private:
         if (stock.boostBar > 0) adv -= (spec.water ? 2.5 : 5) * boost / (stock.boostBar * 1e5);    // later under boost, to stay clear of knock
         c.burnStart = -adv + late - (2 + 5 * slack) * least * luck;                  // a weak burn is also a late one
         c.burnDur = spec.burnDur * (1 + 0.55 * dil) * (1 + 0.08 * steady * rng.gauss());
-        c.burning = true; c.xb = 0; log(id, late > 0 ? 1 : 0);
+        c.burning = true; log(id, late > 0 ? 1 : 0); if (!(late > 0)) sparkLP += 0.3 * (c.burnStart - sparkLP);
         c.mf *= 0.02;                                                    // burnt: no longer fresh mixture
     }
 
@@ -942,7 +951,7 @@ private:
 
     void exhaustFlow(Cylinder& c, double A) {
         Header& h = headers[c.header];
-        if (A <= 1e-9) { c.Ux = 0; return; }
+        if (A <= 1e-9) { c.Ux = c.out = 0; return; }
         double Up;
         const double Pp = PATM + backP + 2 * h.pipe.outB + h.pipe.Z * (h.Ulast - c.Ux);
         // What leaves keeps its own heat: flat out it is glowing gas that fills the pipe with a bang, but with the throttle
@@ -950,7 +959,7 @@ private:
         // volume into the pressure it makes in a pipe that is hotter or colder than the 850 K the pipes are laid out for.
         const double pipeT = 850 * gasSpeed * gasSpeed;
         const double md = valveFlow(c.P, c.T, c.V, Pp, c.P >= Pp ? c.T : pipeT, h.pipe.Z / gasSpeed, A, Up, c.Ux * gasSpeed);
-        moveMass(c, md, pipeT, 0);
+        moveMass(c, md, pipeT, 0); c.out = md;
         Up /= gasSpeed;
         // The gas tears through the valve in whirls, so no two pulses are alike.
         c.eddy += kEddy * (rng.bi() - c.eddy); c.drift += kDrift * (c.eddy - c.drift);
@@ -976,6 +985,16 @@ private:
         c.T = c.P * c.V / (c.m * RGAS);
     }
 
+    // ---- for the picture: what the gas is like now, and through a cycle ------------
+    std::array<float, GAS> gasIn(const Cylinder& c) const {
+        const double air = 1.2, left = c.mf / std::max(c.m, 1e-9), flow = cycle / 4 * PI / 180 / std::max(omega, 1.0) / (Vd * air);
+        return {{static_cast<float>(c.m / (c.V * air)), static_cast<float>(c.T), static_cast<float>(c.burning ? c.fresh + (left - c.fresh) * c.xb : left), static_cast<float>(c.xb), static_cast<float>(c.in * flow), static_cast<float>(c.out * flow)}};
+    }
+    void note(Cylinder& c, double a) {                                    // a: 0..720, wherever the shaft really is
+        const int k = std::min(NOTES - 1, static_cast<int>(a * (NOTES / 720.0))); if (k == c.note) return;
+        c.note = k; const auto g = gasIn(c); const float by = 1.0f / static_cast<float>(std::min<size_t>(4, cyls.size())); for (int j = 0; j < GAS; ++j) notes[k][j] += by * (g[j] - notes[k][j]);
+    }
+
     // ---- four-stroke piston and rotary -------------------------------------------
     void stepFourStroke(Cylinder& c, double dTheta, double& torque, double& knock, double& runnerFlow) {
         double sh = thetaDeg - c.s.fireDeg;
@@ -993,13 +1012,13 @@ private:
         valveTicks(c, a);
         c.lastPh = ph;
 
-        compress(c, spec.kind == Kind::Rotary ? volume(a) : volumeNow(c), ph, dTheta, PATM, torque, knock);
+        compress(c, spec.kind == Kind::Rotary ? volume(a) : volumeNow(c), ph, dTheta, PATM, torque, knock); note(c, a);
         if (&c == cyls.data()) pv[std::min(PV - 1, static_cast<int>(a * (PV / 720.0)))] = static_cast<float>(c.P * 1e-5);
         const double w = spec.cam2 * camMix, lift = 1 + (spec.camLift - 1) * camMix;
         exhaustFlow(c, Aex * lift * opening(a, spec.evo - w, spec.evc + w));
 
         c.runner.arrive(1.0);
-        double Up = 0;
+        double Up = 0; c.in = 0;
         const double Aiv = Ain * lift * opening(a, spec.ivo - w, spec.ivc + w);
         if (Aiv > 1e-9) {
             const double Pp = PATM + 2 * c.runner.outB;
@@ -1010,6 +1029,7 @@ private:
     }
 
     void intakeMass(Cylinder& c, double md) {
+        c.in = -md;
         if (md >= 0) { c.back += md * DT * (1 - c.mf / c.m); moveMass(c, md, chargeT, 1); }
         else {
             double burnt = std::min(c.back, -md * DT);                    // re-breathes its own exhaust first
@@ -1040,11 +1060,11 @@ private:
         if (&c == cyls.data()) pv[std::min(PV - 1, static_cast<int>(a * (PV / 360.0)))] = static_cast<float>(c.P * 1e-5);
         const double Vcc = 2.5 * Vd - (Vn - Vc), VccOld = 2.5 * Vd - (c.V - Vc);
         c.Pcc *= std::pow(VccOld / Vcc, 1.35);
-        compress(c, Vn, ph, dTheta, c.Pcc, torque, knock);
+        compress(c, Vn, ph, dTheta, c.Pcc, torque, knock); note(c, a * 2);
         exhaustFlow(c, Aex * 2.3 * opening(a, spec.evo, 360 - spec.evo));
 
         // transfer ports: crankcase -> cylinder
-        const double At = Ain * 1.9 * opening(a, spec.ivo, 360 - spec.ivo);
+        const double At = Ain * 1.9 * opening(a, spec.ivo, 360 - spec.ivo); c.in = 0;
         if (At > 1e-9) {
             double U;
             const double md = valveFlow(c.P, c.T, c.V, c.Pcc, 330, GAM * c.Pcc * DT / Vcc, At, U);

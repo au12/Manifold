@@ -10,9 +10,6 @@
 
 namespace draw {
 
-// Named places in a snapshot, see Host::snapshot().
-namespace snap { enum { rpm, throttle, pedal, brake, clutch, map, boost, kmh, kw, nm, slip, g, gear, flags, valve, egt, crank, cycle, seconds, carX, distance, doppler, cyls, headers, banks, sections, cross, events, load, heat, spool, redline,
-                       cyl = 32, header = 80, section = 176, pipe = 224, pv = 320, event = 500, intake = 596, vent = 644 }; }
 namespace flag { enum { running = 1, limiter = 2, shifting = 4, slipping = 8, traction = 16, launch = 32, automatic = 64, tc = 128, cam2 = 256, tooFast = 512, tunnel = 1024, cranking = 2048 }; }
 
 inline double niceTop(double red) { const double s = red > 12000 ? 2000 : red <= 2400 ? 250 : red <= 4800 ? 500 : 1000; return std::ceil(red * 1.06 / s) * s; }
@@ -147,9 +144,8 @@ public:
         // The light over the engine comes up as it catches, and flickers with every compression while the starter turns it.
         lit = mix(lit, on ? 1 : rpm > 20 ? 0.35 + 0.35 * std::pow(std::fabs(std::sin(deg * RAD * 1.5)), 2) : 0, ease(dt, on ? 5 : 9));
         explode = clamp(explode + (view == View::Apart ? dt : -dt) / 1.1); reveal = mix(reveal, revealTo, ease(dt, 7)); flare = std::max(0.0, flare - dt * 5);
-        Pose st; st.deg = deg; st.heat = heat; st.load = load; st.fuel = fuel; st.late = late; st.spool = spool; st.explode = explode; st.rock = rock; st.throttle = s ? s[snap::throttle] : 0; st.vent = s ? s[snap::vent] : 0; if (s && slow) { st.glow = s + snap::cyl + 2; st.pipe = s + snap::pipe; }
+        Pose st; st.deg = deg; st.heat = heat; st.load = load; st.fuel = fuel; st.late = late; st.spool = spool; st.explode = explode; st.rock = rock; st.throttle = s ? s[snap::throttle] : 0; st.vent = s ? s[snap::vent] : 0; st.gas = s; st.pipe = s && slow ? s + snap::pipe : nullptr; st.calm = calm;     // the simulation's own gas, and in slow motion its own waves
         m.update(st, std::min(dt, 0.05));
-        if (st.pipe) for (int h = 0; h < std::min<int>(static_cast<int>(m.pulse.size()), static_cast<int>(s[snap::headers])); ++h) for (int q = 0; q < 8; ++q) m.pulse[h][q] = s[snap::header + h * 8 + q] * 2.6f;     // the simulation's own waves
         double g = 0; for (double f : m.flash) g = std::max(g, f);
         glow = mix(glow, g, ease(dt, 22));
         aim(dt);
@@ -185,7 +181,7 @@ private:
     static std::vector<Spot> corners(const std::vector<std::unique_ptr<Item>>& items) {
         std::vector<Spot> to;
         for (auto& it : items) {
-            const auto& b = it->mesh->box; if (it->layer == Layer::Glow || std::string_view(it->name) == "prop" || b[0] > b[3]) continue;
+            const auto& b = it->mesh->box; if (it->layer == Layer::Glow || it->layer == Layer::Gas || std::string_view(it->name) == "prop" || b[0] > b[3]) continue;
             for (int c = 0; c < 8; ++c) { const V3 p{b[c & 1 ? 3 : 0], b[c & 2 ? 4 : 1], b[c & 4 ? 5 : 2]}; const M4& h = it->home; to.push_back({V3{h[0] * p.x + h[4] * p.y + h[8] * p.z + h[12], h[1] * p.x + h[5] * p.y + h[9] * p.z + h[13], h[2] * p.x + h[6] * p.y + h[10] * p.z + h[14]}, it->out}); }
         }
         return to;

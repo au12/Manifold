@@ -31,6 +31,17 @@ So the burble of an American V8 is not an effect. Its firing order gives each ba
 | Hiss, flat out | Gas tearing past the edges of the pipes. It grows with the square of its speed, so a car with two or four tailpipes hisses less |
 | Ticking at idle | Valves landing on their seats, the chain, and the injectors of a direct-injection engine |
 
+## What you see
+
+The picture shows the same gas, at the same moment.
+
+- **Blue** is cool air on its way in. The denser it is in the simulation, the brighter: faint at idle, where the throttle lets little through, and strong under boost. The piston squeezes it and it warms up, so the blue fades.
+- **The spark** jumps where the map lights the charge. A diesel has none. Its fire starts where the jets of fuel reach.
+- **The fire** spreads from the plug as fast as the fuel burns, behind a thin blue front. Its colour is its heat: nearly white at first, then orange, and red once the piston has taken most of the energy out.
+- **Warm gas** leaves through the exhaust valve as fast as it flows in the simulation, and runs on down the header. Each push moves the one before it along, and it cools on the way.
+
+Slow motion shows each step. At speed they run together into a glow, as they would for your eyes.
+
 ## Listening
 
 The exhaust, the intake, the machinery and the road are four separate signals, mixed for where the microphone is. **Outside** stands three metres behind the car, so the engine is further away than the pipes, and each side reaches each ear at its own moment. A car with a loud exhaust hides its valves and injectors, so a V8 rumbles at idle where a family car ticks. The roadside mic delays each signal by its distance from you, so the Doppler shift happens by itself.

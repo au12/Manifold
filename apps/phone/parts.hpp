@@ -10,13 +10,17 @@
 
 namespace draw {
 
+// Named places in a snapshot, see Host::snapshot().
+namespace snap { enum { rpm, throttle, pedal, brake, clutch, map, boost, kmh, kw, nm, slip, g, gear, flags, valve, egt, crank, cycle, seconds, carX, distance, doppler, cyls, headers, banks, sections, cross, events, load, heat, spool, redline,
+                       cyl = 32, header = 80, section = 176, pipe = 224, pv = 320, event = 500, intake = 596, vent = 644, spark, gas = 700, notes = 784 }; }
+
 constexpr V3 STEEL{0.46, 0.49, 0.50}, ALLOY{0.62, 0.64, 0.63}, DARK{0.20, 0.22, 0.235}, IRON{0.30, 0.31, 0.32}, BRASS{0.66, 0.56, 0.38}, COLD{0.30, 0.37, 0.41}, TITAN{0.50, 0.49, 0.53}, RUST{0.40, 0.33, 0.29};
 
 // An engine as the drawing needs it: core/garage.hpp's numbers, with bore and stroke worked out.
 struct Look {
     struct Cyl { int num, side, slot; double fire; int bank; double header; };
     std::string id; Kind kind; Layout layout; Blown blown; Valvetrain train; bool diesel, bov, flap, propeller, bike, finned, rear, fixed; int cross;
-    double bankAngle, litres, bore, stroke, rod, evo, evc, ivo, ivc, camRpm, idle, redline, propGear; int blades, gears, valves;
+    double bankAngle, litres, headerDia, bore, stroke, rod, evo, evc, ivo, ivc, camRpm, idle, redline, propGear; int blades, gears, valves;
     std::vector<Cyl> cyl;
     double cycle() const { return kind == Kind::TwoStroke ? 360 : kind == Kind::Rotary ? 1080 : 720; }
     int rotors() const { return static_cast<int>(cyl.size()) / 3; }
@@ -24,7 +28,7 @@ struct Look {
     static Look of(const EngineSpec& s) {
         Look e; const int n = static_cast<int>(s.cyl.size()); const bool rot = s.kind == Kind::Rotary;
         e.id = s.id; e.kind = s.kind; e.layout = s.layout; e.blown = s.blown; e.train = s.train; e.diesel = s.diesel; e.bov = s.bov != Valve::None; e.flap = s.flap; e.propeller = s.propeller; e.bike = s.family == "Bikes"; e.finned = s.finned; e.rear = s.rearEngine; e.fixed = s.line.fixed; e.cross = s.line.cross;
-        e.bankAngle = s.bankAngle; e.litres = s.litres; const double shown = rot ? s.litres * 1e-3 / (n / 3.0) : s.litres * 1e-3 / n;
+        e.bankAngle = s.bankAngle; e.litres = s.litres; e.headerDia = s.headerDia; const double shown = rot ? s.litres * 1e-3 / (n / 3.0) : s.litres * 1e-3 / n;
         e.bore = std::cbrt(4 * shown * s.boreStroke / PI); e.stroke = e.bore / s.boreStroke; e.rod = e.stroke * s.rodRatio;
         e.evo = s.evo; e.evc = s.evc; e.ivo = s.ivo; e.ivc = s.ivc; e.camRpm = s.camRpm; e.idle = s.idle; e.redline = s.redline; e.propGear = s.propGear; e.blades = s.propBlades; e.gears = s.propeller ? 0 : s.gears; e.valves = s.valves;
         for (int k = 0; k < n; ++k) { const int num = s.order[k]; e.cyl.push_back({num, rot ? 0 : sideOf(s, num, n), rot ? num - 1 : slotOf(s, num, n), s.cyl[k].fireDeg, s.cyl[k].bank, s.cyl[k].headerLen}); }
@@ -32,24 +36,24 @@ struct Look {
     }
 };
 
-enum class Layer { Solid, Shell, Glow };
+enum class Layer { Solid, Shell, Glow, Gas };
 using Wave = std::array<float, 8>;
 
 struct Item {
     const char* name = ""; std::shared_ptr<Mesh> mesh; M4 home, m; V3 color = STEEL, out, from, emit; Layer layer = Layer::Solid;
     float rough = 0.6f, soft = 1; double hot0 = 0, hot1 = 0, fresh = 0; const Wave* wave = nullptr;
-    bool cold = false, hide = false, heats = false, turbine = false, log = false, air = false; int header = -1; size_t key = 0;       // air: part of the intake. from: the side a new part drops in from
+    bool cold = false, hide = false, heats = false, turbine = false, log = false, air = false, flip = false; int header = -1; size_t key = 0; std::array<float, 32> g{};       // air: part of the intake. from: the side a new part drops in from. g: gas, as numbers for its shader. flip: gas that stands in a mirrored frame, which turns its front and back around
 };
 // How a new part looks, chained: Style().color(...).out(...). out: which way it flies in the exploded view, and how far.
 struct Style {
     Item it;
     Style& color(V3 c) { it.color = c; return *this; } Style& rough(double r) { it.rough = static_cast<float>(r); return *this; } Style& out(V3 o) { it.out = o; return *this; } Style& from(V3 d) { it.from = d; return *this; }
-    Style& shell() { it.layer = Layer::Shell; return *this; } Style& glow(double soft) { it.layer = Layer::Glow; it.soft = static_cast<float>(soft); it.color = {}; return *this; }
+    Style& shell() { it.layer = Layer::Shell; return *this; } Style& glow(double soft) { it.layer = Layer::Glow; it.soft = static_cast<float>(soft); it.color = {}; return *this; } Style& gas() { it.layer = Layer::Gas; it.hide = true; return *this; }
     Style& wave(const Wave* w) { it.wave = w; return *this; } Style& cold() { it.cold = true; return *this; } Style& heats() { it.heats = true; return *this; } Style& hide() { it.hide = true; return *this; } Style& header(int i) { it.header = i; return *this; }
 };
 
-// What the parts should be doing now.
-struct Pose { double deg = 0, heat = 0, load = 0, fuel = 0, late = 0, spool = 0, explode = 0, rock = 0, throttle = -1, vent = 0; const float* glow = nullptr; const float* pipe = nullptr; };
+// What the parts should be doing now. gas: the newest snapshot. pipe: in slow motion, the waves in the pipes, out of it. swept: how far the crank came since the last picture, where that shows several places.
+struct Pose { double deg = 0, swept = 0, heat = 0, load = 0, fuel = 0, late = 0, spool = 0, explode = 0, rock = 0, throttle = -1, vent = 0; const float* gas = nullptr; const float* pipe = nullptr; bool calm = false; };
 
 // The engine as valves.hpp and pipes.hpp see it: where its cylinders stand, how big it is, and the parts so far.
 struct Body {
@@ -66,12 +70,16 @@ struct Body {
     struct Plate { Item* it = nullptr; V3 at, d, x; };
     struct Gear { const Place* c; int e; Item *it, *sp; V3 seat, up; double x; V3 top; double mid, k; const std::vector<float>* lift = nullptr; double camX = 0; V3 way{}; Item *push = nullptr, *rock = nullptr; V3 pushAt{}, rockU{}, rockG{}; double arm = 1; };
 
+    // What a cylinder or a chamber holds: tip is the end of its plug. now: its gas in the last picture, awake: how clearly it shows, a: where it is in its cycle of 720 degrees, swept: how far it came since the last update, whole: since the last picture, start: where the spark is.
+    struct Charge { V3 tip; Item *space = nullptr, *pocket = nullptr, *ports[2] = {nullptr, nullptr}, *sparks[2] = {nullptr, nullptr}; std::array<float, 6> now{}; double seed = 0, awake = 0, swept = 0, whole = 0, a = 0, start = 0; };
+
     Look s; std::vector<std::unique_ptr<Item>> items, exhaustItems; std::vector<Tip> tips; std::vector<Section> line; std::vector<Wave> pulse, suck; std::vector<double> flash;
     double B = 0, P = 0, R = 0, LL = 0, D = 0, cr = 0, k = 0, span = 0, low = 0; int crossAt = -1;
     // under: how far the crankcase reaches down. face: how far out the exhaust side of the head is. half: of the angle between the banks. xEnd: where the
     // flywheel sits, and nose the pulley at the other end. length: half the block's. back: the flywheel's end, away from you. cam: where one in the block turns.
     double under = 0, face = 0, half = 0, lean = 0, length = 0, xEnd = 0, nose = 0, drum = 0, drumX = 0; int back = 1; bool across = false, two = false, vr = false, flat = false, vee = false, radial = false; V3 S = Z, A = X, cam;
     std::vector<Place> place; std::vector<Port> port; std::vector<Turning> turning; std::vector<Wheel> wheels; std::vector<Cold> cold; Mouth mouth; Plate plate; Wave* boost = nullptr; std::vector<Tip> breath; std::vector<Log> logs; std::vector<std::unique_ptr<Wave>> waves;
+    std::vector<Charge> gas; double gasR = 1, shallow = 0, deep = 1;                               // gasR: the radius of the space it fills; shallow and deep: how deep that is with the piston at the top and at the bottom
     std::vector<Gear> valves; std::vector<float> lobes[2]; bool row = false; int to = -1; double coil = 0;
     double time = 0, swept = 0, thin = 1, faint = 1;
 
@@ -92,9 +100,6 @@ struct Body {
     // A point beside a cylinder: up the bore, out of its exhaust side, x along the crank.
     V3 by(const Place& c, double up, double out, double x = 0) const { return c.o + (A * x + (c.u * up + c.ex * out)); }
     double phase(double deg, double fire) const { const double a = std::fmod(deg - fire, s.cycle()); return a < 0 ? a + s.cycle() : a; }
-    // At speed the crank turns a good part of a turn from one picture to the next. Something short, such as a flash, is shown at its
-    // brightest since the last picture, or some would be missed and the light would stutter: f peaks at peak, ph is where it is now.
-    template <class F> double since(const F& f, double peak, double ph) const { return ph > peak && ph - swept < peak ? f(peak) : std::max(f(ph), f(ph - swept)); }
     // Something that moves, such as a pulse in a pipe, is drawn as long as the way it has come and that much fainter, as an eye would see it.
     // way: how far it went; sharp: how short it is, as in exp(-q * q * sharp). Sets how short it looks (thin) and how bright (faint).
     void smear(double sharp, double way) { thin = 1 / (1 / sharp + way * way / 6); faint = std::sqrt(thin / sharp); }

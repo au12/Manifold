@@ -5,6 +5,7 @@
 ### Added
 
 - **See how the sound is made.** The first time you open the app, you follow one breath of air: drawn in cool and blue, squeezed until the blue fades, lit by the spark, let out into the header, thrown back and forth in the pipe, and out of the tailpipe as sound. It is the engine you hear, running up to 250 times slower. Nothing is a film: the flame, the numbers and the curves come from the simulation, with the sum behind each step. Then you hear single bangs speed up until they are a note, and you hold the gas yourself. Skip it if you like. It is under How the sound is made, on the start screen and in Settings, on every device.
+- **You can see the engine breathe.** Cool blue air streams into each cylinder and curls. It fades as the piston squeezes it, a violet spark lights it, and the fire spreads from the plug, white and then orange. What is left leaves through the exhaust valve as warm gas and runs on down the header. All of it is what the simulation is doing in that cylinder at that moment: how much air came in, how hot it is and how much has burnt. Slow motion shows every step, and at speed the cylinders glow. Diesels burn where their jets of fuel reach, two-strokes fill through the ports in their walls, and a rotary carries three charges around each rotor. In every app.
 
 ### Changed
 
@@ -28,6 +29,7 @@
 
 ### Fixed
 
+- **Rotaries turn the right way.** A chamber now passes the intake, the plugs and the exhaust in that order. It used to go the other way around.
 - **Space and Enter** work the clutch and the ignition after a click on a button too. They used to press that button again.
 - **The start button** changes once when the engine catches. It used to flicker between Start and Stop.
 - **The numbers in Build agree.** A slider shows the value in use, and the extra horsepower is the difference between the two numbers you see.

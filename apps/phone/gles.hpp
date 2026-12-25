@@ -20,7 +20,7 @@ public:
     bool make() {
         made = false; error.clear(); meshes.clear(); spot.forget(); w = h = 0; for (GLuint* t : {&tC, &tN, &tE, &tD, &sN, &sF, &sD, &q0, &q1, &r0, &r1}) *t = 0;
         const std::string flat = "#version 300 es\nlayout(location=0) in vec2 p; layout(location=1) in vec4 c; out vec4 k; void main(){ k = c; gl_Position = vec4(p,0.,1.); }", paint = "#version 300 es\nprecision mediump float; in vec4 k; out vec4 o; void main(){ o = k; }";
-        solid = program(shader::VS, shader::FS); shell = program(shader::VS, shader::SHELL); glow = program(shader::VS, shader::GLOW); blur = program(shader::QUAD, shader::BLUR); last = program(shader::QUAD, shader::FINAL); ink = program(flat.c_str(), paint.c_str());
+        solid = program(shader::VS, shader::FS); shell = program(shader::VS, shader::SHELL); glow = program(shader::VS, shader::GLOW); mist = program(shader::VS, shader::GAS); blur = program(shader::QUAD, shader::BLUR); last = program(shader::QUAD, shader::FINAL); ink = program(flat.c_str(), paint.c_str());
         glGenVertexArrays(1, &empty); glGenVertexArrays(1, &inkArray); glGenBuffers(1, &inkBuffer); glBindVertexArray(inkArray); glBindBuffer(GL_ARRAY_BUFFER, inkBuffer);
         glEnableVertexAttribArray(0); glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(Corner), nullptr); glEnableVertexAttribArray(1); glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(Corner), reinterpret_cast<void*>(8)); glBindVertexArray(0);
         return made = error.empty();
@@ -44,8 +44,8 @@ public:
 private:
     struct Program { GLuint id = 0; std::unordered_map<std::string, GLint> at; };
     struct Loaded { std::weak_ptr<Mesh> of; GLuint array = 0, points = 0, order = 0; GLsizei n = 0; };
-    Program solid, shell, glow, blur, last, ink; const Program* now = nullptr; std::unordered_map<int, Loaded> meshes; bool made = false; Place spot; int w = 0, h = 0;
-    GLuint empty = 0, inkArray = 0, inkBuffer = 0, tC = 0, tN = 0, tE = 0, tD = 0, sN = 0, sF = 0, sD = 0, q0 = 0, q1 = 0, r0 = 0, r1 = 0, fSolid = 0, fGlow = 0, fShell = 0, fq0 = 0, fq1 = 0, fr0 = 0, fr1 = 0;
+    Program solid, shell, glow, mist, blur, last, ink; const Program* now = nullptr; std::unordered_map<int, Loaded> meshes; bool made = false; Place spot; int w = 0, h = 0;
+    GLuint empty = 0, inkArray = 0, inkBuffer = 0, tC = 0, tN = 0, tE = 0, tD = 0, sN = 0, sF = 0, sD = 0, q0 = 0, q1 = 0, r0 = 0, r1 = 0, fSolid = 0, fGlow = 0, fGas = 0, fShell = 0, fq0 = 0, fq1 = 0, fr0 = 0, fr1 = 0;
 
     Program program(const char* vs, const char* fs) {
         Program p; p.id = glCreateProgram(); char log[1024];
@@ -75,13 +75,13 @@ private:
     void sweep() { for (auto it = meshes.begin(); it != meshes.end();) { if (it->second.of.expired()) { glDeleteVertexArrays(1, &it->second.array); glDeleteBuffers(1, &it->second.points); glDeleteBuffers(1, &it->second.order); it = meshes.erase(it); } else ++it; } }
 
     void textures(int w, int h) {
-        const GLuint old[] = {tC, tN, tE, tD, sN, sF, sD, q0, q1, r0, r1}; glDeleteTextures(11, old); const GLuint gone[] = {fSolid, fGlow, fShell, fq0, fq1, fr0, fr1}; glDeleteFramebuffers(7, gone);
+        const GLuint old[] = {tC, tN, tE, tD, sN, sF, sD, q0, q1, r0, r1}; glDeleteTextures(11, old); const GLuint gone[] = {fSolid, fGlow, fGas, fShell, fq0, fq1, fr0, fr1}; glDeleteFramebuffers(8, gone);
         const auto tex = [](int x, int y, GLenum f) { GLuint t; glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D, t); glTexStorage2D(GL_TEXTURE_2D, 1, f, std::max(1, x), std::max(1, y)); const GLint q = f == GL_RGBA8 ? GL_LINEAR : GL_NEAREST; glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, q); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, q); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); return t; };
         const auto target = [](std::initializer_list<GLuint> colours, GLuint depth) { GLuint f; glGenFramebuffers(1, &f); glBindFramebuffer(GL_FRAMEBUFFER, f); std::vector<GLenum> to; for (GLuint c : colours) { to.push_back(GL_COLOR_ATTACHMENT0 + static_cast<GLenum>(to.size())); glFramebufferTexture2D(GL_FRAMEBUFFER, to.back(), GL_TEXTURE_2D, c, 0); } if (depth) glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depth, 0); glDrawBuffers(static_cast<GLsizei>(to.size()), to.data()); return f; };
         for (GLuint* t : {&tC, &tN, &tE, &sN, &sF}) *t = tex(w, h, GL_RGBA8);
         for (GLuint* t : {&tD, &sD}) *t = tex(w, h, GL_DEPTH_COMPONENT24);
         q0 = tex(w >> 2, h >> 2, GL_RGBA8); q1 = tex(w >> 2, h >> 2, GL_RGBA8); r0 = tex(w >> 3, h >> 3, GL_RGBA8); r1 = tex(w >> 3, h >> 3, GL_RGBA8);
-        fSolid = target({tC, tN, tE}, tD); fGlow = target({tE}, tD); fShell = target({sN, sF}, sD); fq0 = target({q0}, 0); fq1 = target({q1}, 0); fr0 = target({r0}, 0); fr1 = target({r1}, 0);
+        fSolid = target({tC, tN, tE}, tD); fGlow = target({tE}, tD); fGas = target({tE}, 0); fShell = target({sN, sF}, sD); fq0 = target({q0}, 0); fq1 = target({q1}, 0); fr0 = target({r0}, 0); fr1 = target({r1}, 0);
     }
 
     template <class F> static void each(const Still& s, Layer layer, const F& f) { for (const Item& it : s.items) if (it.layer == layer) f(it); }
@@ -98,6 +98,10 @@ private:
             id = id % 250 + 1; three("color", it.color * light); three("emit", it.emit); glUniform2f(at("hot"), static_cast<float>(it.hot0), static_cast<float>(it.hot1)); one("id", id / 255.0); one("rough", it.rough); one("waveOn", it.wave ? 1 : 0); one("cold", it.cold ? 1 : 0); if (it.wave) glUniform1fv(at("wave"), 8, it.wave->data()); draw(it); });
         glBindFramebuffer(GL_FRAMEBUFFER, fGlow); use(glow); glDepthMask(GL_FALSE); glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE); view();
         each(s, Layer::Glow, [&](const Item& it) { three("color", it.color); one("soft", it.soft); draw(it); });
+        // The gas adds its light too, but reads how far away the solid parts are, so that picture can't be written to meanwhile. Of a space only the far side is drawn, once for each ray through it, and of the skin of a port both.
+        glBindFramebuffer(GL_FRAMEBUFFER, fGas); use(mist); view(); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, tD); glUniform1i(at("tD"), 0); glCullFace(GL_FRONT);
+        each(s, Layer::Gas, [&](const Item& it) { if (it.g[24] == 1) glDisable(GL_CULL_FACE); else { glEnable(GL_CULL_FACE); glFrontFace(it.flip ? GL_CW : GL_CCW); } glUniform4fv(at("g"), 8, it.g.data()); draw(it); });
+        glDisable(GL_CULL_FACE);
         glDisable(GL_BLEND); glDepthMask(GL_TRUE); clear(fShell, 2); use(shell); view(); id = 0;
         if (s.ghost() > 0.01) each(s, Layer::Shell, [&](const Item& it) { id = id % 250 + 1; one("id", id / 255.0); draw(it); });
         glDisable(GL_DEPTH_TEST); glBindVertexArray(empty); use(blur); glActiveTexture(GL_TEXTURE0); glUniform1i(at("t"), 0); part();

@@ -20,7 +20,7 @@ enum Param { P_THROTTLE, P_BRAKE, P_CLUTCH, P_VOLUME, P_MIC, P_PACE, P_TUNNEL, P
 
 class Host {
 public:
-    static constexpr int SNAP = 700, BLOCK = 1024;           // floats in a snapshot, frames in one render at most
+    static constexpr int SNAP = 1324, BLOCK = 1024;          // floats in a snapshot, frames in one render at most
     std::unique_ptr<Engine> engine;
     Studio studio;
     Parts  parts;
@@ -100,7 +100,9 @@ public:
             put(500 + i * 3, e.seconds() - v.t); put(501 + i * 3, v.cyl); put(502 + i * 3, v.kind);
         }
         for (int i = 0; i < nc; ++i) for (int k = 0; k < 4; ++k) put(596 + i * 4 + k, e.intakeWave(i, (k + 0.5) / 4) * 1e-5);
-        put(644, e.ventNow());
+        put(644, e.ventNow()); put(645, e.sparkNow());
+        for (int i = 0; i < nc; ++i) { const auto g = e.cylGas(i); for (int k = 0; k < Engine::GAS; ++k) put(700 + i * 7 + k, g[k]); put(706 + i * 7, e.cylSpark(i)); }
+        for (int k = 0; k < Engine::NOTES; ++k) for (int j = 0; j < Engine::GAS; ++j) snap[784 + k * Engine::GAS + j] = e.notes[k][j];
     }
 
     // What the walk through the simulation (show.hpp) draws: everything about cylinder 1, the waves in its pipe all the way to the tip, and one cycle at five places.

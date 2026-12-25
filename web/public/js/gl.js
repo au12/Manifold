@@ -160,7 +160,7 @@ void main(){
   c += vec3(.10,.13,.15) * pow(1.-max(dot(n,V),0.),3.);
   vec3 e = emit; float h = mix(hot.x,hot.y,clamp(vu,0.,1.));
   c *= 1. - .80 * smoothstep(.12,.55,h); if (h > .2) e += heat(h*.86) * smoothstep(.2,.62,h) * h * (.72 + .45*s);
-  if (waveOn > .5) { float a = w(vu), k = max(a,0.) / (1. + .55*max(a,0.)); float r = clamp(-a,0.,1.);
+  if (waveOn > .5) { float a = w(vu), k = max(a,0.) / (1. + .55*max(a,0.)); float r = clamp(-a,0.,1.); if (cold < .5) c *= 1. - .70*smoothstep(0.,.60,k);
     e += cold > .5 ? vec3(.40,.72,.86) * k * .8 : heat(.40 + .5*k) * k * 1.3; e += vec3(.10,.24,.34) * r * .8; }
   oC = vec4(c, 1.); oN = vec4(n * .5 + .5, id); oE = vec4(e, 1.);
 }`;
@@ -170,6 +170,64 @@ void main(){ vec3 V = normalize(eye - vw), n = normalize(vn); float f = 1. - abs
 const GLOW = `#version 300 es
 precision highp float; precision highp sampler2D; in vec3 vn, vw; in float vu; layout(location=0) out vec4 o; uniform mat4 model; uniform vec3 color, eye; uniform float soft;
 void main(){ vec3 V = normalize(eye - vw); float f = abs(dot(normalize(vn),V)); if (soft > 1.5) f = min(1., f / max(.2, length(cross(normalize(model[1].xyz), V)))); o = vec4(color * mix(1., pow(f,1.6), soft) * (soft > 1.5 ? (1.-clamp(vu,0.,1.)) : 1.), 1.); }`;
+// The gas in a cylinder, in a port or in a rotary's chamber, and the spark: numbers from gas.js, turned into strands of light. A ray goes
+// through the space and adds up what it meets, until it reaches something solid. Lengths are in radii of the bore; the roof is at 0.
+const GAS = `#version 300 es
+precision highp float; precision highp sampler2D; in vec3 vn, vw; in float vu; layout(location=0) out vec4 o;
+uniform mat4 model; uniform vec3 eye; uniform vec4 g[8]; uniform sampler2D tD;
+vec3 flame(float t){ t = clamp(t,0.,1.);
+  vec3 c = mix(vec3(0.), vec3(.34,.07,.03), smoothstep(0.,.30,t)); c = mix(c, vec3(.86,.30,.11), smoothstep(.24,.54,t));
+  c = mix(c, vec3(1.,.60,.33), smoothstep(.50,.80,t)); return mix(c, vec3(1.,.90,.72), smoothstep(.76,1.,t)); }
+vec3 stir(vec3 q, float a, float t){ vec3 f = vec3(1.7,1.9,2.3); for (int i = 0; i < 4; i++) { q += a * sin(q.yzx * f + vec3(0.,2.1,4.2) + t); f *= 1.83; a *= .56; t *= 1.3; } return q; }
+float strand(vec3 q){ return 1. - abs(sin(q.x*3.1+q.z*.7)+sin(q.y*2.7-q.z*.9+1.3))*.5; }
+vec2 spin(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(p.x*c-p.y*s, p.x*s+p.y*c); }
+vec3 way(vec3 p, vec4 v){ vec3 d = p - v.xyz; if (v.w > 0.) d.x -= v.w*clamp(p.x/v.w*1.6,-1.,1.); else if (v.w < 0.) d.z += v.w*clamp(-p.z/v.w*1.6,-1.,1.); return d; }
+vec2 turn(vec2 v){ return vec2(dot(v,g[7].zw), v.y*g[7].z-v.x*g[7].w); }
+vec3 along(vec3 d, float s){ return d/length(d)*2.6 + vec3(.5,.9,.3)*(length(d)*.8 + s); }
+void main(){
+  vec4 air = g[0], fire = g[1], more = g[2], plug = g[5]; float kind = g[6].x, n = g[6].y, sharp = g[6].z, H = g[6].w; bool rotor = kind > 1.5;
+  float far = 6. / (60. - 59.9 * texelFetch(tD, ivec2(gl_FragCoord.xy), 0).r) * gl_FragCoord.w;       // how far away the next solid part is, where this point is at 1
+  vec3 e = vec3(0.);
+  if (kind > .5 && kind < 1.5) {
+    if (far < 1.) discard; vec3 a = normalize(vn), V = normalize(eye - vw); float f = pow(abs(dot(a,V)),1.3) * smoothstep(0.,.15,vu);
+    float v = .5; if (sharp > .01) v = mix(.5, strand(stir(vec3(a.x*1.2+a.y*.6, a.z*1.2-a.y*.5, vu*g[6].w) + vec3(0.,0.,air.z) + plug.w, .30, 0.)), sharp);
+    e = (vec3(.30,.62,.86)*air.x*(.16+1.5*v*v*v) + flame(fire.y*(.70+.35*v))*fire.x*(.22+1.6*v*v*v)) * f;
+  } else if (kind > 2.5) {
+    vec3 l = vw - eye, m = model[3].xyz - eye, a = normalize(l); float s = dot(m,l)/dot(l,l); if (s > 1. || far < s) discard;                                                // the plane through the middle, seen straight on
+    m = (l*s - m) / length(model[0].xyz); l = normalize(model[1].xyz - a*dot(model[1].xyz,a) + 1e-5); vec2 q = vec2(dot(m,cross(l,a)), dot(m,l)); float r = length(q), f = 0.;
+    for (float i = 0.; i < 6.; i++) { float h = plug.w*7.1 + i*2.4, j = .35 + .6*fract(sin(plug.w*12.9+i*78.2)*437.58); vec2 b = spin(q, h); if (b.x > 0. && b.x < j) f += .011 / (.010 + abs(b.y - b.x*(.26*sin(b.x*12.+h*3.)+.12*sin(b.x*31.+h*5.)))) * (1.-b.x/j); }
+    e = (vec3(.74,.70,1.)*min(f,1.4) + vec3(.95,.92,1.)*exp(-r*r*70.)*1.3 + vec3(.32,.24,.95)*exp(-r*r*6.)*.40) * air.x * (1.-smoothstep(.7,1.,r));
+  } else {
+    vec3 a = model[0].xyz, b = model[1].xyz, c = model[2].xyz, w = 1. / vec3(dot(a,a),dot(b,b),dot(c,c)), h = eye - model[3].xyz, l = vw - eye, q = vec3(dot(h,a),dot(h,b),dot(h,c))*w, d = vec3(dot(l,a),dot(l,b),dot(l,c))*w;
+    if (abs(d.y) < 1e-5) d.y = 1e-5; float A = dot(d.xz,d.xz), B = dot(q.xz,d.xz), D = B*B - A*(dot(q.xz,q.xz)-1.); if (D <= 0.) discard; D = sqrt(D);
+    vec2 y = (vec2(0.,1.)-q.y)/d.y; float t0 = max((-B-D)/A, min(y.x,y.y)), t1 = min((D-B)/A, max(y.x,y.y));
+    if (rotor) { vec2 v = turn(q.xz - g[7].xy), w = turn(d.xz); vec3 a = vec3(1.7321*v.x+v.y, 1.7321*v.x-v.y, v.x-.41), b = vec3(1.7321*w.x+w.y, 1.7321*w.x-w.y, w.x), t = -a/b;                       // only the part in front of this face
+      for (int i = 0; i < 3; i++) if (b[i] > 0.) t0 = max(t0, t[i]); else t1 = min(t1, t[i]); }
+    t0 = max(t0, 0.); t1 = min(t1, far); if (t1 <= t0) discard; float L = length(vec3(d.x,d.y*H,d.z))*(t1-t0)/n, thin = 1., sq = 1.5/sqrt(H), full = clamp((more.y-.6)/1.6,0.,1.);
+    for (float i = 0.; i < n; i++) {
+      vec3 p = q + d*(t0+(i+.5)/n*(t1-t0)), em = vec3(0.), turned = p; p.y = (p.y-1.)*H; float dim = 0., in_ = 1.;
+      if (rotor) {                                                       // between the housing and one face of the rotor: p is up, along the shaft and out, turned the same as the rotor sees it. All rotors are drawn alike
+        p.y += H*.5; vec2 v = turn(p.xz - g[7].xy); float s = v.y/1.4546, u = s*s/.0289, face = v.x - .8398*(.5+.235*cos(s*3.1416)-.05*exp(-u*u)), r = length(p.xz);
+        in_ = smoothstep(0.,.02,face) * smoothstep(0.,.02,(7.21+(p.x*p.x-p.z*p.z)/(r*r))/8.21-r); if (in_ < .01) continue; turned = vec3(v.y,face,p.y)*1.9;
+      }
+      if (air.x > .003 && sharp < .01) em += vec3(.30,.62,.86)*air.x*.42; else if (air.x > .003) {
+        vec2 m = vec2(p.y+H*.5, p.z); m = spin(m, air.w*exp(-dot(m,m)*.9)); vec3 s = way(vec3(p.x,m.x-H*.5,m.y), g[3]), k = stir((rotor ? turned : along(s,-air.z))+plug.w, .16+.30*smoothstep(.5,2.,length(s)), air.z*.6);
+        float v = strand(k), z = strand(k*2.1+2.); em += vec3(.30,.62,.86)*air.x*smoothstep(0.,.35,air.y-length(s)*(1.+.25*(v-.5)))*mix(.42, .14+1.6*v*v*v*v*(.35+.65*z), sharp);
+      }
+      if (fire.x > .003 && sharp < .01) { em += flame(fire.y*.755)*(1.08*fire.x*(.75+.22/H)); dim = .45*fire.x; } else if (fire.x > .003 || abs(fire.w) > .003) {
+        vec3 s = p - plug.xyz, m = s; float r = length(s); if (rotor) m = turned; else { m.xz = spin(m.xz, fire.z/(.45+dot(p.xz,p.xz))); m.y *= sq; } m *= 1.35*pow(r+.12, .75*(smoothstep(.2,1.6,more.y)-1.));
+        float jet = fire.w < 0. ? mix(.15+1.1*pow(abs(cos(atan(s.z,s.x)*fire.w*.5)),3.), 1., full) : 1.;                                      // a diesel burns where its jets of fuel reach
+        if (more.z > .003 && !rotor) m = mix(m, along(way(p,g[4]), more.w), more.z);
+        vec3 k = stir(m+plug.w, .55, fire.z*1.2); float v = strand(k), z = strand(k*2.3+3.), front = more.x*(1.+.2*(v-.6)) - r, low = .5+.5*sin(k.x*.9+1.)*sin(k.z*.8+plug.w);
+        em += vec3(.10,.30,.85)*max(fire.w,0.)*(1.5*exp(-front*front*220.) + .10*smoothstep(0.,.3,front));
+        float st = mix(.30, pow(v,mix(5.,2.2,full))*(.25+.75*z), sharp), lit = smoothstep(0.,.25,more.y*(.75+.6*low)-r*.9)*fire.x*jet; em += flame(fire.y*(.62+.45*st))*(st*2.6+.30*full)*lit*(.75+.22/H); dim = st*lit*1.5;
+      }
+      e += em*L*in_*thin; thin *= exp(-L*in_*dim);
+    }
+    e /= 1.+.7*max(e.r,max(e.g,e.b));
+  }
+  o = vec4(e, kind > 2.5 ? min(e.b,1.) : 0.);                            // the spark is marked as a flash
+}`;
 const QUAD = `#version 300 es
 uniform vec2 part; out vec2 uv; void main(){ vec2 p = vec2(float((gl_VertexID<<1)&2), float(gl_VertexID&2)); uv = p * part; gl_Position = vec4(p*2.-1.,0.,1.); }`;
 const BLUR = `#version 300 es
@@ -209,7 +267,7 @@ void main(){
   c = c / (1. + .18*max(c.r,max(c.g,c.b)));
   o = vec4(c, min(a,1.)) * reveal; }`;
 
-export const SHADERS = { VS, FS, SHELL, GLOW, QUAD, BLUR, FINAL };       // the Android app draws with these too, see apps/phone/gles.hpp
+export const SHADERS = { VS, FS, SHELL, GLOW, GAS, QUAD, BLUR, FINAL };       // the Android app draws with these too, see apps/phone/gles.hpp
 
 const prog = (gl, vs, fs) => {
   const p = gl.createProgram();
@@ -231,7 +289,7 @@ export class Renderer {
   }
   make() {
     const gl = this.gl;
-    this.solid = prog(gl, VS, FS); this.shell = prog(gl, VS, SHELL); this.glow = prog(gl, VS, GLOW); this.blur = prog(gl, QUAD, BLUR); this.last = {};
+    this.solid = prog(gl, VS, FS); this.shell = prog(gl, VS, SHELL); this.glow = prog(gl, VS, GLOW); this.mist = prog(gl, VS, GAS); this.blur = prog(gl, QUAD, BLUR); this.last = {};
     this.empty = gl.createVertexArray(); this.tex = this.fbs = this.rect = null; this.tw = this.th = this.iw = this.ih = 0;
   }
   mesh(g) {
@@ -279,7 +337,7 @@ export class Renderer {
         gl.drawBuffers(cols.map((_, i) => gl.COLOR_ATTACHMENT0 + i)); return f;
       };
       const C = gl.RGBA8, D = gl.DEPTH_COMPONENT24, T = this.t = { c: tex(w, h, C), n: tex(w, h, C), e: tex(w, h, C), d: tex(w, h, D, 1), sn: tex(w, h, C), sf: tex(w, h, C), sd: tex(w, h, D, 1) }; for (const k of ['q0', 'q1']) T[k] = tex(w >> 2, h >> 2, C); for (const k of ['r0', 'r1']) T[k] = tex(w >> 3, h >> 3, C);
-      this.f = { solid: fb([T.c, T.n, T.e], T.d), glow: fb([T.e], T.d), shell: fb([T.sn, T.sf], T.sd) }; for (const k of ['q0', 'q1', 'r0', 'r1']) this.f[k] = fb([T[k]]); this.iw = 0;
+      this.f = { solid: fb([T.c, T.n, T.e], T.d), glow: fb([T.e], T.d), gas: fb([T.e]), shell: fb([T.sn, T.sf], T.sd) }; for (const k of ['q0', 'q1', 'r0', 'r1']) this.f[k] = fb([T[k]]); this.iw = 0;
     }
     if (iw !== this.iw || ih !== this.ih) { this.iw = iw; this.ih = ih; gl.clearColor(0, 0, 0, 0); for (const k of ['q0', 'q1', 'r0', 'r1']) { gl.bindFramebuffer(gl.FRAMEBUFFER, this.f[k]); gl.clear(gl.COLOR_BUFFER_BIT); } }   // or old light would leak in from the sides
   }
@@ -317,7 +375,7 @@ export class Renderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.f.glow); gl.useProgram(glow.p); u = glow.u; gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     gl.uniformMatrix4fv(u.vp, false, vp); gl.uniform3fv(u.eye, view.eye);
     for (const it of items) if (it.layer === 'glow' && !it.hide) { gl.uniformMatrix4fv(u.model, false, it.m); gl.uniform3fv(u.color, it.color); gl.uniform1f(u.soft, it.soft ?? 1); gl.bindVertexArray(it.mesh.a); gl.drawElements(gl.TRIANGLES, it.mesh.n, gl.UNSIGNED_INT, 0); }
-    gl.disable(gl.BLEND); gl.depthMask(true);
+    this.gas(items, view, vp); gl.disable(gl.BLEND); gl.depthMask(true);
     clear(this.f.shell, 2); gl.useProgram(shell.p); u = shell.u; gl.uniformMatrix4fv(u.vp, false, vp); gl.uniform3fv(u.eye, view.eye); id = 0;
     if (opt.ghost > 0.01) for (const it of items) if (it.layer === 'shell' && !it.hide) { id = id % 250 + 1; gl.uniformMatrix4fv(u.model, false, it.m); gl.uniform1f(u.id, id / 255); gl.bindVertexArray(it.mesh.a); gl.drawElements(gl.TRIANGLES, it.mesh.n, gl.UNSIGNED_INT, 0); }
 
@@ -326,6 +384,16 @@ export class Renderer {
     const T = this.t, pass = (to, from, by, dx, dy) => { gl.bindFramebuffer(gl.FRAMEBUFFER, this.f[to]); gl.viewport(0, 0, iw >> by, ih >> by); gl.bindTexture(gl.TEXTURE_2D, T[from]); gl.uniform2f(this.blur.u.d, dx / (this.tw >> by), dy / (this.th >> by)); gl.drawArrays(gl.TRIANGLES, 0, 3); };
     pass('q0', 'e', 2, 1, 0); pass('q1', 'q0', 2, 0, 1); pass('q0', 'q1', 2, 1.6, 0); pass('q1', 'q0', 2, 0, 1.6);
     pass('r0', 'q1', 3, 1.5, 0); pass('r1', 'r0', 3, 0, 1.5); pass('r0', 'r1', 3, 2.8, 0); pass('r1', 'r0', 3, 0, 2.8);
+  }
+  // The gas adds its light to what is there. It reads how far away the solid parts are, so that picture can't be written to meanwhile. Called with blending on; leaves the picture of the light bound without it.
+  // Of a space only the far side is drawn, once for each ray through it, and of the skin of a port both.
+  gas(items, view, vp) {
+    const gl = this.gl, { p, u } = this.mist; let on = false;
+    for (const it of items) if (it.layer === 'gas' && !it.hide) {
+      if (!on) { on = true; gl.bindFramebuffer(gl.FRAMEBUFFER, this.f.gas); gl.useProgram(p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.t.d); gl.uniform1i(u.tD, 0); gl.uniformMatrix4fv(u.vp, false, vp); gl.uniform3fv(u.eye, view.eye); gl.cullFace(gl.FRONT); }
+      gl.uniformMatrix4fv(u.model, false, it.m); gl.uniform4fv(u.g, it.g); if (it.g[24] === 1) gl.disable(gl.CULL_FACE); else { gl.enable(gl.CULL_FACE); gl.frontFace(it.flip ? gl.CW : gl.CCW); } gl.bindVertexArray(it.mesh.a); gl.drawElements(gl.TRIANGLES, it.mesh.n, gl.UNSIGNED_INT, 0);
+    }
+    gl.disable(gl.CULL_FACE);
   }
 }
 const FLOOR = [0x0f / 255, 0x13 / 255, 0x15 / 255], NONE = new Float32Array(4), FAR = new Float32Array([1]), BLACK = new Float32Array(3), BLACK2 = new Float32Array(2), up8 = (n) => 8 * Math.ceil(n / 8 - 1e-6);

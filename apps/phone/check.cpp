@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Checks the phones' shared C++ on a computer: tests/phone.test.mjs runs it and compares the answers with the web's.
-//   check model              every engine with four exhausts at five crank angles, as sums over all corners
+//   check model              every engine with four exhausts at five crank angles, as sums over all corners, and then its gas number by number
 //   check chart              the stroke chart of a few engines after the same made-up run, as drawing orders
 //   check stand              where the camera stands for every engine, in every view, on four screens
 //   check quiz 2026-01-31    the five questions of that day
@@ -18,21 +18,38 @@
 static int failed = 0;
 #define OK(c, ...) do { if (!(c)) { ++failed; std::printf("FAIL %s:%d %s  ", __FILE__, __LINE__, #c); std::printf(__VA_ARGS__); std::puts(""); } } while (0)
 
+// A snapshot made up in the same way as in tests/phone.test.mjs, with a cylinder's gas at its most varied.
+static std::vector<float> madeUp(double crank, double cyc) {
+    std::vector<float> s(Host::SNAP); const auto u = [](int k) { const double x = k * 0.6180339887; return x - std::floor(x); }; const auto gas = [&](int at, int k) { const double v[6] = {0.2 + 6 * u(k), 300 + 2200 * u(k + 1), u(k + 2), u(k + 3), 1.2 * u(k + 4) - 0.1, 1.5 * u(k + 5) - 0.1}; for (int j = 0; j < 6; ++j) s[at + j] = static_cast<float>(v[j]); };
+    s[draw::snap::rpm] = 900; s[draw::snap::cycle] = static_cast<float>(cyc); s[draw::snap::crank] = static_cast<float>(crank); s[draw::snap::spark] = 700; for (int k = 0; k < 96; ++k) { s[draw::snap::header + k] = static_cast<float>(u(k * 3) - 0.3); s[draw::snap::pipe + k] = static_cast<float>(u(k * 5) - 0.4); }
+    for (int i = 0; i < 12; ++i) { gas(draw::snap::gas + i * 7, i * 11); s[draw::snap::gas + i * 7 + 6] = static_cast<float>(i % 3 ? 2.4 * u(i) : -1); } for (int p = 0; p < 90; ++p) gas(draw::snap::notes + p * 6, p * 13 + 5);
+    return s;
+}
+
+// Every number of the gas and of the glow in the headers, after steps small and large, in step with the simulation and not.
+static void gasNow(draw::Model& m) {
+    struct Step { double deg, ahead; bool slow, calm, on; }; const char* c = "";
+    for (const Step& q : {Step{1437, 4, true, false, true}, Step{1441.5, -40, true, false, true}, Step{1441.5, -40, true, false, true}, Step{1456, 0, false, false, true}, Step{1490, 0, false, false, true}, Step{1600, 0, false, false, true}, Step{1700, 0, false, true, true}, Step{1704, 0, false, false, false}}) {
+        const auto s = madeUp(q.deg + q.ahead, m.s.cycle()); draw::Pose st; st.deg = q.deg; st.load = 0.8; st.fuel = 0.9; st.gas = q.on ? s.data() : nullptr; st.pipe = q.slow ? s.data() + draw::snap::pipe : nullptr; st.calm = q.calm; m.update(st, 0.016);
+        std::printf("%s[", c); c = ","; const char* d = ""; for (auto& it : m.items) if (it->layer == draw::Layer::Gas) { std::printf("%s%d", d, it->hide); d = ","; if (!it->hide) { for (float v : it->g) std::printf(",%.7g", v); for (float v : it->m) std::printf(",%.7g", v); } } for (auto& w : m.pulse) for (float v : w) std::printf(",%.7g", v); std::printf("]");
+    }
+}
+
 static int model() {
     Parts sport; sport.manifold = 1; sport.muffler = 1; sport.exit = 1; sport.metal = 1; sport.intake = 1; Parts open; open.manifold = 2; open.exit = 2; open.metal = 2; Parts loud; loud.mid = 2; loud.muffler = 3; loud.cat = 2; loud.tip = 1.6; loud.intake = 1;
     for (const EngineSpec& g : garage()) {
-        Engine e(g, false); draw::Model m(draw::Look::of(g));
+        Engine e(g, false); draw::Model m(draw::Look::of(g)); int left = 4;
         for (const Parts& p : {Parts(), sport, open, loud}) {
             e.fit(p); m.crossAt = e.system().crossAfter; m.exhaust(e.system().pipes, p);                             // what is new is still dropping in
             std::printf("{\"id\":\"%s\",\"cross\":%d,\"parts\":{\"manifold\":%d,\"cat\":%d,\"mid\":%d,\"muffler\":%d,\"exit\":%d,\"metal\":%d,\"intake\":%d},\"pipes\":[", g.id.c_str(), m.crossAt, p.manifold, p.cat, p.mid, p.muffler, p.exit, p.metal, p.intake); const char* c = ""; for (auto& q : e.system().pipes) { std::printf("%s{\"len\":%.9g,\"dia\":%.9g,\"part\":%d}", c, q.len, q.dia, static_cast<int>(q.part)); c = ","; }
             std::printf("],\"at\":["); c = ""; std::map<std::string, std::pair<double, size_t>> named;                                       // named: by part, so that a difference can be found
             double spool = 1.1; for (double deg : {0.0, 37.5, 251.25, 500.5, 1433.25}) {
-                draw::Pose st; st.deg = deg; st.heat = 0.7; st.load = 0.8; st.fuel = 0.9; st.spool = spool += 0.4; st.vent = deg / 1500; st.explode = 0.3; st.rock = 0.02; for (auto& t : m.tips) { t.life = 1; t.size = 0.5; } m.update(st, 0.016); double pos = 0, nor = 0, look = 0, corners = 0;
+                const auto s = madeUp(deg, m.s.cycle()); draw::Pose st; st.gas = s.data(); st.deg = deg; st.heat = 0.7; st.load = 0.8; st.fuel = 0.9; st.spool = spool += 0.4; st.vent = deg / 1500; st.explode = 0.3; st.rock = 0.02; for (auto& t : m.tips) { t.life = 1; t.size = 0.5; } m.update(st, 0.016); double pos = 0, nor = 0, look = 0, corners = 0;
                 for (auto* list : {&m.items, &m.exhaustItems}) for (auto& it : *list) if (!it->hide) { const auto& M = it->m; const auto& v = it->mesh->v; const double before = pos; corners += v.size() / 7; for (size_t k = 0; k < v.size(); k += 7) for (int r = 0; r < 3; ++r) { pos += (r + 1) * std::fabs(M[r] * v[k] + M[4 + r] * v[k + 1] + M[8 + r] * v[k + 2] + M[12 + r]); nor += (r + 1) * std::fabs(M[r] * v[k + 3] + M[4 + r] * v[k + 4] + M[8 + r] * v[k + 5]); } look += it->hot0 + it->hot1 + it->emit.x + it->emit.y + it->emit.z + it->color.x + it->color.y + it->color.z; if (it->wave) for (float f : *it->wave) look += f; if (deg == 37.5) { auto& w = named[it->name]; w.first += pos - before; w.second += v.size() / 7; } }
                 std::printf("%s[%.8g,%.8g,%.8g,%.0f]", c, pos, nor, look, corners); c = ",";
             }
             std::printf("],\"named\":{"); c = ""; for (auto& w : named) { std::printf("%s\"%s\":[%.8g,%zu]", c, w.first.c_str(), w.second.first, w.second.second); c = ","; }
-            std::puts("}}");
+            std::printf("},\"gas\":["); if (!--left) gasNow(m); std::puts("]}");
         }
     }
     return 0;

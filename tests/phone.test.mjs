@@ -18,14 +18,21 @@ await run(cxx, [obj('check.cpp'), obj('manifold.cpp'), '-o', exe, ...(gl ? ['-lE
 const check = (...a) => run(exe, a, { maxBuffer: 1 << 28 }).then((r) => r.stdout), DAYS = ['2026-01-31', '2026-12-25', '2027-02-28', '2028-02-29', '2030-07-04'];
 const model = check('model'), stand = check('stand'), app = check('app'), chart = check('chart'), days = DAYS.map((d) => check('quiz', d)), shots = gl ? ['vw-cc', 'mazda-787b'].map((e) => check('shot', '--engine', e, '--d', '1', '--secs', '2')) : []; for (const p of [model, stand, app, chart, ...days, ...shots]) p.catch(() => {});
 
-test('every engine is drawn as on the web, corner for corner', async () => {
-  const { EngineModel } = await import('../web/public/js/model.js'), r = { mesh: (g) => ({ g, free() {} }) }, models = {}, all = (a) => (a || []).reduce((t, v) => t + v, 0), far = (a, b) => Math.abs(a - b) / Math.max(1, Math.abs(a)); let worst = 0, n = 0;
+// A snapshot made up in the same way as in check.cpp, with a cylinder's gas at its most varied.
+const madeUp = (S, crank, cyc) => {
+  const s = new Float32Array(1324), u = (k) => k * 0.6180339887 % 1, gas = (at, k) => s.set([0.2 + 6 * u(k), 300 + 2200 * u(k + 1), u(k + 2), u(k + 3), 1.2 * u(k + 4) - 0.1, 1.5 * u(k + 5) - 0.1], at);
+  s[S.rpm] = 900; s[S.cycle] = cyc; s[S.crank] = crank; s[S.spark] = 700; for (let k = 0; k < 96; k++) { s[S.header + k] = u(k * 3) - 0.3; s[S.pipe + k] = u(k * 5) - 0.4; }
+  for (let i = 0; i < 12; i++) { gas(S.gas + i * 7, i * 11); s[S.gas + i * 7 + 6] = i % 3 ? 2.4 * u(i) : -1; } for (let p = 0; p < 90; p++) gas(S.notes + p * 6, p * 13 + 5);
+  return s;
+};
+test('every engine is drawn as on the web, corner for corner, and its gas number for number', async () => {
+  const { EngineModel } = await import('../web/public/js/model.js'), { S } = await import('../web/public/js/audio.js'), r = { mesh: (g) => ({ g, free() {} }) }, models = {}, all = (a) => (a || []).reduce((t, v) => t + v, 0), far = (a, b) => Math.abs(a - b) / Math.max(1, Math.abs(a)); let worst = 0, n = 0, most = 0, numbers = 0;
   for (const row of (await model).trim().split('\n').map((l) => JSON.parse(l))) {
     const m = models[row.id] ||= new EngineModel(r, engines.find((e) => e.id === row.id)); m.crossAt = row.cross; m.exhaust(row.pipes, row.parts);
     const bad = []; let parts = 'none at 37.5 degrees';
     [0, 37.5, 251.25, 500.5, 1433.25].forEach((deg, i) => {
       for (const t of m.tips) { t.life = 1; t.size = 0.5; }
-      m.update({ deg, heat: 0.7, load: 0.8, fuel: 0.9, late: 0, spool: 1.5 + i * 0.4, vent: deg / 1500, explode: 0.3, rock: 0.02 }, 0.016); let pos = 0, nor = 0, look = 0, corners = 0; const named = {};
+      m.update({ deg, heat: 0.7, load: 0.8, fuel: 0.9, late: 0, spool: 1.5 + i * 0.4, vent: deg / 1500, explode: 0.3, rock: 0.02, gas: madeUp(S, deg, m.cycle) }, 0.016); let pos = 0, nor = 0, look = 0, corners = 0; const named = {};
       for (const it of m.items) if (!it.hide) {
         const M = it.m, { p, n: q } = it.mesh.g, before = pos; corners += p.length / 3; for (let k = 0; k < p.length; k += 3) for (let c = 0; c < 3; c++) { pos += (c + 1) * Math.abs(M[c] * p[k] + M[4 + c] * p[k + 1] + M[8 + c] * p[k + 2] + M[12 + c]); nor += (c + 1) * Math.abs(M[c] * q[k] + M[4 + c] * q[k + 1] + M[8 + c] * q[k + 2]); }
         look += all(it.hot) + all(it.emit) + all(it.color) + (it.wave ? all([...it.wave]) : 0); const w = named[it.name] ||= [0, 0]; w[0] += pos - before; w[1] += p.length / 3;
@@ -34,8 +41,14 @@ test('every engine is drawn as on the web, corner for corner', async () => {
       if (i === 1) { const other = Object.keys({ ...named, ...row.named }).filter((k) => { const a = named[k] || [0, 0], b = row.named[k] || [0, 0]; return a[1] !== b[1] || far(a[0], b[0]) >= 1e-4; }); if (other.length) parts = other.join(', '); }
     });
     assert.equal(bad.length, 0, `${row.id} with ${JSON.stringify(row.parts)}: ${bad.join('; ')}. Parts that differ: ${parts}`);
+    row.gas.forEach((there, i) => {
+      const [deg, ahead, slow, calm, on] = [[1437, 4, 1, 0, 1], [1441.5, -40, 1, 0, 1], [1441.5, -40, 1, 0, 1], [1456, 0, 0, 0, 1], [1490, 0, 0, 0, 1], [1600, 0, 0, 0, 1], [1700, 0, 0, 1, 1], [1704, 0, 0, 0, 0]][i], s = madeUp(S, deg + ahead, m.cycle), here = [];
+      m.update({ deg, heat: 0, load: 0.8, fuel: 0.9, late: 0, spool: 0, vent: 0, explode: 0, rock: 0, gas: on ? s : null, pipe: slow ? s.subarray(S.pipe, S.pipe + 96) : null, calm: !!calm }, 0.016);
+      m.items.filter((it) => it.layer === 'gas').forEach((it, k) => { here.push([+it.hide, `item ${k} hidden`]); if (!it.hide) [...it.g, ...it.m].forEach((v, j) => here.push([v, `item ${k} of kind ${it.g[24]}: ${j < 32 ? `g[${j}]` : `m[${j - 32}]`}`])); }); m.pulse.forEach((w, h) => w.forEach((v, j) => here.push([v, `header ${h} at ${j}`])));
+      here.forEach(([v, what], k) => { const d = far(v, there[k]); most = Math.max(most, d); assert.ok(d < 1e-3, `${row.id}, step ${i} to ${deg} degrees, ${what}: ${v} on the web, ${there[k]} here`); }); assert.equal(here.length, there.length, row.id); numbers += here.length;
+    });
   }
-  assert.equal(n, engines.length * 4 * 5); console.log(`# ${n} poses, largest difference ${worst.toExponential(1)}`);
+  assert.equal(n, engines.length * 4 * 5); assert.ok(numbers > 1e5); console.log(`# ${n} poses, largest difference ${worst.toExponential(1)}. ${numbers} numbers of the gas, largest difference ${most.toExponential(1)}`);
 });
 test('the camera stands where the web\'s does, and every engine and its rev counter fit the space they have', async () => {
   globalThis.addEventListener ||= () => {}; const { Stage } = await import('../web/public/js/stage.js'), { EngineModel } = await import('../web/public/js/model.js'); let worst = 0, n = 0, m = null, id = '', at = null;
@@ -47,7 +60,7 @@ test('the camera stands where the web\'s does, and every engine and its rev coun
     const q = s.want; [q.yaw, q.pitch, q.x, q.y, q.z, q.dist, q.sx, q.sy, q.low, q.radius].forEach((v, k) => { worst = Math.max(worst, Math.abs(v - row.stand[k])); assert.ok(Math.abs(v - row.stand[k]) < 2e-3, `${key}: number ${k} is ${v} on the web, ${row.stand[k]} here`); });
     const vp = s.cam.vp, over = (X, Y, Z) => { const d = vp[3] * X + vp[7] * Y + vp[11] * Z + vp[15], a = ((vp[0] * X + vp[4] * Y + vp[8] * Z + vp[12]) / d * 0.5 + 0.5) * W, b = (0.5 - (vp[1] * X + vp[5] * Y + vp[9] * Z + vp[13]) / d * 0.5) * H; return Math.max(x - a, a - x - w, y - b, b - y - h); };
     m.update({ deg: 40, heat: 0.5, load: 0.5, fuel: 0.5, late: 0, spool: 1, explode: view === 'apart' ? 1 : 0, rock: 0 }, 0.016);
-    for (const it of m.items) if (!it.hide && it.layer !== 'glow' && it.name !== 'prop') { const M = it.m, p = it.mesh.g.p; for (let k = 0; k < p.length; k += 21) { const o = over(M[0] * p[k] + M[4] * p[k + 1] + M[8] * p[k + 2] + M[12], M[1] * p[k] + M[5] * p[k + 1] + M[9] * p[k + 2] + M[13], M[2] * p[k] + M[6] * p[k + 1] + M[10] * p[k + 2] + M[14]); assert.ok(o < 1, `${key}: the ${it.name} is ${o.toFixed(0)} points over the edge`); } }
+    for (const it of m.items) if (!it.hide && it.layer !== 'glow' && it.layer !== 'gas' && it.name !== 'prop') { const M = it.m, p = it.mesh.g.p; for (let k = 0; k < p.length; k += 21) { const o = over(M[0] * p[k] + M[4] * p[k + 1] + M[8] * p[k + 2] + M[12], M[1] * p[k] + M[5] * p[k + 1] + M[9] * p[k + 2] + M[13], M[2] * p[k] + M[6] * p[k + 1] + M[10] * p[k + 2] + M[14]); assert.ok(o < 1, `${key}: the ${it.name} is ${o.toFixed(0)} points over the edge`); } }
     if (view !== 'apart') for (let k = 0; k < 24; k++) { const o = over(q.x + Math.cos(k * Math.PI / 12) * q.radius * 1.2, q.low, q.z + Math.sin(k * Math.PI / 12) * q.radius * 1.2); assert.ok(o < -8, `${key}: a number of the rev counter is ${(-o).toFixed(0)} points from the edge`); } n++;
   }
   assert.equal(n, engines.length * 12); console.log(`# ${n} places, at most ${worst.toExponential(1)} apart`);
@@ -59,7 +72,7 @@ test('the stroke chart is the web\'s, mark for mark', async () => {
     const e = engines.find((q) => q.id === row.id), key = `${row.id} at ${row.rpm}`, rate = row.rpm < 1000 ? row.rpm * 6 : 1100, out = []; let path = [];
     const pen = { globalAlpha: 1, fillStyle: '#000', setTransform() {}, clearRect() {}, measureText: (t) => ({ width: { burns: 29.9, exhaust: 41.6, in: 9.6, squeeze: 43.7, bang: 25.9, out: 17.5 }[t] }), beginPath() { path = []; }, closePath() {}, moveTo(x, y) { path.push([x, y]); }, lineTo(x, y) { path.push([x, y]); }, arc(x, y, r) { path = { x, y, r }; }, fill() { out.push([path.r ? 'dot' : 'shape', path.r ? [path.x, path.y, path.r] : path.flat(), colour(this.fillStyle, this.globalAlpha)]); }, fillRect(...a) { out.push(['box', a, colour(this.fillStyle, this.globalAlpha)]); }, fillText(t, x, y) { out.push([`word ${t}`, [x, y], colour(this.fillStyle, this.globalAlpha)]); } };
     if (!runs[key]) {
-      const t = runs[key] = new Trace({ getContext: () => null }), snap = new Float32Array(700); t.turned = 0; let count = 0; snap[S.rpm] = row.rpm; snap[S.cycle] = cycleOf(e); t.take(snap, 0, rate);
+      const t = runs[key] = new Trace({ getContext: () => null }), snap = new Float32Array(1324); t.turned = 0; let count = 0; snap[S.rpm] = row.rpm; snap[S.cycle] = cycleOf(e); t.take(snap, 0, rate);
       for (let j = 0; j < 600; j++) {
         const news = []; e.cyl.forEach((_, c) => { if ((j + c * 5) % 9 === 0 && (c !== 1 || j < 480)) news.push([0.004 * (c % 4), c, (j + c) % 7 === 0 ? 1 : (j + c) % 11 === 0 ? 2 : 0]); }); if (j % 13 === 0) news.push([8 / rate, 0, 3]);
         snap[S.seconds] = j / 60; snap[S.events] = count += news.length; news.reverse().forEach((q, i) => snap.set(q, S.event + i * 3)); t.take(snap, t.turned, rate); t.turned += rate / 60; t.run(e, snap, t.turned, 0.5);
@@ -89,7 +102,7 @@ test('the app starts, drives, records, measures and plays the quiz', async () =>
 test('it draws a picture with OpenGL ES', { skip: !gl && 'no EGL here' }, async () => { for (const p of shots) assert.match(await p, /bright pixels/); });
 test('the iPhone\'s shaders have the web\'s numbers', async () => {
   const { SHADERS } = await import('../web/public/js/gl.js'), msl = readFileSync(join(root, 'apps/ios/Manifold/Sources/Shaders.h'), 'utf8'), numbers = (t) => t.replace(/#version.*/, '').match(/(?<![\w.])(?:\d*\.\d+|\d+\.(?!\d))/g).map(Number);
-  for (const name of ['FS', 'SHELL', 'GLOW', 'BLUR', 'FINAL']) { const at = msl.indexOf(`//${name}\n`); assert.ok(at > 0, name); const body = msl.slice(at + name.length + 3), end = body.search(/\n\/\/[A-Z]+\n/); assert.deepEqual(numbers(body.slice(0, end)), numbers(SHADERS[name]), name); }
+  for (const name of ['FS', 'SHELL', 'GLOW', 'GAS', 'BLUR', 'FINAL']) { const at = msl.indexOf(`//${name}\n`); assert.ok(at > 0, name); const body = msl.slice(at + name.length + 3), end = body.search(/\n\/\/[A-Z]+\n/); assert.deepEqual(numbers(body.slice(0, end)), numbers(SHADERS[name]), name); }
 });
 test('the garage lists fit every engine', () => {
   assert.equal(phone.length, engines.length);

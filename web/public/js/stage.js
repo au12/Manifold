@@ -29,7 +29,7 @@ export class Stage {
     this.turn = { yaw: 0, pitch: 0, zoom: 1, to: 1 }; this.spin = 0; this.lean = [0, 0]; this.leanTo = [0, 0]; this.back = null; this.now = null; this.want = null; this.sparks = [];
     this.deg = 0; this.turned = 0; this.moved = 0; this.rate = 0; this.strobe = 1; this.spool = 0; this.explode = 0; this.reveal = 1; this.revealTo = 1; this.lit = 0; this.fuel = 0; this.late = 0; this.load = 0; this.heat = 0; this.glow = 0; this.flare = 0; this.road = 0; this.rock = 0; this.rockV = 0; this.rpm = 0;
     this.level = 0; this.fixed = 0; this.ceiling = 0; this.hold = 20; this.wait = 0; this.deaf = 0; this.shut = 300; this.tried = null; this.frames = 0; this.slowOnes = 0; this.time = 0; this.fps = 0; this.calm = false; this.secret = false;
-    this.pose = { glow: null, pipe: null }; this.opt = { ink: 0.85, under: (gl, x) => (gl ? this.floor.draw(gl) : this.floor.plain(x, this.scale)), over: (gl, x) => (gl ? this.over.draw(gl) : this.over.plain(x, this.scale)) };
+    this.pose = { gas: null, pipe: null }; this.opt = { ink: 0.85, under: (gl, x) => (gl ? this.floor.draw(gl) : this.floor.plain(x, this.scale)), over: (gl, x) => (gl ? this.over.draw(gl) : this.over.plain(x, this.scale)) };
     this.r.onRestore = () => { this.floor.lost(); this.over.lost(); if (this.spec) this.load3d(this.spec, this.sections, this.parts); }; this.hands();
   }
 
@@ -91,9 +91,8 @@ export class Stage {
     this.lit = mix(this.lit, on ? 1 : rpm > 20 ? 0.35 + 0.35 * Math.sin(this.deg * RAD * 1.5) ** 2 : 0, ease(dt, on ? 5 : 9)); this.flare = Math.max(0, this.flare - dt * 5);
     this.explode = clamp(this.explode + (this.view === 'apart' ? dt : -dt) / 1.1); this.reveal = mix(this.reveal, this.revealTo, ease(dt, 7));
     if (this.reveal > 0.004) {
-      const st = this.pose; st.deg = this.deg; st.heat = this.heat; st.load = this.load; st.fuel = this.fuel; st.late = this.late; st.spool = this.spool; st.explode = this.explode; st.rock = this.rock; st.throttle = snap ? snap[S.throttle] : 0; st.vent = snap ? snap[S.vent] : 0; st.glow = st.pipe = null;
-      if (snap && slow) { st.glow = this.live ||= new Float32Array(16); for (let i = 0; i < snap[S.cyls]; i++) st.glow[i] = snap[S.cyl + i * 4 + 2]; st.pipe = snap.subarray(S.pipe, S.pipe + 96); }
-      m.update(st, Math.min(dt, 0.05)); if (st.pipe) for (let h = 0; h < Math.min(m.pulse.length, snap[S.headers]); h++) for (let q = 0; q < 8; q++) m.pulse[h][q] = snap[S.header + h * 8 + q] * 2.6;   // the simulation's own waves
+      const st = this.pose; st.deg = this.deg; st.heat = this.heat; st.load = this.load; st.fuel = this.fuel; st.late = this.late; st.spool = this.spool; st.explode = this.explode; st.rock = this.rock; st.throttle = snap ? snap[S.throttle] : 0; st.vent = snap ? snap[S.vent] : 0; st.gas = snap; st.pipe = snap && slow ? snap.subarray(S.pipe, S.pipe + 96) : null;      // the simulation's own gas, and in slow motion its own waves
+      st.calm = this.calm; m.update(st, Math.min(dt, 0.05));
       let g = 0; for (const f of m.flash) if (f > g) g = f; this.glow = mix(this.glow, g, ease(dt, 22));
     } else this.glow *= 0.9;
     this.aim(dt); const cam = this.cam, u = 1 / this.scale; this.floor.begin(this.W, this.H, u); this.over.begin(this.W, this.H, u); this.drawFloor(cam, dt, flags, snap, pace); this.drawOver(cam, dt, flags);
@@ -112,7 +111,7 @@ export class Stage {
   corners(items) {
     const out = [];
     for (const it of items) {
-      const b = it.mesh.box, h = it.home; if (it.layer === 'glow' || it.name === 'prop' || b[0] > b[3]) continue;
+      const b = it.mesh.box, h = it.home; if (it.layer === 'glow' || it.layer === 'gas' || it.name === 'prop' || b[0] > b[3]) continue;
       for (let c = 0; c < 8; c++) { const x = b[c & 1 ? 3 : 0], y = b[c & 2 ? 4 : 1], z = b[c & 4 ? 5 : 2]; out.push(h[0] * x + h[4] * y + h[8] * z + h[12], h[1] * x + h[5] * y + h[9] * z + h[13], h[2] * x + h[6] * y + h[10] * z + h[14], ...it.out); }
     }
     return out;
