@@ -2,39 +2,30 @@ import SwiftUI
 import XCTest
 @testable import Manifold
 
-/// Trial only: the app itself is turned, slowly, while the Mac takes pictures of the simulator's screen.
+/// Trial only: the app itself is turned while the Mac records the simulator's screen.
 @MainActor final class TrialTests: XCTestCase {
-    private var rows: [String] = [], from = Date(), shows = "", engine: UIView?
+    private var rows: [String] = [], from = Date(), shows = "", last = "", engine: UIView?
     private func find(_ v: UIView) -> UIView? { if v is Screen.EngineView { return v }; for s in v.subviews { if let f = find(s) { return f } }; return nil }
     private func n(_ v: CGFloat) -> String { String(format: "%.0f", Double(v)) }
-    private func d(_ v: CGFloat) -> String { String(format: "%.2f", Double(v)) }
     @objc private func step() {
         guard !shows.isEmpty, let l = engine?.layer as? CAMetalLayer, let p = l.presentation(), let w = engine?.window?.layer.presentation() else { return }
-        let mid = w.convert(CGPoint(x: p.bounds.midX, y: p.bounds.midY), from: p), t = w.transform, k = l.contentsScale, at = String(format: "%6.2f", Date().timeIntervalSince(from))
-        rows.append("SCREEN turn \(shows) \(at) s: view \(n(p.bounds.width))x\(n(p.bounds.height)), its middle at \(n(mid.x)),\(n(mid.y)) of a window \(n(w.bounds.width))x\(n(w.bounds.height)), window turned \(d(t.m11)) \(d(t.m12)) \(d(t.m21)) \(d(t.m22)), picture \(n(l.drawableSize.width / k))x\(n(l.drawableSize.height / k)), \(l.contentsGravity.rawValue)")
+        let mid = w.convert(CGPoint(x: p.bounds.midX, y: p.bounds.midY), from: p), k = l.contentsScale, at = String(format: "%5.2f", Date().timeIntervalSince(from))
+        let now = "view \(n(p.bounds.width))x\(n(p.bounds.height)), its middle at \(n(mid.x)),\(n(mid.y)) of a window \(n(w.bounds.width))x\(n(w.bounds.height)), picture \(n(l.drawableSize.width / k))x\(n(l.drawableSize.height / k)), \(l.contentsGravity.rawValue)"
+        if now != last { last = now; rows.append("SCREEN turn \(shows) \(at) s: \(now)") }
     }
     private func wait(_ s: Double) { RunLoop.main.run(until: Date(timeIntervalSinceNow: s)) }
     func testATurnOnTheScreen() throws {
-        let folder = try XCTUnwrap(ProcessInfo.processInfo.environment["SCREENS"]), now = URL(fileURLWithPath: folder).appendingPathComponent("now.txt"), m = try XCTUnwrap(Trial.machine)
-        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first); engine = scene.windows.compactMap { find($0) }.first; let w = try XCTUnwrap(engine?.window)
-        func mark(_ t: String) { try? Data(t.utf8).write(to: now, options: .atomic) }
-        let link = CADisplayLink(target: self, selector: #selector(step)); link.preferredFrameRateRange = CAFrameRateRange(minimum: 4, maximum: 15, preferred: 6); link.add(to: .main, forMode: .common); defer { link.invalidate() }
+        let m = try XCTUnwrap(Trial.machine), scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first); engine = scene.windows.compactMap { find($0) }.first; let w = try XCTUnwrap(engine?.window)
+        let link = CADisplayLink(target: self, selector: #selector(step)); link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60); link.add(to: .main, forMode: .common); defer { link.invalidate() }
         if m.page == .tour { m.leaveTour() }; wait(2); m.choose(try XCTUnwrap(m.garage["vw-cc"]), start: 0); wait(1); m.ignition(); wait(7)
-        print("SCREEN trial: page \(m.page), on \(m.on), \(Int(m.rpm)) rpm, \(scene.windows.count) windows, \(w.bounds.size), layers \(chain(w.layer))")
-        // Slowed by the window's own clock, or as fast as it is.
-        let ways: [(how: String, old: Bool, slow: Double)] = [("clock", true, 0.05), ("clock", false, 0.05), ("real", true, 1), ("real", false, 1)]
-        let ends: [(mask: UIInterfaceOrientationMask, name: String)] = [(.landscapeRight, "flat"), (.portrait, "up")]
-        for way in ways {
-            Trial.old = way.old
-            for end in ends {
-                let what = "\(way.how)-\(way.old ? "old" : "new")-\(end.name)"; mark(what); wait(1.5)
-                Trial.slow = way.slow; mf_trial(way.slow); if way.how == "clock" { w.layer.speed = Float(way.slow) }; from = Date(); shows = what; print("SCREEN began \(what) \(from.timeIntervalSince1970)")
-                scene.requestGeometryUpdate(.iOS(interfaceOrientations: end.mask)) { print("SCREEN turn refused: \($0)") }; w.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
-                wait(way.how == "clock" ? 18 : 3); shows = ""; mark(""); w.layer.speed = 1; Trial.slow = 1; mf_trial(1); wait(2)
-                print("SCREEN trial \(what): window \(w.bounds.size), way up \(scene.effectiveGeometry.interfaceOrientation.rawValue)")
-            }
+        print("SCREEN trial: page \(m.page), on \(m.on), \(m.rpm) rpm, \(w.bounds.size)")
+        let turns: [(name: String, to: UIInterfaceOrientationMask)] = [("idle-flat", .landscapeRight), ("idle-up", .portrait), ("driving-flat", .landscapeRight), ("driving-up", .portrait), ("close-flat", .landscapeRight), ("close-up", .portrait)]
+        for t in turns {
+            if t.name == "driving-flat" { m.setLever(1); m.press(0, 0.6) }; if t.name == "close-flat" { m.lift(); m.setLever(0); wait(1); mf_drag(m.core, -150, 0); mf_pinch(m.core, 2.6) }
+            wait(2.5); from = Date(); shows = t.name; print("SCREEN began \(t.name) \(from.timeIntervalSince1970)")
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: t.to)) { print("SCREEN turn refused: \($0)") }; w.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+            wait(4.5); shows = ""; print("SCREEN trial \(t.name): window \(w.bounds.size), \(m.rpm) rpm, drawing \(Screen.name)")
         }
         rows.forEach { print($0) }
     }
-    private func chain(_ l: CALayer) -> String { var t: [String] = [], at: CALayer? = l; while let a = at { t.append("\(type(of: a)) \(n(a.bounds.width))x\(n(a.bounds.height))"); at = a.superlayer }; return t.joined(separator: " in ") }
 }

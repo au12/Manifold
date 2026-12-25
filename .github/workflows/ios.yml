@@ -54,29 +54,22 @@ jobs:
           within() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           tests() { local s=$1 what=$2; shift 2; within "$s" xcodebuild "$what" -project Manifold.xcodeproj -scheme Manifold -destination "id=$sim" CODE_SIGNING_ALLOWED=NO "$@"; }
           tests 1200 build-for-testing > compile.log 2>&1 || { grep -E "error:|BUILD" compile.log | sort -u | head -40; tail -n 5 compile.log; exit 1; }
-          shoot() { local i=0 n; while :; do n=$(cat "$RUNNER_TEMP/screens/now.txt" 2>/dev/null || true); if [ -n "$n" ]; then i=$((i+1)); xcrun simctl io "$sim" screenshot --type=png "$RUNNER_TEMP/screens/turn-$n-$(printf %03d $i).png" >> shots.log 2>&1 || true; else sleep 0.1; fi; done; }
           for try in 1 2; do
             within 300 xcrun simctl bootstatus "$sim" -b > /dev/null || true
             rm -f "$RUNNER_TEMP"/screens/* rec.log
             xcrun simctl io "$sim" recordVideo --codec=h264 --force "$RUNNER_TEMP/screens/turn.mov" > rec.log 2>&1 & rec=$!
             for i in $(seq 200); do if grep -q "Recording started" rec.log; then break; fi; sleep 0.1; done; python3 -c 'import time; print("recording since", time.time())' | tee rec.at; cat rec.log
-            shoot & shots=$!
             tests 700 test-without-building -only-testing:ManifoldTests/TrialTests > test.log 2>&1 || true
-            kill $shots || true; kill -INT $rec || true; wait $rec || true; cat rec.log; ls -la "$RUNNER_TEMP/screens/turn.mov" || true
+            kill -INT $rec || true; wait $rec || true; cat rec.log; ls -la "$RUNNER_TEMP/screens/turn.mov" || true
             grep -E "error:|Test Case .* (passed|failed)|Executed [0-9]+ tests|TEST EXECUTE (SUCCEEDED|FAILED)" test.log | sort -u | head -60 || true; grep -E "^SCREEN " test.log | head -500 || true
             if grep -qE "TEST EXECUTE (SUCCEEDED|FAILED)" test.log; then break; fi
             echo "::warning::The simulator never finished the tests (try $try)."; tail -n 25 test.log; xcrun simctl shutdown all || true
           done
-          ls "$RUNNER_TEMP/screens" | sed -E 's/-[0-9]+[.]png//' | sort | uniq -c
           grep -q "TEST EXECUTE SUCCEEDED" test.log
       - name: The recording, turn by turn, small, in the log
         if: always()
         continue-on-error: true
         run: python3 -m pip install --break-system-packages pillow imageio-ffmpeg > /dev/null && python3 tools/print-video.py "$RUNNER_TEMP/screens/turn.mov" apps/ios/test.log apps/ios/rec.at
-      - name: Pictures, small, in the log
-        if: always()
-        continue-on-error: true
-        run: python3 tools/print-sheets.py "$RUNNER_TEMP/screens"
 
   # Xcode makes the certificate and profile itself with the App Store Connect API key (Admin role). Skipped without the
   # APPLE_* secrets; a failed upload warns and never blocks a release.
