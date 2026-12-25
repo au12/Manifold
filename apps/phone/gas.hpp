@@ -116,7 +116,7 @@ inline Sight setGas(const Body& m, const Pose& st, Body::Charge& q, int i, doubl
 inline double spark(const Body& m, const Pose& st, Body::Charge& q, int i, double by, double deg, bool more = false) {
     if (!q.sparks[0]) return 0;
     double f = 0; if (m.awake > 0.01) { const double ms = st.gas[snap::gas + i * 7 + 6], since = wrap(q.a - q.start), late = since > 705 ? 0 : since; f = m.whole < 10 ? (ms >= 0 && ms < 2 && late < 24 ? 1 - 0.6 * std::max(ms / 2, late / 24) : 0) : since < q.swept ? 0.8 * std::min(1.0, m.swept * by / q.swept) : 0; f *= m.awake; }
-    for (Item* it : q.sparks) if (it && !(more && !(f > it->g[0]))) { put(it, 0, {f}); put(it, 23, {m.whole < 10 ? std::fmod(std::floor(deg * 0.7), 97) : q.space->g[23]}); it->hide = f < 0.01; }
+    for (Item* it : q.sparks) if (it && !(more && !(f > it->g[0]))) { put(it, 0, {f}); put(it, 23, {m.whole < 10 ? std::fmod(deg * 0.7, 97) : std::floor(q.space->g[23] * 7)}); it->hide = f < 0.01; }
     return f;
 }
 // Behind the valve it runs on down the header: each bit is pushed along by what follows it, and cools on the way. How far a bit has come is told by how much has left since.

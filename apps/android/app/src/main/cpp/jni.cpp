@@ -112,7 +112,7 @@ FN(void, pump, jint frames) { std::vector<float> a(960); while (frames > 0) { co
 FN(jstring, pictureMake) { const bool ok = picture().make(); const std::string name = picture().name(); { const Lock l(app()->m); rendererName = ok ? name : name + ", which failed: " + picture().error; } return say(e, ok ? "" : picture().error); }
 FN(jboolean, beat, jlong nanos) { return rhythm.beat(static_cast<double>(nanos) / 1e9); }
 FN(void, pictureDraw, jint w, jint h) { bool heavy; const double dt = std::min(rhythm.since(heavy), 0.1);
-    static draw::Still still; { const Lock l(app()->m); if (heavy) app()->stage.lighter(); app()->stage.reshape(w, h); app()->tick(dt); still.take(app()->stage); } picture().frame(still, w, h); }
+    static draw::Still still; { const Lock l(app()->m); if (heavy) app()->stage.lighter(); app()->stage.canvas(w / app()->stage.density, h / app()->stage.density); app()->tick(dt); still.take(app()->stage); } picture().frame(still, w, h); }
 FN(void, tick, jdouble dt) { mf_tick(app(), dt); }
 FN(jstring, pictureName) { const Lock l(app()->m); return say(e, rendererName); }
 

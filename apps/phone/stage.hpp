@@ -90,8 +90,9 @@ class Stage {
 public:
     std::unique_ptr<Model> model; Camera cam; Painter floor, over;
     // set by the app
-    View view = View::Engine; Rect area; double W = 1, H = 1, density = 1, redline = 0, boost = 0; bool calm = false, secret = false, saver = false, covered = false, lamp = false;      // lamp: a fast engine is slowed to what an eye can follow, as under a timing light
+    View view = View::Engine; double redline = 0, boost = 0; bool calm = false, secret = false, saver = false, covered = false, lamp = false;      // lamp: a fast engine is slowed to what an eye can follow, as under a timing light
     // read by the app and the renderer
+    double W = 1, H = 1, density = 1;                                                // the size of the picture in points, and how many pixels a point has
     double strobe = 1, glow = 0, heat = 0, load = 0, reveal = 1, revealTo = 1, lit = 0, explode = 0, fuel = 0, late = 0, quality = 1, fps = 0, deg = 0, top = 8000; int fixed = 0;
     double turned = 0, speed = 0, flare = 0;                                         // how far it has turned in all, and how fast in degrees a second. flare: a pop in the exhaust
     double flash = 1, fresh = 1;                                                     // how much brighter than iron a flash is; how much of what turns is from this picture, 1 is all of it, less leaves a trace of the ones before
@@ -109,12 +110,17 @@ public:
         model->crossAt = cross; model->exhaust(pipes, parts); pipesAt = corners(model->exhaustItems); if (quiet) for (auto& it : model->exhaustItems) it->fresh = 0;
         boxes.clear();
     }
-    // The size of the picture that is wanted now, in pixels. An Android phone that is turned wants one of its new size before the screen has said
-    // where things are now. Until it has, the engine gets the same part of the new one, or it would be drawn squashed.
-    void reshape(double w, double h) {
-        if (w < 1 || h < 1 || std::fabs(W * h - H * w) < 0.01 * W * h) return;
-        const double x = w / density / W, y = h / density / H; W *= x; H *= y; area = {area.x * x, area.y * y, area.w * x, area.h * y};
+    // The screen, in points, and the part of it that is free for the engine. When it gets another size, as when a phone is turned, the engine starts from the
+    // size and the place it had, and glides to its new one. Otherwise it would jump to half or twice its size.
+    void size(double w, double h, double d, Rect free) {
+        if (!(w > 1 && h > 1)) return;
+        if (!told) cut(w, h);
+        if (w != across || h != down) { if (aimed) { lens *= h / down; now[MID_X] *= nearer.x * across / w; now[MID_Y] *= nearer.y * down / h; } nearer = {1, 1}; }
+        across = w; down = h; density = d; area = free;
     }
+    // The next picture, in points. Its middle is the middle of the screen and the engine is as large on it, whatever its size. An Android phone that is turned
+    // wants a new one before the screen has said its size, and an iPhone wants one that covers the screen both ways round while it turns.
+    void canvas(double w, double h) { if (w != W || h != H) cut(w, h); told = true; }
     void look(View v) { view = v; back0 = {std::remainder(turnBy.yaw, TURN), turnBy.pitch, turnBy.zoom, 0}; settling = true; gliding = false; }
     void drag(double dx, double dy) {
         const double t = clock(), dt = clamp(t - dragged, 0.002, 0.1); if (t - dragged > 0.1) spin = 0; dragged = t; settling = gliding = false;
@@ -136,7 +142,7 @@ public:
 
     // One frame. s: the newest snapshot or null. pace: 1 normal, small in slow motion. age: seconds since the snapshot.
     void frame(double dt, const float* s, double pace, double age) {
-        if (!model || W < 2 || H < 2) return;
+        if (!model || across < 2 || down < 2 || W < 2 || H < 2) return;
         Model& m = *model; const double rpm = s ? s[snap::rpm] : 0, rps = rpm / 60 * pace, k = ease(dt, 10), cyc = s ? s[snap::cycle] : 720; const int flags = s ? static_cast<int>(s[snap::flags]) : 0; const bool on = flags & flag::running, slow = pace < 0.3;
         // The crank turns as fast as the simulation's. With the timing light on (a setting), only a few times a second, still in step with itself.
         const bool slowed = lamp && !slow; const double seen = slowed ? follow(rps) : rps; strobe = seen > 0.1 ? rps / seen : 1; moved = seen * 360 * dt;
@@ -166,11 +172,14 @@ public:
 private:
     struct Shot { double yaw, pitch; }; struct Spot { V3 p, out; }; std::vector<Spot> engineAt, pipesAt; struct Turn { double yaw = 0, pitch = 0, zoom = 1; }; struct Spark { V3 p, v; double life, heat; };
     Look spec; Turn turnBy; struct { double yaw = 0, pitch = 0, zoom = 1, t = 0; } back0; bool settling = false, gliding = false, aimed = false; double spin = 0, dragged = 0; P2 lean{0, 0}, leanNow{0, 0};
+    Rect area; double across = 1, down = 1, lens = 1; P2 nearer{1, 1}; bool told = false;                // lens: how much wider the camera sees than FOV
     double rock = 0, rockV = 0, spool = 0, spooled = 0, moved = 0, dither = 0, edge = 0, road = 0, needle = 0; M4 eyed{}; Stand now{}, want{}; std::array<double, 9> wanted{};
     std::vector<V3> boxes; View boxed = View::Engine; std::vector<Spark> sparks; double held = 0, hold = 20, time = 0; int frames = 0, slowOnes = 0, level = 0, ceiling = 0;
     static constexpr std::array<double, 4> LEVELS{1, 0.8, 0.64, 0.5}; static constexpr std::array<int, 4> MOMENTS{6, 4, 3, 2};        // how finely the picture is drawn, and how many moments it shows at most
     static constexpr double FOV = 27 * RAD, LEAST = 0.62, RIM = 1.20, UNDER = 16;             // LEAST: the smallest rev counter; RIM: where its numbers stand, from its middle; UNDER: the space kept below them
 
+    // On a picture smaller than the screen the engine isn't as far from the middle, or it would be cut off.
+    void cut(double w, double h) { W = w; H = h; nearer = {std::min(1.0, w / across), std::min(1.0, h / down)}; }
     static double ease(double dt, double rate) { return 1 - std::exp(-dt * rate); }
     static double follow(double v, double from = 2.2, double gain = 0.55) { return v < from ? v : from + gain * std::log(v / from); }                       // the real speed while it is low, and above that ever less of it
     // How fast a turbo's wheel turns, in radians a second: 250 to 2,400 turns, as in core/engine.hpp. Under the timing light, slow enough to be seen turning.
@@ -217,7 +226,7 @@ private:
 
     // The place from which the engine fills the free space, with room for a small rev counter on the floor in front of it, and how wide that can be. Worked out once for each view, engine and screen.
     void solve(Rect a) {
-        const Shot s = shot(); const bool dial = view != View::Apart && !secret, first = dial && view != View::Exhaust; const double tan = std::tan(FOV / 2), px2 = tan * 2 / H, fillX = a.w * px2 * (first ? 0.88 : 0.94), fillY = a.h * px2 * (first ? 0.80 : 0.90);
+        const Shot s = shot(); const bool dial = view != View::Apart && !secret, first = dial && view != View::Exhaust; const double tan = std::tan(FOV / 2), px2 = tan * 2 / down, fillX = a.w * px2 * (first ? 0.88 : 0.94), fillY = a.h * px2 * (first ? 0.80 : 0.90);
         const double cp = std::cos(s.pitch), sp = std::sin(s.pitch); const V3 back{std::sin(s.yaw) * cp, sp, std::cos(s.yaw) * cp}, right = norm(cross(Y, back)), up = cross(back, right);
         const auto dot = [](V3 m, V3 n) { return m.x * n.x + m.y * n.y + m.z * n.z; }; std::vector<V3> p; p.reserve(boxes.size()); V3 lo{1e9, 1e9, 1e9}, hi{-1e9, -1e9, -1e9};
         for (V3 b : boxes) { const V3 q{dot(b, right), dot(b, up), dot(b, back)}; p.push_back(q); for (int k = 0; k < 3; ++k) { lo[k] = std::min(lo[k], q[k]); hi[k] = std::max(hi[k], q[k]); } }
@@ -234,9 +243,9 @@ private:
             }
             d = far; if (std::fabs(cx) < 10) { mid.x += cx * d; mid.y += cy * d; }
         }
-        const V3 at = right * mid.x + up * mid.y + back * mid.z; const double sx = (a.x + a.w / 2) / W * 2 - 1, end = 1 - (a.y + a.h - UNDER) / H * 2; double sy = 1 - (a.y + a.h * (first ? 0.46 : 0.5)) / H * 2; if (dial) sy = std::max(sy, end - foot(d) / tan);
+        const V3 at = right * mid.x + up * mid.y + back * mid.z; const double sx = (a.x + a.w / 2) / across * 2 - 1, end = 1 - (a.y + a.h - UNDER) / down * 2; double sy = 1 - (a.y + a.h * (first ? 0.46 : 0.5)) / down * 2; if (dial) sy = std::max(sy, end - foot(d) / tan);
         // It is as wide as the space allows, whatever the engine.
-        const Camera c = camera(at, s.yaw, s.pitch, d, FOV, W / H, sx, sy); const double most = wide / tan * H / W; double r0 = LEAST, r1 = 1.5;
+        const Camera c = camera(at, s.yaw, s.pitch, d, FOV, across / down, sx, sy); const double most = wide / tan * down / across; double r0 = LEAST, r1 = 1.5;
         for (int k = 0; k < 12; ++k) { const double r = (r0 + r1) / 2; bool ok = true; for (int j = 0; j < 24 && ok; ++j) { const double t = j / 24.0 * TURN; const Seen e = project(c.vp, {at.x + std::cos(t) * r * RIM, low, at.z + std::sin(t) * r * RIM}); ok = e.w > 0.2 && std::fabs(e.x - sx) < most && e.y > end; } if (ok) r0 = r; else r1 = r; }
         want = {s.yaw, s.pitch, at.x, at.y, at.z, d, sx, sy, low, r0, first && view == View::Engine ? 1.0 : 0.0, model->B / (std::min(a.w, a.h) * px2)};
     }
@@ -245,15 +254,17 @@ private:
     // Zooming in goes to the fire: to the middle of the cylinders, and of those most of all to the ones that face you.
     V3 fire(V3 b) const { V3 p{}; double sum = 0; for (V3 f : model->fires) { const double w = std::exp(2.5 * (f.x * b.x + f.y * b.y + f.z * b.z)); p = p + f * w; sum += w; } return p * (1 / sum); }
     void aim(double dt) {
-        const Rect a = area.w > 1 ? area : Rect{0, 0, W, H}; const std::array<double, 9> key{a.x, a.y, a.w, a.h, W, H, static_cast<double>(view), secret ? 1.0 : 0.0, redline};
+        const Rect a = area.w > 1 ? area : Rect{0, 0, across, down}; const std::array<double, 9> key{a.x, a.y, a.w, a.h, across, down, static_cast<double>(view), secret ? 1.0 : 0.0, redline};
         if (boxes.empty() || boxed != view) { collect(); wanted = {}; } if (key != wanted) { solve(a); wanted = key; }
-        const double q = ease(dt, 4.2); if (aimed) for (int k = 0; k < PLACES; ++k) now[k] = mix(now[k], want[k], q); else now = want; aimed = true;
+        const double q = ease(dt, 4.2), far = mix(lens * now[DIST], want[DIST], q); if (aimed) for (int k = 0; k < PLACES; ++k) now[k] = mix(now[k], want[k], q); else now = want;
+        lens = aimed ? far / now[DIST] : 1; aimed = true;                            // eased this way, the engine only grows or only shrinks
         if (settling) { back0.t = std::min(1.0, back0.t + dt * 1.6); const double f = smooth(back0.t); turnBy = {mix(back0.yaw, 0, f), mix(back0.pitch, 0, f), mix(back0.zoom, 1, f)}; if (back0.t >= 1) settling = false; }
         if (gliding) { turnBy.yaw += spin * dt; spin *= std::exp(-dt * 3.2); if (std::fabs(spin) < 0.02) gliding = false; }
         leanNow = {mix(leanNow.x, lean.x, ease(dt, 6)), mix(leanNow.y, lean.y, ease(dt, 6))};
         if (turnBy.zoom < closest()) turnBy.zoom = mix(turnBy.zoom, closest(), q);
         const double yaw = now[YAW] + turnBy.yaw + leanNow.x, pitch = clamp(now[PITCH] + turnBy.pitch + leanNow.y, -0.05, 1.45), near = now[FIRE] * smooth((1 - turnBy.zoom) / 0.45); const V3 f = fire({std::sin(yaw) * std::cos(pitch), std::sin(pitch), std::cos(yaw) * std::cos(pitch)});
-        cam = camera({mix(now[AT_X], f.x, near), mix(now[AT_Y], f.y, near), mix(now[AT_Z], f.z, near)}, yaw, pitch, now[DIST] * turnBy.zoom, FOV, W / H, now[MID_X], now[MID_Y]);
+        cam = camera({mix(now[AT_X], f.x, near), mix(now[AT_Y], f.y, near), mix(now[AT_Z], f.z, near)}, yaw, pitch, now[DIST] * turnBy.zoom,
+            2 * std::atan(std::tan(FOV / 2) * lens * H / down), W / H, now[MID_X] * nearer.x * across / W, now[MID_Y] * nearer.y * down / H);
     }
 
     // The rev counter lies on the floor under the engine and always faces you.
@@ -302,6 +313,12 @@ private:
 
     // Sparks from the tips, and heat creeping in from the edges of the screen when the engine is near its limit.
     void drawOver(double dt, double rpm, int flags) {
+        // Zoomed in, the engine runs on behind the words and the instruments. There it fades into the floor, or they couldn't be read on it.
+        const double dark = 0.84 * reveal * smooth((0.9 - turnBy.zoom) / 0.4);
+        if (dark > 0.01) {
+            const Rect a = area.w > 1 ? area : Rect{0, 0, across, down}; const Ink c = rgb(15, 19, 21, dark), z = c.fade(0); const double y = a.y + a.h; const auto strip = [&](double from, double to, Ink p, Ink q) { over.quad({0, from}, {W, from}, {W, to}, {0, to}, p, p, q, q); };
+            strip(0, std::max(0.0, a.y - 44), c, c); strip(std::max(0.0, a.y - 44), a.y + 36, c, z); strip(y - 52, std::min(H, y + 40), z, c); strip(std::min(H, y + 40), H, c, c);
+        }
         for (auto& q : sparks) { q.life -= dt * 1.5; q.v = q.v * std::exp(-dt * 1.7); q.v.y -= 2.6 * dt; q.p = q.p + q.v * dt; if (q.p.y < now[LOW]) { q.p.y = now[LOW]; q.v.y *= -0.35; } }
         sparks.erase(std::remove_if(sparks.begin(), sparks.end(), [](const Spark& q) { return q.life <= 0; }), sparks.end());
         for (auto& q : sparks) { const Seen a = project(cam.vp, q.p), b = project(cam.vp, mad(q.p, q.v, -0.022)); if (a.w < 0.3 || b.w < 0.3) continue; const auto at = [&](const Seen& e) { return P2{(e.x * 0.5 + 0.5) * W, (0.5 - e.y * 0.5) * H}; }; const double k = clamp(q.life * 2.2); over.line(at(b), at(a), 1.9, ink(heatOf(q.heat * k), 0), ink(heatOf(q.heat * (0.55 + 0.45 * k)), k * reveal)); }

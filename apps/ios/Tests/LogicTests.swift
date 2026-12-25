@@ -94,13 +94,20 @@ import XCTest
             w.isHidden = true; w.rootViewController = nil
         }
     }
-    /// The engine as Metal draws it: whole, its exhaust, and taken apart. The shaders are a translation by hand and the phone
+    /// While the phone turns, the picture covers the screen both ways round and is never stretched to fit it.
+    func testThePictureKeepsItsShapeWhileThePhoneTurns() throws {
+        let m = try machine(), v = Screen.EngineView(nil, m.core), metal = try XCTUnwrap(v.layer as? CAMetalLayer), scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first), w = UIWindow(windowScene: scene); w.addSubview(v)
+        func lay(_ w: Double, _ h: Double) -> CGSize { v.frame = CGRect(x: 0, y: 0, width: w, height: h); v.layoutIfNeeded(); let k = metal.contentsScale; return CGSize(width: metal.drawableSize.width / k, height: metal.drawableSize.height / k) }
+        XCTAssertEqual(metal.contentsGravity, .center); XCTAssertEqual(lay(402, 874), CGSize(width: 402, height: 874)); XCTAssertEqual(lay(874, 402), CGSize(width: 874, height: 874)); XCTAssertEqual(lay(874, 402), CGSize(width: 874, height: 874))
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 1)); XCTAssertEqual(lay(874, 402), CGSize(width: 874, height: 402)); v.end(); v.removeFromSuperview(); RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5)); withExtendedLifetime(m) {}        // its thread has let go of the simulation by then
+    }
+    /// The engine as Metal draws it: whole, its exhaust, taken apart, and a flame close up. The shaders are a translation by hand and the phone
     /// itself compiles them, so nothing else says whether they work. With SCREENS set to a folder the pictures are kept there.
     func testTheEngineIsDrawn() throws {
         let m = try machine(); guard let p = MFPicture(app: m.core) else { throw XCTSkip("This Mac has no Metal.") }
         let late = Date(timeIntervalSinceNow: 120); while !p.drawing, p.trouble.isEmpty, Date() < late { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05)) }
         XCTAssertEqual(p.trouble, ""); XCTAssertTrue(p.drawing, "the shaders were never ready")
-        let w = 768, h = 1280, sheet = Sheet(); sheet.device = p.device; sheet.pixelFormat = .bgra8Unorm; sheet.framebufferOnly = false; sheet.drawableSize = CGSize(width: w, height: h)
+        let w = 768, h = 1280, sheet = Sheet(); sheet.device = p.device; sheet.pixelFormat = .bgra8Unorm; sheet.framebufferOnly = false; sheet.contentsScale = 2; sheet.drawableSize = CGSize(width: w, height: h)
         let c = try XCTUnwrap(m.garage["vw-cc"]); mf_set(m.core, Int32(MF_DETAIL), 1); m.choose(c, start: 2); m.fit(try XCTUnwrap(c.presets.first { $0.name == "Race" })); mf_layout(m.core, Double(w) / 2, Double(h) / 2, 2, 0, 0, Double(w) / 2, Double(h) / 2); m.press(0, 1)
         for (view, name) in ["engine", "exhaust", "apart"].enumerated() {
             m.look(Int32(view)); run(m, 2.5); let from = Date(); p.draw(in: sheet, at: CACurrentMediaTime(), for: 1 / 60); p.finish(); let took = Date().timeIntervalSince(from), px = try pixels(try XCTUnwrap(sheet.last, name).texture)
@@ -111,6 +118,13 @@ import XCTest
             if let to = ProcessInfo.processInfo.environment["SCREENS"] { try picture(px, w, h).write(to: URL(fileURLWithPath: to).appendingPathComponent("metal-\(name).png")) }
             XCTAssertGreaterThan(some * 100, all * 20, "\(name): the engine is missing"); XCTAssertGreaterThan(hot * 100, all, "\(name): nothing glows")
         }
+        // In slow motion, close up: the thin blue front of a flame, which is in no picture at full speed.
+        m.press(0, 0); m.look(0); run(m, 3); m.setPace(0.005); mf_drag(m.core, -150, 0); mf_pinch(m.core, 9); run(m, 2); var n = 0
+        while !(6...14).contains(Double(m[MF_DEG]).truncatingRemainder(dividingBy: 180)), n < 400 { run(m, 0.05); n += 1 }
+        XCTAssertLessThan(n, 400, "a cylinder fires, 200 times slower"); p.draw(in: sheet, at: CACurrentMediaTime(), for: 1 / 60); p.finish(); let px = try pixels(try XCTUnwrap(sheet.last, "fire").texture); var blue = 0
+        for i in stride(from: 0, to: px.count, by: 4) { let b = Int(px[i]), g = Int(px[i + 1]), r = Int(px[i + 2]); if b > 150, g * 100 < b * 62, r * 100 < b * 50 { blue += 1 } }
+        print("SCREEN metal fire: \(blue) pixels of blue flame"); if let to = ProcessInfo.processInfo.environment["SCREENS"] { try picture(px, w, h).write(to: URL(fileURLWithPath: to).appendingPathComponent("metal-fire.png")) }
+        XCTAssertGreaterThan(blue, w * h / 500, "the flame has no blue front")
     }
     private func pixels(_ t: MTLTexture) throws -> [UInt8] {
         let row = t.width * 4, to = try XCTUnwrap(t.device.makeBuffer(length: row * t.height)), q = try XCTUnwrap(t.device.makeCommandQueue()), b = try XCTUnwrap(q.makeCommandBuffer()), e = try XCTUnwrap(b.makeBlitCommandEncoder())

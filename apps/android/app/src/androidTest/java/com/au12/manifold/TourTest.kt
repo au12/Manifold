@@ -21,12 +21,20 @@ class TourTest {
     private fun nodes(n: AccessibilityNodeInfo? = ui.rootInActiveWindow): Sequence<AccessibilityNodeInfo> = sequence { if (n != null) { yield(n); for (i in 0 until n.childCount) yieldAll(nodes(n.getChild(i))) } }
     /** What the screen says now, not what it said a while ago. */
     private fun fresh() = nodes().also { ui.clearCache() }
-    private fun find(says: String): AccessibilityNodeInfo { val end = System.currentTimeMillis() + 60_000; while (System.currentTimeMillis() < end) { fresh().firstOrNull { (it.contentDescription ?: it.text)?.toString() == says }?.let { return it }; Thread.sleep(200) }; throw AssertionError("\"$says\" never showed. On the screen: " + nodes().mapNotNull { (it.contentDescription ?: it.text)?.toString() }.toList()) }
+    private fun seen(says: String) = fresh().firstOrNull { (it.contentDescription ?: it.text)?.toString() == says }
+    private fun find(says: String): AccessibilityNodeInfo { val end = System.currentTimeMillis() + 60_000; while (System.currentTimeMillis() < end) { seen(says)?.let { return it }; Thread.sleep(200) }; throw AssertionError("\"$says\" never showed. On the screen: " + nodes().mapNotNull { (it.contentDescription ?: it.text)?.toString() }.toList()) }
     private fun shell(c: String) = ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(c)).use { it.readBytes() }
     private fun middle(says: String) = Rect().also { find(says).getBoundsInScreen(it) }
     private fun tap(says: String, wait: Long = 900) { val r = middle(says); shell("input tap ${r.centerX()} ${r.centerY()}"); Thread.sleep(wait) }
-    /** Taps until the screen says something else: an emulator that draws without a graphics chip can miss one. */
-    private fun tap(says: String, then: String, wait: Long = 1500) { for (i in 0 until 4) { if (fresh().any { (it.contentDescription ?: it.text)?.toString() == then }) break; tap(says, 2500) }; find(then); Thread.sleep(wait) }
+    /** Taps until the screen says something else: an emulator that draws without a graphics chip can miss a tap, or be slow to show what came of it. */
+    private fun tap(says: String, then: String, wait: Long = 1500) {
+        val end = System.currentTimeMillis() + 60_000; var again = 0L
+        while (seen(then) == null && System.currentTimeMillis() < end) {
+            if (System.currentTimeMillis() >= again) seen(says)?.let { n -> val r = Rect().also { n.getBoundsInScreen(it) }; shell("input tap ${r.centerX()} ${r.centerY()}"); again = System.currentTimeMillis() + 6000 }
+            Thread.sleep(200)
+        }
+        find(then); Thread.sleep(wait)
+    }
     /** Presses near the top of a pedal and holds it there; the picture is taken while it is down. */
     private fun hold(says: String, ms: Long, during: () -> Unit = {}) { val r = middle(says); val t = Thread { shell("input swipe ${r.centerX()} ${r.top + r.height() / 4} ${r.centerX()} ${r.top + r.height() / 5} $ms") }; t.start(); Thread.sleep(ms * 3 / 5); during(); t.join() }
     private fun shot(name: String) = run { var b: Bitmap? = null; for (i in 0 until 10) { b = ui.takeScreenshot(); if (b != null) break; Thread.sleep(1000) }; b!! }.let { b -> File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }

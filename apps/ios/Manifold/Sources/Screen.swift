@@ -15,11 +15,11 @@ struct Screen: UIViewRepresentable {
     static func dismantleUIView(_ v: EngineView, coordinator: ()) { v.end() }
 
     final class EngineView: UIView {
-        private let picture: MFPicture?, app: OpaquePointer; private var link: CADisplayLink?, thread: Thread?, last = 0.0, away = false, shown = false, lost = "", watch: [NSObjectProtocol] = []
+        private let picture: MFPicture?, app: OpaquePointer; private var link: CADisplayLink?, thread: Thread?, last = 0.0, away = false, shown = false, lost = "", watch: [NSObjectProtocol] = [], size = CGSize.zero, turns = 0
         override class var layerClass: AnyClass { CAMetalLayer.self }
         private lazy var metal = layer as! CAMetalLayer        // taken once, because only the main thread may ask a view for its layer
         init(_ p: MFPicture?, _ a: OpaquePointer) {
-            picture = p; app = a; super.init(frame: .zero); isUserInteractionEnabled = false; isAccessibilityElement = false; backgroundColor = UIColor(named: "Floor"); metal.device = p?.device; metal.pixelFormat = .bgra8Unorm; metal.framebufferOnly = true; metal.isOpaque = true; metal.maximumDrawableCount = 3
+            picture = p; app = a; super.init(frame: .zero); isUserInteractionEnabled = false; isAccessibilityElement = false; backgroundColor = UIColor(named: "Floor"); metal.device = p?.device; metal.pixelFormat = .bgra8Unorm; metal.framebufferOnly = true; metal.isOpaque = true; metal.maximumDrawableCount = 3; metal.contentsGravity = .center
             let c = NotificationCenter.default; watch = [c.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.away = true }, c.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in self?.away = false }]
             let t = Thread { [weak self] in
                 guard let self else { return }; let l = CADisplayLink(target: Proxy(self), selector: #selector(Proxy.step(_:))); l.preferredFrameRateRange = Beat.gentle ? Beat.rate : CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120); l.add(to: .current, forMode: .default); self.link = l
@@ -29,7 +29,14 @@ struct Screen: UIViewRepresentable {
         }
         required init?(coder: NSCoder) { nil }
         func end() { thread?.cancel(); thread = nil; watch.forEach(NotificationCenter.default.removeObserver) }
-        override func layoutSubviews() { super.layoutSubviews(); let k = window?.screen.nativeScale ?? traitCollection.displayScale; metal.contentsScale = k; metal.drawableSize = CGSize(width: bounds.width * k, height: bounds.height * k) }
+        /// When the phone is turned, iOS changes this view's shape bit by bit and would squash the picture to fit. So the picture keeps its size, in the middle of the
+        /// view, and until the turn is over it covers the screen both ways round. The engine glides to its new place on it (`Stage` in stage.hpp).
+        override func layoutSubviews() {
+            super.layoutSubviews(); let k = window?.screen.nativeScale ?? traitCollection.displayScale, was = size; guard bounds.size != was || metal.contentsScale != k else { return }
+            size = bounds.size; metal.contentsScale = k; turns += 1; let n = turns; if was == .zero { fit(size); return }
+            fit(CGSize(width: max(was.width, size.width), height: max(was.height, size.height))); DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in if let self, self.turns == n { self.fit(self.size) } }
+        }
+        private func fit(_ s: CGSize) { metal.drawableSize = CGSize(width: s.width * metal.contentsScale, height: s.height * metal.contentsScale) }
         /// The display link holds on to its target, so it gets one that lets the view go.
         private final class Proxy: NSObject { weak var v: EngineView?; init(_ v: EngineView) { self.v = v }; @objc func step(_ l: CADisplayLink) { v?.step(l) } }
         private func step(_ l: CADisplayLink) {

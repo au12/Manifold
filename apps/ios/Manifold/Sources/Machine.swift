@@ -196,5 +196,5 @@ enum Panel { case none, build, listen, slow }
     func resume() { guard paused else { return }; paused = false; if visible { speaker.start() } }
 
     static let mics: [(name: String, text: String)] = [("Outside", "Behind the car, where the exhaust is."), ("Engine bay", "Hood up: valves, gears, belts and the intake."), ("Cabin", "From the driver's seat, through glass and carpet."), ("Roadside", "Beside the road. The car goes past by itself, and the pitch falls as it does.")]
-    static let detents = [1.0, 0.5, 0.1, 0.02, 0.005]
+    static let detents = [1.0, 0.5, 0.1, 0.02, 0.005, 0.001]
 }

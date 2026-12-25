@@ -141,7 +141,7 @@ const app = {
     requestAnimationFrame((q) => this.frame(q)); if (t <= this.t) return; this.t = t; const s = this.snap, K = this.keys, g = this.tour.on ? null : this.pad(), d = this.sound;
     if (this.started && !this.quiz.on && !this.tour.on) { const gas = Math.max(this.ped.gas, K.has('KeyW') || K.has('ArrowUp') ? 1 : 0, g?.gas || 0), brake = Math.max(this.ped.brake, K.has('KeyS') || K.has('ArrowDown') ? 1 : 0, g?.brake || 0); d.set('throttle', gas); d.set('brake', brake); d.set('clutch', Math.max(K.has('Space') ? 1 : 0, g?.clutch || 0)); }
     const dt = Math.min(0.1, this.rhythm.beat(t / 1000)); if (!dt) return; if (this.tour.on) { this.tour.frame(dt); return; }
-    if (!(this.sheet.open && this.small)) { if (this.rhythm.heavy) this.stage.lighter(); this.stage.frame(dt, s, this.quiz.on ? 1 : this.pace, (performance.now() - this.snapAt) / 1000); flag($('#blurb'), 'data-off', !!this.stage.crowded); }      // on a small screen a dialog covers all of it
+    if (!(this.sheet.open && this.small)) { if (this.rhythm.heavy) this.stage.lighter(); this.stage.frame(dt, s, this.quiz.on ? 1 : this.pace, (performance.now() - this.snapAt) / 1000); flag($('#blurb'), 'data-off', !!this.stage.crowded || this.stage.turn.to < 0.8); }      // on a small screen a dialog covers all of it
     if (this.quiz.on) this.quiz.frame(dt, s); else if (this.started) { this.deck.frame(dt, t, s); this.garage.frame(dt, s); }
   },
 
