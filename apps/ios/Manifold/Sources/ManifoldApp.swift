@@ -5,7 +5,7 @@ import SwiftUI
     static func make() -> Machine {
         let f = FileManager.default, support = f.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0], store = Store(.standard); Crash.shared.watch(); Trace.open(support.appendingPathComponent("record"), store.debugUntil > Date().timeIntervalSince1970)
         guard let u = Bundle.main.url(forResource: "phone", withExtension: "json"), let data = try? Data(contentsOf: u), let g = try? Garage(data) else { fatalError("phone.json is missing from the app") }
-        let m = Machine(garage: g, store: store, tapes: f.temporaryDirectory.appendingPathComponent("recordings")); if !store.toured { m.openTour() }; return m
+        let m = Machine(garage: g, store: store, tapes: f.temporaryDirectory.appendingPathComponent("recordings")); if !store.toured { m.openTour() }; Trial.machine = m; return m
     }
     var body: some Scene { WindowGroup { Root(m: machine) }.onChange(of: phase, initial: true) { _, p in if p == .active { machine.appear() } else if p == .background { machine.vanish() } } }
 }

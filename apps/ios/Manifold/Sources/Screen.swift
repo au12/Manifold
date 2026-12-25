@@ -1,6 +1,9 @@
 import CoreMotion
 import SwiftUI
 
+/// Trial only.
+enum Trial { static var machine: Machine?, old = false, slow = 1.0 }
+
 /// Where the engine is drawn. It has a thread of its own, so a busy screen never holds up the buttons.
 struct Screen: UIViewRepresentable {
     let app: OpaquePointer
@@ -33,8 +36,8 @@ struct Screen: UIViewRepresentable {
         /// view, and until the turn is over it covers the screen both ways round. The engine glides to its new place on it (`Stage` in stage.hpp).
         override func layoutSubviews() {
             super.layoutSubviews(); let k = window?.screen.nativeScale ?? traitCollection.displayScale, was = size; guard bounds.size != was || metal.contentsScale != k else { return }
-            size = bounds.size; metal.contentsScale = k; turns += 1; let n = turns; if was == .zero { fit(size); return }
-            fit(CGSize(width: max(was.width, size.width), height: max(was.height, size.height))); DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in if let self, self.turns == n { self.fit(self.size) } }
+            size = bounds.size; metal.contentsScale = k; turns += 1; let n = turns; metal.contentsGravity = Trial.old ? .resize : .center; if was == .zero || Trial.old { fit(size); return }
+            fit(CGSize(width: max(was.width, size.width), height: max(was.height, size.height))); DispatchQueue.main.asyncAfter(deadline: .now() + 0.6 / Trial.slow) { [weak self] in if let self, self.turns == n { self.fit(self.size) } }
         }
         private func fit(_ s: CGSize) { metal.drawableSize = CGSize(width: s.width * metal.contentsScale, height: s.height * metal.contentsScale) }
         /// The display link holds on to its target, so it gets one that lets the view go.

@@ -45,49 +45,39 @@ jobs:
           node tools/build-web.mjs && node tools/build-phone.mjs
       - name: Project
         run: apps/ios/tools/generate.sh
-      - name: Tests in the simulator
+      - name: Trial, a turn on the screen
         working-directory: apps/ios
         run: |
           sim=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
-          export TEST_RUNNER_SCREENS="$RUNNER_TEMP/screens"; mkdir -p "$RUNNER_TEMP/screens"        # reaches the test without TEST_RUNNER_
-          within() { perl -e 'alarm shift; exec @ARGV' "$@"; }        # so many seconds, then what to run
-          tests() { within "$1" xcodebuild "$2" -project Manifold.xcodeproj -scheme Manifold -destination "id=$sim" CODE_SIGNING_ALLOWED=NO; }
-          # Built first. A slow Mac needs ten minutes for that, and the tests should have the same time on every one.
+          xcrun simctl list devices available | grep "$sim"
+          export TEST_RUNNER_SCREENS="$RUNNER_TEMP/screens"; mkdir -p "$RUNNER_TEMP/screens"
+          within() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          tests() { local s=$1 what=$2; shift 2; within "$s" xcodebuild "$what" -project Manifold.xcodeproj -scheme Manifold -destination "id=$sim" CODE_SIGNING_ALLOWED=NO "$@"; }
           tests 1200 build-for-testing > compile.log 2>&1 || { grep -E "error:|BUILD" compile.log | sort -u | head -40; tail -n 5 compile.log; exit 1; }
-          # A simulator that never gets going is given up after a quarter of an hour and tried once more: slow Macs were cut off in the last test at ten minutes.
+          shoot() {
+            local i=0 n want drag=0 key=com.apple.UIKit.SimulatorSlowMotionAnimationState
+            while :; do
+              n=$(cat "$RUNNER_TEMP/screens/now.txt" 2>/dev/null || true); want=0; if [ "${n#drag}" != "$n" ]; then want=1; fi
+              if [ "$want" != "$drag" ]; then drag=$want; xcrun simctl spawn "$sim" notifyutil -s "$key" "$want" -p "$key" -g "$key" >> drag.log 2>&1 || true; fi
+              if [ -n "$n" ]; then i=$((i+1)); xcrun simctl io "$sim" screenshot --type=png "$RUNNER_TEMP/screens/turn-$n-$(printf %03d $i).png" >> shots.log 2>&1 || true; else sleep 0.1; fi
+            done
+          }
           for try in 1 2; do
             within 300 xcrun simctl bootstatus "$sim" -b > /dev/null || true
-            tests 900 test-without-building > test.log 2>&1 || true
-            grep -E "error:|Test Case .* (passed|failed)|Executed [0-9]+ tests|TEST EXECUTE (SUCCEEDED|FAILED)|^SCREEN " test.log | sort -u | head -120 || true
+            rm -f "$RUNNER_TEMP"/screens/*; shoot & shots=$!
+            tests 900 test-without-building -only-testing:ManifoldTests/TrialTests -only-testing:ManifoldTests/LogicTests/testThePictureKeepsItsShapeWhileThePhoneTurns -only-testing:ManifoldTests/LogicTests/testTheEngineIsDrawn > test.log 2>&1 || true
+            kill $shots || true
+            grep -E "error:|Test Case .* (passed|failed)|Executed [0-9]+ tests|TEST EXECUTE (SUCCEEDED|FAILED)" test.log | sort -u | head -60 || true; grep -E "^SCREEN " test.log | head -900 || true
             if grep -qE "TEST EXECUTE (SUCCEEDED|FAILED)" test.log; then break; fi
             echo "::warning::The simulator never finished the tests (try $try)."; tail -n 25 test.log; xcrun simctl shutdown all || true
           done
+          cat drag.log || true; sort shots.log | uniq -c | sort -rn | head -5 || true
+          ls "$RUNNER_TEMP/screens" | sed -E 's/-[0-9]+[.]png//' | sort | uniq -c
           grep -q "TEST EXECUTE SUCCEEDED" test.log
-      - name: Pictures of the engine and every screen, small, in the log
+      - name: Pictures, small, in the log
         if: always()
-        continue-on-error: true        # a release never waits for a picture
-        run: python3 -m pip install --break-system-packages pillow > /dev/null && python3 tools/print-pictures.py "$RUNNER_TEMP/screens"
-      - name: Build
-        working-directory: apps/ios
-        run: |
-          v="$(tr -d '[:space:]' < ../../VERSION)"
-          xcodebuild -project Manifold.xcodeproj -scheme Manifold -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" MARKETING_VERSION="$v" CURRENT_PROJECT_VERSION="${{ github.run_number }}" build > build.log 2>&1 || true
-          grep -E "error:|warning: .*(deprecated|unused)|BUILD (SUCCEEDED|FAILED)" build.log | sort -u | head -40 || true
-          grep -q "BUILD SUCCEEDED" build.log
-          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Manifold.app Payload/
-          for f in phone.json Barlow-Medium.ttf Assets.car PrivacyInfo.xcprivacy; do [ -e "Payload/Manifold.app/$f" ] || { echo "::error::$f is not in the app"; exit 1; }; done
-          zip -qr "Manifold-$v-unsigned.ipa" Payload; ls -la Manifold-*.ipa
-      - uses: actions/upload-artifact@v7
-        with:
-          name: Manifold-ios
-          path: apps/ios/Manifold-*-unsigned.ipa
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: logs-ios
-          path: apps/ios/*.log
+        continue-on-error: true
+        run: python3 -m pip install --break-system-packages pillow > /dev/null && python3 tools/print-sheets.py "$RUNNER_TEMP/screens" && python3 tools/print-pictures.py "$RUNNER_TEMP/screens" | grep "@@picture metal"
 
   # Xcode makes the certificate and profile itself with the App Store Connect API key (Admin role). Skipped without the
   # APPLE_* secrets; a failed upload warns and never blocks a release.

@@ -38,6 +38,7 @@ void mf_shift(mf*, int dir);
 
 void mf_audio(mf*, float* stereo, int frames);                                /* 48 kHz, left and right in turn */
 
+void mf_trial(double k);
 void mf_layout(mf*, double w, double h, double density, double x, double y, double aw, double ah);   /* the whole screen, and the part of it the engine should fill, in points */
 void mf_view(mf*, int view);                                                  /* 0 engine, 1 exhaust, 2 taken apart */
 void mf_drag(mf*, double dx, double dy);

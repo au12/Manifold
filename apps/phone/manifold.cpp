@@ -16,6 +16,7 @@ void mf_pedals(mf* a, double gas, double brake) { a->gas = gas; a->brake = brake
 void mf_ignition(mf* a) { Lock l(a->m); a->ignition(); }
 void mf_shift(mf* a, int d) { Lock l(a->m); a->shift(d); }
 void mf_audio(mf* a, float* out, int n) { a->audio(out, n); }
+void mf_trial(double k) { draw::trialPace = k; }
 void mf_layout(mf* a, double w, double h, double d, double x, double y, double aw, double ah) { Lock l(a->m); a->stage.size(w, h, d, {x, y, aw, ah}); }
 void mf_view(mf* a, int v) { Lock l(a->m); a->stage.look(static_cast<draw::View>(v)); }
 void mf_drag(mf* a, double x, double y) { Lock l(a->m); a->stage.drag(x, y); }

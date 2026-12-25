@@ -86,6 +86,7 @@ inline Camera camera(V3 target, double yaw, double pitch, double dist, double fo
 struct Rect { double x = 0, y = 0, w = 0, h = 0; };
 enum class View { Engine, Exhaust, Apart, Cover };
 
+inline double trialPace = 1;        // trial only
 class Stage {
 public:
     std::unique_ptr<Model> model; Camera cam; Painter floor, over;
@@ -256,7 +257,7 @@ private:
     void aim(double dt) {
         const Rect a = area.w > 1 ? area : Rect{0, 0, across, down}; const std::array<double, 9> key{a.x, a.y, a.w, a.h, across, down, static_cast<double>(view), secret ? 1.0 : 0.0, redline};
         if (boxes.empty() || boxed != view) { collect(); wanted = {}; } if (key != wanted) { solve(a); wanted = key; }
-        const double q = ease(dt, 4.2), far = mix(lens * now[DIST], want[DIST], q); if (aimed) for (int k = 0; k < PLACES; ++k) now[k] = mix(now[k], want[k], q); else now = want;
+        const double q = ease(dt * trialPace, 4.2), far = mix(lens * now[DIST], want[DIST], q); if (aimed) for (int k = 0; k < PLACES; ++k) now[k] = mix(now[k], want[k], q); else now = want;
         lens = aimed ? far / now[DIST] : 1; aimed = true;                            // eased this way, the engine only grows or only shrinks
         if (settling) { back0.t = std::min(1.0, back0.t + dt * 1.6); const double f = smooth(back0.t); turnBy = {mix(back0.yaw, 0, f), mix(back0.pitch, 0, f), mix(back0.zoom, 1, f)}; if (back0.t >= 1) settling = false; }
         if (gliding) { turnBy.yaw += spin * dt; spin *= std::exp(-dt * 3.2); if (std::fabs(spin) < 0.02) gliding = false; }
