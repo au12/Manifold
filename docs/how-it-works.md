@@ -29,7 +29,7 @@ So the burble of an American V8 is not an effect. Its firing order gives each ba
 
 ## Listening
 
-The exhaust, the intake, the machinery and the road are four separate signals, mixed for where the microphone is. **Outside** stands three metres behind the car, so the engine is further away than the pipes, and each side reaches each ear at its own moment. The roadside mic delays each signal by its distance from you, so the Doppler shift happens by itself.
+The exhaust, the intake, the machinery and the road are four separate signals, mixed for where the microphone is. **Outside** stands three metres behind the car, so the engine is further away than the pipes, and each side reaches each ear at its own moment. A car with a loud exhaust hides its valves and injectors, so a V8 rumbles at idle where a family car ticks. The roadside mic delays each signal by its distance from you, so the Doppler shift happens by itself.
 
 A level control like a recorder's halves the steps in loudness: idle stays audible and flat out still hits harder. It is too slow to follow single pulses, and it turns down before a peak arrives, so nothing is cut off.
 

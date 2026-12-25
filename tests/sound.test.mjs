@@ -28,10 +28,10 @@ function tone(y) {
 const join = (parts) => { const y = new Float32Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { y.set(p, at); at += p.length; } return y; };
 const loud = (y) => { let low = 0, t = 0; for (const v of y) { low += 0.0634 * (v - low); t += (v - low) ** 2; } return 10 * Math.log10(t / y.length + 1e-12); };      // with less bass, as an ear hears it
 const sounds = Object.fromEntries(['vw-cc', 'golf-gti', 'honda-s2000', 'mx5-na', 'bmw-435i', 'audi-rs3', 'bmw-m5-e60', 'corvette-c6', 'ferrari-458', 'street-triple'].map((id) => {
-  const c = start(id), idle = loud(c.hear(1)), parts = [], pulling = [], high = []; c.set(TUNE.flywheel, 8); c.x.fo_retune(); c.set(GAS, 1); let r = 0;
+  const c = start(id), waiting = c.hear(1), idle = loud(waiting), parts = [], pulling = [], high = []; c.set(TUNE.flywheel, 8); c.x.fo_retune(); c.set(GAS, 1); let r = 0;
   for (let k = 0; k < 60 && r < 0.95; k++) { const y = c.hear(0.256); r = c.snap()[S.rpm] / c.e.redline; if (r > 0.3) { parts.push(y); if (r < 0.65) pulling.push(y); if (r > 0.8) high.push(y); } }
   c.set(GAS, 0); c.hear(0.4);
-  return [id, { note: standing(join(parts)), deep: tone(join(pulling))[0], shrill: tone(join(high))[1], idle, low: loud(parts[0]), top: loud(parts.at(-1)), lifted: loud(c.hear(0.3)), peak: c.peak }];
+  return [id, { note: standing(join(parts)), deep: tone(join(pulling))[0], shrill: tone(join(high))[1], rumble: tone(waiting)[0], idle, low: loud(parts[0]), top: loud(parts.at(-1)), lifted: loud(c.hear(0.3)), peak: c.peak }];
 }));
 test('no note stands still while the revs climb', () => {
   console.log(`# strongest standing note, dB: ${Object.entries(sounds).map(([id, s]) => `${id} ${s.note.toFixed(1)}`).join(', ')}`);
@@ -46,6 +46,10 @@ test('loud where a real one is loud: idle, pulling, flat out, foot off', () => {
 test('flat out it neither drones nor hisses', () => {
   console.log(`# below 400 Hz while pulling, and the middle of the sound near the redline: ${Object.entries(sounds).map(([id, s]) => `${id} ${s.deep.toFixed(0)} % ${s.shrill.toFixed(0)} Hz`).join(', ')}`);
   for (const id in sounds) { const s = sounds[id]; assert.ok(s.deep < 65, `${id}: ${s.deep.toFixed(0)} % of the sound lies below 400 Hz`); assert.ok(s.shrill > 450 && s.shrill < 1150, `${id}: ${s.shrill.toFixed(0)} Hz`); }
+});
+test('at idle a V8 rumbles and a family car ticks', () => {
+  console.log(`# below 400 Hz at idle: ${Object.entries(sounds).map(([id, s]) => `${id} ${s.rumble.toFixed(0)} %`).join(', ')}`);
+  assert.ok(sounds['corvette-c6'].rumble > 10, `corvette-c6: ${sounds['corvette-c6'].rumble.toFixed(1)} %`); assert.ok(sounds['corvette-c6'].rumble > sounds['golf-gti'].rumble);
 });
 const step = (y) => { let m = 0; for (let i = 1; i < y.length; i++) m = Math.max(m, Math.abs(y[i] - y[i - 1])); return m; };      // the largest jump from one sample to the next
 test('another microphone, slow motion or volume does not click', () => {

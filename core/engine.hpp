@@ -141,6 +141,10 @@ public:
     }
 
     // ---- the garage: change parts and tune while it runs ----------------------
+    // How loud the engine itself is next to its exhaust, for a microphone behind the car. Every factory exhaust is set to
+    // the same level, so valves and injectors of a car with a louder one are quieter by as much: a V8 rumbles at idle, a
+    // family car ticks. A diesel is heard through anything, and an engine in the back is closer.
+    double beside() const { return std::min(1.0, clampd(gEx / 0.147, spec.diesel ? 0.5 : 0.16, 1) * (spec.rearEngine ? 2 : 1)); }
     // Levels stay calibrated to the factory car, so a louder exhaust really is louder.
     void fit(const Parts& p) { const bool air = p.intake != parts.intake; parts = p; if (air) inlet(); plumb(); }
     const Parts& fitted() const { return parts; }
@@ -1063,7 +1067,8 @@ private:
         air += ((catchT > 0 ? 0.3 : 1) - air) * DT * 20;                         // only a little air moves before the first burn
         rush *= air;
         // The whirls fade as the gas slows down. Only the weak pulses of a shut throttle stay as uneven as those at full flow.
-        churn = omega < 1 ? 0 : swirl * (plain ? 0.25 : clampd(std::max(pull / 0.6, 1.2 * (1 - pPlenum / PATM)), 0.7, 1));
+        const double turn = std::min(1.0, 4 * rpm() / spec.redline);
+        churn = omega < 1 ? 0 : swirl * (plain ? 0.25 : clampd(std::max(pull / 0.6, 1.2 * turn * (1 - pPlenum / PATM)), 0.3 + 0.4 * turn, 1));
         const double bright = exDull + (exBright - exDull) * rush;
         for (auto& b : banks) {                                            // headers meet at the collector
             Pipe& p0 = b.pipes[0];

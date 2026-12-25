@@ -64,8 +64,9 @@ public:
             double L, R, wet, near = 0;
             const double xL = 0.94 * s[0] + 0.35 * s[1], xR = 0.94 * s[1] + 0.35 * s[0];
             // Sound is always on its way to where each microphone stands, so a new one hears it from the first moment.
-            tip[0].write(s[0]); tip[1].write(s[1]); front.write((e.spec.rearEngine ? 0.55 : 0.32) * s[2] + 0.62 * s[3]);
-            air[0].write((xL + xR) * 0.7); air[1].write(0.8 * s[2] + 0.5 * s[3] + 0.9 * s[4]);       // the bonnet keeps half of the valves and chain in
+            tip[0].write(s[0]); tip[1].write(s[1]); const double block = e.beside() * s[3];
+            front.write((e.spec.rearEngine ? 0.55 : 0.32) * s[2] + 0.62 * block);
+            air[0].write((xL + xR) * 0.7); air[1].write(0.8 * s[2] + 0.5 * block + 0.9 * s[4]);       // the bonnet keeps half of the valves and chain in
             if (m == 3) { roadside(L, R); wet = 0.06; }
             else if (m == 0) {
                 // Three metres behind the car, a step to the right. The pipes on each side reach each ear at their own
