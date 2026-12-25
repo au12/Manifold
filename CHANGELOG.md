@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **The sound, from the valves to the microphone.** All engines rang at the same few notes, which made them sound generated. Now every car has its own pipe run, cast manifolds and silencer, gas leaves the valves as fast as it really can, and nothing rings on its own while the revs climb. Four-cylinders, the EA888 most of all, are less deep and less harsh.
+- **Revs and speed like the real car.** Real gear ratios, weights, drag, tyres and turbo lag. A Golf GTI needs 1.1 seconds from idle to the redline in neutral instead of 0.5, and 6.7 seconds to 100 km/h.
+- **Pops only where they belong.** Most stock cars don't pop when you lift. A few do because the real ones do, such as the RS3 and the C63. The Street, Race and Pops and bangs maps add them back, in that order.
+- **You stand behind the car.** The microphone outside hears the pipes first and the engine from further away. The level control no longer pumps, so a pull swells and idle is quiet.
+- **Engine power is real power.** The K04 Extreme makes 442 hp in the simulation as well as on the dyno sheet.
+- **The chainsaw** has no gears and no speed any more. The brake pedal is the wood.
+
 ## v2.3.0 — 2026-12-24
 
 Manifold for Android, iPhone and iPad: native apps with the whole simulation inside. They need no server and no connection.

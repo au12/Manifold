@@ -26,11 +26,13 @@ Then open http://localhost:18436.
 ## Test
 
 ```sh
-npm test                      # simulation, links, quiz, the phones' drawing, parts that collide
+npm test                      # simulation, driving, sound, links, quiz, the phones' drawing, parts that collide
 npx playwright install chromium && npm run test:ui
 cd server && go test ./...
 cd apps/mac && swift test     # also on Linux
 ```
+
+`tests/drive.test.mjs` drives the cars and compares them with the real ones: 0 to 100 km/h, how fast they rev in neutral, how often they pop when you lift. `tests/sound.test.mjs` listens to a slow run through the revs, for notes that stand still while the revs climb and for how loud idle, flat out and lifting off are next to each other. Both sit in the car through `tests/car.mjs`.
 
 `npm run test:ui` drives the real app in Chrome: every engine, every key, button and setting, the quiz, 14 window sizes where nothing may overlap, a phone, offline, and plain http. It also measures how evenly the stroke chart runs. `node tests/ui.mjs http://localhost:18436 stroke chart` runs only the steps with those words in their name, against a server you started. `npm run shots` retakes the web app's screenshots, and `npm run icons` redraws every icon from `icon.svg`.
 

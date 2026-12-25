@@ -25,9 +25,9 @@ public:
     Parts  parts;
     Tune   tune;
 
-    void select(int i, double ex, double in, double mech) {
+    void select(int i, double ex, double in, double mech, double power) {
         engine = std::make_unique<Engine>(garage()[i], ex <= 0);
-        if (ex > 0) engine->setLevels(ex, in, mech);
+        if (ex > 0) engine->setLevels(ex, in, mech, power);
         parts = Parts(); tune = Tune::of(garage()[i]); driver.reset(); level = 0; throttle = brake = clutch = 0;
     }
     int  shift(int dir) { const auto r = engine->userShift(dir); if (r == Engine::Shift::TooFast) tooFast = true; return static_cast<int>(r); }
@@ -103,7 +103,7 @@ private:
 
     // Laps past the roadside microphone: flat out until it is behind, then slow for the next pass.
     void passes() {
-        const double x = studio.carX, v = engine->speed(), slow = std::min(22.0, engine->spec.vmax / 3.6 * 0.4);
+        const double x = studio.carX, v = engine->speed(), slow = std::min(22.0, engine->topSpeed() * 0.4);
         engine->setAutomatic(true); engine->setClutch(0);
         const bool go = x > -Studio::ROAD * 0.80 && x < 60;
         engine->setThrottle(go || v < slow * 0.8 ? 1.0 : 0.0);

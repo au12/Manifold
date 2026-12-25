@@ -103,7 +103,7 @@ Sixty-one, in the order the app lists them. This page is written from `core/gara
 | Dodge Ram 2500 Cummins | 5.9 24-valve | 1998-2007 | 325 hp | 3,300 | A truck engine in a pickup. Big mechanical clatter at idle, then the turbo takes over completely. |
 | John Deere Model B tractor | 2.9 twin | 1935-1952 | 25 hp | 1,350 | Two sideways cylinders fire 180 degrees apart, then rest for 540. Farmers called it Johnny Popper. |
 | Ford Model T | 2.9 flathead four | 1908-1927 | 20 hp | 1,900 | Low compression, tiny valves and a pipe out of the back. It putters. Fifteen million were sold sounding like this. |
-| Professional chainsaw | 70 cc two-stroke | any forest | 5.6 hp | 13,000 | A two-stroke with a box instead of a tuned pipe. No gears, no road: just revs and a chain to drag round. |
+| Professional chainsaw | 70 cc two-stroke | any forest | 5.6 hp | 13,000 | A two-stroke with a box instead of a tuned pipe. No gears, no road: just revs and a chain to drag round. The brake pedal is the wood. |
 | Supermarine Spitfire | Rolls-Royce Merlin | 1936-1948 | 1470 hp | 3,000 | Twelve cylinders, twelve stubby pipes, no silencer. The propeller turns at half speed and chops everything. |
 | Wright R-1820 Cyclone | R-1820 radial | 1931-1950s | 1000 hp | 2,400 | Nine cylinders in a star around one crankpin, firing every second one: 1-3-5-7-9-2-4-6-8. The pipes differ in length, so it chuffs. |
 | The Fart Engine | 100 cc, natural gas | after lunch | 1 hp | 8,000 | Gas pressure pushes a flap open, the pressure drops, it slaps shut, and again. Nothing sets the pitch but tension. Physically accurate, sadly. |

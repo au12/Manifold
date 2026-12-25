@@ -119,10 +119,10 @@ static bool renderFile(const EngineSpec& spec, const std::string& path, double s
         st.render(e, buf.data(), block, clampd(left / 0.6, 0, 1), clampd((left - block / (double)RATE) / 0.6, 0, 1));
         w.write(buf.data(), buf.size());
         const Telemetry t = e.telemetry();
-        peakRpm = std::max(peakRpm, t.rpm); peakKw = std::max(peakKw, t.kw);
+        peakRpm = std::max(peakRpm, t.rpm); peakKw = std::max(peakKw, t.kw * e.power());
         if (log && k % 19 == 0)
             std::printf("%6.2f rpm %6.0f gear %d v %5.1f thr %.2f map %.2f boost %.2f kW %5.0f\n",
-                        static_cast<double>(i) / RATE, t.rpm, t.gear, t.kmh, t.throttle, t.map, t.boost, t.kw);
+                        static_cast<double>(i) / RATE, t.rpm, t.gear, t.kmh, t.throttle, t.map, t.boost, t.kw * e.power());
     }
     w.close();
     std::printf("%-22s -> %s   (peak %.0f rpm, %.0f kW)\n", spec.name.c_str(), path.c_str(), peakRpm, peakKw);
@@ -465,7 +465,7 @@ static int runInteractive() {
         const double used = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
         cpu = cpu * 0.95 + 0.05 * used / (frames / static_cast<double>(RATE));
         std::lock_guard<std::mutex> l(mx);
-        shown = running->telemetry();
+        shown = running->telemetry(); shown.kw *= running->power(); shown.nm *= running->power();
         if (recording) recorded.insert(recorded.end(), out, out + frames * 2);
     };
 

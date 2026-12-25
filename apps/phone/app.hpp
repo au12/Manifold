@@ -37,7 +37,7 @@ public:
     int runs() { std::lock_guard<std::mutex> l(m); return count; }
 private:
     std::thread worker; std::mutex m; std::condition_variable wake; bool quit = false, fresh = false; int want = -1, done = -1, count = 0; Build build{}; Sheet stock{}, now{}; std::map<int, Sheet> known;
-    static Sheet run(int e, const Build& b) { auto h = std::make_unique<Host>(); h->select(e, LEVELS[e][0], LEVELS[e][1], LEVELS[e][2]); apply(*h, b); Sheet s; for (int k = 0; k < 9; ++k) { const double r = b[P_REDLINE] * (0.24 + 0.76 * k / 8); double db = 0; const double nm = h->engine->dyno(r, db); s[k] = {r, nm, db}; } return s; }
+    static Sheet run(int e, const Build& b) { auto h = std::make_unique<Host>(); h->select(e, LEVELS[e][0], LEVELS[e][1], LEVELS[e][2], LEVELS[e][3]); apply(*h, b); Sheet s; for (int k = 0; k < 9; ++k) { const double r = b[P_REDLINE] * (0.24 + 0.76 * k / 8); double db = 0; const double nm = h->engine->dyno(r, db); s[k] = {r, nm, db}; } return s; }
     void work() {
         std::unique_lock<std::mutex> l(m);
         while (!quit) {
@@ -186,7 +186,7 @@ private:
     void order(Order::What w, int id = 0) { Order o; o.what = w; o.id = id; send(o); }
     void obey(const Order& o) {
         switch (o.what) {
-            case Order::Choose: host.select(o.engine, LEVELS[o.engine][0], LEVELS[o.engine][1], LEVELS[o.engine][2]); apply(host, o.build); if (o.start == 2) host.engine->warmStart(); else if (o.start == 1) host.engine->start(); playing = o.gen; since = 750; break;
+            case Order::Choose: host.select(o.engine, LEVELS[o.engine][0], LEVELS[o.engine][1], LEVELS[o.engine][2], LEVELS[o.engine][3]); apply(host, o.build); if (o.start == 2) host.engine->warmStart(); else if (o.start == 1) host.engine->start(); playing = o.gen; since = 750; break;
             case Order::Fit: apply(host, o.build); break; case Order::Key: if (host.engine) host.engine->toggleIgnition(); break; case Order::Start: if (host.engine) host.engine->start(); break;
             case Order::Neutral: if (host.engine) host.engine->neutral(); break; case Order::Shift: if (host.engine) host.shift(o.id); break;
             case Order::Set: if (o.id == P_DRIVER) free = o.v < 0.5; host.set(o.id, o.v); break; default: break;

@@ -122,14 +122,15 @@ struct Pipe {
 // Solved implicitly, so it stays stable no matter how far the valve is open.
 // Returns mass flow out of the volume in kg/s; Upipe is the flow entering the pipe.
 static inline double valveFlow(double Pc, double Tc, double V, double Pp, double Tp,
-                               double Z, double A, double& Upipe) {
+                               double Z, double A, double& Upipe, double last = 0) {
     if (Pp < 0.1 * PATM) Pp = 0.1 * PATM;
     const double d    = Pc - Pp;
     const bool   out  = d >= 0;
     const double Pu   = out ? Pc : Pp, Pd = out ? Pp : Pc, Tu = out ? Tc : Tp;
     const double rho  = Pu / (RGAS * Tu);
-    // Volume change on the way through: the gas expands, and takes on the pipe's temperature.
-    const double rat  = std::min(6.0, Pu / Pd) * (out ? Tp / Tc : 1.0);
+    // Volume change on the way through: the gas expands, and takes on the pipe's temperature. The more it already
+    // pushes in the pipe (last: the flow a moment ago), the less it expands.
+    const double rat  = std::min(6.0, Pu / (Pd + (out ? Z * std::max(0.0, last) : 0))) * (out ? Tp / Tc : 1.0);
     const double comp = GAM * Pc * DT / V;
     const double Zt   = out ? Z * rat + comp : Z + comp * rat;
     const double k    = 2 * A * A / rho;

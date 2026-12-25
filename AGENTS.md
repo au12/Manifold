@@ -8,6 +8,8 @@ A fork of [Meenic/firing-order](https://github.com/Meenic/firing-order). It foll
 
 - **The name** is Manifold; until 2.0.0 it was Firing Order. In lower case a manifold is still an exhaust part and a firing order still the order cylinders fire, in the code and in the text. The `fo.` keys in browser storage and the seed of the daily quiz keep the old name, so nobody loses settings or gets a different five.
 - **No recordings, no samples.** A new sound needs a physical cause in `core/`: a pipe, a valve, a flame, a gear. Filters are for microphones and rooms only.
+- **The real car is the measure.** Gear ratios, weight, drag, tyres and rated power in `garage.hpp` are the car's own, and each engine is scaled to make its rated power. A stock car hardly pops when you lift; that is what the tunes are for. `tests/drive.test.mjs` and `tests/sound.test.mjs` hold this: if one fails, fix the cause in `core/`, not the limit.
+- **No two cars share a pipe run** (`struct Run` in `garage.hpp`). Same lengths ring at the same notes, and then all cars sound alike.
 - **One simulation.** `core/*.hpp` is used by the terminal program (`manifold.cpp`), through `core/bridge.cpp` by the web, Windows and Mac apps, and through `apps/phone/manifold.h` by the Android and iPhone apps. Never fork the physics per platform.
 - **One list of engines:** `core/garage.hpp`. Names, notes, firing order, geometry and ratings all live there; the app reads them as `engines.json`, written by `tools/build-web.mjs`, and the phone apps as `phone.json`, written by `tools/build-phone.mjs`. Nothing about an engine is typed twice.
 - **The drawing is built from the same numbers** (`web/public/js/model.js`, with the valve gear in `valves.js`, the exhaust in `pipes.js` and the air filter, throttle and turbo pipe in `intake.js`). A piston is at the top when its cylinder fires because both use `cyl[].fire`. No engine gets a hand-made model.
@@ -32,7 +34,8 @@ A fork of [Meenic/firing-order](https://github.com/Meenic/firing-order). It foll
 
 - `npm run build`, `npm test`, `npm run test:ui`, `cmake -S . -B build && cmake --build build && ctest --test-dir build`. With `npm run phone` in between for the phone apps, whose Android screens can be tapped through and photographed on a computer. All must pass before a push. See `docs/development.md`.
 - The numbers in `core/host.hpp` (parameters and snapshot layout) must match `web/public/js/audio.js`, and `manifold.h` must match `Core.kt`.
-- A chat cannot hear. Measure (levels, harmonics, share of samples near the limit), say what was measured, and let Adam judge the sound.
+- A chat cannot hear. Measure (levels, harmonics, notes that stand still while the revs climb, how much the revs waver), next to recordings of real cars where there are any, say what was measured, and let Adam judge the sound. Recordings are for measuring only and never go in the repo.
+- `levels` in `engines.json` are four numbers per engine: how loud the exhaust, the intake and the machinery are, and the power factor. `build-web.mjs` measures them on every build. All apps hand them to `fo_select`.
 - In shaders keep `precision highp sampler2D`. Without it phones and WebKit read depth roughly and draw false lines.
 - After a visible change run `npm run build && npm run shots`, and for the phone apps `npm run shots:phone`. Before a release that changes them, run Phone screens (`screens.yml`) and look at every picture; small copies are in the run's log.
 

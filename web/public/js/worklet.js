@@ -16,7 +16,7 @@ class Sim {
     const x = this.x;
     if (m.select) {
       const { index, levels, set, start } = m.select;
-      x.fo_select(index, levels[0], levels[1], levels[2]);
+      x.fo_select(index, ...levels);
       this.ready = true;
       this.apply(set);
       if (start === 'warm') x.fo_start(1); else if (start === 'cold') x.fo_start(0);

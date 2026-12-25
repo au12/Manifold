@@ -3,11 +3,11 @@
 The simulation runs 96,000 steps a second. In each step:
 
 - Every cylinder has a volume, pressure, temperature and mass of gas. The crank sets the volume.
-- Valves or ports open by crank angle, and gas flows through them, up to the speed of sound.
+- Valves or ports open by crank angle, and gas flows through them, up to the speed of sound. It is as hot as it really is: glowing when you press the gas, cold air when you lift.
 - Fuel burns over a range of crank angle and raises the pressure, which pushes the piston, which turns the crank.
-- Pressure waves travel down each header, meet at the collector, and go on through the turbo, catalyst, resonator, muffler and tailpipe. At every change of width part of the wave turns back. Loud waves steepen as they go: that is rasp.
+- Pressure waves travel down each header, meet at the collector, and go on through the turbo, catalyst, resonator, muffler and tailpipe. At every change of width part of the wave turns back, and gas that rushes through takes some of it along, more the harder the engine works. Loud waves steepen as they go: that is rasp.
 - At the tip most of the wave turns back once more. What escapes is what you hear.
-- A clutch, gearbox, tyres and the car's weight load the engine.
+- A clutch, the car's own gear ratios, tyres, weight and wind load the engine. The road is a little uneven, so in gear the revs are never quite still.
 
 So the burble of an American V8 is not an effect. Its firing order gives each bank two pulses close together and then a gap, and the pipes carry that out.
 
@@ -23,16 +23,23 @@ So the burble of an American V8 is not an effect. Its firing order gives each ba
 | Flutter | Air chopping back through the compressor when the throttle shuts |
 | Supercharger whine | Rotor lobes meshing, tied to crank speed |
 | Metallic edge | The pipe walls ringing |
+| Hiss, flat out | Gas tearing past the edges of the pipes. It grows with the square of its speed |
+| Ticking at idle | Valves landing on their seats, the chain, and the injectors of a direct-injection engine |
 
 ## Listening
 
-The exhaust, the intake, the machinery and the road are four separate signals, mixed for where the microphone is. The roadside mic delays each one by its distance from you, so the Doppler shift happens by itself.
+The exhaust, the intake, the machinery and the road are four separate signals, mixed for where the microphone is. **Outside** stands three metres behind the car, so the engine is further away than the pipes, and each side reaches each ear at its own moment. The roadside mic delays each signal by its distance from you, so the Doppler shift happens by itself.
+
+A level control like a recorder's halves the steps in loudness: idle stays audible and flat out still hits harder. It is too slow to follow single pulses, and it turns down before a peak arrives, so nothing is cut off.
 
 ## Checked by measuring
 
 - Each engine starts, idles within 12% of its target and reaches its redline.
-- The strongest notes match the firing order. A Subaru's stock headers put most of the sound at 1.5 times crank speed; equal-length ones move it to 2, as a plain four has.
-- Averaged over the rev range, a Golf GTI goes up by about 6 dB with a sport cat-back, 16 with a straight pipe and 21 with open headers.
-- Simulated peak power lands within about a third of the rated figure for most of the road cars. Bikes, race engines and a few others are further off. The numbers on screen are scaled to match the rating.
+- The strongest notes match the firing order. A Subaru's stock headers add notes at 1.5 and 2.5 times crank speed, and those are the rumble. With equal-length ones only 2 and 4 are left, as in a plain four.
+- A freer exhaust is louder. At the tailpipe a sport cat-back adds about 9 dB on the CC, 4 on a Corvette and 1.5 on a Ferrari 458, which is loud from the factory. A race can adds 17, 10 and 5, and a straight pipe 28, 22 and 16.
+- With the pedal down in automatic, the CC, Golf GTI, S2000, 458 and Corvette reach 100 km/h within 10% of the real cars' times. A GTI needs 1.1 seconds from idle to the redline in neutral, a Formula 1 V10 0.3.
+- Every engine makes its rated power. The gas pushes harder or softer by one factor per engine to get there, about 1.2 for a typical one.
+- Overtones and the noise between them were compared with recordings of a real Ferrari 458, a BMW M1 Procar and a four-cylinder BAC Mono at the same speed. The recordings are only measured against and are not in the app.
+- No note stands still while the revs climb. If one does, it is a pipe ringing, and too much of that is what makes an engine sound like a toy.
 
-The model is simplified: gas moves in one dimension, chemistry is a burn curve, and pipe lengths and cam timings are estimates.
+The model is simplified: gas moves in one dimension, chemistry is a burn curve, and pipe lengths and cam timings are estimates. For the pipes under the car they start from its wheelbase and where the engine and the catalyst sit.

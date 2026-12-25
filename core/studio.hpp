@@ -17,18 +17,21 @@ public:
     static constexpr double ROAD = 220, OFFSET = 6;
 
     Studio() {
-        const double len[4] = {0.0297, 0.0371, 0.0411, 0.0437};
+        const double len[4] = {0.0317, 0.0389, 0.0467, 0.0593};
         const double big[4] = {0.0713, 0.0897, 0.1031, 0.1237};
         for (int i = 0; i < 4; ++i) {
             fdn[i].init(len[i] * RATE); fl[i] = len[i] * RATE; fdLp[i].set(2600, RATE);
             tun[i].init(big[i] * RATE); tl[i] = big[i] * RATE; tuLp[i].set(3400, RATE);
         }
-        ground[0].init(400); ground[1].init(400);
+        ground[0].init(400); ground[1].init(400); front.init(0.02 * RATE);
         for (int c = 0; c < 2; ++c) {
-            dcOut[c].set(30, RATE); boom[c].bandpass(95, 0.9, RATE); wall[c].lowpass(620, 0.6, RATE); exLp[c].lowpass(1500, 0.6, RATE);
+            tip[c].init(256); yard[c].init(0.09 * RATE); yardLp[c].set(3200, RATE); ear[c].set(170, RATE); ahead[c].init(LOOK);
+            blur[c][0].init(c ? 163 : 149); blur[c][1].init(c ? 421 : 389);
+            dcOut[c].set(42, RATE); boom[c].bandpass(95, 0.9, RATE); wall[c].lowpass(620, 0.6, RATE); exLp[c].lowpass(1500, 0.6, RATE);
             air[c].init(1.0 * RATE); slap[c].init(0.05 * RATE);
         }
         inLp.lowpass(1500, 0.6, RATE); meLp.lowpass(1400, 0.6, RATE);
+        for (double& t : turns) t = 1;
         // half-band low-pass that takes the 96 kHz simulation down to 48 kHz
         double sum = 0;
         for (int i = 0; i < TAPS; ++i) {
@@ -53,49 +56,70 @@ public:
                 while (tapeAt >= 1) { tapeAt -= 1; double x[5]; record(e, x); for (int q = 0; q < 5; ++q) { t0[q] = t1[q]; t1[q] = x[q]; } }
                 for (int q = 0; q < 5; ++q) s[q] = (t0[q] + (t1[q] - t0[q]) * tapeAt) * 1.6;     // low notes sound quieter
             }
-            double L, R, wet;
-            if (m == 3) { roadside(s, L, R); wet = 0.06; }
-            else if (m == 0) { L = s[0] + 0.55 * s[2] + 0.8 * s[3]; R = s[1] + 0.55 * s[2] + 0.8 * s[3]; L += 0.6 * s[4]; R += 0.6 * s[4]; wet = 0.16; }
-            else if (m == 1) { double x = 1.5 * s[2] + 2.6 * s[3] + 0.3 * s[4]; L = 0.45 * exLp[0].run(s[0]) + x; R = 0.45 * exLp[1].run(s[1]) + x; wet = 0.10; }
+            double L, R, wet, near = 0;
+            const double xL = 0.94 * s[0] + 0.35 * s[1], xR = 0.94 * s[1] + 0.35 * s[0];
+            if (m == 3) { const double q[5] = {xL, xR, s[2], s[3], s[4]}; roadside(q, L, R); wet = 0.06; }
+            else if (m == 0) {
+                // Three metres behind the car, a step to the right. The pipes on each side reach each ear at their own
+                // moment, so the two banks never quite melt together. The engine is a car's length further away.
+                tip[0].write(s[0]); tip[1].write(s[1]); front.write((e.spec.rearEngine ? 0.55 : 0.32) * s[2] + 0.62 * s[3]);
+                if (e.twoTips()) { L = 0.56 * tip[0].read(60) + 0.83 * tip[1].read(1); R = 0.56 * tip[0].read(75) + 0.83 * tip[1].read(1); }
+                else L = R = 0.707 * (s[0] + s[1]);
+                const double x = (e.spec.rearEngine ? front.read(60) : front.read(520)) + 0.6 * s[4];
+                L += x; R += x; wet = 0.16; near = 1;
+            }
+            else if (m == 1) { double x = 1.5 * s[2] + 1.6 * s[3] + 0.3 * s[4]; L = 0.45 * exLp[0].run(xL) + x; R = 0.45 * exLp[1].run(xR) + x; wet = 0.10; }
             else {
                 double x = 1.2 * inLp.run(s[2]) + 1.2 * meLp.run(s[3]) + 0.10 * s[2] + 0.8 * s[4];
-                L = wall[0].run(s[0]) * 0.85 + 0.05 * s[0] + x; R = wall[1].run(s[1]) * 0.85 + 0.05 * s[1] + x;
-                L += 0.9 * boom[0].run(L); R += 0.9 * boom[1].run(R); wet = 0.05;
+                L = wall[0].run(xL) * 0.85 + 0.05 * xL + x; R = wall[1].run(xR) * 0.85 + 0.05 * xR + x;
+                L += 0.6 * boom[0].run(L); R += 0.6 * boom[1].run(R); wet = 0.05;
             }
-            // reflection off the ground, then a small diffuse space
-            ground[0].write(L); ground[1].write(R);
-            if (m == 0) { L += 0.30 * ground[0].read(173); R += 0.30 * ground[1].read(191); }
+            // Echoes: off the ground, then off whatever stands around, then so many that they blur into one.
+            if (near) {
+                ground[0].write(L); ground[1].write(R);
+                yard[0].write(yardLp[0].lp(L)); yard[1].write(yardLp[1].lp(R));
+                const double gL = 0.30 * ground[0].read(49), gR = 0.30 * ground[1].read(61);
+                L += gL + 0.15 * yard[1].read(911) + 0.12 * yard[0].read(1433) + 0.10 * yard[1].read(2039) + 0.08 * yard[0].read(3067) + 0.06 * yard[1].read(3919);
+                R += gR + 0.14 * yard[0].read(1087) + 0.13 * yard[1].read(1693) + 0.09 * yard[0].read(2411) + 0.08 * yard[1].read(2789) + 0.06 * yard[0].read(4177);
+            }
+            const double bL = blur[0][1].run(blur[0][0].run(L)), bR = blur[1][1].run(blur[1][0].run(R));
             double f[4], sum = 0;
-            for (int i = 0; i < 4; ++i) { f[i] = fdLp[i].lp(fdn[i].read(fl[i])) * 0.80; sum += f[i]; }
-            for (int i = 0; i < 4; ++i) fdn[i].write((i & 1 ? R : L) * 0.5 + f[i] - 0.5 * sum);
+            for (int i = 0; i < 4; ++i) { f[i] = fdLp[i].lp(fdn[i].read(fl[i])) * 0.76; sum += f[i]; }
+            for (int i = 0; i < 4; ++i) fdn[i].write((i & 1 ? bR : bL) * 0.5 + f[i] - 0.5 * sum);
             // A road tunnel: hard walls a lane away, then a long, bright tail.
             wetT += 0.0002 * ((inTunnel ? 1.0 : 0.0) - wetT);
             double tL = 0, tR = 0;
             if (wetT > 0.001) {
-                slap[0].write(L); slap[1].write(R);
+                slap[0].write(bL); slap[1].write(bR);
                 tL = 0.45 * slap[1].read(910) + 0.28 * slap[0].read(1493); tR = 0.45 * slap[0].read(1031) + 0.28 * slap[1].read(1657);
                 double g[4], sg = 0;
                 for (int i = 0; i < 4; ++i) { g[i] = tuLp[i].lp(tun[i].read(tl[i])) * 0.90; sg += g[i]; }
-                for (int i = 0; i < 4; ++i) tun[i].write((i & 1 ? R + tL : L + tR) * 0.42 + g[i] - 0.5 * sg);
+                for (int i = 0; i < 4; ++i) tun[i].write((i & 1 ? bR + tL : bL + tR) * 0.42 + g[i] - 0.5 * sg);
                 tL += 0.62 * (g[0] + g[2] - g[3]); tR += 0.62 * (g[1] + g[3] - g[2]);
                 if (m == 2) { tL = 0.35 * tL; tR = 0.35 * tR; }
             }
             L += wet * (f[0] + f[2] - f[3]) * 1.4 + wetT * tL; R += wet * (f[1] + f[3] - f[2]) * 1.4 + wetT * tR;
             L = dcOut[0].hp(L); R = dcOut[1].hp(R);
 
-            // A recorder's level control: idle stays audible, full throttle does not clip.
-            // The roadside mic keeps its distance: there the control is slow and gentle.
-            const double pk = 0.5 * (L * L + R * R);
-            env += (pk > env ? 0.0009 : (m == 3 ? 0.00002 : 0.00010)) * (pk - env);
+            // A recorder's level control: it halves the steps, in decibels, so idle stays audible and full throttle still hits
+            // hard. It listens as an ear does, less to the bass, and it is too slow to follow single pulses, which would make
+            // them pump. The roadside mic keeps its distance: there the control is slower and gentler still.
+            const double hL = ear[0].hp(L), hR = ear[1].hp(R), pk = 0.5 * (hL * hL + hR * hR) + 0.06 * (L * L + R * R);
+            env += (pk > env ? 0.00035 : (m == 3 ? 0.00002 : 0.00005)) * (pk - env);
             const double lvl = std::sqrt(env) + 1e-4;
-            const double g = std::pow(lvl / 0.9, m == 3 ? -0.35 : -0.55) * 0.24;
-            // Loud builds get louder, but less and less: past this point peaks would be flattened.
-            const double o = lvl * g, held = o > 0.17 ? (0.17 + 0.25 * (o - 0.17)) / lvl : g;
-            gain += 0.002 * (std::min(held, 1.6) - gain);
+            // 1 is a factory car near its redline. Loud builds get louder than that, but less and less, or peaks would be flattened.
+            const double g = 0.195 * std::pow(lvl, lvl > 1 ? -0.8 : m == 3 ? -0.35 : -0.45);
+            gain += 0.0015 * (std::min(g, 1.6) - gain);
             const double fade = fade0 + (fade1 - fade0) * n / frames;
-            L *= gain * vol * fade * 1.15; R *= gain * vol * fade * 1.15;
-            out[2 * n]     = static_cast<float>(limit(L));
-            out[2 * n + 1] = static_cast<float>(limit(R));
+            L *= gain * vol * 1.15; R *= gain * vol * 1.15;
+            // It hears a peak coming and has turned down by the time it arrives, so nothing is ever cut off.
+            const double top = std::max(std::fabs(L), std::fabs(R));
+            if (top >= crest) { crest = top; hold = LOOK; } else if (hold > 0) --hold; else crest += 0.0004 * (top - crest);
+            const double turn = crest > 0.9 ? 0.9 / crest : 1;
+            duck += (turn - turns[at]) / LOOK; turns[at] = turn; if (++at == LOOK) at = 0;
+            ahead[0].write(L); ahead[1].write(R);
+            out[2 * n]     = static_cast<float>(clampd(ahead[0].read(LOOK) * duck * fade, -0.99, 0.99));
+            out[2 * n + 1] = static_cast<float>(clampd(ahead[1].read(LOOK) * duck * fade, -0.99, 0.99));
         }
         carSpeed = e.speed() * (slow ? speed : 1.0);
     }
@@ -109,9 +133,17 @@ private:
     double fir[TAPS]{}, hist[5][TAPS * 2]{};
     int pos = 0;
     double t0[5]{}, t1[5]{}, tapeAt = 0, wetT = 0;
-    Delay fdn[4], ground[2], tun[4], slap[2], air[2];
+    Delay fdn[4], ground[2], tun[4], slap[2], air[2], tip[2], front, yard[2], ahead[2];
     double fl[4]{}, tl[4]{};
-    OnePole fdLp[4], tuLp[4], dcOut[2], far[2];
+    OnePole fdLp[4], tuLp[4], dcOut[2], far[2], yardLp[2], ear[2];
+    // Turns one click into a short patter and leaves the tone alone.
+    struct Blur {
+        Delay d; double len = 1;
+        void init(int n) { d.init(n); len = n; }
+        double run(double x) { const double z = d.read(len), y = z - 0.62 * x; d.write(x + 0.62 * y); return y; }
+    } blur[2][2];
+    static constexpr int LOOK = 120;             // samples the peak control looks ahead: 2.5 ms
+    double turns[LOOK], crest = 0, duck = 1; int at = 0, hold = 0;
     Biquad boom[2], wall[2], exLp[2], inLp, meLp;
     double env = 0.0, gain = 0.3;
 
@@ -136,12 +168,12 @@ private:
         carX += carSpeed / RATE;
         if (carX > ROAD) { carX = -ROAD; }
         air[0].write(s[0] * 0.7 + s[1] * 0.7);
-        air[1].write(0.8 * s[2] + 0.9 * s[3] + 0.9 * s[4]);
+        air[1].write(0.8 * s[2] + 0.5 * s[3] + 0.9 * s[4]);                          // the bonnet keeps half of the valves and chain in
         L = R = 0;
         for (int k = 0; k < 2; ++k) {
             const double x = carX + (k ? 1.9 : -1.9), d = std::sqrt(x * x + OFFSET * OFFSET);
             const double toward = -x / d;                                           // +1 driving straight at the mic
-            const double aim = k ? 0.65 + 0.35 * toward : 0.62 - 0.38 * toward;      // pipes point backwards, the intake forwards
+            const double aim = k ? 0.65 + 0.35 * toward : 0.74 - 0.26 * toward;      // pipes point backwards, the intake forwards
             const double t = d / 343 * RATE, bounce = std::sqrt(d * d + 2.9) / 343 * RATE;
             double y = air[k].read(std::max(1.0, t)) + 0.55 * air[k].read(std::max(1.0, bounce));
             if ((n8 & 15) == 0) far[k].a = lpCoef(clampd(22000 / (1 + d / 28), 1500, 15000), RATE);     // air eats the treble
@@ -154,11 +186,4 @@ private:
         L *= edge; R *= edge;
     }
     unsigned n8 = 0;
-
-    static double limit(double x) {                                           // clean to 0.6, then rounds off
-        const double a = std::fabs(x);
-        if (a <= 0.6) return x;
-        const double y = 0.6 + 0.38 * std::tanh((a - 0.6) / 0.38);
-        return x < 0 ? -y : y;
-    }
 };

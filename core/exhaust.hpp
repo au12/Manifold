@@ -12,6 +12,7 @@ struct PipeSpec {
     double res = 0;                             // flow resistance at the inlet, in units of the section's own impedance
     Part   part = Part::Pipe;
     bool   valved = false;                      // an exhaust valve opens a straight path past this section
+    double out = 0;                             // the same at its outlet, in units of the next section's
 };
 
 // The system the car left the factory with.
@@ -56,8 +57,8 @@ static Fitted fitExhaust(const Line& L, const std::vector<PipeSpec>& asWritten, 
             if (box && (p.exit == 2 || (s.part == Part::Muffler && p.muffler == 3))) continue;
             f.pipes.push_back(s);
             PipeSpec& q = f.pipes.back();
-            if (s.part == Part::Muffler && p.muffler == 1) { q.lossHz *= 1.7; q.gain = std::min(0.99, q.gain * 1.045); q.res *= 0.4; }
-            if (s.part == Part::Muffler && p.muffler == 2) { q.lossHz *= 2.6; q.gain = 0.985; q.res = 0; }
+            if (s.part == Part::Muffler && p.muffler == 1) { q.lossHz *= 1.7; q.gain = std::min(0.99, q.gain * 1.045); q.res *= 0.4; q.out *= 0.4; }
+            if (s.part == Part::Muffler && p.muffler == 2) { q.lossHz *= 2.6; q.gain = 0.985; q.res = q.out = 0; }
             if (s.part == Part::Tip) q.dia *= p.tip;
         }
         for (const PipeSpec& q : f.pipes) if (q.part == Part::Muffler) f.back += 0.05 + 0.4 * q.res;
@@ -68,11 +69,12 @@ static Fitted fitExhaust(const Line& L, const std::vector<PipeSpec>& asWritten, 
     }
 
     const double d = L.dia * p.pipe;
+    const double u = L.dia / 0.063;             // a bigger engine needs a wider pipe, and everything on it grows along
     auto add = [&](PipeSpec s) { f.pipes.push_back(s); };
-    // The turbine takes energy out of every pulse and blurs what is left.
-    if (turbo) add({0.16, L.dia * 0.85, 4200, 0.86, 0.25, Part::Turbo});
+    // The turbine takes energy out of every pulse, blurs what is left and lets little treble past.
+    if (turbo) add({0.16 * u, L.dia * 0.85, 1200, 0.8, 0.8, Part::Turbo});
     if (p.exit == 2) {
-        add({L.col + 0.12, L.dia * 1.12, 14000, 0.99, 0, Part::Collector});
+        add({0.25 * u + 0.12, L.dia * 1.12, 14000, 0.99, 0, Part::Collector});
         add({0.10, L.dia * 1.15, 15000, 0.99, 0, Part::Tip});
         f.pops = 1.4;
         return f;
@@ -81,8 +83,8 @@ static Fitted fitExhaust(const Line& L, const std::vector<PipeSpec>& asWritten, 
     add({L.col, d, 9000, 0.975, 0, Part::Collector});
     const int cat = L.cats ? p.cat : 2;
     // A catalyst is thousands of hair-thin channels: it resists the flow and eats the treble.
-    if (cat == 0) add({0.13, d * 1.8, 2600, 0.84, 0.35, Part::Cat});
-    if (cat == 1) add({0.10, d * 1.6, 5200, 0.94, 0.14, Part::Cat});
+    if (cat == 0) add({0.13 * u, d * 1.8, 2600, 0.84, 0.7, Part::Cat, false, 0.3});
+    if (cat == 1) add({0.10 * u, d * 1.6, 5200, 0.94, 0.25, Part::Cat, false, 0.1});
     f.pops = cat == 0 ? 0.55 : cat == 1 ? 0.85 : 1.15;
 
     const double wide = 1 / (p.pipe * p.pipe * p.pipe * p.pipe);          // twice the pipe, a sixteenth of the resistance
@@ -95,20 +97,18 @@ static Fitted fitExhaust(const Line& L, const std::vector<PipeSpec>& asWritten, 
         f.crossMix = cross == 1 ? std::max(0.55, L.crossMix) : 0.28;
         if (p.mid == 0) f.crossMix = L.crossMix;
     }
-    if (L.resonator && p.mid == 0) add({0.30, d * 1.7, 5200, 0.95, 0.04, Part::Resonator});
+    if (L.resonator && p.mid == 0) add({0.30 * u, d * 1.7, 3000, 0.95, 0.04, Part::Resonator});
     add({side ? L.mid * 0.4 : L.mid, d, 9000, 0.975, 0, Part::Pipe});
 
     const bool v = L.valve;
-    if (p.muffler == 0) {                       // chambers of different sizes with a narrow pipe between them
-        const double q = L.quiet;
-        add({0.18 + 0.05 * q, d * (1.5 + 1.0 * q), 3400 / (0.4 + 0.6 * q), 0.95 - 0.05 * q, 0.06 * q, Part::Muffler, v});
-        add({0.09, d * 0.82, 6000, 0.97, 0, Part::Muffler, v});
-        add({0.12 + 0.07 * q, d * (1.4 + 0.8 * q), 3800 / (0.4 + 0.6 * q), 0.95 - 0.04 * q, 0, Part::Muffler, v});
-    }
-    if (p.muffler == 1) add({0.38, d * 1.9, 5200, 0.96, 0.03, Part::Muffler, v});     // one packed chamber
-    if (p.muffler == 2) add({0.34, d * 1.35, 8500, 0.98, 0, Part::Muffler});          // straight through, thin packing
+    // A can: a plate with holes at either end, glass wool around the pipe between them. More of everything makes it quieter.
+    auto can = [&](double len, double dia, double q) { add({len * u, d * dia, 250 / std::pow(std::max(0.1, q), 1.5), 0.98 - 0.14 * q, 0.5 * q, Part::Muffler, v, 0.8 * q}); };
+    const double q = L.quiet;
+    if (p.muffler == 0) can(0.30 + 0.10 * q, 1.1 + 1.4 * q, q);
+    if (p.muffler == 1) can(0.38, 1.8, std::min(0.9 * q, 0.15 + 0.45 * q));                   // made for this car, so a quiet one stays the quieter one
+    if (p.muffler == 2) add({0.34 * u, d * 1.35, 5000, 0.98, 0, Part::Muffler, false, 0.05});   // straight through, thin packing
     if (L.resonator && p.mid == 0) f.back += 0.02 * wide;
-    f.back += wide * (p.muffler == 0 ? 0.13 * L.quiet : p.muffler == 1 ? 0.045 : p.muffler == 2 ? 0.02 : 0.0);
+    f.back += wide * (p.muffler == 0 ? 0.13 * q : p.muffler == 1 ? 0.06 * q : p.muffler == 2 ? 0.02 : 0.0);
     add({side ? 0.15 : L.rear, d * 0.97, 9500, 0.98, 0, Part::Pipe});
     add({0.11, L.tip * p.tip, 13000, 0.99, 0, Part::Tip});
     return f;

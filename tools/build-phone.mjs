@@ -17,7 +17,7 @@ mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'shaders.hpp'), `// Written by tools/build-phone.mjs from web/public/js/gl.js. Do not edit.\n#pragma once\nnamespace draw::shader {\n${Object.entries(SHADERS).map(([k, v]) => `constexpr char ${k}[] = R"glsl(${v})glsl";`).join('\n')}\n}\n`);
 
 const engines = JSON.parse(readFileSync(join(root, 'dist', 'engines.json')));
-writeFileSync(join(out, 'levels.hpp'), `// Written by tools/build-phone.mjs from dist/engines.json. Do not edit.\n#pragma once\nconstexpr double LEVELS[][4] = {        // exhaust, intake, mechanical, dyno scale\n${engines.map((e) => `    {${[...e.levels, e.scale].join(', ')}},  // ${e.id}`).join('\n')}\n};\n`);
+writeFileSync(join(out, 'levels.hpp'), `// Written by tools/build-phone.mjs from dist/engines.json. Do not edit.\n#pragma once\nconstexpr double LEVELS[][4] = {        // exhaust, intake, mechanical, power\n${engines.map((e) => `    {${e.levels.join(', ')}},  // ${e.id}`).join('\n')}\n};\n`);
 
 // ---- the engines and the garage's rows, in words -----------------------------------------------------------------
 const pairs = (o) => Object.entries(o).map(([k, v]) => [Number(k), v]);

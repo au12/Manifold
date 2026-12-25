@@ -11,8 +11,9 @@ static std::string text;
 
 EXPORT(fo_count) int fo_count() { return static_cast<int>(garage().size()); }
 
-EXPORT(fo_select) void fo_select(int i, double ex, double in, double mech) { host().select(i, ex, in, mech); }
-EXPORT(fo_levels) const float* fo_levels() { const auto l = host().engine->levels(); for (int i = 0; i < 3; ++i) snap[i] = static_cast<float>(l[i]); return snap; }
+// The four numbers are what fo_levels gives: loudness of exhaust, intake and engine, and the power factor. Zeros measure them afresh.
+EXPORT(fo_select) void fo_select(int i, double ex, double in, double mech, double power) { host().select(i, ex, in, mech, power); }
+EXPORT(fo_levels) const float* fo_levels() { const auto l = host().engine->levels(); for (int i = 0; i < 4; ++i) snap[i] = static_cast<float>(l[i]); return snap; }
 EXPORT(fo_start)  void fo_start(int warm) { if (warm) host().engine->warmStart(); else host().engine->start(); }
 EXPORT(fo_ignition) void fo_ignition() { host().engine->toggleIgnition(); }
 EXPORT(fo_shift)  int fo_shift(int dir) { return host().shift(dir); }
@@ -43,7 +44,7 @@ EXPORT(fo_json) const char* fo_json(int i) {
     num("diesel", s.diesel); num("flap", s.flap); num("bankAngle", s.bankAngle); num("rear", s.rearEngine); num("valves", s.valves); num("train", static_cast<int>(s.train)); num("finned", s.finned); num("litres", s.litres); num("hp", s.hp); num("idle", s.idle); num("redline", s.redline);
     const double shown = s.kind == Kind::Rotary ? s.litres * 1e-3 / (n / 3.0) : s.litres * 1e-3 / n, bore = std::cbrt(4 * shown * s.boreStroke / PI);
     num("bore", bore); num("stroke", bore / s.boreStroke); num("rod", bore / s.boreStroke * s.rodRatio); num("compression", s.compression);
-    num("evo", s.evo); num("evc", s.evc); num("ivo", s.ivo); num("ivc", s.ivc); num("camRpm", s.camRpm); num("gears", s.propeller ? 0 : s.gears); num("mass", s.mass); num("vmax", s.vmax); num("propeller", s.propeller); num("blades", s.propBlades); num("propGear", s.propGear);
+    num("evo", s.evo); num("evc", s.evc); num("ivo", s.ivo); num("ivc", s.ivc); num("camRpm", s.camRpm); num("gears", s.propeller ? 0 : s.gears); num("mass", s.mass); num("propeller", s.propeller); num("blades", s.propBlades); num("propGear", s.propGear);
     num("headerDia", s.headerDia); num("runner", s.runnerLen);
     o += "\"exhaust\":{"; num("fixed", s.line.fixed); num("cats", s.line.cats && !s.line.fixed); num("resonator", s.line.resonator && !s.line.fixed); num("valve", s.line.valve); num("cross", s.line.cross);
     bool muff = !s.line.fixed; for (auto& p : s.exhaust) muff = muff || p.part == Part::Muffler;
@@ -51,7 +52,7 @@ EXPORT(fo_json) const char* fo_json(int i) {
     const Tune t = Tune::of(s);
     o += "\"tune\":{"; num("idle", t.idle); num("redline", t.redline); num("boost", t.boost); num("spool", t.spool); num("whistle", t.whistle); num("crackle", t.crackle); num("popLoud", t.popLoud);
     num("popSharp", t.popSharp); num("popWindow", t.popWindow); num("popFrom", t.popFrom); num("brap", t.brap); num("launch", t.launch); num("lope", 0); num("flywheel", 1); num("finalDrive", 1);
-    num("bov", t.bov); num("antiLag", t.antiLag); num("softLimit", t.softLimit); num("fuelCut", 1); num("water", 0); o.back() = '}'; o += ",";
+    num("bov", t.bov); num("antiLag", t.antiLag); num("softLimit", t.softLimit); num("fuelCut", t.fuelCut); num("water", 0); o.back() = '}'; o += ",";
     auto dict = [&](const char* k, const std::vector<std::pair<std::string, double>>& d) {
         o += "\"" + std::string(k) + "\":{"; for (auto& [name, v] : d) num(name.c_str(), v);
         if (d.empty()) o += '}'; else o.back() = '}';

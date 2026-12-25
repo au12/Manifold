@@ -13,7 +13,7 @@ Parts are pipes, not filters: fitting one rebuilds the pipe sections the simulat
 | Headers | Factory, equal-length, long-tube | Sets how far each pulse travels before it meets the others. Equal lengths tidy the note; long tubes deepen it. |
 | Downpipe and catalyst | Factory, high-flow, catless | A catalyst resists the flow, softens the treble and swallows most pops. |
 | Middle section | Factory, resonator delete, X-pipe, H-pipe | X and H only on engines with two exhaust sides. |
-| Muffler | Factory, sport cat-back, race, none | Chambers, one packed chamber, straight through, or just pipe. |
+| Muffler | Factory, sport cat-back, race, none | The car's own packed can, a freer one made for the same car, straight through, or just pipe. |
 | Where it ends | Rear, side, open headers | Open headers stop at the collector. |
 | Valve | Automatic, open, closed | Only on cars that have one. |
 | Material | Stainless, titanium, mild steel | How much the walls ring, and how high. |
@@ -34,7 +34,7 @@ Each change is measured in the background: nine speeds, flat out, against stock.
 - **Shifts and launch:** brap between gears, launch rpm.
 - **Cut fuel when coasting:** what road cars do. Off, it burbles all the way down.
 - **Rev limiter:** hard (cuts the spark) or soft (closes the throttle).
-- **Turbo:** boost, size, whistle, blow-off, light flutter or full flutter, anti-lag. A bigger turbo needs more exhaust to wake, and more boost makes the blow-off louder and longer.
+- **Turbo:** boost, size, whistle, blow-off, light flutter or full flutter, anti-lag. A bigger turbo or more boost needs more exhaust to get there, and a small one runs out of breath at high revs. More boost also makes the blow-off louder and longer.
 - **Supercharger:** boost and whine.
 - **Air:** on road cars, a cold air intake, which lets the intake be heard; with forced induction, also water-methanol injection, which cools the charge.
 - **Engine:** redline, idle, cam, flywheel, final drive.

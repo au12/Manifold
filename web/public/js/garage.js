@@ -36,9 +36,9 @@ export const sameParts = (a, b) => Object.keys(EXHAUST).every((k) => a[k] === b[
 
 export const TUNES = (e) => [
   ['Stock', 'As the maker mapped it.', {}],
-  ['Street', e.blown === 'none' ? 'A few more revs and a little life on the overrun.' : 'More boost and a little life on the overrun.', { crackle: Math.max(e.tune.crackle, 0.45), popWindow: 1.6, boost: e.tune.boost * 1.15, redline: e.tune.redline * 1.02 }],
-  ['Pops and bangs', 'Fuel left on after you lift, lit as late as possible.', { crackle: 1.3, popLoud: 1.5, popWindow: 4.5, popFrom: 0.2, brap: Math.max(e.tune.brap, 0.8) }],
-  ['Race', 'Everything on: bigger cam, light flywheel' + (e.blown === 'turbo' ? ', anti-lag.' : '.'), { crackle: 0.9, popLoud: 1.2, popWindow: 5, lope: 0.45, flywheel: 0.6, redline: e.tune.redline * 1.06, boost: e.tune.boost * 1.4, antiLag: e.blown === 'turbo' ? 1 : 0, brap: 0.7, launch: 0.55 }],
+  ['Street', e.blown === 'none' ? 'A few more revs and a little life on the overrun.' : 'More boost and a little life on the overrun.', { crackle: Math.max(e.tune.crackle, 0.3), popWindow: Math.max(e.tune.popWindow, 1.2), boost: e.tune.boost * 1.15, redline: e.tune.redline * 1.02 }],
+  ['Pops and bangs', 'Fuel left on after you lift, lit as late as possible.', { crackle: 1, popLoud: 1.3, popWindow: 3, popFrom: 0.2, brap: Math.max(e.tune.brap, 0.8) }],
+  ['Race', 'Everything on: bigger cam, light flywheel' + (e.blown === 'turbo' ? ', anti-lag.' : '.'), { crackle: 0.5, popLoud: 1.1, popWindow: 2, lope: 0.45, flywheel: 0.6, redline: e.tune.redline * 1.06, boost: e.tune.boost * 1.4, antiLag: e.blown === 'turbo' ? 1 : 0, brap: 0.7, launch: 0.55 }],
   ...e.kits.map((k) => [k.name, k.text, k.tune, k.parts]),
 ];
 

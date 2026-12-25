@@ -29,11 +29,9 @@ const text = (p) => { const m = new Uint8Array(x.memory.buffer); let e = p; whil
 const engines = [];
 for (let i = 0; i < x.fo_count(); i++) {
   const e = JSON.parse(text(x.fo_json(i)));
-  x.fo_select(i, 0, 0, 0);
-  e.levels = [...new Float32Array(x.memory.buffer, x.fo_levels(), 3)].map((v) => Number(v.toPrecision(6)));
-  let peak = 0;                                  // the dyno sheet is scaled so a stock engine makes its rated power
-  for (let k = 0; k < 9; k++) { const r = e.redline * (0.24 + 0.76 * k / 8); peak = Math.max(peak, new Float32Array(x.memory.buffer, x.fo_dyno(r), 1)[0] * r / 7127); }
-  e.scale = Number((e.hp / peak).toPrecision(4));
+  x.fo_select(i, 0, 0, 0, 0);
+  e.levels = [...new Float32Array(x.memory.buffer, x.fo_levels(), 4)].map((v) => Number(v.toPrecision(6)));
+  e.scale = e.levels[3];                         // from the simulation's kilowatts to the ones on the car's papers
   engines.push(e);
 }
 if (new Set(engines.map((e) => e.id)).size !== engines.length) throw new Error('two engines share an id');
