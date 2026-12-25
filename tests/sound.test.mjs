@@ -47,9 +47,16 @@ test('flat out it neither drones nor hisses', () => {
   console.log(`# below 400 Hz while pulling, and the middle of the sound near the redline: ${Object.entries(sounds).map(([id, s]) => `${id} ${s.deep.toFixed(0)} % ${s.shrill.toFixed(0)} Hz`).join(', ')}`);
   for (const id in sounds) { const s = sounds[id]; assert.ok(s.deep < 65, `${id}: ${s.deep.toFixed(0)} % of the sound lies below 400 Hz`); assert.ok(s.shrill > 450 && s.shrill < 1150, `${id}: ${s.shrill.toFixed(0)} Hz`); }
 });
+const step = (y) => { let m = 0; for (let i = 1; i < y.length; i++) m = Math.max(m, Math.abs(y[i] - y[i - 1])); return m; };      // the largest jump from one sample to the next
 test('another microphone, slow motion or volume does not click', () => {
-  const c = start('golf-gti'), step = (y) => { let m = 0; for (let i = 1; i < y.length; i++) m = Math.max(m, Math.abs(y[i] - y[i - 1])); return m; }; c.set(GAS, 0.5); c.hear(1); const calm = step(c.hear(0.5)), got = {};
+  const c = start('golf-gti'), got = {}; c.set(GAS, 0.5); c.hear(1); const calm = step(c.hear(0.5));
   for (const [what, k, values] of [['microphone', MIC, [1, 2, 0, 2, 1, 0]], ['slow motion', PACE, [0.1, 1, 0.1, 1]], ['volume', VOLUME, [0.3, 0.8]]]) { got[what] = 0; for (const v of values) { c.hear(0.137); c.set(k, v); got[what] = Math.max(got[what], step(c.hear(0.05))); } }
   console.log(`# largest step in the wave: ${calm.toFixed(3)} untouched, ${Object.entries(got).map(([k, v]) => `${k} ${v.toFixed(3)}`).join(', ')}`);
   for (const k in got) assert.ok(got[k] < Math.max(0.16, 3 * calm), `${k}: ${got[k].toFixed(3)} against ${calm.toFixed(3)}`);
+});
+test('a throttle that shuts under boost does not crack', () => {
+  for (const id of ['golf-gti', 'vw-cc', 'skyline-r34']) {
+    const c = start(id); c.set(GAS, 1); c.hear(0.4); const calm = step(c.hear(0.3)), limiter = step(c.hear(1)); c.set(GAS, 0); const lift = step(c.hear(0.6));
+    assert.ok(Math.max(limiter, lift) < Math.max(0.16, 3 * calm), `${id}: ${limiter.toFixed(3)} at the limiter and ${lift.toFixed(3)} after the lift against ${calm.toFixed(3)}`);
+  }
 });

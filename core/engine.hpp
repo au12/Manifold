@@ -391,7 +391,7 @@ private:
     double bump = 0, uneven = 0;                 // the road under the driven wheels
     double vel = 0, accel = 0, wheel = 0, slip = 0, tyreF = 0, finalDrive = 1, tcCut = 0, tcHeld = 0, showT = 0;
     bool   tcOn = true;
-    double bovGust = 1, bovPhase = 0, bovT = 0, bovAmp = 0, lastThr = 0;
+    double bovGust = 1, bovPhase = 0, bovT = 0, bovAmp = 0, lastThr = 0, vent = 0;
     double motor = 0, phTurbo = 0, phBlower = 0, phGear = 0, phStart = 0, phProp = 0;
     OnePole bovLp, bovHp, propLp, propHp, whLp, roadLp, windLp, windHp, scrubLp;
     Biquad sq1, sq2, tread;
@@ -772,6 +772,7 @@ private:
             const double tau = 1.1 * spec.spool * (0.72 + 0.28 * (line.back + 0.02) / stockBack);         // a freer exhaust spools sooner
             const double pushed = (drive * drive * drive - turbo * turbo * turbo) / (tau * std::max(turbo, 0.2)) * DT;
             turbo = turbo < gate ? std::min(gate, turbo + pushed) : std::max(gate, turbo + std::min(pushed, -3 * DT));
+            const double out = vent * DT / 0.03; vent -= out; turbo -= out;               // an open blow-off valve empties the pipes in a tenth of a second: at once, it would crack
             // A compressor moves only so much air. Asked for more than its wheel is made for, it lets the boost sag.
             const double asked = exFlow / (1.3 * rushRef * turbine * turbine);
             boost = spec.boostBar * 1e5 * turbo * turbo * std::max(0.5, 1 - 0.4 * std::max(0.0, asked - 1));
@@ -780,7 +781,7 @@ private:
                 bovGust = clampd(boost / (std::max(0.2, stock.boostBar) * 1e5), 1, 4);
                 bovT = spec.bov != Valve::Flutter ? 0.55 * std::sqrt(bovGust) : 0.95;
                 bovAmp = clampd(boost / (spec.boostBar * 1e5), 0, 1); bovPhase = 0;
-                if (spec.bov != Valve::Flutter) turbo *= 0.8;
+                if (spec.bov != Valve::Flutter) vent = 0.2 * turbo;
             }
             lastThr += (thrLP - lastThr) * DT * 9;
         } else if (spec.blown == Blown::Roots) {
