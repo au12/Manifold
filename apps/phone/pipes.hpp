@@ -269,11 +269,7 @@ private:
         else { std::vector<P2> o; const double w = std::fabs(a.b.z), R = in * 1.08; for (int j = 0; j < 28; ++j) { const double t = (j + 0.5) / 28 * TURN; o.push_back({(std::cos(t) > 0 ? w : -w) + std::cos(t) * R, std::sin(t) * R}); } g.put(Geo().extrude(o, -B * 0.15, B * 0.15), frame({mix(a.b.x, b.b.x, 0.5), a.b.y, 0}, Z, Y, X * -1)); }
         put("crossover", g, Style().color(metal).heats().out({0.12 + m.crossAt * 0.10, -0.05, 0}).rough(0.4));
     }
-    void flame(V3 p, V3 d, double in, int bank) {
-        const V3 y = norm(d), x = norm(cross(std::fabs(y.y) > 0.9 ? X : Y, y)), z = cross(x, y); Geo g;
-        for (int j = 0; j <= 1; ++j) g.lathe({{in * (0.8 - j * 0.3), 0}, {in * (1.15 - j * 0.45), 0.25}, {in * (0.75 - j * 0.35), 0.62}, {0.001, 1 - j * 0.3}}, 14);
-        m.tips.push_back({m.add("flame", g.mesh(), frame(p, x, y, z), Style().glow(2).hide(), true), p, x, y, z, in, bank});
-    }
+    void flame(V3 p, V3 d, double in, int bank) { m.tips.push_back(m.plume("flame", p, d, {{{in * 0.8, 0}, {in * 1.15, 0.25}, {in * 0.75, 0.62}, {0.001, 1}}, {{in * 0.5, 0}, {in * 0.7, 0.25}, {in * 0.4, 0.62}, {0.001, 0.7}}}, in, bank)); }
 };
 
 // ---- motion: heat and pressure in the pipes, the turbo's wheel, flames ------------------------------------------------
@@ -303,7 +299,7 @@ inline void moveLine(Body& m, Spool& w, const Pose& st, double dt) {
     }
     for (auto& t : m.tips) {
         t.life = std::max(0.0, t.life - dt * 9); const double p = t.life; t.it->hide = p <= 0; if (p <= 0) continue;
-        const double l = t.size * (0.45 + 0.55 * p) * (0.85 + 0.3 * m.flicker(t.bank)), w = 0.7 + 0.5 * p; t.it->home = frame(t.p, t.x * w, t.y * l, t.z * w); t.it->color = heat(0.45 + 0.5 * p) * (0.9 * p);
+        Body::blow(t, t.size * (0.45 + 0.55 * p) * (0.85 + 0.3 * m.flicker(t.bank)), 0.7 + 0.5 * p); t.it->color = heat(0.45 + 0.5 * p) * (0.9 * p);
     }
 }
 

@@ -11,7 +11,7 @@ public:
     Intake(Body& body, const Parts& p) : m(body), B(body.B), open(p.intake), r(B * (open ? 0.180 : 0.155)), length(body.s.diesel ? 0 : B * 0.36), size(B * (!body.place.empty() && body.place.size() < 3 ? 0.8 : 1)) {}
 
     void fit() {
-        m.plate = {}; m.boost = nullptr; if (!m.mouth.there) return;
+        m.plate = {}; m.boost = nullptr; m.breath.clear(); if (!m.mouth.there) return;
         const Look& s = m.s; const V3 p = m.mouth.p, d = m.mouth.d, turn = m.mouth.turn, P = mad(p, d, length); const bool front = !m.cold.empty() && d.x < 0, bends = len(turn) > 0; out = front ? V3{-0.55, 0, 0} : mad(m.mouth.out, d, 0.35);
         if (s.blown == Blown::Roots && open) return scoop(p);
         if (length > 0) {                                                                // a diesel has none: its fuel steers it
@@ -26,6 +26,7 @@ public:
         for (auto& c : m.cold) {                                                         // from each compressor, round the end of the engine, to the throttle
             const double x = front ? std::min(P.x - B * 0.34, -(m.length + B * 0.30)) : c.out.x; const V3 a = mad(c.out, c.d, B * 0.26), meet{x, P.y, P.z}, e = mad(c.mouth, X, -B * 0.22);
             g.pipe(front ? std::vector<V3>{c.out, a, {x, a.y, a.z}, meet, P} : std::vector<V3>{c.out, a, meet, P}, B * 0.165, B * 0.30, 16);
+            if (s.bov && front) blowoff(mix(a, {x, a.y, a.z}, 0.55), Z * (a.z > 0 ? 1 : -1), Y * -1); else if (s.bov) blowoff(mix(meet, P, 0.5), Y, Y);
             if (c.room) { const V3 from = std::fabs(e.z) > B * 0.5 ? Z * (e.z > 0 ? 1 : -1) : Y; put("hose", Geo().pipe({c.mouth, e}, B * 0.34, B, 20), Body::here(), Style().shell().from(from)); filter(e, X * -1, Z, from); }
         }
         put("charge", g, Body::here(), Style().color(COLD).rough(0.4).wave(m.boost).cold());
@@ -36,6 +37,13 @@ private:
 
     Item* put(const char* name, const Geo& g, const M4& at, const Style& o) { Item* it = m.add(name, g.mesh(), at, o, true); it->out = out; it->air = true; return it; }
     void filter(V3 at, V3 d, V3 x, V3 from = {}) { put(open ? "filter" : "airbox", open ? cone(size, r) : box(size), facing(at, d, x), Style().color(open ? STEEL : DARK).rough(open ? 0.9 : 0.75).from(from)); }
+    // The valve that lets the pressure off when the throttle shuts. It sits on the pipe at at and points along d; the air rushes out along to.
+    void blowoff(V3 at, V3 d, V3 to) {
+        const double a = B * 0.075, b = B * 0.15, y0 = B * 0.15, y1 = B * 0.22, y2 = B * 0.50, y3 = B * 0.54, h0 = B * 0.10, h1 = B * 0.27, h2 = B * 0.42; const V3 c = mad(at, d, B * 0.36); Geo g;
+        g.put(Geo().lathe({{a, y0}, {a, y1}, {a, y1}, {b, y1}, {b, y1}, {b, y2}, {b, y2}, {a, y3}, {a, y3}, {0, y3}}, 20), facing(at, d));
+        g.put(Geo().lathe({{a, h0}, {a, h1}, {b, h2}, {b, h2}, {b * 0.86, h2}, {b * 0.86, h2}, {a * 0.8, h1}, {0, h1}}, 20), facing(c, to)); put("blowoff", g, Body::here(), Style().color(ALLOY).rough(0.25));
+        m.breath.push_back(m.plume("breath", mad(c, to, B * 0.40), to, {{{b * 0.7, 0}, {b, 0.2}, {b * 1.7, 0.6}, {b * 2.3, 1}}, {{b * 0.4, 0}, {b * 0.6, 0.2}, {b, 0.55}, {b * 1.3, 0.8}}})); m.breath.back().it->air = true;
+    }
     // A round plate for each bore, all on one shaft. at: the middle of the first bore's plate; d: along the bores; x: along the shaft.
     void plate(V3 at, V3 d, V3 x, double in, const std::vector<double>& bores) {
         const double t = B * 0.012, end = *std::max_element(bores.begin(), bores.end()) + in + B * 0.09; Geo g;
@@ -67,6 +75,7 @@ private:
 inline void moveIntake(Body& m, const Spool& w, const Pose& st) {
     if (m.plate.it) { const V3 d = m.plate.d, x = m.plate.x; const double a = (6 + 80 * clamp(st.throttle < 0 ? st.load : st.throttle)) * RAD; const V3 y = d * std::cos(a) + cross(x, d) * std::sin(a); m.plate.it->home = frame(m.plate.at, x, y, cross(x, y)); }
     if (m.boost) m.boost->fill(static_cast<float>(clamp((w.rate - 2) / 40) * 0.55));                // the wheel's speed says how hard it blows
+    const double v = st.vent; for (auto& t : m.breath) { t.it->hide = v < 0.02; if (!t.it->hide) { Body::blow(t, m.B * (0.5 + 1.3 * v) * (0.85 + 0.3 * m.flicker(7)), 0.7 + 0.5 * v); t.it->color = COLD * v; } }
 }
 
 }  // namespace draw

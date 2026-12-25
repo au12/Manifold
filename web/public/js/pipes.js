@@ -242,12 +242,14 @@ class Pipes {
     else { const o = [], x = mix(a.b[0], b.b[0], 0.5), k = Math.abs(a.b[2]), R = r * 1.08; for (let j = 0; j < 28; j++) { const t = (j + 0.5) / 28 * Math.PI * 2; o.push([(Math.cos(t) > 0 ? k : -k) + Math.cos(t) * R, Math.sin(t) * R]); } g.put(new Geo().extrude(o, -B * 0.15, B * 0.15), frame([x, a.b[1], 0], Z, Y, mul(X, -1))); }
     this.put('crossover', g, { color: this.metal, wave: null, hot: [0, 0], out: [0.12 + m.crossAt * 0.10, -0.05, 0], rough: 0.4 });
   }
-  flame(p, d, r, bank) {
-    const { m } = this, y = norm(d), x = norm(cross(Math.abs(y[1]) > 0.9 ? X : Y, y)), z = cross(x, y), g = new Geo();
-    for (let j = 0; j <= 1; j++) g.lathe([[r * (0.8 - j * 0.3), 0], [r * (1.15 - j * 0.45), 0.25], [r * (0.75 - j * 0.35), 0.62], [0.001, 1 - j * 0.3]], 14);
-    const it = m.add('flame', m.mesh(g), frame(p, x, y, z), { layer: 'glow', color: [0, 0, 0], soft: 2, hide: true }); m.exhaustItems.push(it); return { it, p, x, y, z, r, bank, life: 0, size: 0 };
-  }
+  flame(p, d, r, bank) { return { ...plume(this.m, 'flame', p, d, [[[r * 0.8, 0], [r * 1.15, 0.25], [r * 0.75, 0.62], [0.001, 1]], [[r * 0.5, 0], [r * 0.7, 0.25], [r * 0.4, 0.62], [0.001, 0.7]]]), r, bank, life: 0, size: 0 }; }
 }
+// What shoots out of an opening at p, along d: a flame, or air. shapes: its skins, one in the other. Hidden until it blows, and then l long and w times as wide.
+export function plume(m, name, p, d, shapes) {
+  const y = norm(d), x = across(y), z = cross(x, y), g = new Geo(); for (const s of shapes) g.lathe(s, 14);
+  const it = m.add(name, m.mesh(g), frame(p, x, y, z), { layer: 'glow', color: [0, 0, 0], soft: 2, hide: true }); m.exhaustItems.push(it); return { it, p, x, y, z };
+}
+export function blow(t, l, w) { const h = t.it.home; for (let k = 0; k < 3; k++) { h[k] = t.x[k] * w; h[4 + k] = t.y[k] * l; h[8 + k] = t.z[k] * w; h[12 + k] = t.p[k]; } }
 
 // ---- motion: heat and pressure in the pipes, the turbo's wheel, flames ------------------------------------------------
 export function moveLine(m, st, dt) {
@@ -268,7 +270,7 @@ export function moveLine(m, st, dt) {
   }
   for (const t of m.tips) {
     t.life = Math.max(0, t.life - dt * 9); const p = t.life; t.it.hide = p <= 0; if (p <= 0) continue;
-    const l = t.size * (0.45 + 0.55 * p) * (0.85 + 0.3 * m.flicker(t.bank)), w = 0.7 + 0.5 * p, h = t.it.home; for (let k = 0; k < 3; k++) { h[k] = t.x[k] * w; h[4 + k] = t.y[k] * l; h[8 + k] = t.z[k] * w; h[12 + k] = t.p[k]; } heatInto(t.it.color, 0.45 + 0.5 * p, 0.9 * p);
+    blow(t, t.size * (0.45 + 0.55 * p) * (0.85 + 0.3 * m.flicker(t.bank)), 0.7 + 0.5 * p); heatInto(t.it.color, 0.45 + 0.5 * p, 0.9 * p);
   }
 }
 // Further down, the pulses of one bank follow one another.

@@ -301,12 +301,12 @@ private:
 public:
     // ---- the exhaust and the way in, rebuilt every time a part changes ---------------------------------------------
     void exhaust(const std::vector<PipeSpec>& sections, const Parts& parts) {
-        std::map<std::string, double> had; for (auto& it : exhaustItems) had[it->key] = it->fresh; std::map<std::string, int> count; std::vector<Item*> made; const auto last = [](const Item& it) { return std::max(0.0, it.out.x); };
+        std::map<size_t, double> had; for (auto& it : exhaustItems) had[it->key] = it->fresh; std::map<std::string, int> count; std::vector<Item*> made; const auto last = [](const Item& it) { return std::max(0.0, it.out.x); };
         exhaustItems.clear(); tips.clear(); wheels.clear(); cold.clear(); line.clear(); logs.clear(); waves.clear(); low = engineLow;
         Pipes(*this, sections, parts).fit(); Intake(*this, parts).fit();
         // Only what was not there before drops in: the front ones first, each from its own side. A slider stretches parts, it doesn't make new ones.
         for (auto& it : exhaustItems) {
-            const int n = count[it->name]++; const V3 o = it->out; it->key = std::string(it->name) + ' ' + std::to_string(n) + ' ' + std::to_string(madeFor(it->name, n, parts));
+            const int n = count[it->name]++; const V3 o = it->out; it->key = std::hash<std::string>()(std::string(it->name) + ' ' + std::to_string(n) + ' ' + std::to_string(madeFor(it->name, n, parts)));
             const auto old = had.find(it->key); if (old == had.end()) made.push_back(it.get()); else it->fresh = old->second; if (len(it->from) == 0) it->from = norm(std::hypot(o.y, o.z) > 0.02 ? V3{0, o.y, o.z} : o);
         }
         double first = 1e9; for (Item* it : made) first = std::min(first, last(*it)); for (Item* it : made) it->fresh = 1 + 1.6 * (last(*it) - first);

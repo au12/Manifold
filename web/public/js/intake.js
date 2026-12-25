@@ -1,11 +1,11 @@
 // What the engine breathes through: an airbox or an open filter, a pipe, and a throttle whose plate turns with the pedal. With a turbo
 // the pipe comes from its compressor, which has a filter of its own. The plenum and its runners are part of the engine, in model.js.
 import { Geo } from './gl.js';
-import { RAD, add, clamp, cross, frame, mad, mul, norm, sub } from './math.js';
-import { ALLOY, BRASS, COLD, DARK, STEEL, X, Y, Z, across, facing, rod } from './pipes.js';
+import { RAD, add, clamp, cross, frame, mad, mix3, mul, norm, sub } from './math.js';
+import { ALLOY, BRASS, COLD, DARK, STEEL, X, Y, Z, across, blow, facing, plume, rod } from './pipes.js';
 
 export function fitIntake(m, parts) {
-  const { B, spec: s, mouth, cold } = m; m.plate = m.boost = null; if (!mouth) return;
+  const { B, spec: s, mouth, cold } = m; m.plate = m.boost = null; m.breath = []; if (!mouth) return;
   const { p, d, turn } = mouth, front = cold.length > 0 && d[0] < 0, open = parts.intake === 1, r = B * (open ? 0.180 : 0.155), long = s.diesel ? 0 : B * 0.36, P = mad(p, d, long), out = front ? [-0.55, 0, 0] : mad(mouth.out, d, 0.35);
   const put = (name, g, at, o) => { const it = m.add(name, m.mesh(g), at, { out, air: true, ...o }); m.exhaustItems.push(it); return it; }, here = frame([0, 0, 0], X, Y, Z), size = B * (m.place.length && m.place.length < 3 ? 0.8 : 1);
   const filter = (at, d, x, from) => put(open ? 'filter' : 'airbox', open ? cone(size, r) : box(size), facing(at, d, x), { color: open ? STEEL : DARK, rough: open ? 0.9 : 0.75, from });
@@ -22,9 +22,17 @@ export function fitIntake(m, parts) {
   for (const c of cold) {                                                      // from each compressor, round the end of the engine, to the throttle
     const a = mad(c.out, c.d, B * 0.26), x = front ? Math.min(P[0] - B * 0.34, -(m.long + B * 0.30)) : c.out[0], meet = [x, P[1], P[2]], e = mad(c.mouth, X, -B * 0.22);
     g.pipe(front ? [c.out, a, [x, a[1], a[2]], meet, P] : [c.out, a, meet, P], B * 0.165, B * 0.30, 16);
+    if (s.tune.bov && front) blowoff(m, put, mix3(a, [x, a[1], a[2]], 0.55), [0, 0, Math.sign(a[2])], [0, -1, 0]); else if (s.tune.bov) blowoff(m, put, mix3(meet, P, 0.5), Y, Y);
     if (c.room) { const from = Math.abs(e[2]) > B * 0.5 ? [0, 0, Math.sign(e[2])] : Y; put('hose', new Geo().pipe([c.mouth, e], B * 0.34, B, 20), here, { layer: 'shell', from }); filter(e, [-1, 0, 0], Z, from); }
   }
   put('charge', g, here, { color: COLD, rough: 0.4, wave: m.boost, cold: true });
+}
+// The valve that lets the pressure off when the throttle shuts. It sits on the pipe at at and points along d; the air rushes out along to.
+function blowoff(m, put, at, d, to) {
+  const { B } = m, a = B * 0.075, b = B * 0.15, y0 = B * 0.15, y1 = B * 0.22, y2 = B * 0.50, y3 = B * 0.54, h0 = B * 0.10, h1 = B * 0.27, h2 = B * 0.42, c = mad(at, d, B * 0.36), g = new Geo();
+  g.put(new Geo().lathe([[a, y0], [a, y1], [a, y1], [b, y1], [b, y1], [b, y2], [b, y2], [a, y3], [a, y3], [0, y3]], 20), facing(at, d));
+  g.put(new Geo().lathe([[a, h0], [a, h1], [b, h2], [b, h2], [b * 0.86, h2], [b * 0.86, h2], [a * 0.8, h1], [0, h1]], 20), facing(c, to)); put('blowoff', g, frame([0, 0, 0], X, Y, Z), { color: ALLOY, rough: 0.25 });
+  const t = plume(m, 'breath', mad(c, to, B * 0.40), to, [[[b * 0.7, 0], [b, 0.2], [b * 1.7, 0.6], [b * 2.3, 1]], [[b * 0.4, 0], [b * 0.6, 0.2], [b, 0.55], [b * 1.3, 0.8]]]); t.it.air = true; m.breath.push(t);
 }
 // A round plate for each bore, all on one shaft. at: the middle of the first bore's plate; d: along the bores; x: along the shaft.
 function plate(m, put, at, d, x, r, bores) {
@@ -56,4 +64,5 @@ function box(B) {
 export function moveIntake(m, st) {
   if (m.plate) { const { it, at, d, x } = m.plate, a = (6 + 80 * clamp(st.throttle ?? st.load)) * RAD, y = add(mul(d, Math.cos(a)), mul(cross(x, d), Math.sin(a))); frame(at, x, y, cross(x, y), it.home); }
   if (m.boost) m.boost.fill(clamp(((m.rate || 0) - 2) / 40) * 0.55);                   // the wheel's speed says how hard it blows
+  const v = st.vent || 0; for (const t of m.breath) { t.it.hide = v < 0.02; if (!t.it.hide) { blow(t, m.B * (0.5 + 1.3 * v) * (0.85 + 0.3 * m.flicker(7)), 0.7 + 0.5 * v); for (let k = 0; k < 3; k++) t.it.color[k] = COLD[k] * v; } }
 }
