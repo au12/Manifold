@@ -21,6 +21,7 @@ export const built = () => Object.keys(builds);
 export function forgetBuilds() { for (const k in builds) delete builds[k]; put('fo.builds', builds); }
 const starred = new Set(get('fo.stars', []));
 export const stars = { has: (id) => starred.has(id), flip: (id) => { if (!starred.delete(id)) starred.add(id); put('fo.stars', [...starred]); return starred.has(id); } };
+export const toured = { get: () => get('fo.toured', false), set: () => put('fo.toured', true) };        // whether the walk through the simulation has opened by itself
 export const last = { get: () => get('fo.last', null), set: (id) => put('fo.last', id) };
 
 export function link(e, b) {

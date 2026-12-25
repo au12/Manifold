@@ -217,6 +217,28 @@ public:
     double headerWave(int h, double u) const { return headers[h].pipe.at(u); }
     double pipeWave(int b, int k, double u) const { return banks[b].pipes[k].at(u); }
     double intakeWave(int i, double u) const { return cyls[i].runner.at(u); }
+    // For the walk through the simulation (core/show.hpp). Held: a dyno's brake keeps the crank at this speed, whatever the gas does. 0 lets go.
+    void hold(double atRpm) {
+        if (atRpm <= 0) { holdRpm = false; return; }
+        if (!holdRpm) { holdRpm = ignition = true; starter = catchT = 0; firstFuel = false; }
+        omega = turning = atRpm; omega *= 2 * PI / 60;
+    }
+    struct Inside { double after, P, T, V, m, fresh, xb, start, dur, Q, ex, in, out; bool burning; };
+    // One cylinder, all of it: degrees since it fired, the gas in it, how the burn goes, how far the valves are open, and what flows out in m3/s.
+    Inside inside(int i) const {
+        const Cylinder& c = cyls[i]; double sh = thetaDeg - c.s.fireDeg; if (sh < 0) sh += cycle;
+        const double a = sh * norm, w = spec.cam2 * camMix;
+        return {a, c.P, c.T, c.V, c.m, clampd(c.mf / std::max(c.m, 1e-12), 0, 1), c.xb, c.burnStart, c.burnDur, c.Q, opening(a, spec.evo - w, spec.evc + w), opening(a, spec.ivo - w, spec.ivc + w), c.Ux, c.burning};
+    }
+    // The two waves in a header or in a section of the line, each on its own, in Pa: u runs from the engine to the far end.
+    void headerWaves(int i, double u, double& out, double& back) const { headers[cyls[i].header].pipe.both(u, out, back); }
+    void pipeWaves(int i, int k, double u, double& out, double& back) const { banks[cyls[i].s.bank].pipes[k].both(u, out, back); }
+    double soundSpeed() const { return std::sqrt(GAM * RGAS * 850) * gasSpeed; }      // in the pipes, now
+    // An oscilloscope that runs by the crank instead of the clock: what one cycle looks like at the valve of cylinder 1, at the end of its header and at the tailpipe.
+    static constexpr int SCOPE = 180;
+    bool  watched = false;
+    float seen[3][SCOPE]{};
+
     static constexpr int PV = 180;
     float  pv[PV]{};                                 // cylinder 1's pressure through its cycle, bar
     std::array<FireEvent, 256> events{{}}; uint32_t eventCount = 0;
@@ -295,6 +317,11 @@ public:
         stepIntake(runnerFlow, in);
         stepExhaust(exL, exR);
         if (spec.flap) exL = exR = flapSound();
+        if (watched) {
+            double sh = thetaDeg - cyls[0].s.fireDeg; if (sh < 0) sh += cycle;
+            const int k = std::min(SCOPE - 1, static_cast<int>(sh * norm * (SCOPE / 720.0)));
+            seen[0][k] = static_cast<float>(cyls[0].Ux); seen[1][k] = static_cast<float>(headers[cyls[0].header].pipe.outF); seen[2][k] = static_cast<float>(exL + exR);
+        }
         stepCrank(torque);
         stepMechanical(knock, mech);
         road = roadSound();

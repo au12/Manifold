@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- **See how the sound is made.** The first time you open the app, you follow one breath of air: drawn in cool and blue, squeezed until the blue fades, lit by the spark, let out into the header, thrown back and forth in the pipe, and out of the tailpipe as sound. It is the engine you hear, running up to 250 times slower. Nothing is a film: the flame, the numbers and the curves come from the simulation, with the sum behind each step. Then you hear single bangs speed up until they are a note, and you hold the gas yourself. Skip it if you like. It is under How the sound is made, on the start screen and in Settings, on every device.
+
 ### Changed
 
 - **The web, Windows and Mac app is a cockpit now, like the phone apps.** Brake and gas sit in the bottom corners, and the instruments are always in view between them. One row holds the N-D-M lever, the tools and a round start button, and the engine has the rest of the window. On a phone it is the phone apps' screen. Nothing was removed: every part, map, microphone, instrument, key and link is still there.

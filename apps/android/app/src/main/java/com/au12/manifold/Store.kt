@@ -14,6 +14,8 @@ class Store(private val p: SharedPreferences) {
     var tilt by flag("tilt", true)
     var calm by flag("calm", false)
     var lefty by flag("lefty", false)
+    /** Whether the walk through the simulation has opened by itself. */
+    var toured by flag("toured", false)
     var detail by whole("detail", 0)
     var debugUntil: Long
         get() = p.getLong("debugUntil", 0)

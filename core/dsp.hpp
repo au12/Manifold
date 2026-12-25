@@ -117,6 +117,7 @@ struct Pipe {
     void send(double inF, double inB) { fwd.write(inF); bwd.write(inB); }
     // Pressure right now at a point along the pipe: 0 = engine end, 1 = far end.
     double at(double u) const { return fwd.read(std::max(1.0, u * D)) + bwd.read(std::max(1.0, (1 - u) * D)); }
+    void both(double u, double& out, double& back) const { out = fwd.read(std::max(1.0, u * D)); back = bwd.read(std::max(1.0, (1 - u) * D)); }
 };
 
 // Gas flow through a valve between a volume (cylinder) and the end of a pipe.

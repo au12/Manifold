@@ -117,7 +117,7 @@ class MainActivity : ComponentActivity() {
         private var made: Machine? = null
         fun machine(c: Context): Machine = made ?: run {
             val a = c.applicationContext; Crash.watch(a); val store = Store(a.getSharedPreferences("manifold", Context.MODE_PRIVATE)); Trace.open(File(a.filesDir, "record"), store.debugUntil > System.currentTimeMillis())
-            Machine(Garage(a.assets.open("phone.json").bufferedReader().use { it.readText() }), store, a.cacheDir, Buzz(a.getSystemService(VibratorManager::class.java)?.defaultVibrator)).also { made = it }
+            Machine(Garage(a.assets.open("phone.json").bufferedReader().use { it.readText() }), store, a.cacheDir, Buzz(a.getSystemService(VibratorManager::class.java)?.defaultVibrator)).also { made = it; if (!store.toured) it.openTour() }
         }
     }
 }
@@ -130,11 +130,12 @@ class MainActivity : ComponentActivity() {
     Box(Modifier.fillMaxSize().background(C.floor).onSizeChanged { size = it }) {
         picture()
         Box(Modifier.fillMaxSize().turnable())
-        BackHandler(m.page != Page.DRIVE || m.panel != Panel.NONE) { when { m.page == Page.QUIZ -> m.quizLeave(m.asked == 0); m.page != Page.DRIVE -> m.page = Page.DRIVE; else -> m.open(m.panel) } }
+        BackHandler(m.page != Page.DRIVE || m.panel != Panel.NONE) { when { m.page == Page.QUIZ -> m.quizLeave(m.asked == 0); m.page == Page.TOUR -> if (m.tour > 0) m.tour(m.tour - 1) else m.leaveTour(); m.page != Page.DRIVE -> m.page = Page.DRIVE; else -> m.open(m.panel) } }
         if (m.page == Page.DRIVE) DriveScreen(m, stage, onShare)
         if (m.page == Page.QUIZ) QuizScreen(m, stage)
         AnimatedVisibility(m.page == Page.GARAGE, enter = fadeIn(), exit = fadeOut()) { GarageScreen(m) }
         AnimatedVisibility(m.page == Page.SETTINGS, enter = fadeIn(), exit = fadeOut()) { SettingsScreen(m, onShare) }
+        AnimatedVisibility(m.page == Page.TOUR, enter = fadeIn(), exit = fadeOut()) { TourScreen(m) }
         if (paused) Column(Modifier.fillMaxSize().background(C.floor.copy(alpha = 0.88f)).padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) { Text("Paused", style = T.title); Text("Another app took the sound, or your headphones came out.", Modifier.padding(top = 6.dp, bottom = 20.dp), style = T.body); Plain("Go on", onResume, on = true, icon = Icons.Outlined.PlayArrow) }
         m.toast?.let { t -> LaunchedEffect(t) { delay(2200); m.toast = null }; Text(t, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 70.dp).clip(Round).background(C.chalk).padding(18.dp, 11.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = T.item, color = C.floor) }
     }

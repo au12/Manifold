@@ -5,7 +5,7 @@ import SwiftUI
     static func make() -> Machine {
         let f = FileManager.default, support = f.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0], store = Store(.standard); Crash.shared.watch(); Trace.open(support.appendingPathComponent("record"), store.debugUntil > Date().timeIntervalSince1970)
         guard let u = Bundle.main.url(forResource: "phone", withExtension: "json"), let data = try? Data(contentsOf: u), let g = try? Garage(data) else { fatalError("phone.json is missing from the app") }
-        return Machine(garage: g, store: store, tapes: f.temporaryDirectory.appendingPathComponent("recordings"))
+        let m = Machine(garage: g, store: store, tapes: f.temporaryDirectory.appendingPathComponent("recordings")); if !store.toured { m.openTour() }; return m
     }
     var body: some Scene { WindowGroup { Root(m: machine) }.onChange(of: phase, initial: true) { _, p in if p == .active { machine.appear() } else if p == .background { machine.vanish() } } }
 }
@@ -20,6 +20,7 @@ struct Root: View { let m: Machine; @State private var parcel: Parcel?; @State p
                 switch m.page { case .drive: DriveScreen(m: m, stage: stage, share: share); case .quiz: QuizScreen(m: m, stage: stage, share: share); default: EmptyView() }
                 if m.page == .garage { GarageScreen(m: m).transition(.opacity) }
                 if m.page == .settings { SettingsScreen(m: m, share: share).transition(.opacity) }
+                if m.page == .tour { TourScreen(m: m).transition(.opacity) }
                 if m.paused { VStack(spacing: 6) { Text("Paused").title(); Text("Another app took the sound, or your headphones came out.").words().multilineTextAlignment(.center); Plain(text: "Go on", on: true, icon: "play.fill") { m.resume() }.frame(width: 180).padding(.top, 14) }.padding(32).frame(maxWidth: .infinity, maxHeight: .infinity).background(C.floor.opacity(0.88).ignoresSafeArea()) }
                 if let t = m.toast { Text(t).item(C.floor).padding(.horizontal, 18).padding(.vertical, 11).background(C.chalk, in: RoundedRectangle(cornerRadius: 16)).padding(.top, 70).transition(.opacity).allowsHitTesting(false) }
             }.animation(.easeOut(duration: 0.18), value: m.page).animation(.easeOut(duration: 0.18), value: m.toast)

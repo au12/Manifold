@@ -14,6 +14,8 @@ final class Store {
     var tilt: Bool { get { d.bool(forKey: "tilt") } set { d.set(newValue, forKey: "tilt") } }
     var calm: Bool { get { d.bool(forKey: "calm") } set { d.set(newValue, forKey: "calm") } }
     var lefty: Bool { get { d.bool(forKey: "lefty") } set { d.set(newValue, forKey: "lefty") } }
+    /// Whether the walk through the simulation has opened by itself.
+    var toured: Bool { get { d.bool(forKey: "toured") } set { d.set(newValue, forKey: "toured") } }
     var detail: Int { get { d.integer(forKey: "detail") } set { d.set(newValue, forKey: "detail") } }
     var debugUntil: Double { get { d.double(forKey: "debugUntil") } set { d.set(newValue, forKey: "debugUntil") } }
     var last: String? { get { d.string(forKey: "last") } set { d.set(newValue, forKey: "last") } }

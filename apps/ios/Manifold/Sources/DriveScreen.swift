@@ -41,7 +41,8 @@ private struct Header: View { let m: Machine, flat: Bool, stage: Stage
 /// Before anything runs there is one button. The engine behind it is cold and dark until it is pressed.
 private struct Starter: View { let m: Machine, flat: Bool
     var body: some View { VStack(spacing: 22) { StartButton(m: m, side: flat ? 104 : 148)
-        if !flat { Text("\(m.garage.cars.count) engines, simulated from the crankshaft out. No recordings: you hear gas leaving cylinders.").words().multilineTextAlignment(.center).frame(maxWidth: 320) } }.padding(.bottom, flat ? 10 : 30) }
+        if !flat { Text("\(m.garage.cars.count) engines, simulated from the crankshaft out. No recordings: you hear gas leaving cylinders.").words().multilineTextAlignment(.center).frame(maxWidth: 320) }
+        Plain(text: "How the sound is made") { m.openTour() }.fixedSize().padding(.top, flat ? -12 : -4) }.padding(.bottom, flat ? 10 : 30) }
 }
 /// The rim of the start button fills with the revs.
 private struct RevRing: View { let m: Machine, wide: CGFloat

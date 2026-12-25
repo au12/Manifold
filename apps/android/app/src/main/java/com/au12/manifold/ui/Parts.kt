@@ -66,7 +66,7 @@ import com.au12.manifold.Core
 import com.au12.manifold.Machine
 import com.au12.manifold.R
 
-/** Plays back the drawing orders of `apps/phone/sheet.hpp`. */
+/** Plays back the drawing orders of `apps/phone/sheet.hpp` and `core/show.hpp`. */
 class Pen(private val font: Typeface?) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG); private val path = Path()
     fun DrawScope.play(v: FloatArray) {
@@ -77,6 +77,8 @@ class Pen(private val font: Typeface?) {
                 p.color = colour(i + 2); if (v[i] < 1.5f) { p.style = Paint.Style.STROKE; p.strokeWidth = v[i + 1]; p.strokeJoin = Paint.Join.ROUND } else p.style = Paint.Style.FILL; c.drawPath(path, p); i += 7 + n * 2 }
             3 -> { p.style = Paint.Style.FILL; p.color = colour(i + 5); c.drawRect(v[i + 1], v[i + 2], v[i + 1] + v[i + 3], v[i + 2] + v[i + 4], p); i += 9 }
             4 -> { val n = v[i + 9].toInt(); val t = String(ByteArray(n) { k -> v[i + 10 + k].toInt().toByte() }); p.style = Paint.Style.FILL; p.color = colour(i + 5); p.typeface = font; p.textSize = v[i + 3]; p.textAlign = when (v[i + 4].toInt()) { -1 -> Paint.Align.LEFT; 1 -> Paint.Align.RIGHT; else -> Paint.Align.CENTER }; c.drawText(t, v[i + 1], v[i + 2], p); i += 10 + n }
+            5 -> { p.style = Paint.Style.FILL; p.color = android.graphics.Color.WHITE; p.shader = android.graphics.RadialGradient(v[i + 1], v[i + 2], v[i + 3], colour(i + 4), colour(i + 4) and 0xFFFFFF, android.graphics.Shader.TileMode.CLAMP); c.drawCircle(v[i + 1], v[i + 2], v[i + 3], p); p.shader = null; i += 8 }
+            6 -> { p.style = Paint.Style.FILL; p.color = colour(i + 4); c.drawCircle(v[i + 1], v[i + 2], v[i + 3], p); i += 8 }
             else -> break
         }
         c.restore()

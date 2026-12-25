@@ -30,5 +30,6 @@ The browser, Windows and Mac have the same screen, and the [phone apps](phones.m
 
 - **Launch control:** in first gear, hold the brake and the gas, then let go of the brake.
 - **Gamepad:** right trigger gas, left trigger brake, bumpers shift, X clutch, A start, Y slow motion.
+- **How the sound is made:** right and left turn the page, hold `W` on the last one to rev, `Esc` leaves.
 - **Quiz:** `1` to `6` answer, hold `W` to rev.
 - **Mac menu:** All Engines ⌘K, next and previous ⌘] ⌘[, Build ⌘E, Guess the Engine ⌘G, Record ⌘R.
