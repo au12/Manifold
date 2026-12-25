@@ -17,3 +17,12 @@ node_modules/
 /apps/windows/target/
 /apps/windows/gen/
 /out/
+/apps/ios/*.xcodeproj
+/apps/ios/Manifold/Info.plist
+/apps/ios/build/
+/apps/android/.gradle/
+/apps/android/.kotlin/
+/apps/android/build/
+/apps/android/app/build/
+/apps/android/app/.cxx/
+/apps/android/local.properties

@@ -1,0 +1,59 @@
+import SwiftUI
+
+@main struct ManifoldApp: App {
+    @State private var machine = ManifoldApp.make(); @Environment(\.scenePhase) private var phase
+    static func make() -> Machine {
+        let f = FileManager.default, support = f.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0], store = Store(.standard); Crash.shared.watch(); Trace.open(support.appendingPathComponent("record"), store.debugUntil > Date().timeIntervalSince1970)
+        guard let u = Bundle.main.url(forResource: "phone", withExtension: "json"), let data = try? Data(contentsOf: u), let g = try? Garage(data) else { fatalError("phone.json is missing from the app") }
+        return Machine(garage: g, store: store, tapes: f.temporaryDirectory.appendingPathComponent("recordings"))
+    }
+    var body: some Scene { WindowGroup { Root(m: machine) }.onChange(of: phase, initial: true) { _, p in if p == .active { machine.appear() } else if p == .background { machine.vanish() } } }
+}
+
+/// The engine behind, the controls over it, and the pages that cover both.
+struct Root: View { let m: Machine; @State private var parcel: Parcel?; @State private var lean = Lean(); @State private var beat: Beat?; @State private var stage = Stage(); @State private var turned = CGSize.zero; @State private var zoomed = 1.0; @Environment(\.accessibilityReduceMotion) private var calm; @Environment(\.displayScale) private var scale
+    var body: some View {
+        GeometryReader { whole in
+            ZStack(alignment: .top) {
+                C.floor.ignoresSafeArea(); Screen(app: m.core).ignoresSafeArea()
+                Color.clear.contentShape(Rectangle()).ignoresSafeArea().gesture(turn.simultaneously(with: pinch)).accessibilityElement().accessibilityLabel("The engine, cut open").accessibilityHint("Drag to turn it")
+                switch m.page { case .drive: DriveScreen(m: m, stage: stage, share: share); case .quiz: QuizScreen(m: m, stage: stage, share: share); default: EmptyView() }
+                if m.page == .garage { GarageScreen(m: m).transition(.opacity) }
+                if m.page == .settings { SettingsScreen(m: m, share: share).transition(.opacity) }
+                if m.paused { VStack(spacing: 6) { Text("Paused").title(); Text("Another app took the sound, or your headphones came out.").words().multilineTextAlignment(.center); Plain(text: "Go on", on: true, icon: "play.fill") { m.resume() }.frame(width: 180).padding(.top, 14) }.padding(32).frame(maxWidth: .infinity, maxHeight: .infinity).background(C.floor.opacity(0.88).ignoresSafeArea()) }
+                if let t = m.toast { Text(t).item(C.floor).padding(.horizontal, 18).padding(.vertical, 11).background(C.chalk, in: RoundedRectangle(cornerRadius: 16)).padding(.top, 70).transition(.opacity).allowsHitTesting(false) }
+            }.animation(.easeOut(duration: 0.18), value: m.page).animation(.easeOut(duration: 0.18), value: m.toast)
+            .onChange(of: stage.key(whole), initial: true) { _, _ in stage.lay(m, whole, scale) }
+        }
+        .coordinateSpace(.named("whole")).preferredColorScheme(.dark).statusBarHidden(false).persistentSystemOverlays(.hidden).defersSystemGestures(on: .bottom).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .sheet(item: $parcel) { Share(things: $0.things).presentationDetents([.medium, .large]) }
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true; if beat == nil { beat = Beat(m) }; lean.start(m); mf_set(m.core, Int32(MF_CALM), m.store.calm || calm ? 1 : 0) }
+    }
+    private func share(_ things: [Any]) { parcel = Parcel(things: things) }
+    private var turn: some Gesture { DragGesture(minimumDistance: 3).onChanged { d in mf_drag(m.core, d.translation.width - turned.width, d.translation.height - turned.height); turned = d.translation }.onEnded { _ in turned = .zero; mf_fling(m.core) } }
+    private var pinch: some Gesture { MagnifyGesture().onChanged { p in mf_pinch(m.core, p.magnification / zoomed); zoomed = p.magnification }.onEnded { _ in zoomed = 1 } }
+}
+
+/// Calls the machine once a frame.
+@MainActor final class Beat { private var link: CADisplayLink?
+    /// Sixty times a second. The tour asks for fewer (`-gentle YES`), because a simulator on a rented Mac draws without a graphics chip.
+    nonisolated static let rate = UserDefaults.standard.bool(forKey: "gentle") ? CAFrameRateRange(minimum: 6, maximum: 10, preferred: 8) : CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+    init(_ m: Machine) { let t = Target { m.frame() }; let l = CADisplayLink(target: t, selector: #selector(Target.step)); l.preferredFrameRateRange = Beat.rate; l.add(to: .main, forMode: .common); link = l }
+    private final class Target: NSObject { let go: @MainActor () -> Void; init(_ g: @escaping @MainActor () -> Void) { go = g }; @objc func step() { MainActor.assumeIsolated { go() } } }
+}
+
+/// Keeps the engine out from under the controls: it is drawn in the space between them.
+@MainActor @Observable final class Stage { var top = 0.0; var bottom = 0.0; var right = 0.0
+    func key(_ g: GeometryProxy) -> [Double] { [top, bottom, right, g.size.width, g.size.height, g.safeAreaInsets.top, g.safeAreaInsets.leading] }
+    func lay(_ m: Machine, _ g: GeometryProxy, _ scale: Double) {
+        let e = g.safeAreaInsets, w = g.size.width + e.leading + e.trailing, h = g.size.height + e.top + e.bottom, t = top + e.top, b = (bottom > top ? bottom + e.top : h) - (m.panel == .build ? 14 : 0), r = right > 0 ? right + e.leading : w; guard w > 1, h > 1 else { return }
+        mf_layout(m.core, w, h, scale, 0, t, r, max(80, b - t))
+    }
+}
+extension View {
+    /// The engine stays above this, below it, or to the left of it.
+    func above(_ s: Stage) -> some View { edge { s.bottom = $0.minY; s.right = 0 } }
+    func below(_ s: Stage) -> some View { edge { s.top = $0.maxY } }
+    func beside(_ s: Stage) -> some View { edge { s.right = $0.minX; s.bottom = 0 } }
+    private func edge(_ f: @escaping (CGRect) -> Void) -> some View { background(GeometryReader { g in Color.clear.onChange(of: g.frame(in: .named("whole")), initial: true) { _, r in f(r) } }) }
+}

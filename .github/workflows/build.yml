@@ -83,7 +83,10 @@ jobs:
           pip install --break-system-packages ziglang==0.17.1
           npm ci --no-audit --no-fund
           npm run build
-      - run: npm test
+      - name: Unit tests, the phone apps' shared code included
+        run: |
+          sudo apt-get install -y -qq libegl-dev libgles-dev > /dev/null
+          npm run phone && npm test
       - name: The server
         run: cd server && go vet ./... && go test ./...
       - name: The real interface in Chrome, desktop and phone sizes
@@ -168,9 +171,28 @@ jobs:
       version: ${{ needs.version.outputs.version }}
     secrets: inherit
 
+  android:
+    name: Android app
+    needs: [check, version]
+    if: needs.version.outputs.release == 'true'
+    uses: ./.github/workflows/android.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+    secrets: inherit
+
+  # The upload to TestFlight inside it warns when it fails, and never holds up the release.
+  ios:
+    name: iPhone app
+    needs: [check, version]
+    if: needs.version.outputs.release == 'true'
+    uses: ./.github/workflows/ios.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+    secrets: inherit
+
   release:
     name: GitHub release
-    needs: [version, image, windows, mac]
+    needs: [version, image, windows, mac, android, ios]
     if: needs.version.outputs.release == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -189,13 +211,13 @@ jobs:
         run: |
           set -euo pipefail
           ls -la dist-release
-          pkg=dist-release/Manifold.pkg; exe=dist-release/Manifold-Setup.exe
-          for f in "$pkg" "$exe"; do [ -f "$f" ] || { echo "::error::Missing $f"; exit 1; }; done
+          pkg=dist-release/Manifold.pkg; exe=dist-release/Manifold-Setup.exe; apk="dist-release/Manifold-$V.apk"; ipa="dist-release/Manifold-$V-unsigned.ipa"
+          for f in "$pkg" "$exe" "$apk" "$ipa"; do [ -f "$f" ] || { echo "::error::Missing $f"; exit 1; }; done
           awk -v h="## v$V " 'index($0, h) == 1 { on = 1; next } on && /^## v/ { exit } on' CHANGELOG.md > notes.md
           [ -s notes.md ] || { echo "::error::Empty changelog section for v$V"; exit 1; }
           if [ "${{ needs.mac.outputs.notarized }}" != true ]; then
             printf '\n> The Mac installer is not notarized by Apple yet. The first time, open it from System Settings, Privacy & Security, Open Anyway.\n' >> notes.md
           fi
           printf '\n> The Windows installer is not signed. If Windows says it protected your PC, choose More info, then Run anyway.\n' >> notes.md
-          gh release create "v$V" "$pkg" "$exe" --target "$GITHUB_SHA" --title "v$V" --notes-file notes.md
+          gh release create "v$V" "$pkg" "$exe" "$apk" "$ipa" --target "$GITHUB_SHA" --title "v$V" --notes-file notes.md
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$V" --jq '.tag_name, (.assets[].name)'

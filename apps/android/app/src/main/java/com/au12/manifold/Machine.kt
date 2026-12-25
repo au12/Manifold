@@ -1,0 +1,151 @@
+package com.au12.manifold
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+enum class Page { DRIVE, GARAGE, QUIZ, SETTINGS }
+enum class Panel { NONE, BUILD, LISTEN, SLOW }
+
+/** Everything the screens show and every button does. The work itself happens in [Core]. */
+class Machine(val garage: Garage, val store: Store, private val files: File, val buzz: Buzz) {
+    var car by mutableStateOf(garage[store.last] ?: garage["vw-cc"] ?: garage.cars[0]); private set
+    var build by mutableStateOf(store.build(car)); private set
+    var page by mutableStateOf(Page.DRIVE)
+    var panel by mutableStateOf(Panel.NONE); private set
+    var view by mutableIntStateOf(0); private set
+    var mic by mutableIntStateOf(0); private set
+    var tunnel by mutableStateOf(false); private set
+    var pace by mutableDoubleStateOf(1.0); private set
+    var stock by mutableStateOf(false); private set
+    /** The first start: until then there is one button on the screen. */
+    var awake by mutableStateOf(false); private set
+    var favourites by mutableStateOf(store.favourites); private set
+    var toast by mutableStateOf<String?>(null)
+    /** Counts up whenever a setting is changed, for screens that show settings. */
+    var settings by mutableIntStateOf(0); private set
+    var quiz by mutableStateOf(Core.quiz()); private set
+
+    /** What the simulation is doing, copied once a frame. [beat] changes with it. */
+    val now = FloatArray(S.entries.size)
+    var beat by mutableIntStateOf(0); private set
+    var hint by mutableStateOf(""); private set
+    var note by mutableStateOf(""); private set
+    var on by mutableStateOf(false); private set
+    var lever by mutableIntStateOf(0); private set
+    var demo by mutableStateOf(false); private set
+    var recording by mutableStateOf(false); private set
+    private var frame = 0; private var pops = -1; private var tooFast = -1; private var gear = 0
+
+    operator fun get(s: S) = now[s.ordinal]
+    fun flag(bit: Int) = this[S.FLAGS].toInt() and bit != 0
+
+    init { applySettings(); Core.choose(car.index, build, 0); Trace.log("engine") { "${car.id}, ${car.changes(build)} changes from stock" } }
+
+    /** Once a frame: reads the simulation and passes on what the hands should feel. */
+    private var under = 0; private var covered = false
+    fun frame() {
+        Core.state(now); beat++; frame++
+        if (on != this[S.ON] > 0.5f) { on = this[S.ON] > 0.5f; Trace.log("engine") { if (on) "running" else "off" } }
+        lever = this[S.LEVER_NOW].toInt(); demo = this[S.DEMO_NOW] > 0.5f; if (mic != this[S.MIC_NOW].toInt()) mic = this[S.MIC_NOW].toInt()
+        // Under the garage and the settings the engine isn't drawn, once they have faded in. That saves the battery.
+        under = if (page == Page.GARAGE || page == Page.SETTINGS) under + 1 else 0; if (under > 24 != covered) { covered = !covered; Core.set(Core.COVERED, if (covered) 1.0 else 0.0) }
+        if (frame % 6 == 0) { hint = Core.text(Core.HINT, 0.0); note = Core.text(Core.NOTE, 0.0) }
+        val p = this[S.POPS].toInt(); val fast = this[S.TOO_FAST].toInt(); val g = this[S.GEAR].toInt()
+        if (pops in 0 until p) buzz.pop(p - pops); pops = p
+        if (tooFast in 0 until fast) { buzz.no(); say("Too fast for that gear") }; tooFast = fast
+        if (g != gear && g > 0 && on) { buzz.click(); Trace.log("gear") { "$gear to $g at ${this[S.RPM].toInt()} rpm" } }; gear = g
+        buzz.feel(this)
+    }
+
+    // ---- the engine ------------------------------------------------------------------------------------------
+    fun choose(c: Car, start: Int = if (awake) 1 else 0) {
+        if (stock) compare(false); if (c.id != car.id) { car = c; build = store.build(c); store.last = c.id }
+        page = Page.DRIVE; pops = -1; Core.choose(c.index, build, start); Trace.log("engine") { "${c.id}, ${c.changes(build)} changes from stock" }
+    }
+    fun surprise() = choose(garage.cars.filter { it.id != car.id }.random())
+    fun step(d: Int) = garage.cars.let { choose(it[(car.index + d + it.size) % it.size]) }
+    fun favourite(c: Car) { favourites = if (c.id in favourites) favourites - c.id else favourites + c.id; store.favourites = favourites; buzz.click() }
+    fun start() { if (!awake) awake = true; if (!on) Core.ignition(); buzz.thump() }
+    fun ignition() { buzz.thump(); awake = true; Core.ignition() }
+    fun lever(v: Int) { if (v == lever) return; buzz.click(); Core.set(Core.LEVER, v.toDouble()); lever = v }
+    fun shift(d: Int) { buzz.click(); Core.shift(d) }
+    fun pedals(gas: Double, brake: Double) = Core.pedals(gas, brake)
+    fun demo(v: Boolean) { buzz.click(); awake = true; Core.set(Core.DEMO, if (v) 1.0 else 0.0) }
+
+    // ---- what you see and hear ---------------------------------------------------------------------------------
+    fun open(p: Panel) {
+        if (stock) compare(false); panel = if (panel == p) Panel.NONE else p; buzz.click()
+        if (panel == Panel.BUILD) { Core.view(1); Core.dyno() } else { Core.view(view); Core.set(Core.POINT, 0.0) }
+        if (panel != Panel.SLOW && pace != 1.0 && p == Panel.SLOW) pace(1.0)
+    }
+    fun turnView() { view = (view + 1) % 3; Core.view(view); buzz.click() }
+    fun mic(v: Int) { mic = v; Core.set(Core.MIC, v.toDouble()); buzz.click(); Trace.log("sound") { "listening from ${MICS[v].first}" } }
+    fun tunnel(v: Boolean) { tunnel = v; Core.set(Core.TUNNEL, if (v) 1.0 else 0.0); buzz.click() }
+    fun pace(v: Double) { val at = DETENTS.firstOrNull { kotlin.math.abs(kotlin.math.ln(v / it)) < 0.09 } ?: v; if (at != pace && at in DETENTS) buzz.click(); pace = at; Core.set(Core.PACE, at) }
+
+    // ---- the build -----------------------------------------------------------------------------------------------
+    fun change(id: Int, v: Double) { if (build[id] == v) return; apply(build.copyOf().also { it[id] = v }) }
+    fun fit(k: Kit) { buzz.click(); apply(k.onto(build)) }
+    fun reset() { buzz.click(); apply(car.stock.copyOf()) }
+    private fun apply(b: DoubleArray) { build = b; Core.build(b); store.keep(car, b) }
+    /** After a change has settled: measure it, and write it down. */
+    fun settled() { Core.dyno(); Trace.log("build") { "${car.id}: " + (20..59).filter { build[it] != car.stock[it] }.joinToString { "$it=${"%.3g".format(Locale.US, build[it])}" }.ifEmpty { "stock" } } }
+    fun compare(v: Boolean) { if (stock == v) return; stock = v; buzz.click(); Core.compare(v) }
+
+    // ---- recording -----------------------------------------------------------------------------------------------
+    private var tape: File? = null
+    /** Starts a recording, or ends it and returns the file to share. */
+    fun record(): File? {
+        if (!recording) {
+            val dir = File(files, "recordings").apply { deleteRecursively(); mkdirs() }                 // the last one has been shared or not wanted
+            val f = File(dir, "manifold-${car.id}-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())}.wav")
+            if (Core.record(f.path)) { tape = f; recording = true; buzz.thump() } else say("There is no room to record")
+            return null
+        }
+        recording = false; buzz.thump(); val s = Core.recordStop(); Trace.log("record") { "%.1f s".format(Locale.US, s) }
+        return tape?.takeIf { s > 0.3 && it.exists() } ?: run { say("That was too short to keep"); null }
+    }
+
+    // ---- quiz --------------------------------------------------------------------------------------------------------
+    /** 0 nothing yet, 1 asking, 2 answered, 3 finished. */
+    val asked get() = quiz[Q.PHASE.ordinal]
+    fun ear(q: Q) = quiz[q.ordinal]
+    fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    var best by mutableStateOf(false); private set
+    fun openQuiz() { if (panel != Panel.NONE) open(panel); if (pace != 1.0) pace(1.0); page = Page.QUIZ; buzz.click() }
+    fun quizBegin(mode: Int) { awake = true; mode.also { quizMode = it }; best = false; Core.quizBegin(mode, today()); quiz = Core.quiz(); buzz.thump() }
+    var quizMode = 0; private set
+    fun quizAnswer(e: Int) { Core.quizAnswer(e); quiz = Core.quiz(); if (ear(Q.PICKED) == ear(Q.ANSWER)) buzz.yes() else buzz.no() }
+    fun quizHint() { Core.quizHint(); quiz = Core.quiz(); buzz.click() }
+    fun quizReplay() { Core.quizReplay(); buzz.click() }
+    fun quizRev(down: Boolean) { Core.quizRev(down); if (down) buzz.click() }
+    fun quizNext() {
+        Core.quizNext(); quiz = Core.quiz(); buzz.click(); if (asked != 3) return
+        best = store.score(quizMode, if (quizMode == 3) ear(Q.RIGHT) else ear(Q.SCORE)); if (quizMode == 0) store.daily = today() to Core.text(Core.QUIZ_MARKS, 0.0)
+        Trace.log("quiz") { "finished, ${ear(Q.RIGHT)} of ${ear(Q.SIZE)}" }
+    }
+    /** Back to the quiz's first page, or out of it. */
+    fun quizLeave(all: Boolean) { if (asked != 0) { Core.quizEnd(car.index, build); quiz = Core.quiz() }; if (all) page = Page.DRIVE; pops = -1 }
+    fun takeHome(c: Car) { quizLeave(true); choose(c) }
+
+    // ---- settings -------------------------------------------------------------------------------------------------------
+    fun setting(change: Store.() -> Unit) { store.change(); applySettings(); settings++ }
+    private fun applySettings() {
+        Core.set(Core.VOLUME, store.volume.toDouble()); Core.set(Core.MPH, if (store.mph) 1.0 else 0.0); Core.set(Core.CALM, if (store.calm) 1.0 else 0.0); Core.set(Core.DETAIL, store.detail.toDouble()); Core.set(Core.TRACTION, if (store.traction) 1.0 else 0.0)
+        if (!store.tilt) Core.tilt(0.0, 0.0); buzz.on = store.haptics
+    }
+    fun forgetBuilds() { store.forgetBuilds(); build = car.stock.copyOf(); Core.build(build); settings++ }
+    fun say(t: String) { toast = t }
+
+    companion object {
+        val MICS = listOf("Outside" to "Behind the car, where the exhaust is.", "Engine bay" to "Hood up: valves, gears, belts and the intake.", "Cabin" to "From the driver's seat, through glass and carpet.", "Roadside" to "Beside the road. The car goes past by itself, and the pitch falls as it does.")
+        val DETENTS = listOf(1.0, 0.5, 0.1, 0.02, 0.005)
+    }
+}

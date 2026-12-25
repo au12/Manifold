@@ -56,12 +56,15 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME" out; echo no | avdmanager create avd -n t -k "system-images;android-35;google_apis;x86_64" -d ${{ matrix.profile }}
           emulator -avd t -no-window -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > out/emulator.txt 2>&1 &
           timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; sleep 15
-          adb shell settings put global window_animation_scale 0; adb shell settings put secure immersive_mode_confirmations confirmed; adb logcat -c
+          adb shell settings put global window_animation_scale 0; [ ${{ matrix.device }} = tablet ] && { adb shell wm size 1280x800; adb shell wm density 160; } || { adb shell wm size 720x1600; adb shell wm density 280; }; adb shell settings put secure immersive_mode_confirmations confirmed; adb logcat -c
           cd apps/android/app/build/outputs/apk; adb install -r -g debug/app-debug.apk; adb install -r -g androidTest/debug/app-debug-androidTest.apk; cd -
-          timeout 900 adb shell am instrument -w com.au12.manifold.debug.test/androidx.test.runner.AndroidJUnitRunner | tee out/result.txt || true
+          timeout 1700 adb shell am instrument -w com.au12.manifold.debug.test/androidx.test.runner.AndroidJUnitRunner | tee out/result.txt || true
           adb pull /sdcard/Android/data/com.au12.manifold.debug/files/screens out/ || true
           adb logcat -d > out/logcat.txt; grep -E "FATAL|AndroidRuntime|DEBUG   :|libmanifold" out/logcat.txt | head -40 || true
           grep -q "^OK" out/result.txt
+      - name: Small copies in the log
+        if: always()
+        run: pip install --break-system-packages pillow > /dev/null && python3 tools/print-pictures.py out
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -92,10 +95,16 @@ jobs:
         run: |
           sim=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | startswith("${{ matrix.device }}"))] | last | .udid')
           export TEST_RUNNER_SCREENS="$RUNNER_TEMP/screens"; mkdir -p "$RUNNER_TEMP/screens"        # reaches the test without TEST_RUNNER_
-          perl -e 'alarm shift; exec @ARGV' 1500 xcodebuild test -project Manifold.xcodeproj -scheme Tour -destination "id=$sim" CODE_SIGNING_ALLOWED=NO > test.log 2>&1 || true
+          # What the app is doing, now and then: the last few say where it was if it stops answering.
+          ( while sleep 25; do p=$(pgrep -f 'Manifold.app/Manifold$' | head -1); [ -n "$p" ] && { cp "$RUNNER_TEMP/now.txt" "$RUNNER_TEMP/before.txt" 2> /dev/null; sample "$p" 2 -file "$RUNNER_TEMP/now.txt" > /dev/null 2>&1; }; done ) & watcher=$!
+          perl -e 'alarm shift; exec @ARGV' 2200 xcodebuild test -project Manifold.xcodeproj -scheme Tour -destination "id=$sim" CODE_SIGNING_ALLOWED=NO > test.log 2>&1 || true
           grep -E "error:|Test Case .* (failed|skipped)|Executed [0-9]+ tests|(TEST|BUILD) (SUCCEEDED|FAILED)" test.log | sort -u | head -60 || true
-          cp test.log "$RUNNER_TEMP/screens/"; ls -la "$RUNNER_TEMP/screens"
+          kill $watcher || true; for f in before now; do echo "--- $f"; grep -A45 'com.apple.main-thread' "$RUNNER_TEMP/$f.txt" | cut -c1-200 | head -60; done || true
+          cp test.log "$RUNNER_TEMP/screens/"; xcrun simctl boot "$sim" 2> /dev/null || true; find "$(xcrun simctl get_app_container "$sim" com.au12.manifold data)" -name "phone.log*" -exec cat {} + | tail -60 || true; ls -la "$RUNNER_TEMP/screens"
           grep -q "TEST SUCCEEDED" test.log
+      - name: Small copies in the log
+        if: always()
+        run: python3 -m pip install --break-system-packages pillow > /dev/null && python3 tools/print-pictures.py "$RUNNER_TEMP/screens"
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -10,6 +10,8 @@ It has no sign-in because there is nothing in it to protect: it serves the same 
 
 ## Phones
 
+There are [native apps for Android, iPhone and iPad](phones.md) that need no server. This is the other way: the web app from your own server, on the home screen.
+
 1. Open your https address.
 2. **iPhone and iPad:** in Safari, Share, then Add to Home Screen. **Android:** in Chrome, the menu, then Install app or Add to Home screen.
 3. Open it once from the icon while connected. Settings, Install and offline says when it is saved.

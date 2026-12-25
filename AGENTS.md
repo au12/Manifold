@@ -8,30 +8,32 @@ A fork of [Meenic/firing-order](https://github.com/Meenic/firing-order). It foll
 
 - **The name** is Manifold; until 2.0.0 it was Firing Order. In lower case a manifold is still an exhaust part and a firing order still the order cylinders fire, in the code and in the text. The `fo.` keys in browser storage and the seed of the daily quiz keep the old name, so nobody loses settings or gets a different five.
 - **No recordings, no samples.** A new sound needs a physical cause in `core/`: a pipe, a valve, a flame, a gear. Filters are for microphones and rooms only.
-- **One simulation.** `core/*.hpp` is used by the terminal program (`manifold.cpp`), and through `core/bridge.cpp` by the web, Windows and Mac apps. Never fork the physics per platform.
-- **One list of engines:** `core/garage.hpp`. Names, notes, firing order, geometry and ratings all live there; the app reads them as `engines.json`, written by `tools/build-web.mjs`. Nothing about an engine is typed twice.
+- **One simulation.** `core/*.hpp` is used by the terminal program (`manifold.cpp`), through `core/bridge.cpp` by the web, Windows and Mac apps, and through `apps/phone/manifold.h` by the Android and iPhone apps. Never fork the physics per platform.
+- **One list of engines:** `core/garage.hpp`. Names, notes, firing order, geometry and ratings all live there; the app reads them as `engines.json`, written by `tools/build-web.mjs`, and the phone apps as `phone.json`, written by `tools/build-phone.mjs`. Nothing about an engine is typed twice.
 - **The drawing is built from the same numbers** (`web/public/js/model.js`). A piston is at the top when its cylinder fires because both use `cyl[].fire`. No engine gets a hand-made model.
+- **The phone apps are native and never go online:** Kotlin and Compose on Android, SwiftUI and Metal on iPhone, no web view and no server. Everything that isn't a screen lives once in `apps/phone` (C++): drawing, camera, instruments, quiz, hints. It is a port of the web's `model.js`, `stage.js` and `quiz.js`; `tests/phone.test.mjs` fails when the two draw differently. Change both together. The shaders come from `gl.js`; the Metal ones in `Shaders.h` are a translation by hand, and the test checks their numbers.
+- **The two phone apps match, screen by screen.** `Drive.kt` and `DriveScreen.swift` hold the same controls in the same places. Pedals under the thumbs, one N-D-M lever, the engine in the space between.
 - **Exhaust parts change pipes** (`core/exhaust.hpp`), and stay calibrated to the stock car, so louder parts are louder. `tests/unit.test.mjs` checks the order: stock, sport, straight, open.
 - **Above about 3 turns a second the picture is slowed** like a timing light, and says so. In slow motion nothing is faked: angle, flame and pressure come from the simulation.
 - **Colour means temperature.** Iron, chalk, then red to white for hot and pale blue for cold. Buttons and panels are chalk, never orange. No glass effects.
 - **No framework and no bundler.** Plain modules served as they are. The whole app is about 700 KB.
 - **The server keeps nothing:** no volume, no `TZ`, no `PUID`. That is why the template has one setting. If it ever stores data, follow the playbook's container rules in full.
 - **Port 18436** is the start of a small-block V8's firing order, 1-8-4-3-6.
-- **Bundle ID** `com.au12.manifold`. Mac is Swift with a web view, Windows is Tauri. Both hold the same `dist/` and have `--self-test`, which CI runs on the installed app.
+- **Bundle ID** `com.au12.manifold`, on every platform. Mac is Swift with a web view, Windows is Tauri. Both hold the same `dist/` and have `--self-test`, which CI runs on the installed app.
 - **The icon** is an exhaust header that reads as a lower-case m, chosen by Adam from three. `icon.svg` is the only drawing; `npm run icons` makes the rest from it.
 - **Car names** say what was modelled. No logos, badges or maker artwork.
 
 ## Working on it
 
-- `npm run build`, `npm test`, `npm run test:ui`, `cmake -S . -B build && cmake --build build && ctest --test-dir build`. All must pass before a push. See `docs/development.md`.
-- The numbers in `core/bridge.cpp` (parameters and snapshot layout) must match `web/public/js/audio.js`.
+- `npm run build`, `npm test`, `npm run test:ui`, `cmake -S . -B build && cmake --build build && ctest --test-dir build`. With `npm run phone` in between for the phone apps, whose Android screens can be tapped through and photographed on a computer. All must pass before a push. See `docs/development.md`.
+- The numbers in `core/host.hpp` (parameters and snapshot layout) must match `web/public/js/audio.js`, and `manifold.h` must match `Core.kt`.
 - A chat cannot hear. Measure (levels, harmonics, share of samples near the limit), say what was measured, and let Adam judge the sound.
 - In shaders keep `precision highp sampler2D`. Without it phones and WebKit read depth roughly and draw false lines.
-- After a visible change run `npm run build && npm run shots`.
+- After a visible change run `npm run build && npm run shots`, and for the phone apps `npm run shots:phone`. Before a release that changes them, run Phone screens (`screens.yml`) and look at every picture; small copies are in the run's log.
 
 ## Releases
 
-A commit on `main` that changes `VERSION`, with a `## vX.Y.Z` entry in `CHANGELOG.md`, is a release. `build.yml` does the rest: image, Windows, Mac, tag, GitHub release.
+A commit on `main` that changes `VERSION`, with a `## vX.Y.Z` entry in `CHANGELOG.md`, is a release. `build.yml` does the rest: image, Windows, Mac, Android, iPhone, TestFlight, tag, GitHub release. TestFlight only warns when it fails.
 
 ## Open, for Adam
 

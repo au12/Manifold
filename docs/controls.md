@@ -14,6 +14,7 @@
 
 - **Launch control:** in first gear, hold the brake and the throttle, then let go of the brake.
 - **On-screen pedals** go by where you press: higher is harder.
+- **Phone apps:** hold a pedal and slide up to press harder. [More](phones.md#driving)
 - **Gamepad:** right trigger throttle, left trigger brake, bumpers shift, X clutch, A start, Y slow motion.
 - **The picture:** drag to turn, scroll or pinch to zoom, double-click to reset.
 - **Quiz:** `1` to `6` answer, hold `W` to rev.

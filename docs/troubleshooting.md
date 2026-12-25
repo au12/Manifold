@@ -12,4 +12,6 @@ Open Settings, Help and support, **Check everything**. It looks at the sound, th
 
 **Make a report** saves one file. It opens with a summary that names the likely cause, then the checks, the last crash, your build and the newest lines of the record. Web addresses, IP addresses, email addresses and user names in file paths are removed as each line is written. Nothing is sent.
 
+The phone apps' report also says how the app last ended, and it is shared from the phone's own share sheet.
+
 **Debug mode** records in detail for a week, then switches itself off. **Mark this moment** adds a line when something goes wrong.

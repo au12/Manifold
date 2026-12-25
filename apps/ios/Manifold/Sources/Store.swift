@@ -1,0 +1,32 @@
+import Foundation
+
+/// What you chose, kept on this device: settings, a build for each engine, favourites and quiz scores. As Store.kt.
+final class Store {
+    private let d: UserDefaults
+    init(_ d: UserDefaults) {
+        self.d = d; let region = Locale.current.region?.identifier ?? ""
+        d.register(defaults: ["mph": ["US", "GB", "LR", "MM"].contains(region), "volume": 0.8, "traction": true, "haptics": true, "tilt": true, "calm": false, "lefty": false, "detail": 0])
+    }
+    var mph: Bool { get { d.bool(forKey: "mph") } set { d.set(newValue, forKey: "mph") } }
+    var volume: Double { get { d.double(forKey: "volume") } set { d.set(newValue, forKey: "volume") } }
+    var traction: Bool { get { d.bool(forKey: "traction") } set { d.set(newValue, forKey: "traction") } }
+    var haptics: Bool { get { d.bool(forKey: "haptics") } set { d.set(newValue, forKey: "haptics") } }
+    var tilt: Bool { get { d.bool(forKey: "tilt") } set { d.set(newValue, forKey: "tilt") } }
+    var calm: Bool { get { d.bool(forKey: "calm") } set { d.set(newValue, forKey: "calm") } }
+    var lefty: Bool { get { d.bool(forKey: "lefty") } set { d.set(newValue, forKey: "lefty") } }
+    var detail: Int { get { d.integer(forKey: "detail") } set { d.set(newValue, forKey: "detail") } }
+    var debugUntil: Double { get { d.double(forKey: "debugUntil") } set { d.set(newValue, forKey: "debugUntil") } }
+    var last: String? { get { d.string(forKey: "last") } set { d.set(newValue, forKey: "last") } }
+    var favourites: Set<String> { get { Set(d.stringArray(forKey: "favourites") ?? []) } set { d.set(newValue.sorted(), forKey: "favourites") } }
+
+    /// Only what differs from stock is kept, so an engine that improves in an update isn't held back by an old copy.
+    func build(_ c: Car) -> [Double] { var b = c.stock; for (k, v) in d.dictionary(forKey: "build.\(c.id)") ?? [:] { if let i = Int(k), (20...59).contains(i), let x = v as? NSNumber { b[i] = x.doubleValue } }; return b }
+    func keep(_ c: Car, _ b: [Double]) { var o: [String: Double] = [:]; for i in 20...59 where abs(b[i] - c.stock[i]) > 1e-6 { o[String(i)] = b[i] }; if o.isEmpty { d.removeObject(forKey: "build.\(c.id)") } else { d.set(o, forKey: "build.\(c.id)") } }
+    func builds() -> Set<String> { Set(d.dictionaryRepresentation().keys.filter { $0.hasPrefix("build.") }.map { String($0.dropFirst(6)) }) }
+    func forgetBuilds() { for id in builds() { d.removeObject(forKey: "build.\(id)") } }
+
+    func best(_ mode: Int) -> Int { d.integer(forKey: "best.\(mode)") }
+    func score(_ mode: Int, _ points: Int) -> Bool { guard points > best(mode) else { return false }; d.set(points, forKey: "best.\(mode)"); return true }
+    /// Today's five, once played: the day, then how each one went.
+    var daily: (day: String, marks: String)? { get { guard let v = d.stringArray(forKey: "daily"), v.count == 2 else { return nil }; return (v[0], v[1]) } set { d.set(newValue.map { [$0.day, $0.marks] }, forKey: "daily") } }
+}
