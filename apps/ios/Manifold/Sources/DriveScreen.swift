@@ -6,23 +6,24 @@ struct DriveScreen: View { let m: Machine, stage: Stage, share: ([Any]) -> Void
         ZStack(alignment: .top) {
             Header(m: m, flat: flat && m.awake, stage: stage).below(stage)
             if !m.awake { Starter(m: m, flat: flat).above(stage).frame(maxHeight: .infinity, alignment: .bottom) }
-            Sliding(shown: build, from: beside ? .trailing : .bottom, stage: stage) { at in
-                BuildPanel(m: m).frame(width: beside ? (flat ? 400 : 460) : nil, height: beside ? nil : g.size.height * (short ? 0.59 : 0.62)).whereabouts(in: "still", at)
+            Sliding(shown: build, from: beside ? .trailing : .bottom, whole: g.size, stage: stage) { report in
+                BuildPanel(m: m).frame(width: beside ? (flat ? 400 : 460) : nil, height: beside ? nil : g.size.height * (short ? 0.59 : 0.62)).measured(report)
             }
             // On its side a phone has the pedals at the corners and the engine between them: what counts is the top of the tools, and nothing covers the name above.
-            Sliding(shown: m.awake && !build, from: .bottom, stage: stage) { at in
-                if flat { FlatControls(m: m, tools: at, share: share).frame(height: min(g.size.height * 0.80, g.size.height - stage.top)) }
-                else if beside && g.size.width > g.size.height { SideControls(m: m, share: share).whereabouts(in: "still", at) }
-                else { TallControls(m: m, wide: wide, short: short, share: share).whereabouts(in: "still", at) }
+            Sliding(shown: m.awake && !build, from: .bottom, whole: g.size, stage: stage) { report in
+                if flat { FlatControls(m: m, tools: report, share: share).frame(height: min(g.size.height * 0.80, g.size.height - stage.top)) }
+                else if beside && g.size.width > g.size.height { SideControls(m: m, share: share).measured(report) }
+                else { TallControls(m: m, wide: wide, short: short, share: share).measured(report) }
             }
         }.animation(.spring(duration: 0.38, bounce: 0.12), value: m.panel == .build).animation(.spring(duration: 0.5, bounce: 0.15), value: m.awake)
     } }
 }
 /// Something that slides in. The engine is told where this will stand, not where it is on its way there, and so goes straight to its own new place.
-private struct Sliding<V: View>: View { let shown: Bool, from: Edge, stage: Stage; @ViewBuilder let content: (@escaping (CGRect) -> Void) -> V; @State private var place: CGRect?
-    var body: some View { let up = from == .bottom
-        ZStack { if shown { content { place = $0 }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: up ? .bottom : .trailing).coordinateSpace(.named("still")).transition(.move(edge: from).combined(with: .opacity)) } }
-            .onChange(of: shown ? place : nil, initial: true) { _, p in if let p { stage.bottom = up ? p.minY : 0; stage.right = up ? 0 : p.minX } } }
+/// That is reckoned from its size: SwiftUI's answer to where something is swings about while it slides.
+private struct Sliding<V: View>: View { let shown: Bool, from: Edge, whole: CGSize, stage: Stage; @ViewBuilder let content: (@escaping (CGSize) -> Void) -> V; @State private var size: CGSize?
+    var body: some View { let up = from == .bottom, corner = shown ? size.map { up ? CGPoint(x: 0, y: whole.height - $0.height) : CGPoint(x: whole.width - $0.width, y: 0) } : nil
+        ZStack { if shown { content { size = $0 }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: up ? .bottom : .trailing).transition(.move(edge: from).combined(with: .opacity)) } }
+            .onChange(of: corner, initial: true) { _, c in if let c { stage.right = c.x; stage.bottom = c.y } } }
 }
 
 private struct Header: View { let m: Machine, flat: Bool, stage: Stage
@@ -140,13 +141,13 @@ private struct SideControls: View { let m: Machine, share: ([Any]) -> Void
 }
 
 // MARK: a phone on its side: the pedals at the corners, everything else between them
-private struct FlatControls: View { let m: Machine, tools: (CGRect) -> Void, share: ([Any]) -> Void
+private struct FlatControls: View { let m: Machine, tools: (CGSize) -> Void, share: ([Any]) -> Void
     var body: some View { let _ = m.settings; let lefty = m.store.lefty
         HStack(alignment: .bottom, spacing: 12) {
-            VStack(spacing: 8) { Spacer(minLength: 0); Lever(m: m); Foot(m: m, gas: lefty).frame(maxHeight: 200) }.frame(width: 112)
-            VStack(spacing: 6) { if m.panel == .none { Hint(m: m) } else { PanelOr(m: m, brief: true) { EmptyView() } }; Tools(m: m, share: share).frame(maxWidth: 480) }.whereabouts(in: "still", tools).frame(maxWidth: .infinity)
-            VStack(spacing: 8) { Spacer(minLength: 0); StartButton(m: m, side: 64); Foot(m: m, gas: !lefty).frame(maxHeight: 200) }.frame(width: 112)
-        }.padding(.horizontal, 10).padding(.bottom, 6) }
+            VStack(spacing: 8) { Spacer(minLength: 0); Lever(m: m); Foot(m: m, gas: lefty).frame(maxHeight: 200) }.padding(.bottom, 6).frame(width: 112)
+            VStack(spacing: 6) { if m.panel == .none { Hint(m: m) } else { PanelOr(m: m, brief: true) { EmptyView() } }; Tools(m: m, share: share).frame(maxWidth: 480) }.padding(.bottom, 6).measured(tools).frame(maxWidth: .infinity)
+            VStack(spacing: 8) { Spacer(minLength: 0); StartButton(m: m, side: 64); Foot(m: m, gas: !lefty).frame(maxHeight: 200) }.padding(.bottom, 6).frame(width: 112)
+        }.padding(.horizontal, 10) }
 }
 
 // MARK: where you listen from, and how fast time goes

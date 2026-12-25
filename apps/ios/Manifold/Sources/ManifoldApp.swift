@@ -60,6 +60,7 @@ extension View {
     func above(_ s: Stage) -> some View { whereabouts { s.bottom = $0.minY; s.right = 0 } }
     func below(_ s: Stage) -> some View { whereabouts { s.top = $0.maxY } }
     func beside(_ s: Stage) -> some View { whereabouts { s.right = $0.minX; s.bottom = 0 } }
-    /// Says where this is, on the whole screen or inside something that moves, now and whenever it changes.
-    func whereabouts(in space: String = "whole", _ f: @escaping (CGRect) -> Void) -> some View { background(GeometryReader { g in Color.clear.onChange(of: g.frame(in: .named(space)), initial: true) { _, r in f(r) } }) }
+    /// Says where this is on the whole screen, or how big, now and whenever it changes.
+    func whereabouts(_ f: @escaping (CGRect) -> Void) -> some View { background(GeometryReader { g in Color.clear.onChange(of: g.frame(in: .named("whole")), initial: true) { _, r in f(r) } }) }
+    func measured(_ f: @escaping (CGSize) -> Void) -> some View { background(GeometryReader { g in Color.clear.onChange(of: g.size, initial: true) { _, s in f(s) } }) }
 }
