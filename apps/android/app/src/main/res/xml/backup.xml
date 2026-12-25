@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Builds, favourites and quiz scores move to a new phone. The debug record stays behind. -->
+<full-backup-content>
+    <include domain="sharedpref" path="." />
+</full-backup-content>

@@ -1,7 +1,7 @@
 // Gets everything the iPhone and Android apps share with the web into build/phone/:
 //   shaders.hpp  the web's own shaders, for the OpenGL ES side
 //   levels.hpp   every engine's loudness and dyno scale, as measured by build-web.mjs
-//   phone.json   the engines and the garage's choices, in words: read by both apps, nothing in it is typed for them
+//   assets/phone.json   the engines and the garage's choices, in words: read by both apps, nothing in it is typed for them
 //   node tools/build-phone.mjs          run npm run build first; it reads dist/engines.json
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -65,5 +65,6 @@ const list = engines.map((e) => {
     exhaust: exhaust(e), tune: tune(e),
   };
 });
-writeFileSync(join(out, 'phone.json'), JSON.stringify({ engines: list }));
+mkdirSync(join(out, 'assets'), { recursive: true });
+writeFileSync(join(out, 'assets/phone.json'), JSON.stringify({ engines: list }));
 console.log(`build/phone/: ${list.length} engines, phone.json ${(JSON.stringify(list).length / 1024).toFixed(0)} KB`);

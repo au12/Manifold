@@ -1,0 +1,62 @@
+package com.au12.manifold
+
+/** The shared C++ (`apps/phone/manifold.h`) as Kotlin sees it: the simulation, the drawn engine, the instruments, the quiz and the dyno. */
+object Core {
+    init { System.loadLibrary("manifold") }
+
+    external fun count(): Int
+    external fun stock(engine: Int): DoubleArray
+    external fun choose(engine: Int, b: DoubleArray, start: Int)
+    external fun build(b: DoubleArray)
+    external fun compare(stock: Boolean)
+    external fun set(what: Int, v: Double)
+    external fun pedals(gas: Double, brake: Double)
+    external fun ignition()
+    external fun shift(dir: Int)
+    external fun layout(w: Double, h: Double, d: Double, x: Double, y: Double, aw: Double, ah: Double)
+    external fun view(v: Int)
+    external fun drag(x: Double, y: Double)
+    external fun fling()
+    external fun pinch(k: Double)
+    external fun tilt(x: Double, y: Double)
+    external fun state(out: FloatArray)
+    external fun ink(what: Int, engine: Int, w: Double, h: Double): FloatArray
+    external fun text(what: Int, v: Double): String
+    external fun dyno()
+    external fun record(path: String): Boolean
+    external fun recordStop(): Double
+    external fun quizBegin(mode: Int, today: String)
+    external fun quizAnswer(engine: Int)
+    external fun quizHint()
+    external fun quizReplay()
+    external fun quizNext()
+    external fun quizRev(down: Boolean)
+    external fun quizEnd(engine: Int, b: DoubleArray)
+    external fun quiz(): IntArray
+    external fun speaker(on: Boolean)
+    external fun speakerFacts(): IntArray
+    external fun pump(frames: Int)
+    external fun pictureMake(): String
+    external fun pictureDraw(w: Int, h: Int)
+    external fun tick(dt: Double)
+    external fun pictureName(): String
+
+    /** What [set] changes. The first ones are the simulation's own numbers. */
+    const val VOLUME = 3; const val MIC = 4; const val PACE = 5; const val TUNNEL = 6; const val TRACTION = 8
+    const val DEMO = 100; const val LEVER = 101; const val MPH = 102; const val CALM = 103; const val DETAIL = 104; const val POINT = 105
+
+    /** Drawings for [ink]. */
+    const val TRACE = 0; const val PRESSURE = 1; const val SPECTRUM = 2; const val FINGERPRINT = 3; const val STRIP = 4; const val DYNO_SHEET = 5; const val EMBLEM = 6; const val EMBLEM_LIVE = 7
+
+    /** Words for [text]. */
+    const val HINT = 0; const val NOTE = 1; const val DYNO_POWER = 2; const val DYNO_LOUD = 3; const val QUIZ_HINT = 4; const val QUIZ_VERDICT = 5; const val QUIZ_SHARE = 6; const val QUIZ_MARKS = 7; const val VALUE = 1000
+
+    const val BUILD = 60
+}
+
+/** What [Core.state] fills in, in the order of `manifold.h`. */
+enum class S { RPM, GEAR, SPEED, FLAGS, HP, NM, BOOST, MAP, EGT, PEDAL, BRAKE, THROTTLE, HEAT, GLOW, STROBE, FPS, QUALITY, LOAD, HZ,
+    POPS, TOO_FAST, RECORDING, REDLINE, TOP, CAR_X, LEVER_NOW, DEMO_NOW, MIC_NOW, HUM, ON, PEAK, LEVEL, DYNO, DEG, SLIP }
+
+/** What [Core.quiz] fills in. */
+enum class Q { PHASE, AT, SIZE, SCORE, POINTS, HINTED, ANSWER, PICKED, RIGHT, LAST, OPTION }

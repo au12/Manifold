@@ -5,7 +5,8 @@
   "license": "MIT",
   "scripts": {
     "build": "node tools/build-web.mjs",
-    "test": "node --test tests/unit.test.mjs",
+    "phone": "node tools/build-phone.mjs",
+    "test": "node --test tests/unit.test.mjs tests/phone.test.mjs",
     "test:ui": "node tests/ui.mjs",
     "shots": "node tools/screenshots.mjs",
     "icons": "node tools/icons.mjs"

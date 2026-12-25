@@ -1,0 +1,20 @@
+# The shared C++ (core/ and apps/phone/) with Android's loudspeaker and screen around it.
+# On a computer it builds as well, without the loudspeaker, for the tests that run the app's screens there.
+cmake_minimum_required(VERSION 3.22)
+project(manifold CXX)
+set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../..)
+if(NOT EXISTS ${ROOT}/build/phone/shaders.hpp)
+  message(FATAL_ERROR "build/phone is missing. Run 'npm run build && npm run phone' at the root of the repository first.")
+endif()
+add_library(manifold SHARED jni.cpp ${ROOT}/apps/phone/manifold.cpp)
+set_target_properties(manifold PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON CXX_VISIBILITY_PRESET hidden)
+# -O3 in debug builds too: the simulation has to keep up with real time.
+target_compile_options(manifold PRIVATE -O3 -fno-math-errno -Wall -Wextra)
+target_include_directories(manifold PRIVATE ${ROOT}/build/phone)
+if(ANDROID)
+  target_link_libraries(manifold aaudio GLESv3 log)
+else()
+  find_package(JNI REQUIRED)
+  target_include_directories(manifold PRIVATE ${JNI_INCLUDE_DIRS})
+  target_link_libraries(manifold EGL GLESv2 pthread)
+endif()

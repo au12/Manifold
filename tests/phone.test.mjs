@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 globalThis.addEventListener ||= () => {};
-const root = fileURLToPath(new URL('../', import.meta.url)), engines = JSON.parse(readFileSync(join(root, 'dist/engines.json'))), phone = JSON.parse(readFileSync(join(root, 'build/phone/phone.json'))).engines, exe = join(root, 'build/phone/check');
+const root = fileURLToPath(new URL('../', import.meta.url)), engines = JSON.parse(readFileSync(join(root, 'dist/engines.json'))), phone = JSON.parse(readFileSync(join(root, 'build/phone/assets/phone.json'))).engines, exe = join(root, 'build/phone/check');
 const gl = existsSync('/usr/include/EGL/egl.h') && existsSync('/usr/include/GLES3/gl3.h');
 execFileSync(process.env.CXX || 'c++', ['-std=c++17', '-O2', '-Wall', '-Wextra', ...(gl ? ['-DMANIFOLD_GL'] : []), '-I', join(root, 'build/phone'), join(root, 'apps/phone/check.cpp'), join(root, 'apps/phone/manifold.cpp'), '-o', exe, ...(gl ? ['-lEGL', '-lGLESv2'] : []), '-lpthread'], { stdio: 'inherit' });
 const check = (...a) => execFileSync(exe, a, { maxBuffer: 1 << 28, encoding: 'utf8' });

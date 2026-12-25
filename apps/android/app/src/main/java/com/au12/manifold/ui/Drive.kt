@@ -1,0 +1,209 @@
+package com.au12.manifold.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.au12.manifold.Core
+import com.au12.manifold.Machine
+import com.au12.manifold.Page
+import com.au12.manifold.Panel
+import com.au12.manifold.S
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+fun commas(v: Number) = "%,d".format(Locale.US, v.toDouble().let { Math.round(it) })
+
+/** Keeps the engine out from under the controls: it is drawn in the space between [Stage.top] and [Stage.bottom]. */
+class Stage { var top by mutableFloatStateOf(0f); var bottom by mutableFloatStateOf(0f); var left by mutableFloatStateOf(0f); var right by mutableFloatStateOf(0f) }
+fun Modifier.above(s: Stage) = onGloballyPositioned { s.bottom = it.boundsInRoot().top }
+fun Modifier.onRight(s: Stage) = onGloballyPositioned { s.right = it.boundsInRoot().left; s.bottom = 0f }
+fun Modifier.below(s: Stage) = onGloballyPositioned { s.top = it.boundsInRoot().bottom }
+
+/** Turning the engine with one finger, and two to come closer. */
+fun Modifier.turnable(): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = true)
+        do { val e = awaitPointerEvent(); val pan = e.calculatePan(); val zoom = e.calculateZoom(); if (pan != Offset.Zero) Core.drag((pan.x / density).toDouble(), (pan.y / density).toDouble()); if (zoom != 1f) Core.pinch(zoom.toDouble()); e.changes.forEach { if (it.positionChanged()) it.consume() } } while (e.changes.any { it.pressed })
+        Core.fling()
+    }
+}
+
+@Composable fun DriveScreen(m: Machine, stage: Stage, onShare: (java.io.File) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    val flat = maxHeight < 520.dp; val wide = !flat && maxWidth >= 700.dp; val short = maxHeight < 720.dp
+    Header(m, Modifier.align(Alignment.TopCenter).below(stage))
+    if (!m.awake) Starter(m, Modifier.align(Alignment.BottomCenter).above(stage), flat)
+    AnimatedVisibility(m.awake && m.panel == Panel.BUILD, Modifier.align(if (flat || maxWidth >= 1000.dp) Alignment.CenterEnd else Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it / 3 }, exit = fadeOut()) {
+        if (flat || this@BoxWithConstraints.maxWidth >= 1000.dp) BuildPanel(m, Modifier.fillMaxHeight().width(if (flat) 400.dp else 460.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical)).onRight(stage))
+        else BuildPanel(m, Modifier.fillMaxWidth().height(this@BoxWithConstraints.maxHeight * 0.62f).above(stage))
+    }
+    AnimatedVisibility(m.awake && m.panel != Panel.BUILD, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
+        if (flat) FlatControls(m, stage, onShare) else TallControls(m, stage, wide, short, onShare)
+    }
+}
+
+@Composable private fun Header(m: Machine, modifier: Modifier) = Row(modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.weight(1f).clip(Round).clickable(onClickLabel = "Choose an engine", role = Role.Button) { m.buzz.click(); m.page = Page.GARAGE }.semantics { contentDescription = "${m.car.name}. Choose an engine" }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Mark(34.dp); Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f, fill = false)) { Row(verticalAlignment = Alignment.CenterVertically) { Text(m.car.short, Modifier.weight(1f, fill = false), style = T.head, maxLines = 1, overflow = TextOverflow.Ellipsis); Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(24.dp), C.quiet) }; Text(listOf(m.car.code, m.car.layout).filter { it.isNotEmpty() }.joinToString(" · "), style = T.small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    }
+    Spacer(Modifier.width(8.dp)); IconPress(Icons.Outlined.Hearing, "Guess the engine", { m.openQuiz() }); Spacer(Modifier.width(8.dp)); IconPress(Icons.Outlined.Settings, "Settings", { m.buzz.click(); m.page = Page.SETTINGS })
+}
+
+/** Before anything runs there is one button. The engine behind it is cold and dark until it is pressed. */
+@Composable private fun Starter(m: Machine, modifier: Modifier, flat: Boolean) = Column(modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(bottom = if (flat) 12.dp else 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    StartButton(m, if (flat) 104.dp else 148.dp) { m.start() }
+    if (!flat) Text("${m.garage.cars.size} engines, simulated from the crankshaft out. No recordings: you hear gas leaving cylinders.", Modifier.padding(top = 22.dp).widthIn(max = 320.dp), style = T.body, textAlign = TextAlign.Center)
+}
+@Composable fun StartButton(m: Machine, side: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+    val big = side > 90.dp; val name = if (m.on) "Stop" else "Start"
+    Box(Modifier.size(side).clip(CircleShape).background(C.iron2).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = "$name the engine" }, Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) { m.beat; val w = (if (big) 4 else 2.5f.toInt()).dp.toPx(); val r = size.minDimension / 2 - w; drawCircle(C.line2, r, style = Stroke(w)); if (m.on || m[S.RPM] > 20) drawArc(C.chalk, -90f, 360f * (m[S.RPM] / m[S.TOP].coerceAtLeast(1f)).coerceIn(0f, 1f), false, Offset(center.x - r, center.y - r), Size(2 * r, 2 * r), style = Stroke(w, cap = StrokeCap.Round)) }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) { if (big) Text("ENGINE", style = T.label); Text(name.uppercase(), style = T.number(if (big) 34 else 17)) }
+    }
+}
+
+// ---- the controls on an upright phone, and on a tablet ----------------------------------------------------------------
+@Composable private fun TallControls(m: Machine, stage: Stage, wide: Boolean, short: Boolean, onShare: (java.io.File) -> Unit) {
+    val tall = if (short) 148.dp else 190.dp; val leftGas = m.settings.let { m.store.lefty }
+    Column(Modifier.fillMaxWidth().above(stage).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = 12.dp).padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Hint(m); PanelOr(m) { if (wide) WideInstruments(m) else Cluster(m, if (short) 88.dp else 104.dp) }
+        Spacer(Modifier.height(8.dp)); Tools(m, Modifier.widthIn(max = 560.dp).fillMaxWidth(), onShare); Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth().height(tall), verticalAlignment = Alignment.Bottom) {
+            val gas: @Composable () -> Unit = { Foot(m, true, Modifier.width(if (wide) 132.dp else 108.dp).fillMaxHeight()) }; val brake: @Composable () -> Unit = { Foot(m, false, Modifier.width(if (wide) 132.dp else 100.dp).fillMaxHeight()) }
+            if (leftGas) gas() else brake()
+            Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp), Arrangement.SpaceBetween, Alignment.CenterHorizontally) { Lever(m, Modifier.widthIn(max = 260.dp).fillMaxWidth()); StartButton(m, if (short) 72.dp else 88.dp) { m.ignition() }; Text(if (m.on) commas(m.car.redline) + " redline" else "Ignition off", style = T.label, maxLines = 1) }
+            if (leftGas) brake() else gas()
+        }
+    }
+}
+/** One pedal, with a paddle above it when you change gear yourself. */
+@Composable private fun Foot(m: Machine, gas: Boolean, modifier: Modifier) = Column(modifier, Arrangement.spacedBy(8.dp)) {
+    if (m.lever == 2) Press({ m.shift(if (gas) 1 else -1) }, Modifier.fillMaxWidth().height(52.dp).semantics { contentDescription = if (gas) "Shift up" else "Shift down" }) { Text(if (gas) "+" else "\u2212", style = T.number(30)) }
+    Pedal(if (gas) "Gas" else "Brake", if (gas) 7 else 5, Modifier.fillMaxWidth().weight(1f), glow = { m.beat; if (gas) m[S.THROTTLE] * (if (m.on) 1f else 0f) * (0.45f + 0.55f * m[S.HEAT]) else m[S.BRAKE] * (m[S.SPEED] / 160f).coerceIn(0f, 0.75f) }) { v -> press(m, gas, v) }
+}
+private val feet = FloatArray(2)
+private fun press(m: Machine, gas: Boolean, v: Float) { val i = if (gas) 0 else 1; if (v > 0 && feet[i] == 0f) m.buzz.tick(); feet[i] = v; m.buzz.touching = feet[0] > 0 || feet[1] > 0; m.pedals(feet[0].toDouble(), feet[1].toDouble()) }
+
+@Composable private fun Lever(m: Machine, modifier: Modifier) = Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+    if (m.car.gears > 0) { Segments(listOf(0 to "N", 1 to "D", 2 to "M"), m.lever, Modifier.fillMaxWidth(), 48.dp) { m.lever(it) }; Text(listOf("Neutral: free revving", "Drives and shifts by itself", "You shift")[m.lever.coerceIn(0, 2)], Modifier.padding(top = 5.dp), style = T.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+}
+@Composable private fun Hint(m: Machine) = Box(Modifier.heightIn(min = 26.dp).widthIn(max = 520.dp).padding(bottom = 4.dp), Alignment.Center) { Text(m.hint, style = T.body.copy(fontSize = T.small.fontSize), textAlign = TextAlign.Center, maxLines = 2, color = C.soft) }
+
+@Composable private fun Tools(m: Machine, modifier: Modifier, onShare: (java.io.File) -> Unit) = Row(modifier, Arrangement.spacedBy(6.dp)) {
+    val changed = m.car.changes(m.build)
+    Tool(Icons.Outlined.Build, if (changed > 0) "Build · $changed" else "Build", m.panel == Panel.BUILD, "Exhaust and engine") { m.open(Panel.BUILD) }
+    Tool(listOf(Icons.Outlined.ViewInAr, Icons.Outlined.Air, Icons.Outlined.UnfoldMore)[m.view], listOf("Engine", "Exhaust", "Apart")[m.view], m.view != 0, "View: ${listOf("engine", "exhaust", "taken apart")[m.view]}") { m.turnView() }
+    Tool(Icons.Outlined.Mic, Machine.MICS[m.mic].first, m.panel == Panel.LISTEN || m.mic != 0 || m.tunnel, "Where you listen from") { m.open(Panel.LISTEN) }
+    Tool(Icons.Outlined.SlowMotionVideo, if (m.pace < 1) speed(m.pace) else "Slow", m.panel == Panel.SLOW || m.pace < 1, "Slow motion") { m.open(Panel.SLOW) }
+    Tool(Icons.Outlined.AutoMode, "Demo", m.demo, "Let it drive by itself") { m.demo(!m.demo) }
+    val secs by remember { derivedStateOf { m.beat; m[S.RECORDING].toInt() } }
+    Tool(if (m.recording) Icons.Outlined.StopCircle else Icons.Outlined.FiberManualRecord, if (m.recording) "%d:%02d".format(Locale.US, secs / 60, secs % 60) else "Record", m.recording, if (m.recording) "Stop recording and share it" else "Record the sound") { m.record()?.let(onShare) }
+}
+fun speed(p: Double) = if (p > 0.45) "Half" else "1/${(1 / p).roundToInt()}"
+@Composable private fun RowScope.Tool(icon: ImageVector, name: String, on: Boolean, says: String, onClick: () -> Unit) = Press(onClick, Modifier.weight(1f).height(58.dp).semantics { contentDescription = says }, on) {
+    Column(Modifier.padding(horizontal = 1.dp), horizontalAlignment = Alignment.CenterHorizontally) { Icon(icon, null, Modifier.size(22.dp), if (on) C.floor else C.chalk); Text(name, Modifier.padding(top = 2.dp), style = T.label, color = if (on) C.floor else C.soft, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) }
+}
+
+// ---- the instruments --------------------------------------------------------------------------------------------------------
+@Composable private fun PanelOr(m: Machine, cluster: @Composable () -> Unit) = when (m.panel) { Panel.LISTEN -> ListenPanel(m); Panel.SLOW -> SlowPanel(m); else -> cluster() }
+
+@Composable fun Cluster(m: Machine, height: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    val pager = rememberPagerState { 5 }
+    Column(modifier.widthIn(max = 520.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        HorizontalPager(pager, Modifier.fillMaxWidth().height(height), pageSpacing = 24.dp) { p -> when (p) {
+            0 -> Dials(m)
+            1 -> Numbers(m)
+            2 -> Named("Firing order ${m.car.order}".takeIf { m.car.order.isNotEmpty() } ?: "Every firing") { Instrument(m, Core.TRACE, Modifier.fillMaxSize()) }
+            3 -> Named(m.note.ifEmpty { "What you hear, low notes left" }) { Instrument(m, Core.SPECTRUM, Modifier.fillMaxSize(), 3) }
+            else -> { val peak by remember { derivedStateOf { m.beat; m[S.PEAK].roundToInt() } }; Named("Cylinder 1, $peak bar at the peak") { Instrument(m, Core.PRESSURE, Modifier.fillMaxSize()) } }
+        } }
+        Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(6.dp)) { repeat(5) { Box(Modifier.size(6.dp).clip(CircleShape).background(if (it == pager.currentPage) C.chalk else C.line2)) } }
+    }
+}
+@Composable private fun Named(title: String, content: @Composable () -> Unit) = Column(Modifier.fillMaxSize().padding(horizontal = 6.dp)) { Text(title, Modifier.padding(bottom = 4.dp), style = T.small, color = C.soft, maxLines = 1, overflow = TextOverflow.Ellipsis); Box(Modifier.fillMaxSize()) { content() } }
+
+@Composable private fun Dials(m: Machine) = Row(Modifier.fillMaxSize(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
+    val rpm by remember { derivedStateOf { m.beat; (m[S.RPM] / 10).roundToInt() * 10 } }; val gear by remember { derivedStateOf { m.beat; m[S.GEAR].toInt() } }; val speed by remember { derivedStateOf { m.beat; m[S.SPEED].roundToInt() } }; val over by remember { derivedStateOf { m.beat; m.flag(2) || m[S.RPM] > m[S.REDLINE] * 0.985f } }
+    Dial(if (m.car.gears == 0) "–" else if (gear == 0) "N" else "$gear", "gear", 44, Modifier.width(64.dp)); Dial(commas(rpm), "rpm", 68, Modifier.width(178.dp), if (over) C.hot else C.chalk); Dial("$speed", if (m.settings.let { m.store.mph }) "mph" else "km/h", 44, Modifier.width(76.dp))
+}
+@Composable private fun Dial(v: String, unit: String, size: Int, modifier: Modifier, color: androidx.compose.ui.graphics.Color = C.chalk) = Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) { Text(v, style = T.number(size, color), maxLines = 1, softWrap = false); Text(unit, style = T.label) }
+
+@Composable private fun Numbers(m: Machine) {
+    val v by remember(m.car) { derivedStateOf { m.beat / 6; val boost = m[S.BOOST]; listOf("power" to "${commas(m[S.HP])} hp", "torque" to if (m.store.mph) "${commas(m[S.NM] * 0.7376)} lb-ft" else "${commas(m[S.NM])} Nm", (if (m.car.turbo) "boost" else "manifold") to if (m.car.turbo) (if (m.store.mph) "%.1f psi".format(Locale.US, boost * 14.5) else "%.2f bar".format(Locale.US, boost)) else "%.2f bar".format(Locale.US, m[S.MAP]),
+        "exhaust" to if (m.store.mph) "${commas(m[S.EGT] * 1.8 + 32)} °F" else "${commas(m[S.EGT])} °C", "throttle" to "${(m[S.THROTTLE] * 100).roundToInt()}%", "firing" to "${commas(m[S.HZ])} Hz") } }
+    Column(Modifier.fillMaxSize(), Arrangement.SpaceEvenly) { v.chunked(3).forEach { r -> Row { r.forEach { (name, x) -> Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { Text(x, style = T.number(23), maxLines = 1, softWrap = false); Text(name, style = T.label) } } } } }
+}
+@Composable private fun WideInstruments(m: Machine) = Row(Modifier.fillMaxWidth().height(150.dp), Arrangement.spacedBy(22.dp), Alignment.CenterVertically) {
+    Box(Modifier.weight(1f)) { Named(if (m.car.order.isEmpty()) "Every firing" else "Firing order ${m.car.order}") { Instrument(m, Core.TRACE, Modifier.fillMaxSize()) } }
+    Column(Modifier.width(360.dp)) { Box(Modifier.height(82.dp)) { Dials(m) }; Box(Modifier.height(68.dp).padding(top = 6.dp)) { Numbers(m) } }
+    Box(Modifier.weight(1f)) { Named(m.note.ifEmpty { "What you hear, low notes left" }) { Instrument(m, Core.SPECTRUM, Modifier.fillMaxSize(), 3) } }
+}
+
+// ---- a phone on its side: the pedals at the corners, everything else between them -----------------------------------------------
+@Composable private fun FlatControls(m: Machine, stage: Stage, onShare: (java.io.File) -> Unit) = Row(Modifier.fillMaxWidth().fillMaxHeight(0.80f).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = 10.dp).padding(bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
+    val lefty = m.settings.let { m.store.lefty }
+    Column(Modifier.width(112.dp).fillMaxHeight(), Arrangement.spacedBy(8.dp, Alignment.Bottom)) { Lever(m, Modifier.fillMaxWidth()); Foot(m, lefty, Modifier.fillMaxWidth().weight(1f)) }
+    Column(Modifier.weight(1f).padding(horizontal = 12.dp).above(stage), horizontalAlignment = Alignment.CenterHorizontally) { Hint(m); PanelOr(m) { Cluster(m, 80.dp) }; Spacer(Modifier.height(6.dp)); Tools(m, Modifier.widthIn(max = 480.dp).fillMaxWidth(), onShare) }
+    Column(Modifier.width(112.dp).fillMaxHeight(), Arrangement.spacedBy(8.dp, Alignment.Bottom), Alignment.CenterHorizontally) { StartButton(m, 64.dp) { m.ignition() }; Foot(m, !lefty, Modifier.fillMaxWidth().weight(1f)) }
+}
+
+// ---- where you listen from, and how fast time goes ----------------------------------------------------------------------------------
+@Composable private fun ListenPanel(m: Machine) = Card(Modifier.widthIn(max = 520.dp)) {
+    Column(Modifier.padding(12.dp), Arrangement.spacedBy(9.dp)) {
+        Segments(Machine.MICS.mapIndexed { i, (n, _) -> i to n }, m.mic, Modifier.fillMaxWidth()) { m.mic(it) }
+        Text(Machine.MICS[m.mic].second, style = T.small, color = C.soft, maxLines = 2)
+        Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Outlined.VolumeUp, null, Modifier.size(20.dp), C.quiet); Slide(m.settings.let { m.store.volume }, { v -> m.setting { volume = v } }, modifier = Modifier.weight(1f).padding(horizontal = 6.dp), name = "Volume"); Text("Tunnel", Modifier.padding(horizontal = 8.dp), style = T.item); Flip(m.tunnel) { m.tunnel(it) } }
+    }
+}
+@Composable private fun SlowPanel(m: Machine) = Card(Modifier.widthIn(max = 520.dp)) {
+    val least = Machine.DETENTS.last(); val u = (kotlin.math.ln(m.pace) / kotlin.math.ln(least)).toFloat()
+    Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(if (m.pace >= 1) "Real time" else if (m.pace > 0.45) "Half speed" else "${commas(1 / m.pace)} times slower", Modifier.weight(1f), style = T.strong); if (m.pace < 1) Text("Back to real time", Modifier.clip(Small).clickable { m.pace(1.0) }.padding(8.dp), style = T.button.copy(fontSize = T.small.fontSize)) }
+        Slide(u, { m.pace(Math.pow(least, it.toDouble())) }, name = "Slow motion")
+        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) { Machine.DETENTS.forEachIndexed { i, d -> Text(if (i == 0) "Real" else speed(d), Modifier.clickable { m.pace(d) }.padding(vertical = 4.dp), style = T.label, color = if (abs(m.pace - d) < 1e-6) C.chalk else C.quiet); if (i < Machine.DETENTS.size - 1) Spacer(Modifier.weight((kotlin.math.ln(Machine.DETENTS[i + 1] / d) / kotlin.math.ln(least)).toFloat())) } }
+        Text("Nothing is faked: the sound, flames and pressure are the same simulation, stretched.", Modifier.padding(top = 4.dp), style = T.small)
+    }
+}
