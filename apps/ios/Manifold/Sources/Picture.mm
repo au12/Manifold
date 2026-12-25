@@ -15,7 +15,7 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
 
 @implementation MFPicture {
     mf *app; id<MTLCommandQueue> queue; id<MTLRenderPipelineState> solid, shell, glow, blur, last, ink; id<MTLDepthStencilState> writes, reads; dispatch_semaphore_t free;
-    id<MTLTexture> tC, tN, tE, tD, sN, sF, sD, q0, q1, r0, r1; int w, h; std::unordered_map<int, Loaded> meshes; id<MTLBuffer> flat[3][2]; int turn;
+    id<MTLTexture> tC, tN, tE, tD, sN, sF, sD, q0, q1, r0, r1; int w, h; std::unordered_map<int, Loaded> meshes; id<MTLBuffer> flat[3][2]; int turn; draw::Still still;
     std::atomic<bool> ready; NSString *wrong;
 }
 
@@ -29,6 +29,7 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
 }
 - (NSString *)name { return _device.name; }
 - (NSString *)trouble { return wrong; }
+- (BOOL)drawing { return ready; }
 
 - (void)compile {
     NSError *e = nil; id<MTLLibrary> lib = [_device newLibraryWithSource:@(MSL) options:nil error:&e]; if (!lib) { wrong = e.localizedDescription ?: @"the shaders were refused"; return; }
@@ -66,9 +67,9 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
     [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:l.n indexType:MTLIndexTypeUInt32 indexBuffer:l.order indexBufferOffset:0];
 }
 
-- (void)engine:(const draw::Stage &)s into:(id<MTLCommandBuffer>)b {
+- (void)engine:(const draw::Still &)s into:(id<MTLCommandBuffer>)b {
     Eye q; std::copy(s.cam.vp.begin(), s.cam.vp.end(), q.vp); three(q.eye, s.cam.eye); three(q.sun, s.cam.sun); const double light = 0.42 + 0.58 * s.lit;
-    const auto each = [&](draw::Layer layer, const auto &f) { for (const auto *list : {&s.model->items, &s.model->exhaustItems}) for (const auto &it : *list) if (it->layer == layer && !it->hide) f(*it); };
+    const auto each = [&](draw::Layer layer, const auto &f) { for (const auto &it : s.items) if (it.layer == layer) f(it); };
     const auto look = [&](id<MTLRenderCommandEncoder> e, id<MTLRenderPipelineState> p, bool write) { [e setRenderPipelineState:p]; [e setDepthStencilState:write ? self->writes : self->reads]; [e setVertexBytes:&q length:sizeof q atIndex:1]; [e setFragmentBytes:&q length:sizeof q atIndex:1]; };
     int n = 0; id<MTLRenderCommandEncoder> e = [self pass:b to:@[tC, tN, tE] depth:tD keep:NO]; look(e, solid, true);
     each(draw::Layer::Solid, [&](const draw::Item &it) {
@@ -92,8 +93,9 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
     if (dispatch_semaphore_wait(free, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC))) return;
     id<CAMetalDrawable> out = [layer nextDrawable]; if (!out) { dispatch_semaphore_signal(free); return; }
     id<MTLCommandBuffer> b = [queue commandBuffer]; turn = (turn + 1) % 3;
+    { std::lock_guard<std::recursive_timed_mutex> l(app->m); app->tick(dt); still.take(app->stage); }        // drawn from a copy, so that no button waits for the picture
     {
-        std::lock_guard<std::recursive_timed_mutex> l(app->m); app->tick(dt); const draw::Stage &s = app->stage; const int W = int(out.texture.width), H = int(out.texture.height); const bool shows = s.model && s.reveal > 0.004;
+        const draw::Still &s = still; const int W = int(out.texture.width), H = int(out.texture.height); const bool shows = s.shows;
         const double k = std::min(1.0, s.scale() * s.W / W); [self size:std::max(8, int(std::lround(W * k))) :std::max(8, int(std::lround(H * k)))]; if (shows) [self engine:s into:b];
         MTLRenderPassDescriptor *p = [MTLRenderPassDescriptor new]; p.colorAttachments[0].texture = out.texture; p.colorAttachments[0].loadAction = MTLLoadActionClear; p.colorAttachments[0].clearColor = MTLClearColorMake(0.0588, 0.0745, 0.0824, 1); p.colorAttachments[0].storeAction = MTLStoreActionStore;
         id<MTLRenderCommandEncoder> e = [b renderCommandEncoderWithDescriptor:p]; [self paint:s.floor slot:0 on:e];

@@ -15,14 +15,14 @@ struct Screen: UIViewRepresentable {
     static func dismantleUIView(_ v: EngineView, coordinator: ()) { v.end() }
 
     final class EngineView: UIView {
-        private let picture: MFPicture?, app: OpaquePointer; private var link: CADisplayLink?, thread: Thread?, last = 0.0, away = false, watch: [NSObjectProtocol] = []
+        private let picture: MFPicture?, app: OpaquePointer; private var link: CADisplayLink?, thread: Thread?, last = 0.0, away = false, shown = false, watch: [NSObjectProtocol] = []
         override class var layerClass: AnyClass { CAMetalLayer.self }
         private var metal: CAMetalLayer { layer as! CAMetalLayer }
         init(_ p: MFPicture?, _ a: OpaquePointer) {
             picture = p; app = a; super.init(frame: .zero); isUserInteractionEnabled = false; isAccessibilityElement = false; backgroundColor = UIColor(named: "Floor"); metal.device = p?.device; metal.pixelFormat = .bgra8Unorm; metal.framebufferOnly = true; metal.isOpaque = true; metal.maximumDrawableCount = 3
             let c = NotificationCenter.default; watch = [c.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.away = true }, c.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in self?.away = false }]
             let t = Thread { [weak self] in
-                guard let self else { return }; let l = CADisplayLink(target: Proxy(self), selector: #selector(Proxy.step(_:))); l.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60); l.add(to: .current, forMode: .default); self.link = l
+                guard let self else { return }; let l = CADisplayLink(target: Proxy(self), selector: #selector(Proxy.step(_:))); l.preferredFrameRateRange = Beat.rate; l.add(to: .current, forMode: .default); self.link = l
                 while !Thread.current.isCancelled { RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.2)) }; l.invalidate()
             }
             t.name = "picture"; t.qualityOfService = .userInteractive; t.stackSize = 2 << 20; thread = t; t.start()
@@ -33,7 +33,7 @@ struct Screen: UIViewRepresentable {
         /// The display link holds on to its target, so it gets one that lets the view go.
         private final class Proxy: NSObject { weak var v: EngineView?; init(_ v: EngineView) { self.v = v }; @objc func step(_ l: CADisplayLink) { v?.step(l) } }
         private func step(_ l: CADisplayLink) {
-            let dt = last > 0 ? min(0.1, l.timestamp - last) : 1 / 60; last = l.timestamp; if away { return }
+            let dt = last > 0 ? min(0.1, l.timestamp - last) : 1 / 60; last = l.timestamp; if away { return }; if !shown, picture?.drawing == true { shown = true; Trace.log("picture", "drawing") }
             autoreleasepool { if let picture { picture.draw(in: metal, after: dt) } else { mf_tick(app, dt) } }
         }
     }

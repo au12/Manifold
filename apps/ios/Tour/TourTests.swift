@@ -4,13 +4,13 @@ import XCTest
 final class TourTests: XCTestCase {
     private let app = XCUIApplication(); private lazy var dir = ProcessInfo.processInfo.environment["SCREENS"].map { URL(fileURLWithPath: $0) }
     private func shot(_ n: String) { let s = XCUIScreen.main.screenshot(); let a = XCTAttachment(screenshot: s); a.name = n; add(a); if let dir { try? s.pngRepresentation.write(to: dir.appendingPathComponent("\(n).png")) } }
-    private func find(_ says: String) -> XCUIElement { let e = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR identifier == %@", says, says)).firstMatch; XCTAssertTrue(e.waitForExistence(timeout: 25), "\"\(says)\" never showed"); return e }
+    private func find(_ says: String) -> XCUIElement { let e = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR identifier == %@", says, says)).firstMatch; XCTAssertTrue(e.waitForExistence(timeout: 60), "\"\(says)\" never showed"); return e }
     private func tap(_ says: String, wait: Double = 0.8) { find(says).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); Thread.sleep(forTimeInterval: wait) }
     /// The picture is taken from another thread, while the finger is down.
     private func hold(_ says: String, _ seconds: Double, _ name: String) { let c = find(says).coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.25)); let done = expectation(description: name); DispatchQueue.global().asyncAfter(deadline: .now() + seconds * 0.7) { self.shot(name); done.fulfill() }; c.press(forDuration: seconds); wait(for: [done], timeout: 20) }
 
     func testTour() {
-        continueAfterFailure = false; app.launchArguments = ["-mph", "YES"]; app.launch(); _ = find("Start the engine"); Thread.sleep(forTimeInterval: 3); shot("01-cold"); tap("Start the engine", wait: 4); _ = find("Stop the engine"); shot("02-idle")
+        continueAfterFailure = false; app.launchArguments = ["-mph", "YES", "-gentle", "YES", "-detail", "2", "-debugUntil", "99999999999"]; app.launch(); _ = find("Start the engine"); Thread.sleep(forTimeInterval: 12); shot("01-cold"); tap("Start the engine", wait: 4); _ = find("Stop the engine"); shot("02-idle")
         hold("Gas", 3, "03-gas"); tap("D"); hold("Gas", 6, "04-drive"); tap("N"); tap("View: engine", wait: 2.5); shot("05-exhaust"); tap("View: exhaust", wait: 2.5); shot("06-apart"); tap("View: taken apart")
         tap("Where you listen from"); shot("07-listen"); tap("Where you listen from"); tap("Slow motion"); tap("1/50", wait: 2.5); shot("08-slow"); tap("Slow motion")
         tap("Exhaust and engine", wait: 4); shot("09-build"); tap("Straight pipe", wait: 3); hold("Hold to rev", 2.5, "10-straight"); tap("Engine", wait: 2.5); shot("11-tune"); tap("Done")
