@@ -83,7 +83,7 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
 
 - (void)paint:(const draw::Painter &)p slot:(int)k on:(id<MTLRenderCommandEncoder>)e {
     const size_t n = p.v.size() * sizeof(draw::Corner); if (!n) return;
-    id<MTLBuffer> &to = flat[turn][k]; if (!to || to.length < n) to = [_device newBufferWithLength:n * 3 / 2 options:MTLResourceStorageModeShared];
+    __strong id<MTLBuffer> &to = flat[turn][k]; if (!to || to.length < n) to = [_device newBufferWithLength:n * 3 / 2 options:MTLResourceStorageModeShared];
     memcpy(to.contents, p.v.data(), n); [e setRenderPipelineState:ink]; [e setVertexBuffer:to offset:0 atIndex:0]; [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:p.v.size()];
 }
 

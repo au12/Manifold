@@ -69,6 +69,7 @@ android {
             val native = project.findProperty("nativeDir")?.toString() ?: root.resolve("build/phone/jvm").path
             it.jvmArgs("-Djava.library.path=$native")
             it.inputs.dir(native).optional()
+            it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
             it.systemProperty("shots", project.findProperty("shots")?.toString() ?: "")
             it.maxHeapSize = "2g"
             it.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
