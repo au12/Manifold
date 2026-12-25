@@ -19,6 +19,11 @@ test('a stock car hardly pops when you lift, a pops tune does', () => {
   const pops = (id, tune) => { const c = start(id, tune); let n = 0; for (let k = 0; k < 2; k++) { c.set(GAS, 1); c.until((s) => s[S.rpm] > c.e.redline * 0.85, 4); c.set(GAS, 0); let seen = c.snap()[S.events]; for (let q = 0; q < 50; q++) { c.hear(0.05); const s = c.snap(); for (let j = 0; j < Math.min(32, s[S.events] - seen); j++) if (s[S.event + j * 3 + 2] % 2) n++; seen = s[S.events]; } } return n / 2; };
   for (const id of ['golf-gti', 'vw-cc', 'honda-s2000']) { const stock = pops(id, {}), tuned = pops(id, TUNES(engines.find((e) => e.id === id))[2][2]); assert.ok(stock <= 2.5, `${id} stock: ${stock} a lift`); assert.ok(tuned > stock + 4, `${id} tuned: ${tuned} a lift`); }
 });
+test('lifting off under boost opens the blow-off valve for a moment, and one that flutters stays shut', () => {
+  const puff = (id) => { const c = start(id); let pulling = 0, open = 0, last = 0; c.set(AUTOMATIC, 1); c.set(GAS, 1); c.until((s) => { pulling = Math.max(pulling, s[S.vent]); return s[S.kmh] > 60 && s[S.boost] > 0.3; }, 12); c.set(GAS, 0); for (let k = 1; k <= 50; k++) { c.hear(0.02); const v = c.snap()[S.vent]; open = Math.max(open, v); if (v > 0.05) last = k * 0.02; } return { pulling, open, last }; };
+  for (const id of ['vw-cc', 'golf-gti', 'supra-mk4']) { const p = puff(id); assert.ok(p.pulling === 0 && p.open > 0.3 && p.open <= 1 && p.last > 0.1 && p.last < 0.7, `${id}: ${JSON.stringify(p)}`); }
+  for (const id of ['evo-ix', 'golf-tdi', 'honda-s2000']) assert.equal(puff(id).open, 0, id);
+});
 test('at a steady speed the revs waver a little, as on any road', () => {
   const c = start('vw-cc'); c.set(AUTOMATIC, 1); c.set(GAS, 0.6); c.until((s) => s[S.kmh] > 70, 15); c.set(GAS, 0.2); c.hear(2.5); const gear = c.snap()[S.gear], r = []; for (let k = 0; k < 200; k++) { c.hear(0.02); const s = c.snap(); if (s[S.gear] !== gear) break; r.push(s[S.rpm]); }
   let wobble = 0; const n = r.length - 20; assert.ok(n > 80, `only ${n} steady readings`); for (let k = 10; k < r.length - 10; k++) { let m = 0; for (let j = -10; j <= 10; j++) m += r[k + j] / 21; wobble += (r[k] / m - 1) ** 2 / n; } wobble = 100 * Math.sqrt(wobble);
