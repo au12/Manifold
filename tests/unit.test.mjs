@@ -53,7 +53,7 @@ test('the CC with its K04 kits makes the power its owner measured', () => {
 });
 test('the roadside mic hears the Doppler shift, and slow motion is slow', () => {
   const x = fresh(), i = at('bmw-435i'); x.fo_select(i, ...engines[i].levels); x.fo_start(1); x.fo_set(4, 3); x.fo_set(9, 2); let hi = 0, lo = 2; for (let k = 0; k < 120; k++) { run(x, 0.25); const s = snap(x); if (s[S.distance] < 150) { hi = Math.max(hi, s[S.doppler]); lo = Math.min(lo, s[S.doppler]); } } assert.ok(hi > 1.03 && lo < 0.97, `${hi} ${lo}`);
-  x.fo_set(9, 0); x.fo_set(4, 0); x.fo_set(5, 0.02); const a = snap(x)[S.seconds]; run(x, 2); const d = snap(x)[S.seconds] - a; assert.ok(Math.abs(d - 0.04) < 0.005, `two seconds took ${d}`);
+  x.fo_set(9, 3); run(x, 0.3); assert.ok(snap(x)[S.gear] > 0, 'whoever takes over in D or M stays in gear'); x.fo_set(9, 1); x.fo_set(9, 0); run(x, 0.5); assert.equal(snap(x)[S.gear], 0, 'and in N it goes out of gear'); x.fo_set(4, 0); x.fo_set(5, 0.02); const a = snap(x)[S.seconds]; run(x, 2); const d = snap(x)[S.seconds] - a; assert.ok(Math.abs(d - 0.04) < 0.005, `two seconds took ${d}`);
 });
 test('links carry a build, and nonsense in them is ignored', async () => {
   const { link, fromLink, stockBuild } = await js('state.js'), e = engines[0], b = stockBuild(e); b.parts.cat = 2; b.parts.pipe = 1.2; b.tune.crackle = 1.1; const r = fromLink(link(e, b), engines); assert.equal(r.engine.id, e.id); assert.deepEqual(r.build.parts, b.parts); assert.ok(Math.abs(r.build.tune.crackle - 1.1) < 1e-6);

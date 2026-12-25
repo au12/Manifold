@@ -40,7 +40,10 @@ public:
             case P_THROTTLE: throttle = v; break;   case P_BRAKE: brake = v; break;       case P_CLUTCH: clutch = v; break;
             case P_VOLUME: studio.volume = v; break; case P_MIC: studio.mic = i; break; case P_PACE: studio.pace = v; break;
             case P_TUNNEL: studio.tunnel = on; break; case P_AUTOMATIC: automatic = on; break; case P_TRACTION: traction = on; break;
-            case P_DRIVER: if (mode != i) { mode = i; driver.reset(); throttle = brake = 0; if (i != 2) studio.carX = -160; if (!i && engine) engine->neutral(); } break;
+            case P_DRIVER: {                                                                                    // 3: the person takes the wheel and the car stays in the gear it is in
+                const int m = i == 3 ? 0 : i; if (mode == m) break;
+                mode = m; driver.reset(); throttle = brake = 0; if (m != 2) studio.carX = -160; if (!i && engine) engine->neutral(); break;
+            }
             case P_MANIFOLD: parts.manifold = i; break; case P_CAT: parts.cat = i; break; case P_MID: parts.mid = i; break;
             case P_MUFFLER: parts.muffler = i; break; case P_EXIT: parts.exit = i; break; case P_VALVE: parts.valve = i; break;
             case P_METAL: parts.metal = i; break; case P_INTAKE: parts.intake = on; break; case P_PIPE: parts.pipe = clampd(v, 0.6, 1.6); break; case P_TIP: parts.tip = clampd(v, 0.5, 2); break;

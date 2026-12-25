@@ -83,8 +83,8 @@ struct mf {
     void set(int what, double v) {
         const int i = static_cast<int>(v);
         switch (what) {
-            case MF_DEMO: demo = v > 0.5; if (demo && !running) order(Order::Start); driver(); break;
-            case MF_LEVER: if (i == lever && !byItself()) break; takeOver(); lever = i; param(P_AUTOMATIC, lever == 1); if (!lever) order(Order::Neutral); if (lever == 2 && !gear) order(Order::Shift, 1); break;
+            case MF_DEMO: { const bool was = demo; demo = v > 0.5; if (demo && !running) order(Order::Start); driver(); if (was && !demo) engage(); break; }
+            case MF_LEVER: if (i == lever && !byItself()) break; lever = i; takeOver(true); param(P_AUTOMATIC, lever == 1); if (!lever) order(Order::Neutral); if (lever == 2 && !gear) order(Order::Shift, 1); break;
             case MF_MPH: mph = v > 0.5; break; case MF_CALM: stage.calm = v > 0.5; break; case MF_DETAIL: stage.fixed = i; break; case MF_POINT: point = static_cast<unsigned>(i); break; case MF_COVERED: stage.covered = v > 0.5; break;
             case MF_MIC: mic = i; param(P_MIC, quizzing() ? 0 : i); driver(); break; case MF_PACE: pace = v; param(P_PACE, v); break; case MF_VOLUME: volume = v; param(P_VOLUME, v); break; case MF_TUNNEL: tunnel = v > 0.5; param(P_TUNNEL, v); break;
             default: param(what, v);
@@ -93,7 +93,7 @@ struct mf {
     void compare(bool stock) { rebuild(stock ? stockBuild(garage()[engine]) : build); }
     void measure() { dyno.ask(engine, build); }
     void ignition() { if (running && demo) { demo = false; driver(); } order(Order::Key); }
-    void shift(int d) { takeOver(); if (!lever) lever = 2; revved = true; order(Order::Shift, d); }
+    void shift(int d) { if (!lever) lever = 2; takeOver(true); revved = true; order(Order::Shift, d); }
 
     // ---- the audio thread ------------------------------------------------------------------------------------
     void audio(float* out, int frames) {
@@ -189,13 +189,14 @@ private:
             case Order::Choose: host.select(o.engine, LEVELS[o.engine][0], LEVELS[o.engine][1], LEVELS[o.engine][2], LEVELS[o.engine][3]); apply(host, o.build); if (o.start == 2) host.engine->warmStart(); else if (o.start == 1) host.engine->start(); playing = o.gen; since = 750; break;
             case Order::Fit: apply(host, o.build); break; case Order::Key: if (host.engine) host.engine->toggleIgnition(); break; case Order::Start: if (host.engine) host.engine->start(); break;
             case Order::Neutral: if (host.engine) host.engine->neutral(); break; case Order::Shift: if (host.engine) host.shift(o.id); break;
-            case Order::Set: if (o.id == P_DRIVER) free = o.v < 0.5; host.set(o.id, o.v); break; default: break;
+            case Order::Set: if (o.id == P_DRIVER) free = o.v < 0.5 || o.v > 2.5; host.set(o.id, o.v); break; default: break;
         }
     }
-    int driverNow() const { return game.phase == quiz::Ask ? !qrev : quizzing() ? 0 : mic == 3 ? 2 : demo ? 1 : 0; }
+    int driverNow() const { return game.phase == quiz::Ask ? !qrev : quizzing() ? 0 : mic == 3 ? 2 : demo ? 1 : lever ? 3 : 0; }                    // 1 the demo, 2 past the roadside, 0 you in neutral, 3 you in the gear it is in
     void driver() { param(P_DRIVER, driverNow()); }
     bool byItself() const { return demo || mic == 3; }                                                                  // the car drives and shifts, whatever the lever says
-    void takeOver() { if (quizzing()) return; if (demo) { demo = false; driver(); } if (mic == 3) { mic = 0; param(P_MIC, 0); driver(); } }
+    void engage() { if (lever == 2 && !gear) order(Order::Shift, 1); }
+    void takeOver(bool hand = false) { if (quizzing()) return; if (demo) { demo = false; driver(); if (!hand) engage(); } if (mic == 3) { mic = 0; param(P_MIC, 0); driver(); } }
     Fitted fitted(const Build& b) const { const EngineSpec& e = garage()[engine]; std::set<int> banks; for (auto& c : e.cyl) banks.insert(c.bank); return fitExhaust(e.line, e.exhaust, static_cast<int>(banks.size()), e.blown == Blown::Turbo, partsOf(b)); }
     std::vector<float> heardLast(uint32_t n) const { std::vector<float> v(n); const uint32_t w = at; for (uint32_t i = 0; i < n; ++i) v[i] = ring[(w - n + i) & (RING - 1)]; return v; }
 

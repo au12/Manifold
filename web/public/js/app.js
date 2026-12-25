@@ -35,7 +35,7 @@ const app = {
   // ---- which engine, which build ----------------------------------------------------
   choose(id) { const e = this.engines.find((x) => x.id === id); if (!e) return; this.engine = e; this.build = loadBuild(e); last.set(id); if (location.hash) history.replaceState(null, '', location.pathname + location.search); this.show(); this.play('cold'); if (this.garage.open) this.garage.show(); trace('engine', 'chosen', id); },
   play(start) { if (!this.started) return; this.gone = true; this.revved = false; this.deck.trace.clear(); if (this.lever === 2) this.lever = 0; this.sound.select(this.index, this.engine, this.build, start); this.sound.set('automatic', this.lever === 1 && !this.quiz.on); this.sound.set('driver', this.driver()); this.deck.tell(); },
-  driver() { return settings.mic === 3 && !this.quiz.on ? 2 : this.demo || (this.quiz.on && this.quiz.phase === 'ask' && !this.qrev) ? 1 : 0; },
+  driver() { const q = this.quiz.on; return settings.mic === 3 && !q ? 2 : this.demo || (q && this.quiz.phase === 'ask' && !this.qrev) ? 1 : q || !this.lever ? 0 : 3; },       // 1 the demo, 2 past the roadside, 0 you in neutral, 3 you in the gear it is in
   step(d) { const n = this.engines.length; this.choose(this.engines[(this.index + d + n) % n].id); },
   show() {
     const e = this.engine, seen = new Set(), order = e.cyl.map((c) => c.num).filter((n) => !seen.has(n) && seen.add(n)); this.title(); $('#blurb').textContent = e.note; this.deck.n.about.replaceChildren(el('b', {}, e.name), ` ${e.note}`); write(this.deck.note.trace, order.length > 1 ? order.join('-') : ''); this.deck.note.trace.title = order.length > 1 ? `Firing order: ${order.join('-')}` : '';
@@ -83,12 +83,12 @@ const app = {
     if (hit(5)) this.shift(1); if (hit(4)) this.shift(-1); if (hit(0)) this.ignition(); if (hit(3)) $('#b-pace').click(); const o = { gas: b(7), brake: b(6), clutch: b(2) }; if (o.gas > 0.05 || o.brake > 0.05) this.takeOver(); return o;
   },
   press(name, v, touch) { this.ped[name] = v; if (touch !== undefined) this.touch = touch; if (v > 0) this.takeOver(); },
-  takeOver() { if (this.demo) this.setDemo(false); if (settings.mic === 3 && !this.quiz.on) { this.setMic(0); toast('You have the pedals. Listening from outside again'); } },
-  setDemo(v) { this.demo = v; if (!v && this.lever === 2) this.lever = 0; if (v && settings.mic === 3) this.setMic(0); this.sound.set('driver', this.driver()); if (v && !this.on) this.sound.send({ start: true }); this.deck.tell(); },
+  takeOver(hand) { if (this.demo) this.setDemo(false, hand); if (settings.mic === 3 && !this.quiz.on) { this.setMic(0); toast('You have the pedals. Listening from outside again'); } },
+  setDemo(v, hand) { const was = this.demo; this.demo = v; if (v && settings.mic === 3) this.setMic(0); this.sound.set('driver', this.driver()); if (was && !v && !hand && this.lever === 2 && !this.snap?.[S.gear]) this.sound.send({ shift: 1 }); if (v && !this.on) this.sound.send({ start: true }); this.deck.tell(); },
   ignition() { if (!this.started) return this.begin(); this.sound.resume(); if (this.on && this.demo) this.setDemo(false); this.sound.send({ ignition: true }); },
   // N revs freely, D shifts by itself, M leaves it to you.
-  setLever(v) { if (!this.engine.gears) return; this.takeOver(); this.lever = v; settings.automatic = v === 1; saveSettings(); this.sound.set('automatic', v === 1); if (!v) this.sound.send({ neutral: true }); else if (v === 2 && !this.snap?.[S.gear]) this.sound.send({ shift: 1 }); this.toldD ||= v === 1; this.deck.tell(); },
-  shift(d) { this.takeOver(); if (this.lever !== 2) { this.lever = 2; this.sound.set('automatic', false); this.deck.tell(); } this.sound.send({ shift: d }); this.revved = true; },
+  setLever(v) { if (!this.engine.gears) return; this.lever = v; this.takeOver(true); settings.automatic = v === 1; saveSettings(); this.sound.set('automatic', v === 1); if (!v) this.sound.send({ neutral: true }); else if (v === 2 && !this.snap?.[S.gear]) this.sound.send({ shift: 1 }); this.toldD ||= v === 1; this.deck.tell(); },
+  shift(d) { if (this.lever !== 2) { this.lever = 2; this.sound.set('automatic', false); this.deck.tell(); } this.takeOver(true); this.sound.send({ shift: d }); this.revved = true; },
   view(v) { this.stage.look(v); this.deck.tell(); },
   setMic(v, say) { const was = settings.mic; settings.mic = v; saveSettings(); this.applySettings(); if (v === 3 && was !== 3) { this.demo = false; toast('Standing by the road. The car drives past by itself'); } else if (say) toast(`Listening: ${MICS[v][0].toLowerCase()}`); this.deck.refresh?.(); this.deck.tell(); },
   setTunnel(v, say) { settings.tunnel = v; saveSettings(); this.applySettings(); if (say) toast(v ? 'In a tunnel' : 'Out of the tunnel'); this.deck.refresh?.(); this.deck.tell(); },
