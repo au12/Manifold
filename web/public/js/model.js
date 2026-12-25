@@ -342,7 +342,7 @@ export class EngineModel {
         for (let j = 0; j < 8; j++) { HOT[j] += ONE[j] * part; COOL[j] += TWO[j] * part; }
       }
       if (st.pipe) for (let j = 0; j < 8; j++) HOT[j] = st.gas[S.header + i * 8 + j] * 2.6;          // in slow motion the simulation's own waves
-      this.flash[i] = shineGas(this, st, i, each, st.deg - fire, HOT) * this.gain; for (let j = 0; j < each; j++) { const q = this.gas[i * each + j]; q.fire += (this.flash[i] - q.fire) * fresh; } blend(this.pulse[i], HOT); blend(this.suck[i], COOL);
+      this.flash[i] = shineGas(this, st, i, each, st.deg - fire, HOT) * this.gain; if (!rotary) { const q = this.gas[i]; q.fire += (this.flash[i] - q.fire) * fresh; } blend(this.pulse[i], HOT); blend(this.suck[i], COOL);
     }
   }
   lift(busy) { return 1 + (this.gain - 1) * 0.40 * (1 - Math.min(1, busy)) ** 2; }     // the same for the pulses in a pipe. busy: what part of the time there is one

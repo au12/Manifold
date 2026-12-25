@@ -6,7 +6,7 @@ import { Geo, Way } from './gl.js';
 import { RAD, add, clamp, cross, dot, frame, mad, mix, mul, smooth, sub } from './math.js';
 import { X, Y, Z } from './pipes.js';
 
-const GASES = 6, PLACES = 90;                                                       // the numbers for each place in a cycle, and how many places the simulation notes them down for
+const GASES = 6, BURNT = 3, PLACES = 90;                                            // the numbers for each place in a cycle, which of them says how much has burnt, and how many places the simulation notes them down for
 const SPACE = 0, PORT = 1, CHAMBER = 2, SPARK = 3, ROOF = 0.10;                     // what the shader is to draw; how far the roof of a cylinder is above its deck, in bores
 // flip: whether it stands in a mirrored frame, which turns its front and back around.
 const item = (m, mesh, h, kind, o) => { const it = m.add('gas', mesh, h, { layer: 'gas', g: new Float32Array(32), hide: true, quick: true, flip: dot(cross(h.slice(0, 3), h.slice(4, 7)), h.slice(8, 11)) < 0, ...o }); it.g[24] = kind; return it; };
@@ -47,18 +47,18 @@ function look(v, by) {
   seen.hot += clamp((T + (1 - xb) * 1400 - 450) / 2150) ** 0.6 * lit; seen.in += Math.sqrt(clamp(into, 0, 1.6)) * by; seen.out += Math.sqrt(clamp(out, 0, 1.6)) * by;
 }
 // Once for every picture. whole: how many of the 720 degrees of a cycle it shows. In slow motion, when it is in step with the simulation, the gas is each cylinder's own (own),
-// which comes some thirty times a second, and in between it glides.
+// which comes some thirty times a second, and in between it glides. Only how much has burnt never glides down: a new charge has not burnt at all, and halfway there it would light up for a moment.
 export function readGas(m, st, dt) {
   const snap = st.gas, cyc = m.cycle; m.whole = Math.min(720, Math.abs(m.went) * 720 / cyc); m.awake = snap ? clamp(snap[S.rpm] / 150) * (1 - 0.6 * st.explode) : 0;
   m.own = !!snap && m.whole < 10 && Math.abs(((snap[S.crank] - st.deg) % cyc + cyc * 1.5) % cyc - cyc / 2) < 15; if (!m.own) return;
-  const k = 1 - Math.exp(-dt * 40); m.gas.forEach((q, i) => { for (let j = 0; j < GASES; j++) q.now[j] += (snap[S.gas + i * 7 + j] - q.now[j]) * k; });
+  const k = 1 - Math.exp(-dt * 40); m.gas.forEach((q, i) => { for (let j = 0; j < GASES; j++) { const v = snap[S.gas + i * 7 + j]; if (j === BURNT && v < q.now[j]) q.now[j] = v; else q.now[j] += (v - q.now[j]) * k; } });
 }
 // The gas of cylinder i at a, 0 to 720 degrees after the top where it fires: its own, or at speed what the last few had that passed this place, on average over the way it came (swept). now: as it is at a.
 function ask(m, snap, i, now, a, swept) {
   seen.cold = seen.lit = seen.hot = seen.in = seen.out = 0;
   if (m.own) look(m.gas[i].now, 1);
   else for (let n = Math.max(1, Math.ceil(swept / 8)), j = 0; j < n; j++) {
-    const f = wrap(a - swept * (j + 0.5) / n) / 720 * PLACES, p = Math.floor(f) % PLACES, o = S.notes + p * GASES, l = S.notes + (p + 1) % PLACES * GASES; for (let q = 0; q < GASES; q++) raw[q] = mix(snap[o + q], snap[l + q], f - p); if (!j) now.set(raw); look(raw, 1 / n);
+    const f = wrap(a - swept * (j + 0.5) / n) / 720 * PLACES, p = Math.floor(f) % PLACES, o = S.notes + p * GASES, l = S.notes + (p + 1) % PLACES * GASES; for (let q = 0; q < GASES; q++) raw[q] = q === BURNT && snap[l + q] < snap[o + q] ? snap[l + q] : mix(snap[o + q], snap[l + q], f - p); if (!j) now.set(raw); look(raw, 1 / n);
   }
   if (seen.lit > 0) seen.hot /= seen.lit;
 }
@@ -73,9 +73,9 @@ function set(m, st, q, i, turn, by, H, drawn, far) {
   const snap = st.gas, { awake } = m; if (awake < 0.01) { hide(q); return; }
   const { spec: s, two } = m, g = q.space.g, now = q.now, a = q.a = wrap(turn * by), swept = q.swept = span(m, st, m.swept * by); ask(m, snap, i, now, a, swept);
   const open = two ? 230 : Math.min(s.ivo, 352), evo = two ? s.evo * 2 : s.evo, start = q.start = snap[S.spark] * (two ? 2 : 1), ph = a > 400 ? a - 720 : a, late = Math.max(0, a - 540), slow = swept < 25, sharp = 1 - smooth((swept - 8) / 45), leaving = a < open + 60 ? smooth((a - evo) / 60) : 0;
-  const { cold, lit, hot } = seen, T = now[1], fresh = now[2], xb = now[3], y = clamp(xb * (T + (1 - xb) * 1400) / T);
-  // the air: how blue, unless fire outshines it, how far it has come from its valve, how far it has streamed, how far it has rolled over
-  g[0] = cold * 0.95 * awake / (1 + 25 * q.fire * q.fire); g[1] = a >= open && a < 600 && slow ? far * 1.25 * Math.sqrt(clamp(fresh * Math.min(1, 345 / T))) + 3 * smooth(late / 50) : 9; g[2] = a >= open ? 3.2 * (a < 540 ? drawn : 1) + late * 0.004 : 4 + a * 0.004; g[3] = a >= open ? 1.6 * clamp((a - open) / 190) + late * 0.006 : 2.7 + a * 0.006;
+  const { cold, lit, hot } = seen, T = now[1], fresh = now[2], xb = now[3], y = clamp(xb * (T + (1 - xb) * 1400) / T), fire = s.kind === 'rotary' ? lit * hot ** 3 * awake * m.gain : q.fire;
+  // the air: how blue, unless fire outshines it (in a rotary only the chamber's own, because each part of the cycle has its place), how far it has come from its valve, how far it has streamed, how far it has rolled over
+  g[0] = cold * 0.95 * awake / (1 + 25 * fire * fire); g[1] = a >= open && a < 600 && slow ? far * 1.25 * Math.sqrt(clamp(fresh * Math.min(1, 345 / T))) + 3 * smooth(late / 50) : 9; g[2] = a >= open ? 3.2 * (a < 540 ? drawn : 1) + late * 0.004 : 4 + a * 0.004; g[3] = a >= open ? 1.6 * clamp((a - open) / 190) + late * 0.006 : 2.7 + a * 0.006;
   // the fire: how bright, how hot, how far it has turned, and its thin blue front (or a diesel's jets); how far that front has come from the plug, and the bright part behind it; what is on its way out, and how far
   g[4] = lit * awake; g[5] = hot; g[6] = 1.9 * (1 - Math.exp(-Math.max(0, ph - start) / 70)) + Math.max(0, ph) * 0.004; g[7] = s.diesel ? -7 : xb > 0 && xb < 0.999 ? (1 - smooth((xb - 0.3) / 0.5)) * awake * sharp : 0;
   g[8] = far * y ** 0.42; g[9] = slow ? far * clamp(y * 1.15 - 0.12) ** 0.42 + 2.2 * smooth((xb - (s.diesel ? 0.55 : 0.8)) / 0.2) : 9; g[10] = leaving; g[11] = 1.2 * smooth((a - evo) / 60) + (a > 180 && a < open + 60 ? 3 * (a < 360 ? 1 - drawn : 1) : 0);

@@ -7,7 +7,7 @@
 
 namespace draw {
 
-constexpr int GASES = 6, PLACES = 90;                                                // the numbers for each place in a cycle, and how many places the simulation notes them down for
+constexpr int GASES = 6, BURNT = 3, PLACES = 90;                                     // the numbers for each place in a cycle, which of them says how much has burnt, and how many places the simulation notes them down for
 constexpr double ROOF = 0.10;                                                        // how far the roof of a cylinder is above its deck, in bores
 enum GasKind { SPACE, PORT, CHAMBER, SPARK };                                        // what the shader is to draw
 
@@ -54,17 +54,18 @@ inline void lookAt(Sight& seen, const Gas6& v, double by) {
 }
 inline double wrap(double x) { return std::fmod(std::fmod(x, 720) + 720, 720); }
 // Once for every picture. In slow motion, when it is in step with the simulation, the gas is each cylinder's own, which comes some thirty times a second, and in between it glides.
+// Only how much has burnt never glides down: a new charge has not burnt at all, and halfway there it would light up for a moment.
 inline void readGas(Body& m, const Pose& st, double dt) {
     const float* s = st.gas; const double cyc = m.s.cycle(), off = s ? std::fmod(std::fmod(s[snap::crank] - st.deg, cyc) + cyc * 1.5, cyc) - cyc / 2 : 0; m.whole = std::min(720.0, std::fabs(m.went) * 720 / cyc); m.awake = s ? clamp(s[snap::rpm] / 150) * (1 - 0.6 * st.explode) : 0;
     m.own = s && m.whole < 10 && std::fabs(off) < 15; if (!m.own) return;
-    const double k = 1 - std::exp(-dt * 40); for (size_t i = 0; i < m.gas.size(); ++i) for (int j = 0; j < GASES; ++j) m.gas[i].now[j] += static_cast<float>((s[snap::gas + i * 7 + j] - m.gas[i].now[j]) * k);
+    const double k = 1 - std::exp(-dt * 40); for (size_t i = 0; i < m.gas.size(); ++i) for (int j = 0; j < GASES; ++j) { const float v = s[snap::gas + i * 7 + j]; float& now = m.gas[i].now[j]; if (j == BURNT && v < now) now = v; else now += static_cast<float>((v - now) * k); }
 }
 // The gas of cylinder i at a, 0 to 720 degrees after the top where it fires: its own, or at speed what the last few had that passed this place, on average over the way it came (swept). now: as it is at a.
 inline Sight ask(const Body& m, const float* s, int i, Gas6& now, double a, double swept) {
     Sight seen;
     if (m.own) lookAt(seen, m.gas[i].now, 1);
     else for (int n = std::max(1, static_cast<int>(std::ceil(swept / 8))), j = 0; j < n; ++j) {
-        const double f = wrap(a - swept * (j + 0.5) / n) / 720 * PLACES; const int c = static_cast<int>(f), p = c % PLACES; const float *o = s + snap::notes + p * GASES, *l = s + snap::notes + (p + 1) % PLACES * GASES; Gas6 raw; for (int q = 0; q < GASES; ++q) raw[q] = static_cast<float>(mix(o[q], l[q], f - c)); if (!j) now = raw; lookAt(seen, raw, 1.0 / n);
+        const double f = wrap(a - swept * (j + 0.5) / n) / 720 * PLACES; const int c = static_cast<int>(f), p = c % PLACES; const float *o = s + snap::notes + p * GASES, *l = s + snap::notes + (p + 1) % PLACES * GASES; Gas6 raw; for (int q = 0; q < GASES; ++q) raw[q] = q == BURNT && l[q] < o[q] ? l[q] : static_cast<float>(mix(o[q], l[q], f - c)); if (!j) now = raw; lookAt(seen, raw, 1.0 / n);
     }
     if (seen.lit > 0) seen.hot /= seen.lit;
     return seen;
@@ -79,9 +80,9 @@ inline Sight setGas(const Body& m, const Pose& st, Body::Charge& q, int i, doubl
     const float* s = st.gas; const double awake = m.awake; if (awake < 0.01) { q.space->hide = true; for (Item* p : q.ports) if (p) p->hide = true; if (q.pocket) q.pocket->hide = true; return {}; }
     const Look& e = m.s; auto& g = q.space->g; const double a = q.a = wrap(turn * by), swept = q.swept = span(m, st, m.swept * by); const Sight seen = ask(m, s, i, q.now, a, swept);
     const double open = m.two ? 230 : std::min(e.ivo, 352.0), evo = m.two ? e.evo * 2 : e.evo, start = q.start = s[snap::spark] * (m.two ? 2 : 1), ph = a > 400 ? a - 720 : a, late = std::max(0.0, a - 540), sharp = 1 - smooth((swept - 8) / 45), leaving = a < open + 60 ? smooth((a - evo) / 60) : 0; const bool slow = swept < 25;
-    const double T = q.now[1], fresh = q.now[2], xb = q.now[3], y = clamp(xb * (T + (1 - xb) * 1400) / T);
-    // the air: how blue, unless fire outshines it, how far it has come from its valve, how far it has streamed, how far it has rolled over
-    put(q.space, 0, {seen.cold * 0.95 * awake / (1 + 25 * q.fire * q.fire), a >= open && a < 600 && slow ? far * 1.25 * std::sqrt(clamp(fresh * std::min(1.0, 345 / T))) + 3 * smooth(late / 50) : 9, a >= open ? 3.2 * (a < 540 ? drawn : 1) + late * 0.004 : 4 + a * 0.004, a >= open ? 1.6 * clamp((a - open) / 190) + late * 0.006 : 2.7 + a * 0.006});
+    const double T = q.now[1], fresh = q.now[2], xb = q.now[3], y = clamp(xb * (T + (1 - xb) * 1400) / T), fire = e.kind == Kind::Rotary ? seen.lit * std::pow(seen.hot, 3) * awake * m.gain : q.fire;
+    // the air: how blue, unless fire outshines it (in a rotary only the chamber's own, because each part of the cycle has its place), how far it has come from its valve, how far it has streamed, how far it has rolled over
+    put(q.space, 0, {seen.cold * 0.95 * awake / (1 + 25 * fire * fire), a >= open && a < 600 && slow ? far * 1.25 * std::sqrt(clamp(fresh * std::min(1.0, 345 / T))) + 3 * smooth(late / 50) : 9, a >= open ? 3.2 * (a < 540 ? drawn : 1) + late * 0.004 : 4 + a * 0.004, a >= open ? 1.6 * clamp((a - open) / 190) + late * 0.006 : 2.7 + a * 0.006});
     // the fire: how bright, how hot, how far it has turned, and its thin blue front (or a diesel's jets); how far that front has come from the plug, and the bright part behind it; what is on its way out, and how far
     put(q.space, 4, {seen.lit * awake, seen.hot, 1.9 * (1 - std::exp(-std::max(0.0, ph - start) / 70)) + std::max(0.0, ph) * 0.004, e.diesel ? -7 : xb > 0 && xb < 0.999 ? (1 - smooth((xb - 0.3) / 0.5)) * awake * sharp : 0});
     put(q.space, 8, {far * std::pow(y, 0.42), slow ? far * std::pow(clamp(y * 1.15 - 0.12), 0.42) + 2.2 * smooth((xb - (e.diesel ? 0.55 : 0.8)) / 0.2) : 9, leaving, 1.2 * smooth((a - evo) / 60) + (a > 180 && a < open + 60 ? 3 * (a < 360 ? 1 - drawn : 1) : 0)});
