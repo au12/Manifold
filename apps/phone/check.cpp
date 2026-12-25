@@ -26,12 +26,12 @@ static std::vector<float> madeUp(double crank, double cyc) {
     return s;
 }
 
-// Every number of the gas and of the glow in the headers, after steps small and large, in step with the simulation and not, and at every moment of a picture that has several.
+// Every number of the gas, of its light on the parts around it and of the glow in the headers, after steps small and large, in step with the simulation and not, and at every moment of a picture that has several.
 static void gasNow(draw::Model& m) {
     struct Step { double deg, ahead; bool slow, calm, on; double by = -1; std::vector<double> at{1}; }; const char* c = "";
     for (const Step& q : std::vector<Step>{{1437, 4, true, false, true}, {1441.5, -40, true, false, true}, {1441.5, -40, true, false, true}, {1456, 0, false, false, true}, {1490, 0, false, false, true}, {1600, 0, false, false, true}, {1700, 0, false, true, true}, {1704, 0, false, false, false}, {1904, 0, false, false, true, 200, {0.3, 0.65, 1}}, {2304, 0, false, true, true, 400, {0.5, 1}}}) {
         const auto s = madeUp(q.deg + q.ahead, m.s.cycle()); const bool many = q.at.size() > 1; draw::Pose st; st.deg = q.deg; st.by = q.by; st.at = q.at; st.fresh = many ? 0.6 : 1; m.gain = many ? 3 : 1; st.load = 0.8; st.fuel = 0.9; st.gas = q.on ? s.data() : nullptr; st.pipe = q.slow ? s.data() + draw::snap::pipe : nullptr; st.calm = q.calm; m.update(st, 0.016);
-        std::printf("%s[", c); c = ","; const char* d = ""; for (size_t k = 0; k < q.at.size(); ++k) { m.pose(static_cast<int>(k)); for (auto& it : m.items) if (it->layer == draw::Layer::Gas) { std::printf("%s%d", d, it->hide); d = ","; if (!it->hide) { for (float v : it->g) std::printf(",%.7g", v); for (float v : it->m) std::printf(",%.7g", v); } } }
+        std::printf("%s[", c); c = ","; const char* d = ""; for (size_t k = 0; k < q.at.size(); ++k) { m.pose(static_cast<int>(k)); for (auto& it : m.items) if (it->layer == draw::Layer::Gas) { std::printf("%s%d", d, it->hide); d = ","; if (!it->hide) { for (float v : it->g) std::printf(",%.7g", v); for (float v : it->m) std::printf(",%.7g", v); } } else if (it->lamp) for (int j = 0; j < 12; ++j) { std::printf("%s%.7g", d, it->g[j]); d = ","; } }
         for (auto& w : m.pulse) for (float v : w) std::printf(",%.7g", v);
         for (double v : m.flash) std::printf(",%.7g", v);
         std::printf("]");

@@ -36,9 +36,10 @@ So the burble of an American V8 is not an effect. Its firing order gives each ba
 The picture shows the same gas, at the same moment.
 
 - **Blue** is cool air on its way in. The denser it is in the simulation, the brighter: faint at idle, where the throttle lets little through, and strong under boost. The piston squeezes it and it warms up, so the blue fades.
-- **The spark** jumps where the map lights the charge. A diesel has none. Its fire starts where the jets of fuel reach.
-- **The fire** spreads from the plug as fast as the fuel burns, behind a thin blue front. Its colour is its heat: nearly white at first, then orange, and red once the piston has taken most of the energy out.
-- **Warm gas** leaves through the exhaust valve as fast as it flows in the simulation, and runs on down the header. Each push moves the one before it along, and it cools on the way.
+- **It never stands still.** Air that streams in past a valve sets the whole charge turning over like a wave. Moving air has momentum, so it keeps turning while the piston stands still at the bottom, and faster the flatter it is squeezed. In a diesel, and where a cylinder has only two valves, it goes round the bore instead. The sound doesn't depend on this turning, so it is the one thing here that is worked out for the picture alone, from the pull of the piston and the timing of the valves.
+- **The spark** jumps where the map lights the charge, and lights up the plug, the valves and the piston. A diesel has none. Its fire starts where the jets of fuel reach.
+- **The fire** spreads from the plug as fast as the fuel burns, behind a thin blue front that the turning air has folded. Its colour is its heat: pale gold at first, then orange, and red once the piston has taken most of the energy out.
+- **Warm gas** is drawn to the exhaust valve, leaves through it as fast as it flows in the simulation, and runs on down the header. Each push moves the one before it along, and it cools on the way.
 
 Slow motion shows each step. At speed they run together, as they would for your eyes. Fire outshines air, so at high revs the cylinders glow orange, and the blue is left in the pipes and ports that lead to them.
 

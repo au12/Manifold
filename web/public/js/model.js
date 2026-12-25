@@ -185,7 +185,7 @@ export class EngineModel {
     const plug = this.mesh(g);
     for (const c of this.place) {
       const beside = row && s.train !== 2, u = beside ? norm(mad(c.u, c.ex, -to * 0.25)) : c.u, at = this.by(c, D + B * (two || s.train === 2 ? 0.05 : this.vr ? 0.13 : 0.10), beside ? -to * B * 0.18 : s.train === 2 ? B * 0.40 : 0, s.valves === 2 && !row ? B * 0.14 : 0);                 // beside a row of valves, or between two rows
-      this.gas.push({ c, tip: at, plug: this.add('plug', plug, frame(at, A, u, cross(A, u)), { cyl: c.i, color: s.diesel ? STEEL : ALLOY, out: mul(c.u, 0.85) }) });
+      this.gas.push({ c, tip: at, plug: this.add('plug', plug, frame(at, A, u, cross(A, u)), { cyl: c.i, color: s.diesel ? STEEL : ALLOY, out: mul(c.u, 0.85), quick: true }) });                      // it stands still, but its light comes and goes
     }
   }
   ball() { return this.mesh(new Geo().lathe([[0, -1], [0.55, -0.8], [0.95, -0.3], [1, 0], [0.95, 0.3], [0.55, 0.8], [0, 1]], 16)); }
@@ -275,7 +275,7 @@ export class EngineModel {
     for (let r = 0; r < n; r++) {
       const x = x0 + V(r * gap), phase = s.cyl.find((c) => c.num === r + 1).fire % 360, out = [(r - (n - 1) / 2) * 0.45, 0, 0];
       this.add('chamber', hm, frame([x, 0, 0], Z, Y, X), { layer: 'shell', cyl: r, out }); this.add('housing', om, frame([x, 0, 0], Z, Y, X), { layer: 'shell', cyl: r, out });
-      const it = this.add('rotor', rm, frame([x, 0, 0], Z, Y, X), { cyl: r, rough: 0.3, out, quick: true });
+      const it = this.add('rotor', rm, frame([x, 0, 0], Z, Y, X), { cyl: r, rough: 0.3, out, quick: true, lamp: new Float32Array(12) });
       const al = (phase - 90) * RAD, c = [x, V(e) * Math.cos(al), V(e) * Math.sin(al)]; rod(shaft, add(c, [V(-wide * 0.42), 0, 0]), add(c, [V(wide * 0.42), 0, 0]), V(Rr * 0.26), 26);
       this.wankel.push({ x, phase, it, r }); fitChambers(this, round, ball, x, r, this.reach = V(Rr * 1.03 + e), this.thick = V(wide), out);
       this.port.push({ p: [x, -bulge[1], bulge[0]], d: Z, c: { i: r, x, ex: Z, u: Y, bank: 0, sign: 1 } });

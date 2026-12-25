@@ -102,8 +102,8 @@ private:
         const GLfloat none[4] = {0, 0, 0, 0}, far = 1; const auto clear = [&](int f, int n) { glBindFramebuffer(GL_FRAMEBUFFER, to[f]); for (GLint k = 0; k < n; ++k) glClearBufferfv(GL_COLOR, k, none); glClearBufferfv(GL_DEPTH, 0, &far); };
         const auto view = [&] { glUniformMatrix4fv(at("vp"), 1, GL_FALSE, vp.data()); three("eye", s.cam.eye); }; const auto start = [] { glDisable(GL_BLEND); glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LESS); glDepthMask(GL_TRUE); };
         const auto solids = [&](const std::vector<Item>& items) {
-            use(solid); view(); three("sun", s.cam.sun);
-            for (const Item& it : items) if (it.layer == Layer::Solid) { three("color", it.color * light); glUniform2f(at("hot"), static_cast<float>(it.hot0), static_cast<float>(it.hot1)); one("id", it.id / 255.0); one("rough", it.rough); one("waveOn", it.wave ? 1 : 0); one("cold", it.cold ? 1 : 0); if (it.wave) glUniform1fv(at("wave"), 8, it.wave->data()); draw(it); }
+            use(solid); view(); three("sun", s.cam.sun); static constexpr GLfloat dark[12] = {}; bool lit = true;                     // lit: whether the last part had a lamp
+            for (const Item& it : items) if (it.layer == Layer::Solid) { three("color", it.color * light); glUniform2f(at("hot"), static_cast<float>(it.hot0), static_cast<float>(it.hot1)); one("id", it.id / 255.0); one("rough", it.rough); one("waveOn", it.wave ? 1 : 0); one("cold", it.cold ? 1 : 0); if (it.wave) glUniform1fv(at("wave"), 8, it.wave->data()); if (it.lamp || lit) glUniform4fv(at("lamp"), 3, it.lamp ? it.g.data() : dark); lit = it.lamp; draw(it); }
         };
         // The gas adds its light to what is there, but reads how far away the solid parts are (deep), so that picture can't be written to meanwhile. Of a space only the far side is drawn, once for each ray through it, and of the skin of a port both.
         const auto gas = [&](const std::vector<Item>& items, int f, int deep) {

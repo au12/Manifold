@@ -42,14 +42,14 @@ using Wave = std::array<float, 8>;
 struct Item {
     const char* name = ""; std::shared_ptr<Mesh> mesh; M4 home, m; V3 color = STEEL, out, from; Layer layer = Layer::Solid;
     float rough = 0.6f, soft = 1; double hot0 = 0, hot1 = 0, fresh = 0; const Wave* wave = nullptr;
-    bool cold = false, hide = false, heats = false, turbine = false, log = false, air = false, quick = false, flip = false; int header = -1, id = 0; size_t key = 0; std::array<float, 32> g{};       // air: part of the intake. quick: it moves with the crank. from: the side a new part drops in from. id: which part, for its outline. g: gas, as numbers for its shader. flip: gas that stands in a mirrored frame, which turns its front and back around
+    bool cold = false, hide = false, heats = false, turbine = false, log = false, air = false, quick = false, flip = false, lamp = false; int header = -1, id = 0; size_t key = 0; std::array<float, 32> g{};       // air: part of the intake. quick: it moves with the crank. from: the side a new part drops in from. id: which part, for its outline. g: gas, as numbers for its shader, or with a lamp the light of the fire beside it (shineOn in gas.hpp). flip: gas that stands in a mirrored frame, which turns its front and back around
 };
 // How a new part looks, chained: Style().color(...).out(...). out: which way it flies in the exploded view, and how far.
 struct Style {
     Item it;
     Style& color(V3 c) { it.color = c; return *this; } Style& rough(double r) { it.rough = static_cast<float>(r); return *this; } Style& out(V3 o) { it.out = o; return *this; } Style& from(V3 d) { it.from = d; return *this; }
     Style& shell() { it.layer = Layer::Shell; return *this; } Style& glow(double soft) { it.layer = Layer::Glow; it.soft = static_cast<float>(soft); it.color = {}; return *this; } Style& gas() { it.layer = Layer::Gas; it.hide = it.quick = true; return *this; }
-    Style& wave(const Wave* w) { it.wave = w; return *this; } Style& cold() { it.cold = true; return *this; } Style& heats() { it.heats = true; return *this; } Style& quick() { it.quick = true; return *this; } Style& hide() { it.hide = true; return *this; } Style& header(int i) { it.header = i; return *this; }
+    Style& wave(const Wave* w) { it.wave = w; return *this; } Style& cold() { it.cold = true; return *this; } Style& heats() { it.heats = true; return *this; } Style& quick() { it.quick = true; return *this; } Style& lamp() { it.lamp = true; return *this; } Style& hide() { it.hide = true; return *this; } Style& header(int i) { it.header = i; return *this; }
 };
 
 // What the parts should be doing now. deg: the crank; heat 0..1 of the headers; spool: the turbo's angle, and blow how hard it blows. gas: the newest
@@ -74,8 +74,8 @@ struct Body {
     struct Plate { Item* it = nullptr; V3 at, d, x; };
     struct Gear { const Place* c; int e; Item *it, *sp; V3 seat, up; double x; V3 top; double mid, k; const std::vector<float>* lift = nullptr; double camX = 0; V3 way{}; Item *push = nullptr, *rock = nullptr; V3 pushAt{}, rockU{}, rockG{}; double arm = 1; };
 
-    // What a cylinder or a chamber holds: tip is the end of its plug. now: its gas, a: where it is in its cycle of 720 degrees, swept: how far it came in this moment of the picture, start: where the spark is.
-    struct Charge { V3 tip; Item *space = nullptr, *pocket = nullptr, *ports[2] = {nullptr, nullptr}, *sparks[2] = {nullptr, nullptr}; std::array<float, 6> now{}; double seed = 0, fire = 0, swept = 0, a = 0, start = 0; };
+    // What a cylinder or a chamber holds: tip is the end of its plug. lit: the parts its fire shines on, and under the one it burns against. now: its gas, a: where it is in its cycle of 720 degrees, swept: how far it came in this moment of the picture, start: where the spark is.
+    struct Charge { V3 tip; Item *space = nullptr, *pocket = nullptr, *ports[2] = {nullptr, nullptr}, *sparks[2] = {nullptr, nullptr}, *under = nullptr; std::vector<Item*> lit; std::array<float, 6> now{}; double seed = 0, fire = 0, swept = 0, a = 0, start = 0; };
 
     Look s; std::vector<std::unique_ptr<Item>> items, exhaustItems; std::vector<Tip> tips; std::vector<Section> line; std::vector<Wave> pulse, suck; std::vector<double> flash;
     double B = 0, P = 0, R = 0, LL = 0, D = 0, cr = 0, k = 0, span = 0, low = 0; int crossAt = -1;
@@ -83,8 +83,10 @@ struct Body {
     // flywheel sits, and nose the pulley at the other end. length: half the block's. back: the flywheel's end, away from you. cam: where one in the block turns.
     double under = 0, face = 0, half = 0, lean = 0, length = 0, xEnd = 0, nose = 0, drum = 0, drumX = 0; int back = 1; bool across = false, two = false, vr = false, flat = false, vee = false, radial = false; V3 S = Z, A = X, cam;
     std::vector<Place> place; std::vector<Port> port; std::vector<Turning> turning; std::vector<Wheel> wheels; std::vector<Cold> cold; Mouth mouth; Plate plate; Wave* boost = nullptr; std::vector<Tip> breath; std::vector<Log> logs; std::vector<std::unique_ptr<Wave>> waves;
-    // gasR: the radius of the space it fills; shallow and deep: how deep that is with the piston at the top and at the bottom. whole: how many of the 720 degrees of a cycle the picture shows, awake: how clearly the gas shows, own: whether it is each cylinder's own
-    std::vector<Charge> gas; double gasR = 1, shallow = 0, deep = 1, whole = 0, awake = 0; bool own = false;
+    // gasR: the radius of the space it fills. whole: how many of the 720 degrees of a cycle the picture shows, awake: how clearly the gas shows, own: whether it is each cylinder's own
+    // opens and shuts: when its way in does, swirls: whether the charge goes round the bore instead of rolling over. flow: how far it has, and how far it has streamed in and out (momentum in gas.hpp)
+    struct Flow { std::vector<float> roll, into, out; };
+    std::vector<Charge> gas; double gasR = 1, whole = 0, awake = 0, opens = 0, shuts = 0; bool own = false, swirls = false; Flow flow;
     std::vector<Gear> valves; std::vector<float> lobes[2]; bool row = false; int to = -1; double coil = 0;
     double time = 0, swept = 0, thin = 1, faint = 1, went = 0, fresh = 1, gain = 1, spool = 0, whirl = 0;         // went: how far the crank came since the last picture, and swept in one moment of it. gain: how much brighter than the rest a flash is taken for
     std::vector<double> at{1};

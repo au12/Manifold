@@ -59,7 +59,7 @@ private:
         if (radial) breathers(); else if (!s.flap) inlet();
         if (s.blown == Blown::Roots && !s.propeller) blower();
         const bool side = s.train == Valvetrain::SideValves; for (auto& c : place) port.push_back({vr ? c.axis + (Y * (D + B * 0.217) + S * face) : by(c, D + B * (two ? -0.34 : side ? -0.26 : 0.217), face, side ? B * 0.235 : 0), vr ? S : c.ex, c});
-        fitGas(*this);
+        fitGas(*this); for (auto& p : pistons) gas[p.c->i].under = p.piston;
     }
 
     // Where a camshaft in the block turns: in the valley of a V, under a boxer, beside a row of cylinders, round the crank of a star.
@@ -113,7 +113,7 @@ private:
         const auto mesh = g.mesh(); for (auto& c : place) hangPiston(c, piston, mesh, LL, 0);
     }
     void hangPiston(const Place& c, const std::shared_ptr<Mesh>& piston, const std::shared_ptr<Mesh>& mesh, double longer, double hang) {
-        Item* p = add("piston", piston, frame(c.o, A, c.u, c.w), Style().color(ALLOY).rough(0.35).out(c.u * 0.18).quick()); pistons.push_back({&c, longer, hang, p, add("rod", mesh, frame(c.o, A, c.u, c.w), Style().color(IRON).out(c.u * (radial ? 0 : 0.02)).quick())});
+        Item* p = add("piston", piston, frame(c.o, A, c.u, c.w), Style().color(ALLOY).rough(0.35).out(c.u * 0.18).quick().lamp()); pistons.push_back({&c, longer, hang, p, add("rod", mesh, frame(c.o, A, c.u, c.w), Style().color(IRON).out(c.u * (radial ? 0 : 0.02)).quick())});
     }
     // A star of cylinders has one crankpin: a master rod sits on it, and the others hang on pins around its big end.
     void star() {
@@ -180,7 +180,7 @@ private:
         const auto plug = g.mesh();
         for (auto& c : place) {
             const V3 u = beside ? norm(mad(c.u, c.ex, -to * 0.25)) : c.u, at = by(c, D + B * (two || side ? 0.05 : vr ? 0.13 : 0.10), beside ? -to * B * 0.18 : side ? B * 0.40 : 0, s.valves == 2 && !row ? B * 0.14 : 0);                 // beside a row of valves, or between two rows
-            add("plug", plug, frame(at, A, u, cross(A, u)), Style().color(s.diesel ? STEEL : ALLOY).out(c.u * 0.85)); gas.emplace_back(); gas.back().tip = at;
+            add("plug", plug, frame(at, A, u, cross(A, u)), Style().color(s.diesel ? STEEL : ALLOY).out(c.u * 0.85).quick().lamp()); gas.emplace_back(); gas.back().tip = at; gas.back().lit = {items.back().get()};                  // it stands still, but its light comes and goes
         }
     }
 
@@ -277,7 +277,7 @@ private:
             double fire = 0; for (auto& c : s.cyl) if (c.num == r + 1) { fire = c.fire; break; }
             const double x = x0 + V(r * gap), phase0 = std::fmod(fire, 360); const V3 out{(r - (n - 1) / 2.0) * 0.45, 0, 0}; const M4 at = frame({x, 0, 0}, Z, Y, X);
             add("chamber", hm, at, Style().shell().out(out)); add("housing", om, at, Style().shell().out(out));
-            Item* it = add("rotor", rm, at, Style().rough(0.3).out(out).quick());
+            Item* it = add("rotor", rm, at, Style().rough(0.3).out(out).quick().lamp());
             const double al = (phase0 - 90) * RAD; const V3 c{x, V(e) * std::cos(al), V(e) * std::sin(al)}; shaft.rod(c + V3{V(-wide * 0.42), 0, 0}, c + V3{V(wide * 0.42), 0, 0}, V(Rr * 0.26), 26);
             wankel.push_back({x, phase0, it, r}); fitChambers(*this, tin, spark, x, r, bulge.x, bulge.y, reach, thick, out);
             Place p; p.i = r; p.x = x; p.ex = Z; p.u = Y; port.push_back({{x, -bulge.y, bulge.x}, Z, p});
@@ -370,7 +370,7 @@ private:
         const double ecc = 0.10 * rotScale;
         for (auto& w : wankel) {
             const double a = (w.phase - 90 - now) * RAD, spin = (90 - (now - w.phase) / 3) * RAD, q = std::cos(spin), n = std::sin(spin); w.it->home = frame({w.x, ecc * std::cos(a), ecc * std::sin(a)}, {0, q, n}, {0, n, -q}, X);
-            moveChambers(*this, st, w.r, w.phase, ecc * std::cos(a), ecc * std::sin(a), spin + PI, reach, thick, now);
+            moveChambers(*this, st, w.r, w.it, w.phase, {w.x, ecc * std::cos(a), ecc * std::sin(a)}, spin + PI, reach, thick, now);
         }
     }
     // A pulse leaving the port and running down its header, timed from the exhaust valve.

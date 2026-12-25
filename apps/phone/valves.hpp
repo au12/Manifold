@@ -41,7 +41,7 @@ inline void fitValves(Body& m) {
     m.coil = coil; m.row = row; m.to = to;
     for (const auto& c : m.place) for (int e : {0, 1}) {                                                    // e: 0 intake, 1 exhaust
         const int q = e ? 1 : -1; const double x = row ? q * gap : 0; const V3 up = side ? c.u * -1 : norm(mad(c.u, c.ex, row ? (rods ? to * 0.15 : 0) : q * 0.20)), seat = side ? m.by(c, D - B * 0.03, B * 0.80, x) : m.by(c, D + B * 0.08, row ? 0 : q * gap, x), z = cross(A, up), out = c.u * (side ? 0.36 : 0.75);
-        Item* it = m.add("valve", valve[e], frame(seat, A, up, z), Style().color(e ? RUST : COLD).rough(0.3).out(out).quick()); Item* sp = spring ? m.add("spring", spring, frame(mad(seat, up, vl * 0.50), A, up * coil, z), Style().out(out).quick()) : nullptr;
+        Item* it = m.add("valve", valve[e], frame(seat, A, up, z), Style().color(e ? RUST : COLD).rough(0.3).out(out).quick().lamp()); Item* sp = spring ? m.add("spring", spring, frame(mad(seat, up, vl * 0.50), A, up * coil, z), Style().out(out).quick()) : nullptr;
         m.valves.push_back({&c, e, it, sp, seat, up, x, mad(seat, up, tip), c.fire + (e ? s.evo + s.evc : s.ivo + s.ivc) / 2, 1});
     }
 

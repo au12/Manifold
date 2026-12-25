@@ -9,9 +9,12 @@ const js = (f) => import(new URL(`web/public/js/${f}`, root));
 const mod = new WebAssembly.Module(bytes), need = {}; for (const i of WebAssembly.Module.imports(mod)) (need[i.module] ||= {})[i.name] = () => 52;
 const fresh = () => { const x = new WebAssembly.Instance(mod, need).exports; x._initialize?.(); return x; };
 const at = (id) => engines.findIndex((e) => e.id === id);
-const { S, FLAG, PARTS, TUNE } = await js('audio.js');
+const { S, FLAG, PARTS, TUNE } = await js('audio.js'), { EngineModel } = await js('model.js');
 const snap = (x) => new Float32Array(x.memory.buffer, x.fo_snapshot(), 645).slice();
 const run = (x, secs) => { let peak = 0; for (let i = 0; i < secs * 375; i++) { const p = x.fo_render(128), a = new Float32Array(x.memory.buffer, p, 256); for (const v of a) { assert.ok(Number.isFinite(v)); peak = Math.max(peak, Math.abs(v)); } } return peak; };
+// The drawing of engine i, with the exhaust that the simulation x has for it.
+const all = (x) => new Float32Array(x.memory.buffer, x.fo_snapshot(), 1324).slice();
+const drawing = (x, i) => { const f = all(x), m = new EngineModel({ mesh: (g) => ({ g, free() {} }) }, engines[i]); m.crossAt = f[S.cross]; m.exhaust(Array.from({ length: f[S.sections] }, (_, k) => { const [len, dia, part, valved] = f.subarray(S.section + k * 4); return { len, dia, part, valved }; }), { pipe: 1, tip: 1 }); return m; };
 
 test('sixty-one engines, each with what the screen needs', () => {
   assert.equal(engines.length, 61);
@@ -56,18 +59,29 @@ test('the roadside mic hears the Doppler shift, and slow motion is slow', () => 
   const x = fresh(), i = at('bmw-435i'); x.fo_select(i, ...engines[i].levels); x.fo_start(1); x.fo_set(4, 3); x.fo_set(9, 2); let hi = 0, lo = 2; for (let k = 0; k < 120; k++) { run(x, 0.25); const s = snap(x); if (s[S.distance] < 150) { hi = Math.max(hi, s[S.doppler]); lo = Math.min(lo, s[S.doppler]); } } assert.ok(hi > 1.03 && lo < 0.97, `${hi} ${lo}`);
   x.fo_set(9, 3); run(x, 0.3); assert.ok(snap(x)[S.gear] > 0, 'whoever takes over in D or M stays in gear'); x.fo_set(9, 1); x.fo_set(9, 0); run(x, 0.5); assert.equal(snap(x)[S.gear], 0, 'and in N it goes out of gear'); x.fo_set(4, 0); x.fo_set(5, 0.02); const a = snap(x)[S.seconds]; run(x, 2); const d = snap(x)[S.seconds] - a; assert.ok(Math.abs(d - 0.04) < 0.005, `two seconds took ${d}`);
 });
-test('in slow motion no cylinder lights up before its spark, and a rotary keeps its air blue while it burns', async () => {
-  const { EngineModel } = await js('model.js'), r = { mesh: (g) => ({ g, free() {} }) };
+test('in slow motion no cylinder lights up before its spark, and a rotary keeps its air blue while it burns', () => {
   for (const id of ['ktm-450', 'corvette-c6', 'ktm-200', 'rx7-fd']) {
-    const x = fresh(), i = at(id), m = new EngineModel(r, engines[i]), all = () => new Float32Array(x.memory.buffer, x.fo_snapshot(), 1324).slice(); x.fo_select(i, ...engines[i].levels); x.fo_start(1); run(x, 2); const f = all(); m.crossAt = f[S.cross]; m.exhaust(Array.from({ length: f[S.sections] }, (_, k) => { const [len, dia, part, valved] = f.subarray(S.section + k * 4); return { len, dia, part, valved }; }), { pipe: 1, tip: 1 }); x.fo_set(0, 0.4); run(x, 0.6);
-    let was = all()[S.crank], deg = was, early = 0, before = 0, blue = 9, fire = 0; x.fo_set(5, 100 / all()[S.rpm] / 6);
+    const x = fresh(), i = at(id); x.fo_select(i, ...engines[i].levels); x.fo_start(1); run(x, 2); const m = drawing(x, i); x.fo_set(0, 0.4); run(x, 0.6);
+    let was = all(x)[S.crank], deg = was, early = 0, before = 0, blue = 9, fire = 0; x.fo_set(5, 100 / all(x)[S.rpm] / 6);
     for (let k = 0; k < 900; k++) {
-      run(x, 1 / 60); const s = all(), by = (s[S.crank] - was + m.cycle) % m.cycle; deg += by; was = s[S.crank]; m.update({ deg, by, fresh: 1, heat: 0.5, load: 0.8, fuel: 1, late: 0, spool: 0, vent: 0, explode: 0, rock: 0, gas: s, pipe: s.subarray(S.pipe, S.pipe + 96) }, 1 / 60); assert.ok(m.own);
+      run(x, 1 / 60); const s = all(x), by = (s[S.crank] - was + m.cycle) % m.cycle; deg += by; was = s[S.crank]; m.update({ deg, by, fresh: 1, heat: 0.5, load: 0.8, fuel: 1, late: 0, spool: 0, vent: 0, explode: 0, rock: 0, gas: s, pipe: s.subarray(S.pipe, S.pipe + 96) }, 1 / 60); assert.ok(m.own);
       for (const q of m.gas) if (k > 60 && (720 - q.a) * m.cycle / 720 > 54 && (720 - q.a) * m.cycle / 720 < 73) { early++; before = Math.max(before, q.space.g[7], q.space.g[4] * q.space.g[5]); }
       if (id === 'rx7-fd' && k > 60) m.gas.forEach((q, n) => { const f = m.flash[Math.floor(n / 3)]; if (q.a > 500 && q.a < 560 && f > 0.4) { blue = Math.min(blue, q.space.g[0]); fire = Math.max(fire, f); } });
     }
     assert.ok(early > 20 && before < 0.05, `${id}: ${before.toFixed(3)} before the spark, in ${early} pictures`); if (id === 'rx7-fd') assert.ok(fire > 0.4 && blue > 0.6, `${blue.toFixed(2)} of blue while it burns ${fire.toFixed(2)}`);
   }
+});
+test('the charge keeps turning over while the piston stands still at the bottom, and never jumps', () => {
+  const x = fresh(); let slowest = 9, fastest = 0;
+  for (const [i, e] of engines.entries()) if (e.kind !== 'rotary') {
+    x.fo_select(i, ...e.levels); const m = drawing(x, i), c = m.cycle, two = c === 360, s = new Float32Array(1324); s[S.rpm] = 900; s[S.cycle] = c; s[S.spark] = two ? 350 : 700; e.cyl.forEach((_, k) => s.set([1, 350, 1, 0, 0.2, 0.2, -1], S.gas + k * 7));
+    // from when most of it is in until it burns, a degree at a time: how far it turns, in radians
+    let was; for (let deg = two ? 165 : 450; deg < c + 40; deg++) {
+      s[S.crank] = deg % c; m.update({ deg, by: 1, fresh: 1, heat: 0, load: 0.8, fuel: 1, late: 0, spool: 0, vent: 0, explode: 0, rock: 0, gas: s }, 1 / 60); const { g } = m.gas[0].space, now = deg < c ? g[3] : g[6];
+      if (was !== undefined && deg !== c) { const by = now - was; slowest = Math.min(slowest, by); fastest = Math.max(fastest, by); assert.ok(by > 0.006 && by < 0.08, `${e.id}, ${deg} degrees after it fired: ${by.toFixed(4)}`); } was = now;
+    }
+  }
+  console.log(`# ${slowest.toFixed(4)} to ${fastest.toFixed(4)} for each degree of the crank`);
 });
 test('the tour shows the simulation, and every page draws', () => {
   const x = fresh(), text = (p) => { const b = new Uint8Array(x.memory.buffer); return new TextDecoder().decode(b.subarray(p, b.indexOf(0, p))); }, last = { 1: 7, 2: 7, 3: 9, 5: 8, 6: 8 };

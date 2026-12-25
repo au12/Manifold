@@ -149,7 +149,7 @@ const HEATGL = `vec3 heat(float t){ t = clamp(t,0.,1.);
 const FS = `#version 300 es
 precision highp float; precision highp sampler2D; in vec3 vn, vw; in float vu;
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oN; layout(location=2) out vec4 oE;
-uniform vec3 color, eye, sun; uniform vec2 hot; uniform float id, wave[8], waveOn, cold, rough;
+uniform vec3 color, eye, sun; uniform vec4 lamp[3]; uniform vec2 hot; uniform float id, wave[8], waveOn, cold, rough;
 ${HEATGL}
 float w(float u){ float f = clamp(u,0.,.9999)*8.-.5; int i = int(floor(f)); float t = f-float(i); return mix(wave[clamp(i,0,7)], wave[clamp(i+1,0,7)], t); }
 void main(){
@@ -162,7 +162,9 @@ void main(){
   c *= 1. - .80 * smoothstep(.12,.55,h); if (h > .2) e += heat(h*.86) * smoothstep(.2,.62,h) * h * (.72 + .45*s);
   if (waveOn > .5) { float a = w(vu), k = max(a,0.) / (1. + .55*max(a,0.)); float r = clamp(-a,0.,1.); if (cold < .5) c *= 1. - .70*smoothstep(0.,.60,k);
     e += cold > .5 ? vec3(.40,.72,.86) * k * .8 : heat(.40 + .5*k) * k * 1.3; e += vec3(.10,.24,.34) * r * .8; }
-  oC = vec4(c, 1.); oN = vec4(n * .5 + .5, id); oE = vec4(e, 0.);
+  if (lamp[0].w > 0.) { vec3 k = lamp[1].xyz - vw; float q = dot(k,k), by = clamp(dot(n,k)/sqrt(q)*.65+.35,0.,1.) / (1.+q*lamp[0].w); e += lamp[0].rgb * (.25 + .75*color) * by; c *= 1. - lamp[2].x*min(1.,by*1.6); }   // the light of the fire beside it, or its shade: where the fire is in front of a part, daylight hardly gets there
+  h = max(e.r,max(e.g,e.b)); if (h > 1.) e = mix(e/h, min(e,1.), .6);
+  oC = vec4(c, 1.); oN = vec4(n * .5 + .5, id); oE = vec4(e, lamp[1].w);
 }`;
 const SHELL = `#version 300 es
 precision highp float; precision highp sampler2D; in vec3 vn, vw; in float vu; layout(location=0) out vec4 oN; layout(location=1) out vec4 oF; uniform vec3 eye; uniform float id;
@@ -175,58 +177,79 @@ void main(){ vec3 V = normalize(eye - vw); float f = abs(dot(normalize(vn),V)); 
 const GAS = `#version 300 es
 precision highp float; precision highp sampler2D; in vec3 vn, vw; in float vu; layout(location=0) out vec4 o;
 uniform mat4 model; uniform vec3 eye; uniform vec4 g[8]; uniform sampler2D tD;
+const vec3 BLUE = vec3(.30,.62,.86);
 vec3 flame(float t){ t = clamp(t,0.,1.);
   vec3 c = mix(vec3(0.), vec3(.34,.07,.03), smoothstep(0.,.30,t)); c = mix(c, vec3(.86,.30,.11), smoothstep(.24,.54,t));
-  c = mix(c, vec3(1.,.60,.33), smoothstep(.50,.80,t)); return mix(c, vec3(1.,.90,.72), smoothstep(.76,1.,t)); }
-vec3 stir(vec3 q, float a, float t){ vec3 f = vec3(1.7,1.9,2.3); for (int i = 0; i < 4; i++) { q += a * sin(q.yzx * f + vec3(0.,2.1,4.2) + t); f *= 1.83; a *= .56; t *= 1.3; } return q; }
-float strand(vec3 q){ return 1. - abs(sin(q.x*3.1+q.z*.7)+sin(q.y*2.7-q.z*.9+1.3))*.5; }
+  c = mix(c, vec3(1.,.62,.24), smoothstep(.50,.80,t)); return mix(c, vec3(1.,.90,.64), smoothstep(.76,1.,t)); }
+vec3 stir(vec3 q, float a, float t, int m){ vec3 f = vec3(1.7,1.9,2.3); for (int i = 0; i < m; i++) { q += a * sin(q.yzx * f + vec3(0.,2.1,4.2) + t); f *= 1.83; a *= .56; t *= 1.3; } return q; }
+// The gas is folded into thin sheets. fold: how far a place is from the nearest, from -1 to 1, strand: how much it is in one, and sheets: how bright they are, one power or another of that, on
+// average on the way from one step of a ray to the next, so that no sheet is missed in between and none is drawn as a row of lines.
+float fold(vec3 q){ return (sin(q.x*3.1+q.z*.7)+sin(q.y*2.7-q.z*.9+1.3))*.5; }
+float strand(vec3 q){ return 1. - abs(fold(q)); }
+float sheets(float a, float b, float k){ float u = max(1.-abs(a),0.), v = max(1.-abs(b),0.); return abs(a) > 1.5 || abs(a-b) < .01 ? pow(v,k) : (sign(a)*(1.-pow(u,k+1.))-sign(b)*(1.-pow(v,k+1.)))/((k+1.)*(a-b)); }
 vec2 spin(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(p.x*c-p.y*s, p.x*s+p.y*c); }
 vec3 way(vec3 p, vec4 v){ vec3 d = p - v.xyz; if (v.w > 0.) d.x -= v.w*clamp(p.x/v.w*1.6,-1.,1.); else if (v.w < 0.) d.z += v.w*clamp(-p.z/v.w*1.6,-1.,1.); return d; }
 vec2 turn(vec2 v){ return vec2(dot(v,g[7].zw), v.y*g[7].z-v.x*g[7].w); }
 vec3 along(vec3 d, float s){ return d/length(d)*2.6 + vec3(.5,.9,.3)*(length(d)*.8 + s); }
+// Where a bit of the charge was before it had turned over by a, or round the bore: x along the line it goes round, y and z across. It goes along its walls, not through them,
+// and faster near the middle, so it winds up, by w at the most.
+vec3 back(vec3 c, float a, float w){ vec3 p; if (g[7].y > .5) { p = c.yzx; p.yz = spin(p.yz, p.x*2.2); p.x *= 4.5; } else p = vec3(c.x, c.yz*sqrt(max(1.-.5*c.zy*c.zy,.1))); return vec3(p.x, spin(p.yz, -a - w*(1.-exp(-a*.4))*(exp(-1.6*dot(p.yz,p.yz))-.4))); }
 void main(){
-  vec4 air = g[0], fire = g[1], more = g[2], plug = g[5]; float kind = g[6].x, n = g[6].y, sharp = g[6].z, H = g[6].w; bool rotor = kind > 1.5;
+  vec4 air = g[0], fire = g[1], more = g[2], plug = g[5]; float kind = g[6].x, n = g[6].y, sharp = g[6].z, H = g[6].w; bool rotor = kind > 1.5; int fine = n > 8. ? 5 : 4;
   float far = 6. / (60. - 59.9 * texelFetch(tD, ivec2(gl_FragCoord.xy), 0).r) * gl_FragCoord.w;       // how far away the next solid part is, where this point is at 1
-  vec3 e = vec3(0.);
+  vec3 e = vec3(0.); float bright = fire.x*pow(fire.y,4.)*.6;                     // how much of a flash it is: a spark that can be seen all of it, and gas the more the hotter it is
   if (kind > .5 && kind < 1.5) {
     if (far < 1.) discard; vec3 a = normalize(vn), V = normalize(eye - vw); float f = pow(abs(dot(a,V)),1.3) * smoothstep(0.,.15,vu);
-    float v = .5; if (sharp > .01) v = mix(.5, strand(stir(vec3(a.x*1.2+a.y*.6, a.z*1.2-a.y*.5, vu*g[6].w) + vec3(0.,0.,air.z) + plug.w, .30, 0.)), sharp);
-    e = (vec3(.30,.62,.86)*air.x*(.16+1.5*v*v*v) + flame(fire.y*(.70+.35*v))*fire.x*(.22+1.6*v*v*v)) * f;
+    float v = .5; if (sharp > .01) v = mix(.5, strand(stir(vec3(a.x*1.2+a.y*.6, a.z*1.2-a.y*.5, vu*g[6].w) + vec3(0.,0.,air.z) + plug.w, .30, 0., 4)), sharp);
+    e = (BLUE*air.x*(.16+1.5*v*v*v) + flame(fire.y*(.70+.35*v))*fire.x*(.22+1.6*v*v*v)) * f;
   } else if (kind > 2.5) {
-    vec3 l = vw - eye, m = model[3].xyz - eye, a = normalize(l); float s = dot(m,l)/dot(l,l); if (s > 1. || far < s) discard;                                                // the plane through the middle, seen straight on
+    vec3 l = vw - eye, m = model[3].xyz - eye, a = normalize(l); float s = dot(m,l)/dot(l,l), free = far < s ? 0. : 1.; if (s > 1.) discard;                                                // the plane through the middle, seen straight on
     m = (l*s - m) / length(model[0].xyz); l = normalize(model[1].xyz - a*dot(model[1].xyz,a) + 1e-5); vec2 q = vec2(dot(m,cross(l,a)), dot(m,l)); float r = length(q), f = 0.;
     for (float i = 0.; i < 6.; i++) { float h = plug.w*7.1 + i*2.4, j = .35 + .6*fract(sin(plug.w*12.9+i*78.2)*437.58); vec2 b = spin(q, h); if (b.x > 0. && b.x < j) f += .011 / (.010 + abs(b.y - b.x*(.26*sin(b.x*12.+h*3.)+.12*sin(b.x*31.+h*5.)))) * (1.-b.x/j); }
-    e = (vec3(.74,.70,1.)*min(f,1.4) + vec3(.95,.92,1.)*exp(-r*r*70.)*1.3 + vec3(.32,.24,.95)*exp(-r*r*6.)*.40) * air.x * (1.-smoothstep(.7,1.,r));
+    e = ((vec3(.74,.70,1.)*min(f,1.4) + vec3(.95,.92,1.)*exp(-r*r*90.)*1.5)*free + vec3(.32,.24,.95)*exp(-r*r*7.)*(.30+.35*free)) * air.x * (1.-smoothstep(.7,1.,r)); bright = min(e.b,1.)*(.2+.8*free);
   } else {
     vec3 a = model[0].xyz, b = model[1].xyz, c = model[2].xyz, w = 1. / vec3(dot(a,a),dot(b,b),dot(c,c)), h = eye - model[3].xyz, l = vw - eye, q = vec3(dot(h,a),dot(h,b),dot(h,c))*w, d = vec3(dot(l,a),dot(l,b),dot(l,c))*w;
     if (abs(d.y) < 1e-5) d.y = 1e-5; float A = dot(d.xz,d.xz), B = dot(q.xz,d.xz), D = B*B - A*(dot(q.xz,q.xz)-1.); if (D <= 0.) discard; D = sqrt(D);
     vec2 y = (vec2(0.,1.)-q.y)/d.y; float t0 = max((-B-D)/A, min(y.x,y.y)), t1 = min((D-B)/A, max(y.x,y.y));
     if (rotor) { vec2 v = turn(q.xz - g[7].xy), w = turn(d.xz); vec3 a = vec3(1.7321*v.x+v.y, 1.7321*v.x-v.y, v.x-.41), b = vec3(1.7321*w.x+w.y, 1.7321*w.x-w.y, w.x), t = -a/b;                       // only the part in front of this face
       for (int i = 0; i < 3; i++) if (b[i] > 0.) t0 = max(t0, t[i]); else t1 = min(t1, t[i]); }
-    t0 = max(t0, 0.); t1 = min(t1, far); if (t1 <= t0) discard; float L = length(vec3(d.x,d.y*H,d.z))*(t1-t0)/n, thin = 1., sq = 1.5/sqrt(H), full = clamp((more.y-.6)/1.6,0.,1.);
+    t0 = max(t0, 0.); t1 = min(t1, far); if (t1 <= t0) discard; q.y = (q.y-1.)*H; d.y *= H; float L = length(d)*(t1-t0)/n, thin = 1., full = clamp((more.y-.6)/1.6,0.,1.);
+    // the front of the flame, a sheet with a net of folds: the near side of it and the far one, each where the ray goes through
+    vec3 sheet[2]; sheet[0] = sheet[1] = vec3(0.);
+    if (fire.w > .004 && !rotor) { vec3 k = q - plug.xyz; float a = dot(d,d), b = dot(k,d), c = dot(k,k); for (int i = 0; i < 2; i++) { float R = more.x, v = 0., t = 0.; vec3 u;
+      for (int j = 0; j < 2; j++) { float D = b*b - a*(c-R*R); if (D <= 0.) { R = 0.; break; } t = (-b + (i > 0 ? sqrt(D) : -sqrt(D)))/a; u = (k + d*t)/R; v = strand(stir(u*(1.1+R*1.9)+plug.w, .34, fire.z*1.4, 4)); R = more.x*(1.+.14*(v-.6)); }
+      if (R > 0. && t > t0 && t < t1) { float z = v*v*v; sheet[i] = (vec3(.10,.36,1.)*(.22+.9*z) + vec3(.55,.80,1.)*z*z*z*.9) * fire.w / (.22 + abs(dot(normalize(d),u))); } } }
+    vec3 last = vec3(9.), fold_ = last;
     for (float i = 0.; i < n; i++) {
-      vec3 p = q + d*(t0+(i+.5)/n*(t1-t0)), em = vec3(0.), turned = p; p.y = (p.y-1.)*H; float dim = 0., in_ = 1., core = .60+.46*exp(-1.6*dot(p.xz,p.xz));
+      vec3 p = q + d*(t0+(i+.5)/n*(t1-t0)), em = vec3(0.), turned = p; float dim = 0., in_ = 1., core = .60+.46*exp(-1.6*dot(p.xz,p.xz));
+      vec3 c = vec3(p.x, p.y/H*2.+1., p.z);                                // the charge fills its space, -1 to 1 each way, and goes round in it
       if (rotor) {                                                       // between the housing and one face of the rotor: p is up, along the shaft and out, turned the same as the rotor sees it. All rotors are drawn alike
         p.y += H*.5; vec2 v = turn(p.xz - g[7].xy); float s = v.y/1.4546, u = s*s/.0289, face = v.x - .8398*(.5+.235*cos(s*3.1416)-.05*exp(-u*u)), r = length(p.xz);
         in_ = smoothstep(0.,.02,face) * smoothstep(0.,.02,(7.21+(p.x*p.x-p.z*p.z)/(r*r))/8.21-r); if (in_ < .01) continue; turned = vec3(v.y,face,p.y)*1.9;
       }
-      if (air.x > .003 && sharp < .01) em += vec3(.30,.62,.86)*air.x*.42; else if (air.x > .003) {
-        vec2 m = vec2(p.y+H*.5, p.z); m = spin(m, air.w*exp(-dot(m,m)*.9)); vec3 s = way(vec3(p.x,m.x-H*.5,m.y), g[3]), k = stir((rotor ? turned : along(s,-air.z))+plug.w, .16+.30*smoothstep(.5,2.,length(s)), air.z*.6);
-        float v = strand(k), z = strand(k*2.1+2.); em += vec3(.30,.62,.86)*air.x*smoothstep(0.,.35,air.y-length(s)*(1.+.25*(v-.5)))*mix(.42, .14+1.6*v*v*v*v*(.35+.65*z), sharp);
+      vec3 s = p - plug.xyz; float r = length(s); if (more.z > .003 && !rotor) { vec3 w = way(p,g[4]); float l = max(length(w),.05); c += w*vec3(1.,2./H,1.)*(pow(l*l*l+more.w*2.5, .33333)/l-1.); }   // what leaves is drawn towards its valve: a bit that is here now was further away, by as much as has gone since
+      if (air.x > .003 && sharp < .01) em += BLUE*air.x*.42; else if (air.x > .003) {
+        vec3 k; float shape = 1.; if (rotor) k = turned; else {
+          vec3 z = back(vec3(c.x, c.y+.06+.1*c.x, c.z-.05+.1*c.x), air.w, 4.8); float u = length(z.yz); vec2 f = z.yz/max(u,.25); k = vec3(u*3., z.x*.9, 0.) + f.x*vec3(.9,.3,1.1) + f.y*vec3(-.3,1.1,.8); }
+        vec3 m = stir(k + (rotor ? plug.w : g[7].x), .30, air.w*.35, fine); float v = fold(m), z = fold(m*2.1+2.), st = sheets(last.x,v,5.); last.x = v; v = 1.-abs(v);
+        if (!rotor) { vec3 w = way(p, g[3]); shape = length(w); float in_ = exp(-shape*shape*1.6)*g[7].z, f = fold(along(w,-air.z) + m - k); st = mix(st, sheets(last.y,f,5.), in_); last.y = f; }                // near its valve it has just come in
+        st *= .25+.75*sheets(fold_.x,z,1.); fold_.x = z; dim = 2.2*st*air.x;
+        em += (BLUE + vec3(.22,.20,.10)*st)*air.x*(rotor ? 1. : smoothstep(0.,.35,air.y-shape*(1.+.25*(v-.5))))*mix(.42, .03+2.2*st, sharp)*(fire.w > .004 ? smoothstep(-.05,.10,r-more.x) : 1.);
       }
       if (fire.x > .003 && sharp < .01) { em += flame(fire.y*core)*(1.25*fire.x*(.75+.22/H)); dim = .45*fire.x; } else if (fire.x > .003 || abs(fire.w) > .003) {
-        vec3 s = p - plug.xyz, m = s; float r = length(s); if (rotor) m = turned; else { m.xz = spin(m.xz, fire.z/(.45+dot(p.xz,p.xz))); m.y *= sq; } m *= 1.35*pow(r+.12, .75*(smoothstep(.2,1.6,more.y)-1.));
+        vec3 m = turned; float grow = 1.35*pow(r+.12, .75*(smoothstep(.2,1.6,more.y)-1.)); if (rotor) m *= grow; else { float tall = .25+.3*H; vec3 o = vec3(plug.x, (plug.y/H*2.+1.)*tall, plug.z);
+          m = back(o + (vec3(c.x,c.y*tall,c.z)-o)*grow, fire.z, 1.6); if (g[7].y < .5) m.x *= mix(.9,.4,smoothstep(.2,1.4,H)); }
         float jet = fire.w < 0. ? mix(.15+1.1*pow(abs(cos(atan(s.z,s.x)*fire.w*.5)),3.), 1., full) : 1.;                                      // a diesel burns where its jets of fuel reach
-        if (more.z > .003 && !rotor) m = mix(m, along(way(p,g[4]), more.w), more.z);
-        vec3 k = stir(m+plug.w, .55, fire.z*1.2); float v = strand(k), z = strand(k*2.3+3.), front = more.x*(1.+.2*(v-.6)) - r, low = .5+.5*sin(k.x*.9+1.)*sin(k.z*.8+plug.w);
-        em += vec3(.10,.30,.85)*max(fire.w,0.)*(1.5*exp(-front*front*220.) + .10*smoothstep(0.,.3,front));
-        float st = mix(.30, pow(v,mix(5.,2.2,full))*(.25+.75*z), sharp), lit = smoothstep(0.,.25,more.y*(.75+.6*low)-r*.9)*fire.x*jet; em += flame(fire.y*mix(core, .62+.45*st, sharp))*mix(1.25, st*2.6+.30*full, sharp)*lit*(.75+.22/H); dim = st*lit*1.5;
+        vec3 k = stir(m+plug.w, .55, fire.z*.8, fine); float f = fold(k), v = 1.-abs(f), z = fold(k*2.3+3.), front = more.x*(1.+.2*(v-.6)) - r, low = .5+.5*sin(k.x*1.2+1.)*sin(k.z*1.2+k.y*.4+plug.w);
+        em += vec3(.10,.30,.85)*max(fire.w,0.)*((rotor ? 4.*exp(-front*front*180.) : 0.) + .14*smoothstep(0.,.3,front));
+        float st = 1.6*sheets(last.z,f,6.)*(.30+.70*sheets(fold_.z,z,1.)), big = smoothstep(.16,.80,low), lit = smoothstep(0.,.25,more.y*(.75+.6*low)-r*.9)*fire.x*jet;
+        em += flame(fire.y*mix(core, .46+.30*big+.44*st, sharp))*mix(1.25*(.75+.22/H), (.09+.91*big)*(.10+5.2*st)*(.55+.60/H), sharp)*lit; dim = (.1+6.*st)*big*lit; last.z = f; fold_.z = z;
       }
       e += em*L*in_*thin; thin *= exp(-L*in_*dim);
     }
-    e /= 1.+.7*max(e.r,max(e.g,e.b));
+    e += sheet[0] + sheet[1]*thin; e /= 1.+.7*max(e.r,max(e.g,e.b));
   }
-  o = vec4(e, kind > 2.5 ? min(e.b,1.) : fire.x*pow(fire.y,4.)*.6);      // how much of a flash it is: a spark all of it, and gas the more the hotter it is
+  o = vec4(e, bright);
 }`;
 const QUAD = `#version 300 es
 uniform vec2 part; out vec2 uv; void main(){ vec2 p = vec2(float((gl_VertexID<<1)&2), float(gl_VertexID&2)); uv = p * part; gl_Position = vec4(p*2.-1.,0.,1.); }`;
@@ -282,10 +305,10 @@ void main(){
   vec4 m = GET(mC,p), l = GET(mE,p); c = c * (1. - m.a) + m.rgb * (1. - .7 * smoothstep(0.,.9,max(l.r,max(l.g,l.b)))); a = mix(a, 1., m.a); seen = mix(seen, 1., m.a) - l.a;
   e = pow(GET(mI,p).r, 1.5) * ink; c = mix(c, LINE, e); a = max(a, e);            // an outline that stays where it is, as a flywheel's, shows; one that sweeps by hardly does
 #endif
-  c += em; if (seen > .004) s = edge(sN,sD,p,h,v,g,y) * ghost * seen;
+  c = c * (1. - .7 * smoothstep(0.,.9,max(em.r,max(em.g,em.b)))) + em; if (seen > .004) s = edge(sN,sD,p,h,v,g,y) * ghost * seen;
   c = mix(c, vec3(.74,.80,.82), s * .55); a = max(a, s * .5); if (g > 0.) { vec3 fl = GET(sF,p).rgb * ghost * seen; c += fl; a = max(a, max(fl.r,fl.b)); }
   c += bl; a = max(a, max(max(bl.r,max(bl.g,bl.b)), max(em.r,max(em.g,em.b))));
-  c = c / (1. + .18*max(c.r,max(c.g,c.b)));
+  c = c / (1. + .18*max(c.r,max(c.g,c.b))); y = max(c.r,max(c.g,c.b)); if (y > 1.) c = mix(c/y, min(c,1.), .6);              // too bright for a screen: paler, but not of another colour
   o = vec4(c, min(a,1.)) * reveal; }`;
 
 export const SHADERS = { VS, FS, SHELL, GLOW, GAS, QUAD, BLUR, MOMENT, MERGE, FINAL };       // the Android app draws with these too, see apps/phone/gles.hpp
@@ -399,10 +422,10 @@ export class Renderer {
     const start = () => { gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); };
     // the solid parts: all, or only those that turn (quick), or only the others
     const solids = (quick) => {
-      const u = solid.u; gl.useProgram(solid.p); gl.uniformMatrix4fv(u.vp, false, vp); gl.uniform3fv(u.eye, view.eye); gl.uniform3fv(u.sun, view.sun); let id = 0;
+      const u = solid.u; gl.useProgram(solid.p); gl.uniformMatrix4fv(u.vp, false, vp); gl.uniform3fv(u.eye, view.eye); gl.uniform3fv(u.sun, view.sun); let id = 0, lamp = null;
       for (const it of items) if (it.layer === 'solid' && !it.hide) {
         id = id % 250 + 1; if (many && !!it.quick !== quick) continue; const c = it.color; gl.uniformMatrix4fv(u.model, false, it.m); gl.uniform3f(u.color, c[0] * light, c[1] * light, c[2] * light); gl.uniform2fv(u.hot, it.hot || COLD);
-        gl.uniform1f(u.id, id / 255); gl.uniform1f(u.rough, it.rough ?? 0.6); gl.uniform1f(u.waveOn, it.wave ? 1 : 0); if (it.wave) { gl.uniform1f(u.cold, it.cold ? 1 : 0); gl.uniform1fv(u.wave, it.wave); }
+        gl.uniform1f(u.id, id / 255); gl.uniform1f(u.rough, it.rough ?? 0.6); gl.uniform1f(u.waveOn, it.wave ? 1 : 0); if (it.wave) { gl.uniform1f(u.cold, it.cold ? 1 : 0); gl.uniform1fv(u.wave, it.wave); } const l = it.lamp || DARK; if (l !== lamp) gl.uniform4fv(u.lamp, lamp = l);
         gl.bindVertexArray(it.mesh.a); gl.drawElements(gl.TRIANGLES, it.mesh.n, gl.UNSIGNED_INT, 0);
       }
     };
@@ -446,7 +469,7 @@ export class Renderer {
     gl.disable(gl.CULL_FACE);
   }
 }
-const FLOOR = [0x0f / 255, 0x13 / 255, 0x15 / 255], NONE = new Float32Array(4), FAR = new Float32Array([1]), COLD = new Float32Array(2), up8 = (n) => 8 * Math.ceil(n / 8 - 1e-6);
+const FLOOR = [0x0f / 255, 0x13 / 255, 0x15 / 255], NONE = new Float32Array(4), DARK = new Float32Array(12), FAR = new Float32Array([1]), COLD = new Float32Array(2), up8 = (n) => 8 * Math.ceil(n / 8 - 1e-6);
 
 export function camera(target, yaw, pitch, dist, fov, aspect, shift) {
   const c = Math.cos(pitch), back = [Math.sin(yaw) * c, Math.sin(pitch), Math.cos(yaw) * c], eye = mad(target, back, dist);
