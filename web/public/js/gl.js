@@ -35,7 +35,7 @@ export class Geo {
   extrude(pts, z0, z1, caps = true, mid = null) {
     const n = pts.length, c = mid || pts.reduce((a, p) => [a[0] + p[0] / n, a[1] + p[1] / n], [0, 0]);
     for (let k = 0; k < n; k++) {
-      const a = pts[k], b = pts[(k + 1) % n], m = norm([b[1] - a[1], a[0] - b[0], 0]), q = this.count;
+      const a = pts[k], b = pts[(k + 1) % n], m = norm([b[1] - a[1], a[0] - b[0], 0]), q = this.count; if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-9) continue;
       this.vert([a[0], a[1], z0], m); this.vert([b[0], b[1], z0], m); this.vert([b[0], b[1], z1], m); this.vert([a[0], a[1], z1], m);
       this.i.push(q, q + 1, q + 2, q, q + 2, q + 3);
     }

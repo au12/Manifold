@@ -254,7 +254,7 @@ export class EngineModel {
   // ---- rotary: housings, rotors, eccentric shaft ----------------------------------------------------------
   rotary() {
     const s = this.spec, n = s.cyl.length / 3, e = 0.10, Rr = e * 7.0, wide = Rr * 0.62, gap = wide * 1.32, scale = Math.min(0.80, 1.9 / (n * gap)), V = (v) => v * scale, span = this.span = V(n * gap), x0 = -span / 2 + V(gap / 2);
-    this.k = 9; this.B = V(Rr * 0.62); this.D = V(Rr); this.H = 0; this.low = -V(Rr * 1.29); this.A = X; this.S = Z; this.rotScale = scale; this.long = span / 2;
+    this.k = 9; this.B = V(Rr * 0.62); this.D = V(Rr); this.low = -V(Rr * 1.29); this.A = X; this.S = Z; this.rotScale = scale; this.long = span / 2;
     const house = []; for (let j = 0; j < 72; j++) { const t = j / 72 * Math.PI * 2; house.push([V(Rr * 1.03 * Math.sin(t) + e * Math.sin(3 * t)), V(Rr * 1.03 * Math.cos(t) + e * Math.cos(3 * t))]); }
     const outer = house.map(([a, b]) => [a * 1.13, b * 1.10]), bulge = outer.reduce((q, p) => (p[0] > q[0] + 1e-9 && p[1] > 0 ? p : q), [0, 0]), flank = []; this.face = bulge[0];        // bulge: where the housing reaches out furthest, and the ports are
     for (let f = 0; f < 3; f++) for (let j = 0; j < 24; j++) { const a0 = f * 120 * RAD, u = j / 24, p = [Math.cos(a0), Math.sin(a0)], q = [Math.cos(a0 + 120 * RAD), Math.sin(a0 + 120 * RAD)], m = mix(p[0], q[0], u), o = mix(p[1], q[1], u), rise = Math.sin(u * Math.PI) * 0.235 - 0.05 * Math.exp(-(((u - 0.5) / 0.17) ** 4)), d = [Math.cos(a0 + 60 * RAD), Math.sin(a0 + 60 * RAD)]; flank.push([V(Rr * 0.985 * (m + d[0] * rise)), V(Rr * 0.985 * (o + d[1] * rise))]); }

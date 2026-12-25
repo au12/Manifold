@@ -1,7 +1,7 @@
 // The valves and what works them: camshafts over the head, or one in the block with pushrods and rockers, or under side valves.
 // Every lobe is cut from the engine's own valve timing, and every valve rides on the lobe that is drawn.
 import { Geo } from './gl.js';
-import { RAD, add, cross, dot, frame, mad, mul, norm } from './math.js';
+import { RAD, add, cross, dot, frame, len, mad, mul, norm, sub } from './math.js';
 import { BRASS, COLD, IRON, RUST, STEEL, X, Y, Z, rod } from './pipes.js';
 
 const STEPS = 240;                                                       // places in two turns of the crank at which a lobe's lift is kept
@@ -59,18 +59,17 @@ export function fitValves(m) {
   m.valves.forEach((v, i) => {
     const { c, e, top } = v, out = { cyl: c.i, e }; let P = top;
     if (end) { const x = radial ? -B * (e ? 0.70 : 0.80) : m.long + B * (0.08 + 0.10 * (e * 2 + (i >> 1))); v.camX = x; P = mad(mad(top, A, x - dot(top, A)), c.u, -B * 0.02); } else { v.camX = c.x + v.x; if (!side) P = mad(mad(top, c.ex, to * B * (flat ? 0.46 : 0.33)), c.u, -B * 0.02); }
-    const d = norm(sub2(flatOf(P), C)), from = add(mad(C, d, base), mul(A, v.camX)), l = Math.hypot(...sub2(P, from)); v.way = d;
+    const d = norm(sub(flatOf(P), C)), from = add(mad(C, d, base), mul(A, v.camX)), l = len(sub(P, from)); v.way = d;
     push[l.toFixed(4)] ||= m.mesh(new Geo().lathe([[0, 0], [foot, 0], [thick, B * 0.035], [thick, B * 0.24], [thick, B * 0.24], [B * 0.034, B * 0.25], [B * 0.03, l - B * 0.05], [B * 0.045, l - B * 0.04], [B * 0.03, l - B * 0.005], [0, l]], 12));
     v.push = { it: m.add('pushrod', push[l.toFixed(4)], frame(from, A, d, cross(A, d)), { ...out, color: STEEL, rough: 0.25, out: side ? mul(c.u, 0.18) : end ? add(mul(c.u, 0.5), mul(A, radial ? -0.15 : 0.25)) : mul(c.u, 0.5) }), at: from, d };
     if (side) return;
     // the rocker: up at one end, down at the other
-    const g = norm(mad(sub2(P, top), c.u, -dot(sub2(P, top), c.u))), arm = dot(sub2(P, top), g), a = arm * k / (k + 1), n = cross(c.u, g), Q = mad(mad(top, g, a), c.u, B * 0.045), t = [-a, -B * 0.045], p = [arm - a, dot(sub2(P, Q), c.u)], key = `${a.toFixed(4)}`, w = B * 0.034; v.k = k;
+    const g = norm(mad(sub(P, top), c.u, -dot(sub(P, top), c.u))), arm = dot(sub(P, top), g), a = arm * k / (k + 1), n = cross(c.u, g), Q = mad(mad(top, g, a), c.u, B * 0.045), t = [-a, -B * 0.045], p = [arm - a, dot(sub(P, Q), c.u)], key = `${a.toFixed(4)}`, w = B * 0.034; v.k = k;
     rocker[key] ||= m.mesh((() => { const o = new Geo(), h = B * 0.05; o.put(new Geo().extrude([[t[0] - B * 0.03, t[1]], [t[0] + B * 0.03, t[1]], [0, -B * 0.03], [p[0] - B * 0.03, p[1]], [p[0] + B * 0.03, p[1]], [p[0] + B * 0.03, p[1] + h], [0, B * 0.06], [t[0] - B * 0.03, t[1] + h]], -w, w, true, [0, 0]), frame([0, 0, 0], Z, Y, mul(X, -1))); return rod(o, [-B * 0.09, 0, 0], [B * 0.09, 0, 0], B * 0.038, 12); })());
     v.rock = { it: m.add('rocker', rocker[key], frame(Q, n, c.u, g), { ...out, color: IRON, rough: 0.3, out: mul(c.u, 0.95) }), u: c.u, g, arm: a };
   });
   shaft(m.valves, C, (v) => v.way, { out: radial ? [-0.45, 0, 0] : end ? mul(A, 0.4) : flat ? [0, -0.8, 0] : vee ? [0, 0.12, 0] : mul(S, side ? 0.5 : -0.5) });
 }
-const sub2 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 
 export function moveValves(m, st) {
   for (const v of m.valves) {

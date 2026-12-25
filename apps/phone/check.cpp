@@ -21,14 +21,15 @@ static int model() {
         Engine e(g, false); draw::Model m(draw::Look::of(g));
         for (const Parts& p : {Parts(), sport, open, loud}) {
             e.fit(p); m.crossAt = e.system().crossAfter; m.exhaust(e.system().pipes, p); for (auto& it : m.exhaustItems) it->fresh = 0;
-            std::printf("{\"id\":\"%s\",\"cross\":%d,\"parts\":{\"manifold\":%d,\"metal\":%d},\"pipes\":[", g.id.c_str(), m.crossAt, p.manifold, p.metal); const char* c = ""; for (auto& q : e.system().pipes) { std::printf("%s{\"len\":%.9g,\"dia\":%.9g,\"part\":%d}", c, q.len, q.dia, static_cast<int>(q.part)); c = ","; }
-            std::printf("],\"at\":["); c = "";
+            std::printf("{\"id\":\"%s\",\"cross\":%d,\"parts\":{\"manifold\":%d,\"mid\":%d,\"exit\":%d,\"metal\":%d},\"pipes\":[", g.id.c_str(), m.crossAt, p.manifold, p.mid, p.exit, p.metal); const char* c = ""; for (auto& q : e.system().pipes) { std::printf("%s{\"len\":%.9g,\"dia\":%.9g,\"part\":%d}", c, q.len, q.dia, static_cast<int>(q.part)); c = ","; }
+            std::printf("],\"at\":["); c = ""; std::map<std::string, std::pair<double, size_t>> named;                                       // named: by part, so that a difference can be found
             for (double deg : {0.0, 37.5, 251.25, 500.5, 1433.25}) {
                 draw::Pose st; st.deg = deg; st.heat = 0.7; st.load = 0.8; st.fuel = 0.9; st.spool = 1.1; st.explode = 0.3; st.rock = 0.02; m.update(st, 0.016); double pos = 0, nor = 0, look = 0, corners = 0;
-                for (auto* list : {&m.items, &m.exhaustItems}) for (auto& it : *list) if (!it->hide) { const auto& M = it->m; const auto& v = it->mesh->v; corners += v.size() / 7; for (size_t k = 0; k < v.size(); k += 7) for (int r = 0; r < 3; ++r) { pos += (r + 1) * std::fabs(M[r] * v[k] + M[4 + r] * v[k + 1] + M[8 + r] * v[k + 2] + M[12 + r]); nor += (r + 1) * std::fabs(M[r] * v[k + 3] + M[4 + r] * v[k + 4] + M[8 + r] * v[k + 5]); } look += it->hot0 + it->hot1 + it->emit.x + it->emit.y + it->emit.z + it->color.x + it->color.y + it->color.z; if (it->wave) for (float f : *it->wave) look += f; }
+                for (auto* list : {&m.items, &m.exhaustItems}) for (auto& it : *list) if (!it->hide) { const auto& M = it->m; const auto& v = it->mesh->v; const double before = pos; corners += v.size() / 7; for (size_t k = 0; k < v.size(); k += 7) for (int r = 0; r < 3; ++r) { pos += (r + 1) * std::fabs(M[r] * v[k] + M[4 + r] * v[k + 1] + M[8 + r] * v[k + 2] + M[12 + r]); nor += (r + 1) * std::fabs(M[r] * v[k + 3] + M[4 + r] * v[k + 4] + M[8 + r] * v[k + 5]); } look += it->hot0 + it->hot1 + it->emit.x + it->emit.y + it->emit.z + it->color.x + it->color.y + it->color.z; if (it->wave) for (float f : *it->wave) look += f; if (deg == 37.5) { auto& w = named[it->name]; w.first += pos - before; w.second += v.size() / 7; } }
                 std::printf("%s[%.8g,%.8g,%.8g,%.0f]", c, pos, nor, look, corners); c = ",";
             }
-            std::puts("]}");
+            std::printf("],\"named\":{"); c = ""; for (auto& w : named) { std::printf("%s\"%s\":[%.8g,%zu]", c, w.first.c_str(), w.second.first, w.second.second); c = ","; }
+            std::puts("}}");
         }
     }
     return 0;

@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace draw {
@@ -21,6 +22,7 @@ inline V3 operator-(V3 a, V3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
 inline V3 operator*(V3 a, double k) { return {a.x * k, a.y * k, a.z * k}; }
 inline V3 mad(V3 a, V3 b, double k) { return a + b * k; }
 inline V3 cross(V3 a, V3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
+inline double dot(V3 a, V3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 inline double len(V3 a) { return std::sqrt(a.x * a.x + a.y * a.y + a.z * a.z); }
 inline V3 norm(V3 a) { const double l = len(a); return l > 0 ? a * (1 / l) : a; }
 inline double mix(double a, double b, double t) { return a + (b - a) * t; }
@@ -65,6 +67,49 @@ inline Path curve(std::vector<V3> p) {                                    // Cat
 }
 
 struct P2 { double x, y; };
+// The outline round a cloud of points, counter-clockwise.
+inline std::vector<P2> hull(std::vector<P2> p) {
+    std::sort(p.begin(), p.end(), [](P2 a, P2 b) { return a.x != b.x ? a.x < b.x : a.y < b.y; });
+    const auto half = [](const std::vector<P2>& l) { std::vector<P2> o; for (P2 q : l) { while (o.size() > 1 && (o.back().x - o[o.size() - 2].x) * (q.y - o[o.size() - 2].y) - (o.back().y - o[o.size() - 2].y) * (q.x - o[o.size() - 2].x) <= 1e-12) o.pop_back(); o.push_back(q); } o.pop_back(); return o; };
+    std::vector<P2> a = half(p); std::reverse(p.begin(), p.end()); for (P2 q : half(p)) a.push_back(q); return a;
+}
+
+// A way through space: straight between its corners, round at them. The bend is smaller where the pieces are too short for it.
+// Each place has a point p, the direction d, two axes across it (x, y) that never twist, and the length s so far.
+class Way {
+public:
+    struct Spot { V3 p, d, x, y; double s; };
+    std::vector<Spot> list;
+
+    Way(const std::vector<V3>& points, double bend) {
+        const size_t n = points.size(); to(points[0], norm(points[1] - points[0]));
+        for (size_t k = 1; k < n; ++k) {
+            const V3 a = points[k] - points[k - 1]; const double la = len(a); const V3 d0 = a * (1 / la); if (k == n - 1) { to(points[k], d0); break; }
+            const V3 b = points[k + 1] - points[k]; const double lb = len(b); const V3 d1 = b * (1 / lb); const double c = clamp(dot(d0, d1), -1, 1), turn = std::acos(c); if (turn < 0.01) { to(points[k], d0); continue; }
+            const double half = std::tan(turn / 2), r = std::min(bend, std::min(la * (k == 1 ? 0.96 : 0.5), lb * (k == n - 2 ? 0.96 : 0.5)) / half); const V3 side = norm(mad(d1, d0, -c)), from = mad(points[k], d0, -r * half); const int m = std::max(2, static_cast<int>(std::ceil(turn / 0.22)));
+            for (int j = 0; j <= m; ++j) { const double t = turn * j / m, q = std::sin(t), e = std::cos(t); to(from + d0 * (r * q) + side * (r * (1 - e)), d0 * e + side * q); }
+        }
+    }
+    double length() const { return list.back().s; }
+    Spot at(double s) const {
+        size_t k = 0; while (k + 2 < list.size() && list[k + 1].s <= s) ++k;
+        const Spot &a = list[k], &b = list[k + 1]; const double t = (s - a.s) / (b.s - a.s), on = clamp(t);
+        return {mad(a.p, b.p - a.p, t), norm(mix(a.d, b.d, on)), norm(mix(a.x, b.x, on)), norm(mix(a.y, b.y, on)), s};
+    }
+    std::vector<Spot> between(double a, double b) const {
+        const double lo = std::min(a, b), hi = std::max(a, b); std::vector<Spot> l{at(lo)}; for (const Spot& q : list) if (q.s > lo + 1e-6 && q.s < hi - 1e-6) l.push_back(q);
+        l.push_back(at(hi)); if (a > b) std::reverse(l.begin(), l.end());
+        return l;
+    }
+
+private:
+    V3 up;
+    void to(V3 p, V3 d) {
+        if (!list.empty() && len(p - list.back().p) < 1e-7) return;
+        if (list.empty()) up = std::fabs(d.y) > 0.9 ? X : Y;
+        const V3 x = norm(cross(up, d)); up = cross(d, x); list.push_back({p, d, x, up, list.empty() ? 0 : list.back().s + len(p - list.back().p)});
+    }
+};
 
 class Geo {
 public:
@@ -95,16 +140,25 @@ public:
         }
         return *this;
     }
-    // A flat outline (counter-clockwise) pushed along z.
-    Geo& extrude(const std::vector<P2>& pts, double z0, double z1, bool caps = true) {
-        const int m = static_cast<int>(pts.size()); double cx = 0, cy = 0; for (auto& q : pts) { cx += q.x / m; cy += q.y / m; }
+    // A flat outline (counter-clockwise) pushed along z. mid: a point that sees every corner, for the ends of a bent outline.
+    Geo& extrude(const std::vector<P2>& pts, double z0, double z1, bool caps = true, std::optional<P2> mid = {}) {
+        const int m = static_cast<int>(pts.size()); double cx = 0, cy = 0; if (mid) { cx = mid->x; cy = mid->y; } else for (auto& q : pts) { cx += q.x / m; cy += q.y / m; }
         for (int k = 0; k < m; ++k) {
-            const P2 a = pts[k], b = pts[(k + 1) % m]; const V3 f = norm({b.y - a.y, a.x - b.x, 0});
+            const P2 a = pts[k], b = pts[(k + 1) % m]; const V3 f = norm({b.y - a.y, a.x - b.x, 0}); if (std::hypot(b.x - a.x, b.y - a.y) < 1e-9) continue;
             const uint32_t q = vert({a.x, a.y, z0}, f); vert({b.x, b.y, z0}, f); vert({b.x, b.y, z1}, f); vert({a.x, a.y, z1}, f); tri(q, q + 1, q + 2); tri(q, q + 2, q + 3);
         }
         if (caps) for (int e = 0; e < 2; ++e) {
             const double z = e ? z1 : z0; const V3 f{0, 0, e ? 1.0 : -1.0}; const uint32_t q = vert({cx, cy, z}, f); for (auto& c : pts) vert({c.x, c.y, z}, f);
             for (int k = 0; k < m; ++k) tri(q, q + 1 + k, q + 1 + (k + 1) % m);
+        }
+        return *this;
+    }
+    // A flat band between two outlines of as many corners, from z0 to z1.
+    Geo& band(const std::vector<P2>& outer, const std::vector<P2>& inner, double z0, double z1) {
+        const auto quad = [&](V3 a, V3 b, V3 c, V3 d, V3 m) { const uint32_t q = vert(a, m); vert(b, m); vert(c, m); vert(d, m); tri(q, q + 1, q + 2); tri(q, q + 2, q + 3); };
+        for (size_t k = 0, n = outer.size(); k < n; ++k) {
+            const P2 a = outer[k], b = outer[(k + 1) % n], c = inner[k], d = inner[(k + 1) % n]; const V3 m = norm({b.y - a.y, a.x - b.x, 0}); const auto at = [](P2 p, double z) { return V3{p.x, p.y, z}; };
+            quad(at(a, z0), at(b, z0), at(b, z1), at(a, z1), m); quad(at(c, z0), at(d, z0), at(d, z1), at(c, z1), m * -1); quad(at(a, z0), at(b, z0), at(d, z0), at(c, z0), Z * -1); quad(at(a, z1), at(b, z1), at(d, z1), at(c, z1), Z);
         }
         return *this;
     }
@@ -121,6 +175,34 @@ public:
         return *this;
     }
     Geo& tube(const std::vector<V3>& points, double r, int seg = 14, int steps = 40) { return tube(points, [r](double) { return r; }, seg, steps); }
+    // Turned like a lathe, but about a way through space: profile is {radius, place} pairs, place running 0..1 from s0 to s1.
+    Geo& along(const Way& way, double s0, double s1, const std::vector<P2>& prof, int seg = 18) {
+        for (size_t k = 0; k + 1 < prof.size(); ++k) {
+            const auto [r0, t0] = prof[k]; const auto [r1, t1] = prof[k + 1]; const double a = mix(s0, s1, t0), b = mix(s0, s1, t1), l = std::hypot(r1 - r0, b - a); if (l < 1e-9) continue;
+            const double nr = (b - a) / l, nd = (r0 - r1) / l; const auto rings = way.between(a, b); const uint32_t first = count(), n = static_cast<uint32_t>(rings.size());
+            for (uint32_t j = 0; j < n; ++j) {
+                const auto& g = rings[j]; const double f = std::fabs(b - a) < 1e-9 ? j : (g.s - a) / (b - a), r = mix(r0, r1, f), u1 = mix(t0, t1, f);
+                for (int q = 0; q <= seg; ++q) { const double h = static_cast<double>(q) / seg * TURN; const V3 e = g.x * std::cos(h) + g.y * std::sin(h); vert(mad(g.p, e, r), e * nr + g.d * nd, u1); }
+            }
+            for (uint32_t j = 0; j + 1 < n; ++j) for (int q = 0; q < seg; ++q) { const uint32_t c = first + j * (seg + 1) + q; tri(c, c + 1, c + seg + 1); tri(c + seg + 1, c + 1, c + seg + 2); }
+        }
+        return *this;
+    }
+    // A pipe bent the way a real one is: straight pieces joined by round bends.
+    Geo& pipe(const std::vector<V3>& points, double r, double bend, int seg = 14) { const Way w(points, bend); return along(w, 0, w.length(), {{r, 0}, {r, 1}}, seg); }
+    // Pipes becoming one, from s0 to s1 along a way: a skin around the ends of all of them that closes in to radius r.
+    Geo& merge(const Way& way, double s0, double s1, const std::vector<V3>& ends, double small, double r, int seg = 24) {
+        struct Edge { double a, b, c, t, in; }; const Way::Spot o = way.at(s0); std::vector<P2> at; for (V3 e : ends) at.push_back({dot(e - o.p, o.x), dot(e - o.p, o.y)}); std::vector<Edge> edge; const uint32_t first = count(); const int N = 7; const double L = s1 - s0;
+        for (int q = 0; q <= seg; ++q) { const double h = static_cast<double>(q) / seg * TURN, c = std::cos(h), t = std::sin(h); P2 best = at[0]; double far = -1e9; for (P2 e : at) { const double f = e.x * c + e.y * t; if (f > far + 1e-9) { far = f; best = e; } } edge.push_back({best.x + c * small, best.y + t * small, c, t, far + small - r}); }
+        for (int j = 0; j <= N; ++j) {
+            const double f = static_cast<double>(j) / N, k = smooth(f), slope = 6 * f * (1 - f) / L; const Way::Spot g = way.at(s0 + L * f);
+            for (const Edge& e : edge) vert(g.p + g.x * mix(e.a, e.c * r, k) + g.y * mix(e.b, e.t * r, k), norm(g.x * e.c + g.y * e.t + g.d * (e.in * slope)), f);
+        }
+        for (int j = 0; j < N; ++j) for (int q = 0; q < seg; ++q) { const uint32_t c = first + j * (seg + 1) + q; tri(c, c + 1, c + seg + 1); tri(c + seg + 1, c + 1, c + seg + 2); }
+        const uint32_t mid = vert(o.p, o.d * -1, 0), rim = count(); for (const Edge& e : edge) vert(o.p + o.x * e.a + o.y * e.b, o.d * -1, 0);
+        for (int q = 0; q < seg; ++q) tri(mid, rim + q, rim + q + 1);
+        return *this;
+    }
     // Another shape, moved into place.
     Geo& put(const Geo& g, const M4& m) {
         const uint32_t b = count();

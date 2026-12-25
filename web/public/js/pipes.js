@@ -23,7 +23,7 @@ class Pipes {
   put(name, g, o) { const { m } = this, it = m.add(name, m.mesh(g), frame([0, 0, 0], X, Y, Z), o); m.exhaustItems.push(it); if (o.layer !== 'glow') for (let k = 1; k < g.p.length; k += 3) if (g.p[k] < m.low) m.low = g.p[k]; return it; }
 
   fit() {
-    const { m } = this, s = m.spec, banks = [...new Set(m.port.map((q) => q.c.bank))], many = banks.length > 1, turbo = this.sections[0].part === PART.Turbo;
+    const { m } = this, s = m.spec, banks = [...new Set(m.port.map((q) => q.c.bank))].sort(), many = banks.length > 1, turbo = this.sections[0].part === PART.Turbo;
     if (banks.length > 2) return this.stubs();
     if (m.radial) return this.ring();
     if (m.across) return m.place.length > 1 && !m.vee ? this.under() : m.vee ? this.astride() : this.single();
@@ -187,7 +187,7 @@ class Pipes {
     const { B, m } = this; for (const q of m.port) {
       this.fly = mul(q.c.ex, 0.42);
       const d = q.d, a = q.p, b = mad(a, d, B * 0.36), e = add(b, add(mul(X, B * 0.46), mul(d, B * 0.10))), w = new Way([a, b, e], B * 0.30), r = this.r * 1.05; this.flange(a, d, q.c, r);
-      const it = this.put('stub', new Geo().along(w, 0, w.length, [[r, 0], [r, 0.6], [r * 0.92, 1], [r * 0.92, 1], [r * 0.80, 1], [r * 0.80, 1], [r * 0.80, 0.55], [0, 0.55]], 16), { color: this.metal, wave: m.pulse[q.c.i], hot: [0, 0], out: mul(q.c.ex, 0.4), header: q.c.i, cyl: q.c.i, bank: q.c.bank }); m.tips.push(this.flame(e, norm(sub(e, b)), r * 0.9, q.c.i)); void it;
+      this.put('stub', new Geo().along(w, 0, w.length, [[r, 0], [r, 0.6], [r * 0.92, 1], [r * 0.92, 1], [r * 0.80, 1], [r * 0.80, 1], [r * 0.80, 0.55], [0, 0.55]], 16), { color: this.metal, wave: m.pulse[q.c.i], hot: [0, 0], out: mul(q.c.ex, 0.4), header: q.c.i, cyl: q.c.i, bank: q.c.bank }); m.tips.push(this.flame(e, norm(sub(e, b)), r * 0.9, q.c.bank));
     }
   }
 
@@ -271,6 +271,6 @@ export function moveLine(m, st, dt) {
 // Further down, the pulses of one bank follow one another.
 function follow(m, l, k, st, two) {
   let y = 0; const s = m.spec, cyc = m.cycle, f = (l.j + (k + 0.5) / 8) * 0.55 / Math.max(3, m.line.length);
-  for (const c of s.cyl) { if (s.kind !== 'rotary' && two > 1 && (c.side ? 1 : 0) !== l.bank && !l.q.joined) continue; let a = m.phase(st.deg, c.fire) / cyc - s.evo / 720 - 0.20 - f; a -= Math.floor(a); if (a > 0.5) a -= 1; y += Math.exp(-a * a * 900); }
+  for (const c of s.cyl) { if (s.kind !== 'rotary' && two > 1 && c.bank !== l.bank) continue; let a = m.phase(st.deg, c.fire) / cyc - s.evo / 720 - 0.20 - f; a -= Math.floor(a); if (a > 0.5) a -= 1; y += Math.exp(-a * a * 900); }
   return y * (0.10 + 0.60 * st.load) * Math.max(st.fuel, 0.1) * (1 - l.j * 0.06);
 }
