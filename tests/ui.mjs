@@ -90,6 +90,7 @@ const touching = (p) => get(p, () => {
   const W = innerWidth, H = innerHeight, bad = [], all = []; for (const n of document.querySelectorAll('#name, #prev, #next, #views, #tab-quiz, #b-settings, #blurb, #inst, #dots, #lever, #tools button, #start, #redline, #brake, #gas, #up, #down, #card, #drawer, #hint span')) { const r = n.getBoundingClientRect(), name = `#${n.id || n.parentNode.id}`; if (r.width < 1 || getComputedStyle(n).visibility === 'hidden' || !n.textContent && name === '#hint') continue; all.push([name, r]); if (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1) bad.push(`${name} hangs over`); if (/#(prev|next|tab-quiz|b-|start|up|down|brake|gas)/.test(name) && (r.width < 40 || r.height < 40)) bad.push(`${name} is small: ${r.width.toFixed(0)} by ${r.height.toFixed(0)}`); }
   for (let i = 0; i < all.length; i++) for (let k = i + 1; k < all.length; k++) { const [a, r] = all[i], [b, q] = all[k]; if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1) bad.push(`${a} on ${b}`); }
   for (const g of document.querySelectorAll('#inst .page, #inst .place')) { const G = g.getBoundingClientRect(); for (const n of g.querySelectorAll('canvas, dl, p, b, button')) { const r = n.getBoundingClientRect(); if (r.height && (r.top < G.top - 1 || r.bottom > G.bottom + 1)) bad.push(`"${n.id || n.textContent}" is cut in ${g.className}`); } }
+  for (const n of document.querySelectorAll('.ihead .aside')) { const h = n.parentNode.getBoundingClientRect(), r = n.getBoundingClientRect(); if (r.width && r.top < h.bottom - 2 && (n.scrollWidth > n.clientWidth + 1 || r.right > h.right + 1)) bad.push(`"${n.textContent}" is cut off`); }          // whole, or out of sight
   const a = window.manifold.stage.area; if (a.h < (H >= 520 ? 150 : document.body.classList.contains('carded') ? 84 : 100) || a.w < 260 || a.y + a.h > H) bad.push(`the engine has ${a.w.toFixed(0)} by ${a.h.toFixed(0)}`); if (document.documentElement.scrollWidth > W) bad.push('the page is too wide'); return bad;
 });
 await step('every size: nothing overlaps and nothing hangs over the edge', async () => {
@@ -98,7 +99,9 @@ await step('every size: nothing overlaps and nothing hangs over the edge', async
     for (const [width, height] of SIZES) {
       if (touch === width > 1200) continue; const at = `${width} by ${height}`; await p.setViewportSize({ width, height }); for (const lever of [1, 2]) { await get(p, (v) => window.manifold.setLever(v), lever); await look(`${at}, ${'NDM'[lever]}`); }
       await p.click('#b-mic'); await look(`${at}, listening`); await p.click('#b-mic'); await get(p, () => window.manifold.setMic(3)); await look(`${at}, roadside`); await get(p, () => window.manifold.setMic(0)); await p.click('#b-garage'); await look(`${at}, building`); await get(p, () => window.manifold.garage.hide());
-    } assert.deepEqual(found, []); await c.close();
+    }
+    await p.setViewportSize({ width: 1280, height: 800 }); await get(p, () => window.manifold.choose('aventador')); await look('a V12 at 1280'); assert.ok(await get(p, () => { const n = document.querySelector('.aside[data-n=trace]'), h = n.closest('.ihead').getBoundingClientRect(), r = n.getBoundingClientRect(); return n.textContent.length > 20 && r.top < h.bottom - 4 && r.right <= h.right + 1; }), 'the whole firing order of a V12 is to be read');
+    assert.deepEqual(found, []); await c.close();
   }
 });
 await step('phone: thumbs drive it, and every instrument can be reached', async () => {

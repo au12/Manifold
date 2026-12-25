@@ -18,7 +18,7 @@ export class Deck {
   constructor(app) {
     this.app = app; const box = $('#instruments').content.cloneNode(true); this.in = Object.fromEntries([...box.children].map((n) => [n.dataset.i, n])); $('#inst').append(box); for (const k in this.in) this.in[k].on = true;
     this.trace = new Trace($('#c-trace')); this.pv = new Pressure($('#c-pv')); this.fft = new Spectrum($('#c-fft')); this.strip = new Strip($('#c-strip'), $('#parts'), (k) => app.garage.show(k));
-    this.note = {}; for (const k of ['trace', 'pv', 'fft', 'strip']) this.note[k] = el('span', { class: 'aside' });
+    this.note = {}; for (const k of ['trace', 'pv', 'fft', 'strip']) this.note[k] = el('span', { class: 'aside', 'data-n': k });
     this.n = { hint: $('#hint'), rpm: $('#rpm b'), gear: $('#gear b'), speed: $('#speed b'), unit: $('#speed i'), start: $('#start'), word: $('#start b'), ring: $('#ring'), red: $('#redline'), nums: $('#nums'), inst: $('#inst'), about: $('#about'), presets: $('#presets') }; this.presets = rail(this.n.presets);
     this.gas = new Pedal($('#gas'), 7, (v) => app.press('gas', v)); this.brake = new Pedal($('#brake'), 5, (v) => app.press('brake', v)); this.shown = { rpm: 0, ring: -1 }; this.t = { slow: 0, num: 0 };
     const tool = (id, ic, name) => { const b = $(id); b.innerHTML = icon[ic]; b.append(el('span', {}, name)); return b.lastChild; };
@@ -38,7 +38,7 @@ export class Deck {
       box.className = 'places'; box.replaceChildren(...PLACES[fit].map((p) => {
         if (p === 'dials') { all.dials.on = all.nums.on = true; return el('div', { class: 'place dialed' }, all.dials, all.nums); }
         const key = `place.${p[0]}`, was = settings.places?.[key], pick = p.includes(was) ? was : p[0], show = (k) => { for (const q of p) { all[q].on = q === k; all[q].hidden = q !== k; if (this.note[q]) this.note[q].hidden = q !== k; } head.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.k === k))); };
-        const head = el('div', { class: 'ihead', role: p.length > 1 ? 'tablist' : undefined }, ...p.map((k) => (p.length > 1 ? el('button', { role: 'tab', 'data-k': k, onclick: () => { show(k); settings.places = { ...settings.places, [key]: k }; saveSettings(); } }, (p.length > 3 && SHORT[k]) || TITLES[k]) : el('b', {}, TITLES[k]))), ...p.map((k) => this.note[k])); show(pick);
+        const head = el('div', { class: 'ihead', role: p.length > 1 ? 'tablist' : undefined }, ...p.map((k) => (p.length > 1 ? el('button', { role: 'tab', 'data-k': k, onclick: () => { show(k); settings.places = { ...settings.places, [key]: k }; saveSettings(); } }, ...(p.length > 3 && SHORT[k] ? [SHORT[k]] : k === 'trace' ? ['Firing', el('i', {}, ' order')] : [TITLES[k]])) : el('b', {}, TITLES[k]))), ...p.map((k) => this.note[k])); show(pick);
         return el('div', { class: 'place' }, head, ...p.map((k) => all[k]));
       })); return;
     }
