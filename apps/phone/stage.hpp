@@ -91,7 +91,7 @@ class Stage {
 public:
     std::unique_ptr<Model> model; Camera cam; Painter floor, over;
     // set by the app
-    View view = View::Engine; Rect area; double W = 1, H = 1, density = 1, redline = 0, boost = 0; bool calm = false, secret = false, saver = false;
+    View view = View::Engine; Rect area; double W = 1, H = 1, density = 1, redline = 0, boost = 0; bool calm = false, secret = false, saver = false, covered = false;
     // read by the app and the renderer
     double strobe = 1, glow = 0, heat = 0, load = 0, reveal = 1, revealTo = 1, lit = 0, explode = 0, fuel = 0, late = 0, quality = 1, fps = 0, deg = 0, top = 8000; int fixed = 0;
     double line() const { return std::max(1.0, scale() * 0.62); }
@@ -268,6 +268,7 @@ private:
 
     // Keep it smooth: draw fewer pixels on slower phones.
     void measure(double dt) {
+        if (covered) { frames.clear(); return; }
         frames.push_back(dt); held = std::max(0.0, held - dt); if (frames.size() < 50) return;
         std::nth_element(frames.begin(), frames.begin() + 25, frames.end()); const double a = frames[25]; frames.clear(); fps = 1 / std::max(1e-4, a);
         if (fixed) { quality = fixed == 1 ? 1 : 0.6; return; }
@@ -282,6 +283,7 @@ public:
     std::vector<Item> items; Camera cam; Painter floor, over; double W = 1, lit = 0, reveal = 0; bool shows = false;
     double line() const { return lines; } double scale() const { return scales; } double ghost() const { return ghosts; }
     void take(const Stage& s) {
+        if (s.covered) { floor.v.clear(); over.v.clear(); items.clear(); waves.clear(); shows = false; return; }
         cam = s.cam; floor = s.floor; over = s.over; W = s.W; lit = s.lit; reveal = s.reveal; lines = s.line(); scales = s.scale(); ghosts = s.ghost(); shows = s.model && s.reveal > 0.004; items.clear(); waves.clear(); if (!shows) return;
         for (const auto* list : {&s.model->items, &s.model->exhaustItems}) for (const auto& it : *list) if (!it->hide) { items.push_back(*it); if (it->wave) { waves.push_back(*it->wave); items.back().wave = &waves.back(); } }
     }

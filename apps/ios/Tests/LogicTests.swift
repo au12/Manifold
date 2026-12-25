@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Manifold
 
@@ -35,6 +36,15 @@ import XCTest
     func testNothingPersonalReachesTheRecord() {
         for (raw, gone) in [("mail to some.one+x@example.org now", "example"), ("host 192.168.4.20 refused", "192.168"), ("at AA:BB:CC:01:02:03 lost", "AA:BB"), ("open https://home.example.net/x?y=1", "home.example"), ("password: hunter22", "hunter22"), ("serial=R5CT10ABC", "R5CT10"), ("open /var/mobile/Containers/Data/x.wav", "Containers")] { XCTAssertFalse(Trace.clean(raw).contains(gone), raw) }
         XCTAssertEqual(Trace.clean("gear 2 to 3 at 6200 rpm"), "gear 2 to 3 at 6200 rpm")
+    }
+    /// Every screen, at the size of a phone and of a tablet, in the time a slow Mac needs. A layout that never settles hangs here.
+    func testEveryScreenOpens() throws {
+        let m = try machine(), scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        for size in [CGSize(width: 375, height: 667), CGSize(width: 402, height: 874), CGSize(width: 874, height: 402), CGSize(width: 820, height: 1180)] { for (name, page) in [("drive", Page.drive), ("garage", .garage), ("quiz", .quiz), ("settings", .settings)] {
+            m.page = page; let w = UIWindow(windowScene: scene), from = Date(); w.frame = CGRect(origin: .zero, size: size); w.rootViewController = UIHostingController(rootView: page == .drive ? AnyView(DriveScreen(m: m, stage: Stage(), share: { _ in })) : page == .garage ? AnyView(GarageScreen(m: m)) : page == .quiz ? AnyView(QuizScreen(m: m, stage: Stage(), share: { _ in })) : AnyView(SettingsScreen(m: m, share: { _ in })))
+            w.isHidden = false; w.layoutIfNeeded(); let laid = Date().timeIntervalSince(from); RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3)); w.layoutIfNeeded(); let all = Date().timeIntervalSince(from); w.isHidden = true; w.rootViewController = nil
+            print("SCREEN \(name) \(Int(size.width))x\(Int(size.height)): laid out in \(String(format: "%.2f", laid)) s, settled in \(String(format: "%.2f", all)) s"); XCTAssertLessThan(all, 15, name)
+        } }
     }
     func testACrashIsReadable() { let t = Crash.frames(Data(#"{"callStacks":[{"threadAttributed":true,"callStackRootFrames":[{"binaryName":"libsystem","offsetIntoBinaryTextSegment":12,"subFrames":[{"binaryName":"Manifold","offsetIntoBinaryTextSegment":99999999}]}]}]}"#.utf8)); XCTAssertTrue(t.hasPrefix("libsystem +12\nManifold +99999999"), t) }
 }

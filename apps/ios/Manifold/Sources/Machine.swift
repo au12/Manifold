@@ -74,8 +74,12 @@ enum Panel { case none, build, listen, slow }
         if tooFast >= 0, fast > tooFast { buzz.no(); say("Too fast for that gear") }; tooFast = fast
         if g != gear { if g > 0, on { buzz.click(); Trace.log("gear", "\(gear) to \(g) at \(rpm) rpm") }; gear = g }
         if toast != nil, frames > toastAt + 140 { toast = nil }
+        // Under the garage and the settings the engine isn't drawn, once they have faded in. That saves the battery.
+        under = page == .garage || page == .settings ? under + 1 : 0; if (under > 20) != covered { covered.toggle(); mf_set(core, Int32(MF_COVERED), covered ? 1 : 0) }
         buzz.feel(self)
     }
+    @ObservationIgnored private var under = 0
+    @ObservationIgnored private var covered = false
     func text<T: BinaryInteger>(_ what: T, _ v: Double = 0) -> String { String(cString: mf_text(core, Int32(what), v)) }
     private func measured() { power = text(MF_DYNO_POWER); loud = text(MF_DYNO_LOUD) }
     private func sixNumbers() -> [String] {

@@ -52,7 +52,7 @@ jobs:
           # A simulator that never gets going is given up after 15 minutes and tried once more.
           for try in 1 2; do
             perl -e 'alarm shift; exec @ARGV' 900 xcodebuild test -project Manifold.xcodeproj -scheme Manifold -destination "id=$sim" CODE_SIGNING_ALLOWED=NO > test.log 2>&1 || true
-            grep -E "error:|Test Case .* failed|Executed [0-9]+ tests|TEST (SUCCEEDED|FAILED)" test.log | sort -u | head -60 || true
+            grep -E "error:|Test Case .* failed|Executed [0-9]+ tests|TEST (SUCCEEDED|FAILED)|^SCREEN " test.log | sort -u | head -60 || true
             if grep -qE "TEST (SUCCEEDED|FAILED)|BUILD FAILED|TEST BUILD" test.log; then break; fi
             echo "::warning::The simulator never finished the tests (try $try)."; tail -n 25 test.log; xcrun simctl shutdown all || true
           done

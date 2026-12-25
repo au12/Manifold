@@ -49,10 +49,13 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
     init { applySettings(); Core.choose(car.index, build, 0); Trace.log("engine") { "${car.id}, ${car.changes(build)} changes from stock" } }
 
     /** Once a frame: reads the simulation and passes on what the hands should feel. */
+    private var under = 0; private var covered = false
     fun frame() {
         Core.state(now); beat++; frame++
         if (on != this[S.ON] > 0.5f) { on = this[S.ON] > 0.5f; Trace.log("engine") { if (on) "running" else "off" } }
         lever = this[S.LEVER_NOW].toInt(); demo = this[S.DEMO_NOW] > 0.5f; if (mic != this[S.MIC_NOW].toInt()) mic = this[S.MIC_NOW].toInt()
+        // Under the garage and the settings the engine isn't drawn, once they have faded in. That saves the battery.
+        under = if (page == Page.GARAGE || page == Page.SETTINGS) under + 1 else 0; if (under > 24 != covered) { covered = !covered; Core.set(Core.COVERED, if (covered) 1.0 else 0.0) }
         if (frame % 6 == 0) { hint = Core.text(Core.HINT, 0.0); note = Core.text(Core.NOTE, 0.0) }
         val p = this[S.POPS].toInt(); val fast = this[S.TOO_FAST].toInt(); val g = this[S.GEAR].toInt()
         if (pops in 0 until p) buzz.pop(p - pops); pops = p
