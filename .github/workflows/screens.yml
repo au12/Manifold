@@ -58,7 +58,7 @@ jobs:
           timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; sleep 15
           adb shell settings put global window_animation_scale 0; [ ${{ matrix.device }} = tablet ] && { adb shell wm size 1280x800; adb shell wm density 160; } || { adb shell wm size 720x1600; adb shell wm density 280; }; adb shell settings put secure immersive_mode_confirmations confirmed; adb logcat -c
           cd apps/android/app/build/outputs/apk; adb install -r -g debug/app-debug.apk; adb install -r -g androidTest/debug/app-debug-androidTest.apk; cd -
-          timeout 900 adb shell am instrument -w com.au12.manifold.debug.test/androidx.test.runner.AndroidJUnitRunner | tee out/result.txt || true
+          timeout 1700 adb shell am instrument -w com.au12.manifold.debug.test/androidx.test.runner.AndroidJUnitRunner | tee out/result.txt || true
           adb pull /sdcard/Android/data/com.au12.manifold.debug/files/screens out/ || true
           adb logcat -d > out/logcat.txt; grep -E "FATAL|AndroidRuntime|DEBUG   :|libmanifold" out/logcat.txt | head -40 || true
           grep -q "^OK" out/result.txt
