@@ -41,9 +41,10 @@
     <div id="right" class="pedals"><button id="up" class="paddle" aria-label="Shift up"><b>+</b><kbd>E</kbd></button><button id="gas" class="pedal" aria-label="Gas"><canvas></canvas><span>Gas<kbd>W</kbd></span></button></div>
   </section>
 
-  <section id="welcome"><button id="go" disabled><small>Engine</small><b>Loading</b></button><p id="w-text">Sixty-one engines, simulated from the crankshaft out. No recordings: you hear gas leaving cylinders.</p><p id="w-err" role="alert"></p></section>
+  <section id="welcome"><button id="go" disabled><small>Engine</small><b>Loading</b></button><p id="w-text">Sixty-one engines, simulated from the crankshaft out. No recordings: you hear gas leaving cylinders.</p><button id="w-tour" class="plain" hidden>How the sound is made</button><p id="w-err" role="alert"></p></section>
   <aside id="drawer" aria-label="Exhaust and engine" hidden></aside>
   <section id="quiz" hidden aria-label="Guess the engine"></section>
+  <section id="tour" role="dialog" aria-modal="true" aria-label="How the sound is made" hidden></section>
 </div>
 
 <template id="instruments">

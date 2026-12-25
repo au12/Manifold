@@ -6,7 +6,8 @@ import { Garage, groupsFor, presetsFor, sameParts } from './garage.js';
 import { Quiz } from './quiz.js';
 import { layoutName, pick } from './picker.js';
 import { openSettings } from './settings.js';
-import { settings, saveSettings, loadBuild, saveBuild, stockBuild, diff, last, link, fromLink } from './state.js';
+import { Tour } from './tour.js';
+import { settings, saveSettings, loadBuild, saveBuild, stockBuild, diff, last, toured, link, fromLink } from './state.js';
 import { $, el, flag, place, saveFile, toast, write } from './ui.js';
 import { Rhythm } from './rhythm.js';
 import { trace } from './debug.js';
@@ -15,11 +16,11 @@ const app = {
   shell: window.__SHELL__ || '', version: 'dev', settings, sound: new Sound(), rhythm: new Rhythm(), started: false, on: false, ped: { gas: 0, brake: 0 }, keys: new Set(), pace: 1, demo: false, lever: settings.automatic ? 1 : 0, snapAt: 0, sections: '',
   async boot() {
     const [list, wasm, ver] = await Promise.all([fetch('engines.json').then((r) => r.json()), fetch('engine.wasm').then((r) => { if (!r.ok) throw new Error('The simulation did not load'); return r.arrayBuffer(); }), fetch('version.json').then((r) => r.json()).catch(() => ({ version: 'dev' })), document.fonts?.load('600 20px "Barlow Condensed"')]);
-    this.engines = list; this.wasm = wasm; this.version = ver.version; this.bench = await bench(wasm).catch(() => null);
+    this.engines = list; this.wasm = wasm; this.version = ver.version; this.bench = await bench(wasm).catch(() => null); this.core = this.bench?.core;
     const shared = fromLink(location.hash, list); this.engine = shared?.engine || list.find((e) => e.id === last.get()) || list.find((e) => e.id === 'vw-cc') || list[0]; this.build = shared?.build || loadBuild(this.engine);
-    this.sheet = $('#sheet'); this.stage = new Stage($('#scene')); this.garage = new Garage(this); this.quiz = new Quiz(this); this.deck = new Deck(this);
-    $('#app').hidden = false; this.wire(); this.layout(); this.show(); this.applySettings(); this.sound.onSnap = (s) => this.heard(s); this.t = performance.now(); requestAnimationFrame((t) => this.frame(t));
-    const go = $('#go'); go.disabled = false; $('#go b').textContent = 'Start'; go.onclick = () => this.begin(); if (shared) $('#w-text').textContent = `Someone sent you a ${this.engine.name}. Hear what they did to it.`; go.focus({ preventScroll: true });
+    this.sheet = $('#sheet'); this.stage = new Stage($('#scene')); this.garage = new Garage(this); this.quiz = new Quiz(this); this.deck = new Deck(this); this.tour = new Tour(this);
+    $('#app').hidden = false; this.wire(); this.layout(); this.show(); this.applySettings(); this.sound.onSnap = (s) => this.heard(s); this.sound.onInside = (m) => this.tour.hear(m); this.t = performance.now(); requestAnimationFrame((t) => this.frame(t));
+    const go = $('#go'); go.disabled = false; $('#go b').textContent = 'Start'; go.onclick = () => this.begin(); if (shared) $('#w-text').textContent = `Someone sent you a ${this.engine.name}. Hear what they did to it.`; go.focus({ preventScroll: true }); $('#w-tour').hidden = !this.tour.able; $('#w-tour').onclick = () => this.tour.open(); if (!toured.get() && !location.hash) this.tour.open();
     if (this.stage.r.none) $('#w-err').textContent = 'This browser cannot draw the engine, because WebGL 2 is off or missing. You can still hear and drive it.';
     this.offline(); trace('app', 'ready', `${list.length} engines, version ${this.version}`);
   },
@@ -53,6 +54,7 @@ const app = {
 
   // ---- what the simulation says ---------------------------------------------------------
   heard(s) {
+    if (this.tour.on) { this.snap = s; this.snapAt = performance.now(); this.on = !!(s[S.flags] & FLAG.running); return; }
     this.snap = s; this.snapAt = performance.now(); const st = this.stage, T = this.deck.trace, kinds = T.take(s, st.turned, st.rate), n = kinds[0] + kinds[1] + kinds[2]; this.on = !!(s[S.flags] & FLAG.running); if (s[S.throttle] > 0.5) this.revved = true;
     if (n) { st.fuel += ((kinds[0] + kinds[1] * 0.3) / n - st.fuel) * 0.4; st.late += (kinds[1] / n - st.late) * 0.5; } else if (s[S.rpm] < 30) st.fuel *= 0.9;
     if (kinds[3] || (kinds[1] > 1 && Math.random() < 0.35)) { const t = this.build.tune; st.pop(kinds[3] ? T.bank : Math.random() < 0.5 ? 0 : 1, (0.5 + Math.random()) * t.popLoud * (kinds[3] ? 1 : 0.5) * (this.build.parts.cat === 0 && this.engine.exhaust.cats ? 0.45 : 1)); if (settings.haptics && kinds[3] && this.touch) navigator.vibrate?.(9); }
@@ -65,7 +67,7 @@ const app = {
     const on = (id, f) => { $(id).onclick = f; }; on('#prev', () => this.step(-1)); on('#next', () => this.step(1)); on('#name', () => pick(this)); on('#b-settings', () => openSettings(this)); on('#tab-quiz', () => this.tab('quiz'));
     on('#start', () => this.ignition()); on('#up', () => this.shift(1)); on('#down', () => this.shift(-1)); on('#b-garage', () => (this.garage.open ? this.garage.hide() : this.garage.show())); on('#b-view', () => { const v = ['engine', 'exhaust', 'apart']; this.view(v[(v.indexOf(this.stage.view) + 1) % 3]); });
     on('#b-mic', () => this.deck.open('listen')); on('#b-pace', () => { if (this.pace < 1) { this.setPace(1); if (this.deck.card === 'slow') this.deck.shut(); } else { this.setPace(this.slowly()); if (this.deck.card !== 'slow') this.deck.open('slow'); } }); on('#b-demo', () => this.setDemo(!this.demo)); on('#b-record', () => this.record());
-    addEventListener('keydown', (e) => this.key(e)); addEventListener('keyup', (e) => { this.keys.delete(e.code); if (this.quiz.on) this.quiz.key(e, false); }); addEventListener('blur', () => { this.keys.clear(); this.ped.gas = this.ped.brake = 0; if (this.quiz.on) this.quiz.key({ code: 'KeyW' }, false); });
+    addEventListener('keydown', (e) => this.key(e)); addEventListener('keyup', (e) => { this.keys.delete(e.code); if (this.tour.on) this.tour.key(e, false); if (this.quiz.on) this.quiz.key(e, false); }); addEventListener('blur', () => { this.keys.clear(); this.ped.gas = this.ped.brake = this.tour.gas = 0; if (this.quiz.on) this.quiz.key({ code: 'KeyW' }, false); });
     // A button pressed with the mouse or a finger gives the keys back, or the space bar would press it again instead of working the clutch. One reached with Tab keeps them.
     addEventListener('click', (e) => { if (e.detail && !$('dialog[open]')) document.activeElement?.blur(); }, true); addEventListener('pointerup', (e) => { if (e.target.type === 'range') setTimeout(() => e.target.blur()); });
     addEventListener('resize', () => this.layout()); addEventListener('hashchange', () => { const s = fromLink(location.hash, this.engines); if (s) { if (this.quiz.on) this.tab('drive'); this.engine = s.engine; this.build = s.build; this.show(); this.play('cold'); if (this.garage.open) this.garage.draw(); } });
@@ -74,7 +76,7 @@ const app = {
   },
   key(e) {
     if (e.ctrlKey || e.metaKey || e.altKey || $('dialog[open]')) return; const t = e.target, c = e.code; if (t.matches?.('input, select, textarea') && !(t.type === 'range' && !c.startsWith('Arrow'))) return; if (t.matches?.('button, a, summary') && (c === 'Enter' || c === 'Space')) return;
-    if (this.quiz.on) { this.quiz.key(e, true); return; } if (['ArrowUp', 'ArrowDown', 'Space'].includes(c)) e.preventDefault(); if (e.repeat) return;
+    if (this.tour.on) { this.tour.key(e, true); return; } if (this.quiz.on) { this.quiz.key(e, true); return; } if (['ArrowUp', 'ArrowDown', 'Space'].includes(c)) e.preventDefault(); if (e.repeat) return;
     const act = { KeyC: () => { e.preventDefault(); pick(this); }, BracketLeft: () => this.step(-1), BracketRight: () => this.step(1), Digit1: () => this.view('engine'), Digit2: () => this.view('exhaust'), Digit3: () => this.view('apart'), Enter: () => this.ignition() }, drive = { KeyE: () => this.shift(1), KeyQ: () => this.shift(-1), ArrowRight: () => this.shift(1), ArrowLeft: () => this.shift(-1), KeyN: () => this.setLever(0), KeyG: () => this.setLever(this.lever === 1 ? 2 : 1), KeyX: () => $('#b-garage').click(), KeyP: () => this.setPace(this.pace === 0.1 ? 0.02 : this.pace < 1 ? 1 : this.slowly()), KeyM: () => this.setMic((settings.mic + 1) % 4, true), KeyT: () => this.setTunnel(!settings.tunnel, true), KeyA: () => this.setDemo(!this.demo), KeyR: () => this.record(), Escape: () => (this.deck.card ? this.deck.shut() : this.garage.hide()) };
     if (act[c]) act[c](); else if (this.started) { this.keys.add(c); if (['KeyW', 'ArrowUp', 'KeyS', 'ArrowDown', 'Space'].includes(c)) this.takeOver(); drive[c]?.(); }
   },
@@ -110,7 +112,7 @@ const app = {
     if (!this.deck) return; const W = innerWidth, H = innerHeight, B = document.body, css = getComputedStyle(B), inset = (k) => parseFloat(css.getPropertyValue(k)) || 0, left = inset('--l'), wide = W - left - inset('--r');        // a phone on its side has its camera at one end
     const flat = H < 520 && W > H, open = this.garage.open, side = flat || (W >= 760 && W > H), panel = open && side ? (flat ? 360 : 420) : 0, free = this.free = wide - panel, fit = flat ? 'flat' : free < 850 ? 'tall' : free < 1180 ? 'mid' : free < 1700 ? 'wide' : 'vast', bare = open && (!side || free < 640);
     this.small = W <= 640 || H <= 520; B.style.setProperty('--panel', `${panel}px`); B.style.setProperty('--free', `${free}px`); B.classList.toggle('side', side); B.classList.toggle('short', H < 720); B.classList.toggle('tiny', fit === 'tall' && H - inset('--t') - inset('--b') < 680); B.classList.toggle('tight', flat && wide < 836); B.classList.toggle('tighter', flat && wide < 662); B.classList.toggle('bare', bare); this.deck.arrange(fit); this.title(); this.garage.toggleFoot();
-    this.stage.words = place($('#blurb')); this.stage.size(W, H, devicePixelRatio || 1, this.area ? this.area() : this.room(W, H, left, free, fit, bare));
+    this.stage.words = place($('#blurb')); this.stage.size(W, H, devicePixelRatio || 1, this.area ? this.area() : this.room(W, H, left, free, fit, bare)); this.tour.size();
   },
   // The part of the window nothing stands on: the engine goes there.
   room(W, H, x, free, fit, bare) {
@@ -135,9 +137,9 @@ const app = {
 
   // ---- every frame ---------------------------------------------------------------------------------------
   frame(t) {
-    requestAnimationFrame((q) => this.frame(q)); if (t <= this.t) return; this.t = t; const s = this.snap, K = this.keys, g = this.pad(), d = this.sound;
-    if (this.started && !this.quiz.on) { const gas = Math.max(this.ped.gas, K.has('KeyW') || K.has('ArrowUp') ? 1 : 0, g?.gas || 0), brake = Math.max(this.ped.brake, K.has('KeyS') || K.has('ArrowDown') ? 1 : 0, g?.brake || 0); d.set('throttle', gas); d.set('brake', brake); d.set('clutch', Math.max(K.has('Space') ? 1 : 0, g?.clutch || 0)); }
-    const dt = Math.min(0.1, this.rhythm.beat(t / 1000)); if (!dt) return;
+    requestAnimationFrame((q) => this.frame(q)); if (t <= this.t) return; this.t = t; const s = this.snap, K = this.keys, g = this.tour.on ? null : this.pad(), d = this.sound;
+    if (this.started && !this.quiz.on && !this.tour.on) { const gas = Math.max(this.ped.gas, K.has('KeyW') || K.has('ArrowUp') ? 1 : 0, g?.gas || 0), brake = Math.max(this.ped.brake, K.has('KeyS') || K.has('ArrowDown') ? 1 : 0, g?.brake || 0); d.set('throttle', gas); d.set('brake', brake); d.set('clutch', Math.max(K.has('Space') ? 1 : 0, g?.clutch || 0)); }
+    const dt = Math.min(0.1, this.rhythm.beat(t / 1000)); if (!dt) return; if (this.tour.on) { this.tour.frame(dt); return; }
     if (!(this.sheet.open && this.small)) { if (this.rhythm.heavy) this.stage.lighter(); this.stage.frame(dt, s, this.quiz.on ? 1 : this.pace, (performance.now() - this.snapAt) / 1000); flag($('#blurb'), 'data-off', !!this.stage.crowded); }      // on a small screen a dialog covers all of it
     if (this.quiz.on) this.quiz.frame(dt, s); else if (this.started) { this.deck.frame(dt, t, s); this.garage.frame(dt, s); }
   },

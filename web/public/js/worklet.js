@@ -1,6 +1,6 @@
 // Runs the simulation. The same file works as an audio worklet (normal) and as a plain worker
 // (on http:// addresses, where browsers switch worklets off). Parameter numbers match core/bridge.cpp.
-const SNAP = 645;
+const SNAP = 645, INSIDE = 1128, WATCH = 17;
 
 class Sim {
   constructor(bytes, post) {
@@ -32,7 +32,7 @@ class Sim {
   }
   apply(set) {
     let parts = false, tune = false;
-    for (const k in set) { const id = +k; this.x.fo_set(id, set[k]); if (id >= 40) tune = true; else if (id >= 20) parts = true; }
+    for (const k in set) { const id = +k; if (id === WATCH) this.watch = !!set[k]; this.x.fo_set(id, set[k]); if (id >= 40) tune = true; else if (id >= 20) parts = true; }
     if (this.ready) { if (parts) this.x.fo_fit(); if (tune) this.x.fo_retune(); }
   }
   render(n) {
@@ -50,7 +50,8 @@ class Sim {
   }
   snapshot(load) {
     const p = this.x.fo_snapshot(); const s = new Float32Array(this.x.memory.buffer, p, SNAP).slice(); s[28] = load;
-    this.post({ snap: s }, [s.buffer]);
+    if (!this.watch) return this.post({ snap: s }, [s.buffer]);
+    const inside = new Float32Array(this.x.memory.buffer, this.x.fo_inside(), INSIDE).slice(); this.post({ snap: s, inside }, [s.buffer, inside.buffer]);
   }
 }
 

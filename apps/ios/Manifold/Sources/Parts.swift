@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Plays back the drawing orders of apps/phone/sheet.hpp.
+/// Plays back the drawing orders of apps/phone/sheet.hpp and core/show.hpp.
 struct Pen {
     static func play(_ g: GraphicsContext, _ v: UnsafeBufferPointer<Float>) {
         var i = 0; func colour(_ k: Int) -> Color { Color(.sRGB, red: Double(v[k]), green: Double(v[k + 1]), blue: Double(v[k + 2]), opacity: Double(min(1, max(0, v[k + 3])))) }
@@ -10,6 +10,8 @@ struct Pen {
             case 3: g.fill(Path(CGRect(x: CGFloat(v[i + 1]), y: CGFloat(v[i + 2]), width: CGFloat(v[i + 3]), height: CGFloat(v[i + 4]))), with: .color(colour(i + 5))); i += 9
             case 4: let n = Int(v[i + 9]), t = String(decoding: (0..<n).map { UInt8(clamping: Int(v[i + 10 + $0])) }, as: UTF8.self)
                 g.draw(Text(t).font(.custom("Barlow-Medium", fixedSize: CGFloat(v[i + 3]))).foregroundStyle(colour(i + 5)), at: CGPoint(x: CGFloat(v[i + 1]), y: CGFloat(v[i + 2]) + CGFloat(v[i + 3]) * 0.24), anchor: v[i + 4] < 0 ? .bottomLeading : v[i + 4] > 0 ? .bottomTrailing : .bottom); i += 10 + n
+            case 5, 6: let r = CGFloat(v[i + 3]), at = CGPoint(x: CGFloat(v[i + 1]), y: CGFloat(v[i + 2])), c = colour(i + 4), round = Path(ellipseIn: CGRect(x: at.x - r, y: at.y - r, width: r * 2, height: r * 2))
+                g.fill(round, with: v[i] > 5.5 ? .color(c) : .radialGradient(Gradient(colors: [c, Color(.sRGB, red: Double(v[i + 4]), green: Double(v[i + 5]), blue: Double(v[i + 6]), opacity: 0)]), center: at, startRadius: 0, endRadius: r)); i += 8
             default: return } }
     }
     static func ink<T: BinaryInteger, U: BinaryInteger>(_ g: GraphicsContext, _ size: CGSize, _ app: OpaquePointer, _ what: T, _ engine: U) { var v: UnsafePointer<Float>?; let n = mf_ink(app, Int32(what), Int32(engine), size.width, size.height, &v); if let v, n > 0 { play(g, UnsafeBufferPointer(start: v, count: Int(n))) } }

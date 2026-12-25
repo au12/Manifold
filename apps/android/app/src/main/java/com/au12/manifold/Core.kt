@@ -25,6 +25,8 @@ object Core {
     external fun dyno()
     external fun record(path: String): Boolean
     external fun recordStop(): Double
+    /** The walk through the simulation: opens it, turns the page, or leaves it, with -1 for an engine that is off and -2 for one that runs. */
+    external fun show(page: Int)
     external fun quizBegin(mode: Int, today: String)
     external fun quizAnswer(engine: Int)
     external fun quizHint()
@@ -48,10 +50,10 @@ object Core {
     const val DEMO = 100; const val LEVER = 101; const val MPH = 102; const val CALM = 103; const val DETAIL = 104; const val POINT = 105; const val COVERED = 106
 
     /** Drawings for [ink]. */
-    const val TRACE = 0; const val PRESSURE = 1; const val SPECTRUM = 2; const val FINGERPRINT = 3; const val STRIP = 4; const val DYNO_SHEET = 5; const val EMBLEM = 6; const val EMBLEM_LIVE = 7
+    const val TRACE = 0; const val PRESSURE = 1; const val SPECTRUM = 2; const val FINGERPRINT = 3; const val STRIP = 4; const val DYNO_SHEET = 5; const val EMBLEM = 6; const val EMBLEM_LIVE = 7; const val SHOW = 8
 
     /** Words for [text]. */
-    const val HINT = 0; const val NOTE = 1; const val DYNO_POWER = 2; const val DYNO_LOUD = 3; const val QUIZ_HINT = 4; const val QUIZ_VERDICT = 5; const val QUIZ_SHARE = 6; const val QUIZ_MARKS = 7; const val VALUE = 1000
+    const val HINT = 0; const val NOTE = 1; const val DYNO_POWER = 2; const val DYNO_LOUD = 3; const val QUIZ_HINT = 4; const val QUIZ_VERDICT = 5; const val QUIZ_SHARE = 6; const val QUIZ_MARKS = 7; const val SHOW_ENGINE = 8; const val SHOW_HEAD = 9; const val SHOW_TEXT = 10; const val SHOW_SUM = 11; const val VALUE = 1000
 
     const val BUILD = 60
 }

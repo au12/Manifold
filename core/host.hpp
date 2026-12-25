@@ -9,6 +9,7 @@
 #include "driver.hpp"
 
 enum Param { P_THROTTLE, P_BRAKE, P_CLUTCH, P_VOLUME, P_MIC, P_PACE, P_TUNNEL, P_AUTOMATIC, P_TRACTION, P_DRIVER,
+             P_HOLD = 16, P_WATCH,                                     // for the walk through the simulation: a dyno holds this many rpm, and the scope runs
              // parts, applied by fit
              P_MANIFOLD = 20, P_CAT, P_MID, P_MUFFLER, P_EXIT, P_VALVE, P_METAL, P_PIPE, P_TIP, P_INTAKE,
              // tune, applied by retune
@@ -28,7 +29,7 @@ public:
     void select(int i, double ex, double in, double mech, double power) {
         engine = std::make_unique<Engine>(garage()[i], ex <= 0);
         if (ex > 0) engine->setLevels(ex, in, mech, power);
-        parts = Parts(); tune = Tune::of(garage()[i]); driver.reset(); level = 0; throttle = brake = clutch = 0;
+        parts = Parts(); tune = Tune::of(garage()[i]); driver.reset(); level = 0; throttle = brake = clutch = 0; engine->watched = watch;
     }
     int  shift(int dir) { const auto r = engine->userShift(dir); if (r == Engine::Shift::TooFast) tooFast = true; return static_cast<int>(r); }
     void fit() { engine->fit(parts); level = std::min(level, 0.25); }
@@ -44,6 +45,7 @@ public:
                 const int m = i == 3 ? 0 : i; if (mode == m) break;
                 mode = m; driver.reset(); throttle = brake = 0; if (m != 2) studio.carX = -160; if (!i && engine) engine->neutral(); break;
             }
+            case P_HOLD: held = v; if (!on && engine) engine->hold(0); break; case P_WATCH: watch = on; if (engine) engine->watched = on; break;
             case P_MANIFOLD: parts.manifold = i; break; case P_CAT: parts.cat = i; break; case P_MID: parts.mid = i; break;
             case P_MUFFLER: parts.muffler = i; break; case P_EXIT: parts.exit = i; break; case P_VALVE: parts.valve = i; break;
             case P_METAL: parts.metal = i; break; case P_INTAKE: parts.intake = on; break; case P_PIPE: parts.pipe = clampd(v, 0.6, 1.6); break; case P_TIP: parts.tip = clampd(v, 0.5, 2); break;
@@ -65,8 +67,11 @@ public:
         if (mode == 1) driver.drive(*engine, frames * studio.pace / RATE);
         else if (mode == 2) passes();
         else { engine->setThrottle(throttle); engine->setBrake(brake); engine->setClutch(clutch); engine->setAutomatic(automatic); }
+        if (held > 0) engine->hold(held);
+        const double from = engine->inside(0).after, turn = engine->rpm() * 6 * studio.pace / RATE * (engine->cycleDeg() == 360 ? 2 : engine->cycleDeg() == 1080 ? 2.0 / 3 : 1);
         const double to = std::min(1.0, level + 0.03);
         studio.render(*engine, audio, frames, level, to); level = to;
+        if (watch) for (int i = 0; i < frames; ++i) heard[static_cast<int>(std::fmod(from + i * turn, 720.0) * (Engine::SCOPE / 720.0)) % Engine::SCOPE] = 0.5f * (audio[2 * i] + audio[2 * i + 1]);
         return audio;
     }
 
@@ -98,9 +103,30 @@ public:
         put(644, e.ventNow());
     }
 
+    // What the walk through the simulation (show.hpp) draws: everything about cylinder 1, the waves in its pipe all the way to the tip, and one cycle at five places.
+    static constexpr int INSIDE = 1128, WAVES = 72, CYL_AT = 32, SEC_AT = 48, OUT_AT = 84, BACK_AT = 156, SCOPE_AT = 228;
+    void inside(float* o) const {
+        std::fill(o, o + INSIDE, 0.0f); if (!engine) return;
+        const Engine& e = *engine; const Fitted& f = e.system(); const Engine::Inside c = e.inside(0); const Telemetry t = e.telemetry();
+        const int nc = std::min(12, e.cylinders()), ns = std::min<int>(12, static_cast<int>(f.pipes.size()));
+        const double head[] = {std::fmod(e.seconds(), 8.0), e.crankDeg(), t.rpm, static_cast<double>(nc), c.after, c.P * 1e-5, c.T, c.V * 1e6, c.m * 1e6, c.fresh, c.xb, static_cast<double>(c.burning), c.start, c.dur, c.Q, c.ex, c.in, c.out * 1e3,
+                               t.map, t.boost, e.soundSpeed(), static_cast<double>(ns), t.throttle, static_cast<double>(t.running), studio.pace, held, e.spec.cyl[0].headerLen, e.spec.headerDia};
+        for (size_t i = 0; i < sizeof head / sizeof *head; ++i) o[i] = static_cast<float>(head[i]);
+        for (int i = 0; i < nc; ++i) o[CYL_AT + i] = static_cast<float>(e.cylPressure(i) * 1e-5);
+        double whole = 0; for (int k = 0; k < ns; ++k) { const PipeSpec& p = f.pipes[k]; whole += p.len; o[SEC_AT + k * 3] = static_cast<float>(p.len); o[SEC_AT + k * 3 + 1] = static_cast<float>(p.dia); o[SEC_AT + k * 3 + 2] = static_cast<float>(p.part); }
+        const double first = e.spec.cyl[0].headerLen; whole += first;                              // evenly along the way from the valve to the open end, in kPa
+        for (int i = 0; i < WAVES; ++i) {
+            double x = (i + 0.5) / WAVES * whole, a = 0, b = 0;
+            if (x < first) e.headerWaves(0, x / first, a, b); else { x -= first; int k = 0; while (k + 1 < ns && x > f.pipes[k].len) x -= f.pipes[k++].len; e.pipeWaves(0, k, std::min(1.0, x / f.pipes[k].len), a, b); }
+            o[OUT_AT + i] = static_cast<float>(a * 1e-3); o[BACK_AT + i] = static_cast<float>(b * 1e-3);
+        }
+        float* s = o + SCOPE_AT; std::copy(e.pv, e.pv + Engine::PV, s); for (int q = 0; q < 3; ++q) std::copy(e.seen[q], e.seen[q] + Engine::SCOPE, s + (q + 1) * Engine::SCOPE); std::copy(heard, heard + Engine::SCOPE, s + 4 * Engine::SCOPE);
+    }
+
 private:
     AutoDriver driver;
     double throttle = 0, brake = 0, clutch = 0, level = 0;
+    double held = 0; bool watch = false; float heard[Engine::SCOPE]{};
     bool automatic = false, traction = true, tooFast = false;
     int  mode = 0;                                     // 0 the person drives, 1 the demo, 2 passes the roadside mic
     float audio[BLOCK * 2];

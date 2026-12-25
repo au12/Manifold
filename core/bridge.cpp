@@ -2,6 +2,7 @@
 // The simulation as a WebAssembly module: a handful of C functions the audio worklet calls.
 // web/public/js/worklet.js is the other side; the numbers are in host.hpp and must match the ones there.
 #include "host.hpp"
+#include "show.hpp"
 
 #define EXPORT(name) extern "C" __attribute__((export_name(#name)))
 
@@ -30,6 +31,19 @@ EXPORT(fo_dyno) const float* fo_dyno(double rpm) {
 }
 
 EXPORT(fo_snapshot) float* fo_snapshot() { host().snapshot(snap); return snap; }
+
+// The walk through the simulation, see show.hpp. fo_inside is for the engine that is heard, the rest for the copy that draws.
+static float insides[Host::INSIDE];
+static Show& show() { static Show s; return s; }
+EXPORT(fo_inside) float* fo_inside() { host().inside(insides); return insides; }
+EXPORT(fo_show_follows) int fo_show_follows(int engine) { return Show::follows(engine); }
+EXPORT(fo_show_open) void fo_show_open(int engine, double ex, double in, double mech, double power) { const double l[4] = {ex, in, mech, power}; show().open(engine, l); }
+EXPORT(fo_show_close) void fo_show_close() { show().close(); }
+EXPORT(fo_show_news) float* fo_show_news() { return insides; }                       // fill it, then feed
+EXPORT(fo_show_feed) void fo_show_feed() { show().feed(insides); }
+// Returns how many numbers the orders take, how slow and at how many rpm the engine that is heard should run, and where the orders are, and whether it is to be silent.
+EXPORT(fo_show_draw) const double* fo_show_draw(int page, double dt, double w, double h) { static double r[5]; Show& s = show(); s.draw(page, dt, w, h); r[0] = static_cast<double>(s.v.size()); r[1] = s.wantPace(); r[2] = s.wantHold(); r[4] = s.silent(); r[3] = static_cast<double>(reinterpret_cast<uintptr_t>(s.v.data())); return r; }
+EXPORT(fo_show_say) const char* fo_show_say(int engine, int page, int what) { text = Show::say(engine, page, what); return text.c_str(); }
 
 // The engine list as JSON, read once by tools/build-web.mjs.
 static std::string quote(const std::string& s) { std::string o = "\""; for (char c : s) { if (c == '"' || c == '\\') o += '\\'; o += c; } return o + "\""; }

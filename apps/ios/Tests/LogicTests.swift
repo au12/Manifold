@@ -18,6 +18,11 @@ import XCTest
         let m = try machine(); run(m, 0.3); XCTAssertFalse(m.on); m.ignition(); run(m, 2.5); XCTAssertTrue(m.on); XCTAssertTrue((500...1600).contains(m.rpm), "\(m.rpm)")
         m.press(0, 1); run(m, 1); XCTAssertGreaterThan(m.rpm, 3000); m.lift(); run(m, 0.5); m.setLever(1); m.press(0, 0.8); run(m, 5); XCTAssertGreaterThan(m.speed, 15); XCTAssertGreaterThan(m.gear, 0); m.lift(); m.ignition(); run(m, 1); XCTAssertFalse(m.on)
     }
+    func testTheWalkThroughTheSimulation() throws {
+        let m = try machine(); m.openTour(); run(m, 1); XCTAssertEqual(m.page, .tour); m.leaveTour(); run(m, 0.5); XCTAssertTrue(m.store.toured); XCTAssertFalse(m.on, "skipped, it stays off")
+        m.openTour(); for i in 1...Machine.live { m.turn(to: i); var v: UnsafePointer<Float>?; for _ in 0..<20 { run(m, 0.05); XCTAssertGreaterThan(mf_ink(m.core, Int32(MF_SHOW), 0, 360, 420, &v), 200) }; XCTAssertFalse(m.text(MF_SHOW_HEAD, Double(i)).isEmpty) }
+        m.press(0, 1); run(m, 1.5); XCTAssertGreaterThan(m.rpm, 3500); m.leaveTour(); run(m, 1.5); XCTAssertTrue(m.on); XCTAssertLessThan(m.rpm, 2000); XCTAssertEqual(m.page, .drive)
+    }
     func testABuildIsKeptOnlyAsFarAsItDiffers() throws {
         let m = try machine(), c = m.garage["vw-cc"]!, k = c.presets.first { $0.name == "Straight pipe" }!; m.choose(c); m.fit(k); XCTAssertTrue(k.fits(m.build)); XCTAssertEqual(k.set.filter { $0.v != c.stock[$0.id] }.count, c.changes(m.store.build(c))); XCTAssertEqual(m.store.builds(), ["vw-cc"]); m.reset(); XCTAssertTrue(m.store.builds().isEmpty)
     }
@@ -43,12 +48,12 @@ import XCTest
     /// With SCREENS set to a folder a picture of each is kept there. The engine isn't on them, it has a test of its own.
     func testEveryScreenOpens() throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first), nowhere: ([Any]) -> Void = { _ in }, two = UIGraphicsImageRendererFormat(); two.scale = 2
-        for size in [CGSize(width: 375, height: 667), CGSize(width: 402, height: 874), CGSize(width: 874, height: 402), CGSize(width: 820, height: 1180)] { let m = try machine(); for name in ["start", "drive", "listen", "slow", "build", "garage", "quiz", "settings"] {
-            m.page = name == "garage" ? .garage : name == "quiz" ? .quiz : name == "settings" ? .settings : .drive; var best = Double.infinity
-            if name == "drive" { m.ignition(); run(m, 2); m.press(0, 0.7); run(m, 1) } else if name == "listen" || name == "slow" { m.open(name == "slow" ? .slow : .listen); run(m, 0.5) } else if name == "build" { m.lift(); m.open(.build); run(m, 0.5) } else if name == "garage" { m.open(.build) }
+        for size in [CGSize(width: 375, height: 667), CGSize(width: 402, height: 874), CGSize(width: 874, height: 402), CGSize(width: 820, height: 1180)] { let m = try machine(); for name in ["start", "drive", "listen", "slow", "build", "garage", "quiz", "settings", "tour", "fire", "live"] {
+            m.page = name == "garage" ? .garage : name == "quiz" ? .quiz : name == "settings" ? .settings : ["tour", "fire", "live"].contains(name) ? .tour : .drive; var best = Double.infinity
+            if name == "drive" { m.ignition(); run(m, 2); m.press(0, 0.7); run(m, 1) } else if name == "listen" || name == "slow" { m.open(name == "slow" ? .slow : .listen); run(m, 0.5) } else if name == "build" { m.lift(); m.open(.build); run(m, 0.5) } else if name == "garage" { m.open(.build) } else if name == "tour" { m.openTour(); run(m, 1) } else if name == "fire" { m.turn(to: 3); run(m, 1) } else if name == "live" { m.turn(to: Machine.live); run(m, 1) }
             for _ in 0..<3 where best >= 15 {
                 let w = UIWindow(windowScene: scene), from = Date(); w.frame = CGRect(origin: .zero, size: size)
-                switch m.page { case .drive: w.rootViewController = UIHostingController(rootView: DriveScreen(m: m, stage: Stage(), share: nowhere)); case .garage: w.rootViewController = UIHostingController(rootView: GarageScreen(m: m)); case .quiz: w.rootViewController = UIHostingController(rootView: QuizScreen(m: m, stage: Stage(), share: nowhere)); case .settings: w.rootViewController = UIHostingController(rootView: SettingsScreen(m: m, share: nowhere)) }
+                switch m.page { case .drive: w.rootViewController = UIHostingController(rootView: DriveScreen(m: m, stage: Stage(), share: nowhere)); case .garage: w.rootViewController = UIHostingController(rootView: GarageScreen(m: m)); case .quiz: w.rootViewController = UIHostingController(rootView: QuizScreen(m: m, stage: Stage(), share: nowhere)); case .settings: w.rootViewController = UIHostingController(rootView: SettingsScreen(m: m, share: nowhere)); case .tour: w.rootViewController = UIHostingController(rootView: TourScreen(m: m)) }
                 w.rootViewController?.view.backgroundColor = UIColor(named: "Floor"); w.isHidden = false; w.layoutIfNeeded(); let laid = Date().timeIntervalSince(from); RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3)); w.layoutIfNeeded(); let all = Date().timeIntervalSince(from); best = min(best, all)
                 if let to = ProcessInfo.processInfo.environment["SCREENS"] { try UIGraphicsImageRenderer(bounds: w.bounds, format: two).pngData { _ in w.drawHierarchy(in: w.bounds, afterScreenUpdates: true) }.write(to: URL(fileURLWithPath: to).appendingPathComponent("\(Int(size.width))x\(Int(size.height))-\(name).png")) }
                 w.isHidden = true; w.rootViewController = nil; print("SCREEN \(name) \(Int(size.width))x\(Int(size.height)): laid out in \(String(format: "%.2f", laid)) s, settled in \(String(format: "%.2f", all)) s")

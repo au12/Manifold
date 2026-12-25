@@ -24,6 +24,10 @@ Manifold for Android phones and tablets, and for iPhone and iPad. They are nativ
 
 Along the bottom: **Build** changes the exhaust and the engine, the next button walks round behind the tailpipes or takes the engine apart, then where you **listen** from, **slow** motion, a **demo** drive, and **record**, which ends by offering the WAV file to share.
 
+**How the sound is made** opens by itself the first time, and is in Settings later. Swipe or press Next to follow one breath of air until it is sound.
+
+<img src="screenshots/app-tour.jpg" width="300" alt="Step 3 on a phone: the charge of a Ferrari 458 burning, with its pressure and temperature">
+
 ## What is kept, and what leaves the phone
 
 Your settings, favourites, builds and best scores stay on the phone. Nothing is sent anywhere. Recordings and reports leave it only when you share them.

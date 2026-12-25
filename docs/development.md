@@ -2,8 +2,8 @@
 
 | Folder | What is in it |
 |---|---|
-| `core/` | The simulation, header-only C++17: `dsp`, `exhaust`, `engine`, `garage` (the engines), `studio` (microphones), `driver` (the demo). `host.hpp` holds the numbers every app and the simulation agree on, and `bridge.cpp` is the WebAssembly interface. |
-| `web/public/` | The app: plain JavaScript modules, no framework. `worklet.js` runs the simulation. `model.js` builds the engine from its numbers, with `valves.js` for the valve gear, `pipes.js` for the exhaust and `intake.js` for the way in, `stage.js` moves it and `gl.js` renders. `deck.js` is the cockpit: pedals, lever, tools and instruments, whose charts are in `panels.js`. `garage.js` holds what can be changed on an engine, `paint.js` draws the rev counter, and `rhythm.js` decides which pictures to draw so that they come evenly. |
+| `core/` | The simulation, header-only C++17: `dsp`, `exhaust`, `engine`, `garage` (the engines), `studio` (microphones), `driver` (the demo). `show.hpp` is the walk from air to sound: what it draws, what it says and how slowly the engine runs for it, the same for every app. `host.hpp` holds the numbers every app and the simulation agree on, and `bridge.cpp` is the WebAssembly interface. |
+| `web/public/` | The app: plain JavaScript modules, no framework. `worklet.js` runs the simulation. `model.js` builds the engine from its numbers, with `valves.js` for the valve gear, `pipes.js` for the exhaust and `intake.js` for the way in, `stage.js` moves it and `gl.js` renders. `deck.js` is the cockpit: pedals, lever, tools and instruments, whose charts are in `panels.js`. `garage.js` holds what can be changed on an engine, `paint.js` draws the rev counter, `tour.js` shows the walk in `core/show.hpp`, and `rhythm.js` decides which pictures to draw so that they come evenly. |
 | `server/` | A small Go server for the built files. |
 | `apps/mac`, `apps/windows` | Windows around the same app. |
 | `apps/phone` | What both phone apps share, in C++: the engine's drawing, the camera, the instruments, the quiz, and `manifold.h`, the one interface to all of it. |

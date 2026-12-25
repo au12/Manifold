@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import UIKit
 
-enum Page { case drive, garage, quiz, settings }
+enum Page { case drive, garage, quiz, settings, tour }
 enum Panel { case none, build, listen, slow }
 
 /// Everything the screens show and every button does. The work itself happens in the shared C++ (apps/phone). As Machine.kt.
@@ -72,13 +72,13 @@ enum Panel { case none, build, listen, slow }
         set(\.rpm, Int((self[MF_RPM] / 10).rounded()) * 10); set(\.speed, Int(self[MF_SPEED].rounded())); set(\.over, flag(2) || self[MF_RPM] > self[MF_REDLINE] * 0.985); set(\.lever, Int(self[MF_LEVER_NOW])); set(\.demo, self[MF_DEMO_NOW] > 0.5); set(\.mic, Int(self[MF_MIC_NOW])); set(\.tapeSeconds, Int(self[MF_RECORDING]))
         let d = Int(self[MF_DYNO]); if d != dynoRuns { dynoRuns = d; measured() }
         if frames % 6 == 0 { set(\.hint, text(MF_HINT)); set(\.note, text(MF_NOTE)); set(\.peak, Int(self[MF_PEAK].rounded())); set(\.numbers, sixNumbers()) }
-        let p = Int(self[MF_POPS]), fast = Int(self[MF_TOO_FAST]), g = Int(self[MF_GEAR]); if pops >= 0, p > pops { buzz.pop(p - pops) }; pops = p
-        if tooFast >= 0, fast > tooFast { buzz.no(); say("Too fast for that gear") }; tooFast = fast
-        if g != gear { if g > 0, on { buzz.click(); Trace.log("gear", "\(gear) to \(g) at \(rpm) rpm") }; gear = g }
+        let feel = page != .tour, p = Int(self[MF_POPS]), fast = Int(self[MF_TOO_FAST]), g = Int(self[MF_GEAR]); if feel, pops >= 0, p > pops { buzz.pop(p - pops) }; pops = p
+        if feel, tooFast >= 0, fast > tooFast { buzz.no(); say("Too fast for that gear") }; tooFast = fast
+        if g != gear { if feel, g > 0, on { buzz.click(); Trace.log("gear", "\(gear) to \(g) at \(rpm) rpm") }; gear = g }
         if toast != nil, frames > toastAt + 140 { toast = nil }
         // Under the garage and the settings the engine isn't drawn, once they have faded in. That saves the battery.
-        under = page == .garage || page == .settings ? under + 1 : 0; if (under > 20) != covered { covered.toggle(); mf_set(core, Int32(MF_COVERED), covered ? 1 : 0) }
-        buzz.feel(self)
+        under = page == .garage || page == .settings || page == .tour ? under + 1 : 0; if (under > 20) != covered { covered.toggle(); mf_set(core, Int32(MF_COVERED), covered ? 1 : 0) }
+        if feel || tour == Machine.live { buzz.feel(self) }
     }
     @ObservationIgnored private var under = 0
     @ObservationIgnored private var covered = false
@@ -161,6 +161,15 @@ enum Panel { case none, build, listen, slow }
     }
     /// Back to the quiz's first page, or out of it.
     func quizLeave(_ all: Bool) { if asked != 0 { mf_quiz_end(core, Int32(car.index), build); heard() }; if all { page = .drive }; pops = -1 }
+
+    // MARK: the walk through the simulation, core/show.hpp
+    private(set) var tour = 0
+    /// The last page, where the gas is yours.
+    static let live = Int(MF_PAGES) - 1
+    func openTour() { if panel != .none { open(panel) }; if pace != 1 { setPace(1) }; if stock { compare(false) }; if recording { _ = record() }; tour = 0; page = .tour; mf_show(core, 0); Trace.log("tour", "opened") }
+    /// Whoever goes past the first page has heard the engine, and finds it running afterwards.
+    func turn(to: Int) { guard (0...Machine.live).contains(to) else { return }; if tour == Machine.live { lift() }; tour = to; if to > 0 { awake = true }; mf_show(core, Int32(to)); buzz.click() }
+    func leaveTour() { lift(); store.toured = true; mf_show(core, awake ? -2 : -1); page = .drive; pops = -1; buzz.click() }
 
     // MARK: settings
     func setting(_ change: (Store) -> Void) { change(store); applySettings(); settings += 1 }

@@ -1,5 +1,9 @@
 # How it makes sound
 
+**See it in the app:** press How the sound is made, on the start screen or in Settings. It follows one breath of air through a cylinder and the pipe until it is sound, up to 250 times slower than real, drawn from the simulation while it runs.
+
+![The tour: a cylinder as its spark plug lights the charge, with the pressure in it](screenshots/desktop-tour.jpg)
+
 The simulation runs 96,000 steps a second. In each step:
 
 - Every cylinder has a volume, pressure, temperature and mass of gas. The crank sets the volume.

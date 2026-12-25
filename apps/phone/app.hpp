@@ -7,6 +7,7 @@
 #include <mutex>
 #include <thread>
 #include "../../core/host.hpp"
+#include "../../core/show.hpp"
 #include "levels.hpp"
 #include "manifold.h"
 #include "quiz.hpp"
@@ -103,7 +104,7 @@ struct mf {
         while (frames > 0) {
             const int n = std::min(frames, 256); const float* a = host.render(n); std::copy(a, a + n * 2, out); out += n * 2; frames -= n; tape.put(a, n);
             uint32_t w = at; float loudest = level * 0.9985f; for (int i = 0; i < n; ++i) { const float y = (a[2 * i] + a[2 * i + 1]) * 0.5f; ring[w++ & (RING - 1)] = y; loudest = std::max(loudest, std::fabs(y)); } at = w; level = loudest;
-            if ((since += n) >= 750 && news.try_lock()) { since = 0; host.snapshot(mail.v.data()); mail.v[draw::snap::load] = busy; mail.gen = playing; mail.at = Clock::now(); news.unlock(); }
+            if ((since += n) >= 750 && news.try_lock()) { since = 0; host.snapshot(mail.v.data()); mail.v[draw::snap::load] = busy; mail.gen = playing; mail.at = Clock::now(); if (watching) { host.inside(inner.data()); innerNew = true; } news.unlock(); }
         }
         spent += std::chrono::duration<double>(Clock::now() - t0).count(); span += all / 48000.0; if (span >= 1) { busy = static_cast<float>(spent / span); spent = span = 0; }
     }
@@ -142,7 +143,7 @@ struct mf {
             case MF_SPECTRUM: tools.spectrum(x, garage()[engine], heardLast(8192), rpm * pace); break;
             case MF_FINGERPRINT: tools.fingerprint(x, garage()[engine], heardLast(8192 + 4096), rpm); break;
             case MF_STRIP: tools.strip(x, garage()[engine], pipes, s, stage, pace < 0.3, point); break;
-            case MF_DYNO_SHEET: sheet(x); break; case MF_EMBLEM: draw::Instruments::emblem(x, e, -1, draw::CHALK); break; case MF_EMBLEM_LIVE: draw::Instruments::emblem(x, e, running ? stage.deg : -1, draw::CHALK); break;
+            case MF_DYNO_SHEET: sheet(x); break; case MF_EMBLEM: draw::Instruments::emblem(x, e, -1, draw::CHALK); break; case MF_EMBLEM_LIVE: draw::Instruments::emblem(x, e, running ? stage.deg : -1, draw::CHALK); break; case MF_SHOW: walked(x); break;
             default: break;
         }
     }
@@ -153,8 +154,28 @@ struct mf {
             case MF_NOTE: { const double hz = have ? last.v[0] / 60 * draw::perTurn(e) * pace : 0; return hz > 16 ? "Fires at " + commas(hz) + " Hz, " + draw::noteOf(hz) : ""; }
             case MF_QUIZ_HINT: { if (game.phase == quiz::Menu || !game.hinted) return ""; const EngineSpec& a = garage()[game.now().answer]; return quiz::layoutName(a) + ", " + (a.blown == Blown::None ? "no turbo" : a.blown == Blown::Turbo ? "turbocharged" : "supercharged") + (a.diesel ? ", diesel" : "") + ", revs to " + commas(a.redline) + "."; }
             case MF_QUIZ_VERDICT: return game.verdict(); case MF_QUIZ_SHARE: return game.share(); case MF_QUIZ_MARKS: return game.marks;
+            case MF_SHOW_ENGINE: { const int q = Show::follows(engine); return (q == engine ? "" : "Shown on the ") + garage()[q].name; } case MF_SHOW_HEAD: case MF_SHOW_TEXT: case MF_SHOW_SUM: return Show::say(Show::follows(engine), static_cast<int>(v), what - MF_SHOW_HEAD);
             default: return what >= MF_VALUE ? say(what - MF_VALUE, v) : "";
         }
+    }
+
+    // ---- the walk through the simulation ------------------------------------------------------------------------------
+    // An engine of its own draws until the sound runs, and the one that is heard from then on.
+    void walk(int page) {
+        if (page < 0) {
+            if (walking < 0) return;
+            walking = -1; show.close(); gas = 0; param(P_HOLD, 0); param(P_WATCH, 0); param(P_VOLUME, volume); param(P_PACE, pace); param(P_MIC, mic); param(P_TUNNEL, tunnel); if (lever == 2) lever = 0; param(P_AUTOMATIC, lever == 1); choose(engine, build, page < -1 ? 2 : 0); return;
+        }
+        const bool opens = walking < 0; walking = std::min(page, Show::PAGES - 1); if (!opens) return;
+        demo = false; gas = brake = 0; walkAt = Clock::now(); const int q = Show::follows(engine); show.open(q, LEVELS[q]);
+        param(P_VOLUME, 0); param(P_MIC, 0); param(P_TUNNEL, 0); param(P_AUTOMATIC, 0); param(P_DRIVER, 0); param(P_WATCH, 1); ++gen; Order o; o.what = Order::Choose; o.engine = q; o.start = 2; o.build = q == engine ? build : stockBuild(garage()[q]); o.gen = gen; send(o);
+    }
+    void walked(draw::Sheet& x) {
+        if (walking < 0) return;
+        const auto t = Clock::now(); const double dt = std::chrono::duration<double>(t - walkAt).count(); walkAt = t; bool fresh = false; { std::lock_guard<std::mutex> l(news); if (innerNew && mail.gen == gen) { fresh = true; feeding = inner; } innerNew = false; }
+        if (fresh) show.feed(feeding.data());
+        show.draw(walking, dt, x.w, x.h); x.v = show.v;
+        if (fresh) { param(P_PACE, show.wantPace()); param(P_HOLD, show.wantHold()); param(P_VOLUME, show.silent() ? 0 : volume); if (show.wantHold() > 0) { gas = 1; led = true; } else if (led) { gas = 0; led = false; } }
     }
 
     // ---- quiz -------------------------------------------------------------------------------------------------------
@@ -175,11 +196,12 @@ private:
     struct Mail { std::array<float, Host::SNAP> v{}; int gen = -1; Clock::time_point at; };
     static constexpr uint32_t RING = 1u << 15;
     // the audio thread's own
-    Host host; std::vector<Order> doing; int playing = -1, since = 0; double spent = 0, span = 0; float busy = 0; bool free = true;
+    Host host; std::vector<Order> doing; int playing = -1, since = 0; bool watching = false; double spent = 0, span = 0; float busy = 0; bool free = true;
     // shared
-    std::mutex post, news; std::vector<Order> orders; Mail mail; std::array<std::atomic<float>, RING> ring{}; std::atomic<uint32_t> at{0}; std::atomic<float> level{0};
+    std::mutex post, news; std::vector<Order> orders; Mail mail; std::array<float, Host::INSIDE> inner{}; bool innerNew = false; std::array<std::atomic<float>, RING> ring{}; std::atomic<uint32_t> at{0}; std::atomic<float> level{0};
     // everyone else's
     Clock::time_point ticked; int engine = 0, gen = 0, lever = 0, mic = 0, gear = 0, pops = 0, tooFast = 0, seen = -1; unsigned point = 0; double pace = 1, volume = 0.8, peak = 0; bool demo = false, mph = false, tunnel = false, running = false, revved = false, qrev = false, have = false; Mail last; std::vector<PipeSpec> pipes;
+    Show show; int walking = -1; bool led = false; Clock::time_point walkAt; std::array<float, Host::INSIDE> feeding{};
 
     void send(const Order& o) { std::lock_guard<std::mutex> l(post); orders.push_back(o); }
     void param(int id, double v) { Order o; o.what = Order::Set; o.id = id; o.v = v; send(o); }
@@ -189,7 +211,7 @@ private:
             case Order::Choose: host.select(o.engine, LEVELS[o.engine][0], LEVELS[o.engine][1], LEVELS[o.engine][2], LEVELS[o.engine][3]); apply(host, o.build); if (o.start == 2) host.engine->warmStart(); else if (o.start == 1) host.engine->start(); playing = o.gen; since = 750; break;
             case Order::Fit: apply(host, o.build); break; case Order::Key: if (host.engine) host.engine->toggleIgnition(); break; case Order::Start: if (host.engine) host.engine->start(); break;
             case Order::Neutral: if (host.engine) host.engine->neutral(); break; case Order::Shift: if (host.engine) host.shift(o.id); break;
-            case Order::Set: if (o.id == P_DRIVER) free = o.v < 0.5 || o.v > 2.5; host.set(o.id, o.v); break; default: break;
+            case Order::Set: if (o.id == P_DRIVER) free = o.v < 0.5 || o.v > 2.5; if (o.id == P_WATCH) watching = o.v > 0.5; host.set(o.id, o.v); break; default: break;
         }
     }
     int driverNow() const { return game.phase == quiz::Ask ? !qrev : quizzing() ? 0 : mic == 3 ? 2 : demo ? 1 : lever ? 3 : 0; }                    // 1 the demo, 2 past the roadside, 0 you in neutral, 3 you in the gear it is in

@@ -132,6 +132,7 @@ fun Modifier.turnable(): Modifier = pointerInput(Unit) {
 @Composable private fun Starter(m: Machine, modifier: Modifier, flat: Boolean) = Column(modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(bottom = if (flat) 12.dp else 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
     StartButton(m, if (flat) 104.dp else 148.dp) { m.start() }
     if (!flat) Text("${m.garage.cars.size} engines, simulated from the crankshaft out. No recordings: you hear gas leaving cylinders.", Modifier.padding(top = 22.dp).widthIn(max = 320.dp), style = T.body, textAlign = TextAlign.Center)
+    Plain("How the sound is made", { m.openTour() }, Modifier.padding(top = if (flat) 10.dp else 16.dp))
 }
 @Composable fun StartButton(m: Machine, side: Dp, onClick: () -> Unit) {
     val big = side > 90.dp; val name = if (m.on) "Stop" else "Start"
