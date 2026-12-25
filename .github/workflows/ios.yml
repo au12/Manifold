@@ -54,10 +54,10 @@ jobs:
           tests() { within "$1" xcodebuild "$2" -project Manifold.xcodeproj -scheme Manifold -destination "id=$sim" CODE_SIGNING_ALLOWED=NO; }
           # Built first. A slow Mac needs ten minutes for that, and the tests should have the same time on every one.
           tests 1200 build-for-testing > compile.log 2>&1 || { grep -E "error:|BUILD" compile.log | sort -u | head -40; tail -n 5 compile.log; exit 1; }
-          # A simulator that never gets going is given up after ten minutes and tried once more.
+          # A simulator that never gets going is given up after a quarter of an hour and tried once more: slow Macs were cut off in the last test at ten minutes.
           for try in 1 2; do
             within 300 xcrun simctl bootstatus "$sim" -b > /dev/null || true
-            tests 600 test-without-building > test.log 2>&1 || true
+            tests 900 test-without-building > test.log 2>&1 || true
             grep -E "error:|Test Case .* (passed|failed)|Executed [0-9]+ tests|TEST EXECUTE (SUCCEEDED|FAILED)|^SCREEN " test.log | sort -u | head -120 || true
             if grep -qE "TEST EXECUTE (SUCCEEDED|FAILED)" test.log; then break; fi
             echo "::warning::The simulator never finished the tests (try $try)."; tail -n 25 test.log; xcrun simctl shutdown all || true

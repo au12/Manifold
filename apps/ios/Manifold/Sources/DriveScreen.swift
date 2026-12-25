@@ -161,12 +161,12 @@ private struct SideControls: View { let m: Machine, share: ([Any]) -> Void
         }.padding(.horizontal, 14).padding(.bottom, 10) }
 }
 
-// MARK: a phone on its side: the pedals at the corners, everything else between them
+// MARK: a phone on its side: the pedals at the corners, everything else between them. The hint keeps its line while Build slides in, or the place the engine gets could be that of controls on their way out.
 private struct FlatControls: View { let m: Machine, tools: (CGSize) -> Void, share: ([Any]) -> Void
     var body: some View { let _ = m.settings; let lefty = m.store.lefty
         HStack(alignment: .bottom, spacing: 12) {
             VStack(spacing: 8) { Spacer(minLength: 0); Lever(m: m); Foot(m: m, gas: lefty).frame(maxHeight: 200) }.padding(.bottom, 6).frame(width: 112)
-            VStack(spacing: 6) { if m.panel == .none { Hint(m: m) } else { PanelOr(m: m, brief: true) { EmptyView() } }; Tools(m: m, share: share).frame(maxWidth: 480) }.padding(.bottom, 6).measured(tools).frame(maxWidth: .infinity)
+            VStack(spacing: 6) { PanelOr(m: m, brief: true) { Hint(m: m) }; Tools(m: m, share: share).frame(maxWidth: 480) }.padding(.bottom, 6).measured(tools).frame(maxWidth: .infinity)
             VStack(spacing: 8) { Spacer(minLength: 0); StartButton(m: m, side: 64); Foot(m: m, gas: !lefty).frame(maxHeight: 200) }.padding(.bottom, 6).frame(width: 112)
         }.padding(.horizontal, 10) }
 }

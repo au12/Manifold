@@ -256,7 +256,7 @@ private fun orderOf(m: Machine) = if (m.car.order.isEmpty()) "Every firing" else
 @Composable private fun FlatControls(m: Machine, modifier: Modifier, mark: Modifier, onShare: (java.io.File) -> Unit) = Row(modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = 10.dp).padding(bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
     val lefty = m.settings.let { m.store.lefty }
     Column(Modifier.width(112.dp).fillMaxHeight(), Arrangement.spacedBy(8.dp, Alignment.Bottom)) { Lever(m, Modifier.fillMaxWidth()); Foot(m, lefty, Modifier.fillMaxWidth().weight(1f)) }
-    Column(Modifier.weight(1f).padding(horizontal = 12.dp).then(mark), horizontalAlignment = Alignment.CenterHorizontally) { if (m.panel == Panel.NONE) Hint(m); PanelOr(m, true) { }; Spacer(Modifier.height(6.dp)); Tools(m, Modifier.widthIn(max = 480.dp).fillMaxWidth(), onShare) }
+    Column(Modifier.weight(1f).padding(horizontal = 12.dp).then(mark), horizontalAlignment = Alignment.CenterHorizontally) { PanelOr(m, true) { Hint(m) }; Spacer(Modifier.height(6.dp)); Tools(m, Modifier.widthIn(max = 480.dp).fillMaxWidth(), onShare) }
     Column(Modifier.width(112.dp).fillMaxHeight(), Arrangement.spacedBy(8.dp, Alignment.Bottom), Alignment.CenterHorizontally) { StartButton(m, 64.dp) { m.ignition() }; Foot(m, !lefty, Modifier.fillMaxWidth().weight(1f)) }
 }
 
