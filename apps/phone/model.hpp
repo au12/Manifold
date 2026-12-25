@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-// Builds a working drawing of any engine from the same numbers the simulation uses, and moves it. valves.hpp adds the valves, pipes.hpp the exhaust.
+// Builds a working drawing of any engine from the same numbers the simulation uses, and moves it. valves.hpp adds the valves, pipes.hpp the exhaust, intake.hpp the way in.
 // This is web/public/js/model.js in C++, part by part: change both together, check.cpp compares them.
 // Lengths are metres times a scale that makes a motorcycle and a truck engine fill the same stage.
 #pragma once
-#include "pipes.hpp"
+#include "intake.hpp"
 #include "valves.hpp"
 
 namespace draw {
@@ -218,7 +218,11 @@ private:
         const int n = static_cast<int>(place.size()); const double flow = B * 0.13, rr = B * (n < 3 ? 0.27 : 0.33); const bool roots = s.blown == Blown::Roots && !s.propeller, side = s.train == Valvetrain::SideValves; const double reach = std::max(span * 0.94, B * 1.1); const V3 M = Y * std::cos(lean * RAD) + S * std::sin(lean * RAD), N = cross(A, M); const double hi = D + B * (two ? -0.46 : 0.217), f = B * (vr ? 1.14 : two ? (s.finned ? 0.67 : 0.575) : 0.56);
         const double h = (D + B * 0.217) * std::cos(half * RAD) + B * 0.56 * std::sin(half * RAD) + B * 0.62, cool = -f - B * 1.06; const V3 up = vee || flat ? M : side ? S : S * -1;
         const V3 middle = vee ? M * (roots ? blowerAt() - B * 0.32 : h) : flat ? Y * (B * 1.62) : side ? Y * (D + B * 0.34) + S * (face + B * 0.62) : Y * (D + B * (two ? 0.1 : 0.5)) + S * cool;
-        plenum = middle; if (!roots) add("plenum", tank(rr, reach / 2).mesh(), frame(middle, Y, A, S), Style().color(DARK).rough(0.7).out(up * (vee || flat ? 0.9 : side ? 0.7 : 0.6)));
+        // where the air comes in: at the end away from the flywheel, or next to a turbo that sits behind the engine; on a motorcycle behind the plenum or above it, on a Harley at your side
+        std::set<int> all; for (auto& c : s.cyl) all.insert(c.bank); const bool beside = vee || flat; const double e = s.blown == Blown::Turbo && beside && all.size() < 2 ? 1 : -1; const V3 fly = roots ? Y * 0.9 : up * (beside ? 0.9 : side ? 0.7 : 0.6);
+        if (!s.propeller) mouth = roots ? Mouth{Y * (blowerAt() + B * 0.40), Y, X * -1, fly, 0, true} : !across ? Mouth{mad(middle, X, e * reach / 2), X * e, beside ? Z : Y * -1, fly, beside ? std::max(B * 0.34, length + B * 0.16 - reach / 2) : 0, true}
+            : !vee ? Mouth{mad(middle, S, -rr * 0.9), norm(S * -1 + Y * 0.35), {}, fly, 0, true} : s.train == Valvetrain::Pushrods ? Mouth{mad(middle, A, -back * reach / 2), A * -back, {}, fly, 0, true} : Mouth{mad(middle, M, rr * 0.9), M, {}, fly, 0, true};
+        plenum = middle; if (!roots) add("plenum", tank(rr, reach / 2).mesh(), frame(middle, Y, A, S), Style().color(DARK).rough(0.7).out(fly));
         if (s.propeller) add("trunk", Geo().pipe({{drumX + B * 0.30, drum, 0}, {drumX + B * 0.30, h, 0}, {reach / 2 - rr * 0.1, h, 0}}, B * 0.22, B * 0.4, 16).mesh(), here(), Style().color(DARK).rough(0.7).out(M * 0.9));
         for (auto& c : place) {
             const V3 at = c.axis + middle; std::vector<V3> way;
@@ -277,7 +281,7 @@ private:
             Place p; p.i = r; p.x = x; p.ex = Z; p.u = Y; port.push_back({{x, -bulge.y, bulge.x}, Z, p});
             runner(r, {{x, bulge.y, bulge.x}, {x, bulge.y, V(Rr * 1.42)}, {x, V(Rr * 0.95), V(Rr * 1.55)}, {x, V(Rr * 1.30), V(Rr * 1.55)}}, V(Rr * 0.11), V(Rr * 0.24), {0, 0.5, 0.2}, 0.6);
         }
-        add("plenum", tank(V(Rr * 0.22), span * 0.45).mesh(), frame({0, V(Rr * 1.42), V(Rr * 1.55)}, Y, X, Z), Style().color(DARK).rough(0.7).out({0, 0.6, 0.2}));
+        add("plenum", tank(V(Rr * 0.22), span * 0.45).mesh(), frame({0, V(Rr * 1.42), V(Rr * 1.55)}, Y, X, Z), Style().color(DARK).rough(0.7).out({0, 0.6, 0.2})); mouth = {{-span * 0.45, V(Rr * 1.42), V(Rr * 1.55)}, X * -1, Y * -1, {0, 0.6, 0.2}, 0, true};
         turns(add("crank", shaft.mesh(), still(), Style().rough(0.2)), 1);
         const double fr = V(Rr * 0.95); Geo fly; round(fly, xEnd, 1, {{0, 0}, {fr, 0}, {fr, 0}, {fr, V(0.10)}, {fr, V(0.10)}, {fr * 0.8, V(0.10)}, {fr * 0.78, V(0.07)}, {fr * 0.4, V(0.07)}, {fr * 0.38, V(0.10)}, {0, V(0.10)}}, 44); cr = fr / 1.15;
         turns(add("flywheel", fly.mesh(), still(), Style().color(IRON).rough(0.35).out({0.35 + (n - 1) * 0.225, 0, 0})), 1);
@@ -290,8 +294,8 @@ private:
 public:
     // ---- the exhaust, rebuilt every time a part changes ---------------------------------------------------------
     void exhaust(const std::vector<PipeSpec>& sections, const Parts& parts) {
-        exhaustItems.clear(); tips.clear(); wheels.clear(); line.clear(); logs.clear(); waves.clear(); low = engineLow;
-        Pipes(*this, sections, parts).fit(); for (auto& it : exhaustItems) it->fresh = 1;
+        exhaustItems.clear(); tips.clear(); wheels.clear(); cold.clear(); line.clear(); logs.clear(); waves.clear(); low = engineLow;
+        Pipes(*this, sections, parts).fit(); Intake(*this, parts).fit(); for (auto& it : exhaustItems) it->fresh = 1;
     }
 
     // ---- motion ----------------------------------------------------------------------------------------------------
@@ -300,7 +304,7 @@ public:
         const double cyc = s.cycle(), turned = begun ? st.deg - deg - std::round((st.deg - deg) / cyc) * cyc : st.deg; swept = begun ? std::fabs(turned) : 0; begun = true; deg = st.deg; run += turned * RAD; time += dt;
         for (auto& t : turning) { const double a = run * t.rate, c = std::cos(a), q = std::sin(a); M4& m = t.it->home; set(m, 1, {S.x * q, c, S.z * q}); set(m, 2, {S.x * c, -q, S.z * c}); set(m, 3, t.at); }
         if (s.kind == Kind::Rotary) turnRotors(st); else movePistons(st);
-        moveLine(*this, spool, st, dt);
+        moveLine(*this, spool, st, dt); moveIntake(*this, spool, st);
 
         // take it apart, rock it on its mounts, drop new parts in
         const float cr0 = static_cast<float>(std::cos(st.rock)), sr = static_cast<float>(std::sin(st.rock) * (S.z != 0 ? S.z : S.x)); const int z = S.z != 0 ? 2 : 0;

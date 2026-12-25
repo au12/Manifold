@@ -24,7 +24,7 @@ test('every engine is drawn as on the web, corner for corner', async () => {
     const m = models[row.id] ||= new EngineModel(r, engines.find((e) => e.id === row.id)); m.crossAt = row.cross; m.exhaust(row.pipes, row.parts); for (const it of m.items) it.fresh = 0;
     const bad = []; let parts = 'none at 37.5 degrees';
     [0, 37.5, 251.25, 500.5, 1433.25].forEach((deg, i) => {
-      m.update({ deg, heat: 0.7, load: 0.8, fuel: 0.9, late: 0, spool: 1.1, explode: 0.3, rock: 0.02 }, 0.016); let pos = 0, nor = 0, look = 0, corners = 0; const named = {};
+      m.update({ deg, heat: 0.7, load: 0.8, fuel: 0.9, late: 0, spool: 1.5 + i * 0.4, explode: 0.3, rock: 0.02 }, 0.016); let pos = 0, nor = 0, look = 0, corners = 0; const named = {};
       for (const it of m.items) if (!it.hide) {
         const M = it.m, { p, n: q } = it.mesh.g, before = pos; corners += p.length / 3; for (let k = 0; k < p.length; k += 3) for (let c = 0; c < 3; c++) { pos += (c + 1) * Math.abs(M[c] * p[k] + M[4 + c] * p[k + 1] + M[8 + c] * p[k + 2] + M[12 + c]); nor += (c + 1) * Math.abs(M[c] * q[k] + M[4 + c] * q[k + 1] + M[8 + c] * q[k + 2]); }
         look += all(it.hot) + all(it.emit) + all(it.color) + (it.wave ? all([...it.wave]) : 0); const w = named[it.name] ||= [0, 0]; w[0] += pos - before; w[1] += p.length / 3;

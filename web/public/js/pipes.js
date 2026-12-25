@@ -8,7 +8,7 @@ export const PART = { Pipe: 0, Collector: 1, Turbo: 2, Cat: 3, Resonator: 4, Muf
 export const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1];
 // One unit cylinder along +y, used for everything round and straight.
 export const rod = (g, a, b, r, seg = 16) => { const d = sub(b, a), l = len(d), y = norm(d), x = norm(cross(Math.abs(y[1]) > 0.9 ? X : Y, y)), z = cross(x, y); return g.put(new Geo().lathe([[0, 0], [1, 0], [1, 0], [1, 1], [1, 1], [0, 1]], seg), frame(a, mul(x, r), mul(y, l), mul(z, r))); };
-const facing = (p, d) => { const x = norm(cross(Math.abs(d[1]) > 0.9 ? X : Y, d)); return frame(p, x, d, cross(x, d)); };     // a place whose y looks along d
+export const across = (d) => norm(cross(Math.abs(d[1]) > 0.9 ? X : Y, d)), facing = (p, d, x = across(d)) => frame(p, x, d, cross(x, d));     // something across d, and a place whose y looks along d
 
 export function fitPipes(m, sections, parts) { new Pipes(m, sections, parts).fit(); }
 
@@ -79,7 +79,7 @@ class Pipes {
   }
   // A turbo hangs beside the block under the ports. Pipes come from the front and the back and drop into it, nearest ones innermost.
   blown(b) {
-    const { B, m, parts } = this, { list, side, up, out } = b, rotary = m.spec.kind === 'rotary', top = up, xt = (b.first + b.last) / 2, eT = b.wall + B * 0.73, hT = top - B * (rotary ? 0.95 : 1.15), centre = this.at(b, xt, hT, eT), t = this.turbo(b, centre, b.u, b.ex);
+    const { B, m, parts } = this, { list, side, up, out } = b, rotary = m.spec.kind === 'rotary', top = up, xt = (b.first + b.last) / 2, eT = b.wall + B * 0.73, hT = top - B * (rotary ? 0.95 : 1.15), centre = this.at(b, xt, hT, eT), t = this.turbo(b, centre, b.u, b.ex, m.vee || rotary ? b.u : mul(b.u, -1));
     if (b.log) { const e = Math.max(out + B * 0.42, b.wall + B * 0.30); this.log(b, e, top - B * 0.10, B * 0.19, b.last + B * 0.18, [xt, t.inlet]); }
     else {
       const g = this.gap, e0 = Math.max(out + B * 0.34, b.wall + this.r + B * 0.1), hm = Math.min(top - B * 0.40, hT + B * 0.75), ends = [], mid = list.find((q) => Math.abs(q.c.x - xt) < B * 0.3), groups = [list.filter((q) => q !== mid && q.c.x <= xt).reverse(), list.filter((q) => q !== mid && q.c.x > xt)];
@@ -93,18 +93,20 @@ class Pipes {
   }
 
   // The turbine behind, the compressor in front, on one shaft along the crank. up: where the gas comes in from; out: away from the engine.
-  turbo(b, c, up, out) {
+  // blow: which way the compressor blows, away: the side it does so on.
+  turbo(b, c, up, out, blow = up, away = out) {
     const { B, m } = this, k = (v) => v * B, ring = k(0.40), pts = [mad(mad(c, out, -ring), up, k(0.33))], hotO = { bank: b.no, out: b.fly || mul(out, 0.42) }, along = frame(c, Y, X, Z), g = new Geo();
     for (let j = 0; j <= 25; j++) { const a = j * 12 * Math.PI / 180; pts.push(add(c, add(mul(out, -Math.cos(a) * ring), mul(up, -Math.sin(a) * ring)))); }
     g.tube(pts, (t) => k(mix(0.19, 0.075, t)), 14, 52).put(new Geo().lathe([[0, -0.22], [0.30, -0.22], [0.37, -0.13], [0.37, 0.12], [0.27, 0.22], [0.26, 0.30], [0.33, 0.30], [0.33, 0.30], [0.33, 0.36], [0.33, 0.36], [0, 0.36]].map(([r, x]) => [k(r), k(x)]), 26), along);
     const hot = this.put('turbine', g, { ...hotO, color: RUST, rough: 0.7, hot: [0, 0] }); hot.turbine = true;
     this.put('core', new Geo().put(new Geo().lathe([[0, -0.47], [0.25, -0.47], [0.25, -0.47], [0.25, -0.43], [0.25, -0.43], [0.15, -0.42], [0.15, -0.27], [0.25, -0.26], [0.25, -0.26], [0.25, -0.22], [0.25, -0.22], [0, -0.22]].map(([r, x]) => [k(r), k(x)]), 22), along), { ...hotO, color: IRON });
-    const cold = new Geo(), way = [], c2 = mad(c, X, k(-0.66)); for (let j = 0; j <= 26; j++) { const a = (36 + j * 12.46) * Math.PI / 180; way.push(add(c2, add(mul(out, Math.cos(a) * ring), mul(up, Math.sin(a) * ring)))); } way.push(add(c2, add(mul(out, ring), mul(up, k(0.24)))), add(c2, add(mul(out, ring), mul(up, k(0.50)))));
+    const cold = new Geo(), way = [], c2 = mad(c, X, k(-0.66)); for (let j = 0; j <= 26; j++) { const a = (36 + j * 12.46) * Math.PI / 180; way.push(add(c2, add(mul(away, Math.cos(a) * ring), mul(blow, Math.sin(a) * ring)))); } way.push(add(c2, add(mul(away, ring), mul(blow, k(0.24)))), add(c2, add(mul(away, ring), mul(blow, k(0.50)))));
     cold.tube(way, (t) => k(mix(0.06, 0.165, Math.min(1, t * 1.1))), 14, 56).put(new Geo().lathe([[0, -0.47], [0.32, -0.47], [0.37, -0.54], [0.37, -0.76], [0.31, -0.86], [0.30, -1.0], [0.34, -1.02], [0.34, -1.06], [0.28, -1.06], [0.28, -1.06], [0.27, -0.82], [0.27, -0.82], [0, -0.82]].map(([r, x]) => [k(r), k(x)]), 28), along);
     this.put('compressor', cold, { ...hotO, color: ALLOY, rough: 0.25 });
     const w = new Geo().lathe([[0, 0.20], [0.045, 0.17], [0.075, 0.08], [0.24, 0.015], [0.24, 0], [0, 0]].map(([r, y]) => [k(r), k(y)]), 20);
     for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, d = [Math.cos(a), 0, Math.sin(a)], t = cross(Y, d); w.put(new Geo().box(0, 0, 0, k(0.17), k(0.13), k(0.014)), frame(add(mul(d, k(0.150)), [0, k(0.085), 0]), norm(add(d, mul(t, 0.2))), norm(add(Y, mul(t, 0.55))), norm(cross(norm(add(d, mul(t, 0.2))), norm(add(Y, mul(t, 0.55))))))); }
     const wheel = this.put('wheel', w, { ...hotO, color: STEEL, rough: 0.2 }); m.wheels.push({ it: wheel, at: mad(c, X, k(-0.84)) });
+    m.cold.push({ mouth: mad(c, X, k(-1.06)), out: way.at(-1), d: blow, room: !(m.vee && b.fly) });
     return { inlet: pts[0], outlet: mad(c, X, k(0.36)) };
   }
 
@@ -159,7 +161,7 @@ class Pipes {
     // Seen along the way, the front pipe of each pair lies outside in the bend and the rear one turns inside it.
     const pair = (list, y, turn) => { let xa = xc - B * 0.42; list.forEach((q, k) => { const p = q.p, zk = z + (k - 0.5) * g * turn; if (k) xa += g * Math.tan(Math.atan2(Math.abs(zk - p[2]), xa - p[0]) / 2); const w = [p, [p[0], y, p[2]], [xa, y, zk], [xc + B * 0.27, y, zk]]; this.header(q, w); ends.push([xc + B * 0.24, y, zk]); }); };
     this.fly = [0, -0.80, 0]; pair(near, y1, 1); pair(far, y1 - g, -1);
-    const yT = B * 0.62, zT = z + B * 0.40, xt = xc + B * 1.05, t = this.turbo({ no: 0, fly: [0.08, 0.10, 0.3] }, [xt, yT, zT], [0, -1, 0], Z), i = t.inlet, w = new Way([[xc + B * 0.24, y1 - g / 2, z], [xt, y1 - g / 2, z], i], B * 0.38), l = B * 0.42, u = B * 0.19;
+    const yT = B * 1.0, zT = z + B * 0.40, xt = xc + B * 1.62, t = this.turbo({ no: 0, fly: [0.08, 0.10, 0.3] }, [xt, yT, zT], [0, -1, 0], Z, [0, 0, -1], Y), i = t.inlet, w = new Way([[xc + B * 0.24, y1 - g / 2, z], [xt, y1 - g / 2, z], i], B * 0.38), l = B * 0.42, u = B * 0.19;
     this.put('merge', new Geo().merge(w, 0, l, ends, this.r, u).along(w, l, w.length, [[u, 0], [u, 1]], 18), { color: this.metal, rough: 0.4, hot: [0, 0], out: [0.1, -0.55, 0.3], bank: 0, header: near[0].c.i, wave: null });
     const p = t.outlet; this.lay(0, 1, [p, mad(p, X, B * 0.32), [p[0] + B * 1.35, -B * 0.55, zT]], 1);
   }

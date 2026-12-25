@@ -3,7 +3,7 @@
 | Folder | What is in it |
 |---|---|
 | `core/` | The simulation, header-only C++17: `dsp`, `exhaust`, `engine`, `garage` (the engines), `studio` (microphones), `driver` (the demo). `host.hpp` holds the numbers every app and the simulation agree on, and `bridge.cpp` is the WebAssembly interface. |
-| `web/public/` | The app: plain JavaScript modules, no framework. `worklet.js` runs the simulation. `model.js` builds the engine from its numbers, with `valves.js` for the valve gear and `pipes.js` for the exhaust, `stage.js` moves it and `gl.js` renders. |
+| `web/public/` | The app: plain JavaScript modules, no framework. `worklet.js` runs the simulation. `model.js` builds the engine from its numbers, with `valves.js` for the valve gear, `pipes.js` for the exhaust and `intake.js` for the way in, `stage.js` moves it and `gl.js` renders. |
 | `server/` | A small Go server for the built files. |
 | `apps/mac`, `apps/windows` | Windows around the same app. |
 | `apps/phone` | What both phone apps share, in C++: the engine's drawing, the camera, the instruments, the quiz, and `manifold.h`, the one interface to all of it. |

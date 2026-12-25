@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // What the drawing of an engine is made of: its numbers, its parts, and what the parts should be doing. valves.hpp,
-// pipes.hpp and model.hpp build it, each the C++ of the file with that name in web/public/js.
+// pipes.hpp, intake.hpp and model.hpp build it, each the C++ of the file with that name in web/public/js.
 #pragma once
 #include <map>
 #include <set>
@@ -38,7 +38,7 @@ using Wave = std::array<float, 8>;
 struct Item {
     const char* name = ""; std::shared_ptr<Mesh> mesh; M4 home, m; V3 color = STEEL, out, emit; Layer layer = Layer::Solid;
     float rough = 0.6f, soft = 1; double hot0 = 0, hot1 = 0, fresh = 0; const Wave* wave = nullptr;
-    bool cold = false, hide = false, heats = false, turbine = false, log = false; int header = -1;
+    bool cold = false, hide = false, heats = false, turbine = false, log = false, air = false; int header = -1;               // air: part of the intake
 };
 // How a new part looks, chained: Style().color(...).out(...). out: which way it flies in the exploded view, and how far.
 struct Style {
@@ -49,7 +49,7 @@ struct Style {
 };
 
 // What the parts should be doing now.
-struct Pose { double deg = 0, heat = 0, load = 0, fuel = 0, late = 0, spool = 0, explode = 0, rock = 0; const float* glow = nullptr; const float* pipe = nullptr; };
+struct Pose { double deg = 0, heat = 0, load = 0, fuel = 0, late = 0, spool = 0, explode = 0, rock = 0, throttle = -1; const float* glow = nullptr; const float* pipe = nullptr; };
 
 // The engine as valves.hpp and pipes.hpp see it: where its cylinders stand, how big it is, and the parts so far.
 struct Body {
@@ -61,6 +61,9 @@ struct Body {
     struct Turning { Item* it; double rate; V3 at; };
     struct Log { Item* it; Wave* wave; std::vector<int> from; };
     struct Wheel { Item* it; V3 at; };
+    struct Mouth { V3 p, d, turn, out; double reach = 0; bool there = false; };                  // where the plenum breathes in, which way, and where the pipe bends to
+    struct Cold { V3 mouth, out, d; bool room; };                                                // a compressor: its mouth, its outlet and which way that points. room: for a filter
+    struct Plate { Item* it = nullptr; V3 at, d, x; };
     struct Gear { const Place* c; int e; Item *it, *sp; V3 seat, up; double x; V3 top; double mid, k; const std::vector<float>* lift = nullptr; double camX = 0; V3 way{}; Item *push = nullptr, *rock = nullptr; V3 pushAt{}, rockU{}, rockG{}; double arm = 1; };
 
     Look s; std::vector<std::unique_ptr<Item>> items, exhaustItems; std::vector<Tip> tips; std::vector<Section> line; std::vector<Wave> pulse, suck; std::vector<double> flash;
@@ -68,7 +71,7 @@ struct Body {
     // under: how far the crankcase reaches down. face: how far out the exhaust side of the head is. half: of the angle between the banks. xEnd: where the
     // flywheel sits, and nose the pulley at the other end. length: half the block's. back: the flywheel's end, away from you. cam: where one in the block turns.
     double under = 0, face = 0, half = 0, lean = 0, length = 0, xEnd = 0, nose = 0, drum = 0, drumX = 0; int back = 1; bool across = false, two = false, vr = false, flat = false, vee = false, radial = false; V3 S = Z, A = X, cam;
-    std::vector<Place> place; std::vector<Port> port; std::vector<Turning> turning; std::vector<Wheel> wheels; std::vector<Log> logs; std::vector<std::unique_ptr<Wave>> waves;
+    std::vector<Place> place; std::vector<Port> port; std::vector<Turning> turning; std::vector<Wheel> wheels; std::vector<Cold> cold; Mouth mouth; Plate plate; Wave* boost = nullptr; std::vector<Log> logs; std::vector<std::unique_ptr<Wave>> waves;
     std::vector<Gear> valves; std::vector<float> lobes[2]; bool row = false; int to = -1; double coil = 0;
     double time = 0, swept = 0, thin = 1, faint = 1;
 
@@ -90,6 +93,10 @@ struct Body {
     void smear(double sharp, double way) { thin = 1 / (1 / sharp + way * way / 6); faint = std::sqrt(thin / sharp); }
     double flicker(int k) const { const double x = std::sin((std::fmod(std::floor(time * 30), 977) + k * 57) * 12.9898) * 43758.5453; return x - std::floor(x); }     // 0..1, a new value thirty times a second
 };
+// Something across d, and a place whose y looks along d.
+inline V3 across(V3 d) { return norm(cross(std::fabs(d.y) > 0.9 ? X : Y, d)); }
+inline M4 facing(V3 p, V3 d, V3 x) { return frame(p, x, d, cross(x, d)); }
+inline M4 facing(V3 p, V3 d) { return facing(p, d, across(d)); }
 inline void set(M4& m, int column, V3 v) { for (int k = 0; k < 3; ++k) m[column * 4 + k] = static_cast<float>(v[k]); }
 
 }  // namespace draw
