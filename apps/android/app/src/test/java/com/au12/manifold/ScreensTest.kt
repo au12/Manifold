@@ -63,7 +63,9 @@ class ScreensTest {
     }
     private fun turn() { Snapshot.sendApplyNotifications(); rule.mainClock.advanceTimeBy(50); shadowOf(Looper.getMainLooper()).idle() }
     /** Half a second of the app's life. */
-    private fun go(seconds: Double = 0.5) { repeat((seconds * 20).toInt()) { Core.pump(2400); Core.tick(0.05); rule.runOnUiThread { m.frame() }; turn() } }
+    private fun go(seconds: Double = 0.5) { repeat((seconds * 20).toInt()) { step() } }
+    /** A twentieth of a second of it. What blinks goes by the clock on the wall, so whoever counts blinks says what time it is, or a slow computer sees others than a fast one. */
+    private fun step(at: Double = System.nanoTime() / 1e9) { Core.pump(2400); Core.tick(0.05); rule.runOnUiThread { m.frame(at) }; turn() }
     /** The walk through the simulation runs by the clock on the wall, and only while it is drawn. */
     private fun watch(seconds: Double) { val from = System.nanoTime(); var made = 0.0; while (made < seconds) { val now = (System.nanoTime() - from) / 1e9; Core.pump(((now - made) * 48000).toInt()); Core.tick((now - made).coerceAtMost(0.1)); made = now; rule.runOnUiThread { m.frame() }; turn(); drawn(); Thread.sleep(8) } }
     private fun tap(says: String) { rule.onNodeWithContentDescription(says).performClick(); go() }
@@ -97,7 +99,7 @@ class ScreensTest {
         tap("Guess the engine"); sees("Today's five"); shot("$size-10-quiz"); tapText("Easy ten"); go(1.5); sees("Which engine is this?"); shot("$size-11-question"); rule.runOnIdle { m.quizAnswer(m.ear(Q.ANSWER)) }; go(); sees("Right"); shot("$size-12-answer"); repeat(9) { rule.runOnIdle { m.quizNext(); m.quizAnswer(m.quiz[Q.OPTION.ordinal]) } }; rule.runOnIdle { m.quizNext() }; go(); sees("of 10"); shot("$size-13-result"); press("Back to the engine"); go()
         tap("Settings"); for (page in listOf("Sound", "Picture", "Driving", "Your builds", "Help and support", "Activity", "About")) { if (page == "Sound") shot("$size-14-settings"); press(page); go(); shot("$size-15-${page.lowercase().replace(' ', '-')}"); tap("Settings") }
         tap("Back to the engine"); assertEquals(Page.DRIVE, m.page)
-        car("hellcat", 1, 1.0, 0.0); var lit = 0; var slip = 0f; repeat(40) { go(0.05); if (m[S.ESC_LIT] > 0.5f && lit++ == 0) shot("$size-5-esc"); slip = maxOf(slip, m[S.SLIP]) }; sees("ESC is easing the throttle"); assertTrue("lit in $lit of 40 frames, slip $slip", lit in 3..37 && slip < 0.2f); rule.runOnUiThread { m.pedals(0.0, 0.0) }
+        car("hellcat", 1, 1.0, 0.0); var lit = 0; var slip = 0f; val from = System.nanoTime() / 1e9; repeat(40) { step(from + it * 0.05); if (m[S.ESC_LIT] > 0.5f && lit++ == 0) shot("$size-5-esc"); slip = maxOf(slip, m[S.SLIP]) }; sees("ESC is easing the throttle"); assertTrue("lit in $lit of 40 frames, slip $slip", lit in 3..37 && slip < 0.2f); rule.runOnUiThread { m.pedals(0.0, 0.0) }
         val speed = if (m.store.mph) "mph" else "km/h"; car("vw-cc", 0, 0.0, 0.5); sees(speed); car("chainsaw", 0, 0.5, 1.0); sees("rpm"); for (no in listOf(speed, "gear", "ESC on")) assertTrue("a chainsaw has no $no", rule.onAllNodesWithText(no).fetchSemanticsNodes().isEmpty()); shot("$size-16-no-gears"); rule.runOnUiThread { m.pedals(0.0, 0.0) }
     }
     /** The pictures in the README. Retaken with npm run shots:phone. */
