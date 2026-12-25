@@ -82,7 +82,7 @@ const val REPO = "https://github.com/au12/Manifold"
     State(C.good, "Drawing ${m[S.FPS].toInt()} times a second", "Left on automatic, detail drops when the phone gets warm and comes back when it can.")
     Card { Picker("Detail", listOf("Automatic", "High", "Low"), s.detail) { v -> m.setting { detail = v }; m.say("Saved") }; Rule()
         SwitchRow("Move with the phone", "The engine turns a little as you tilt your hand.", s.tilt) { v -> m.setting { tilt = v } }; Rule()
-        SwitchRow("Calm picture", "No shaking and no flashes from the exhaust.", s.calm) { v -> m.setting { calm = v } } }
+        SwitchRow("Calm picture", "No shaking, no sparks and no flashes at the edges.", s.calm) { v -> m.setting { calm = v } } }
 }
 @Composable private fun ColumnScope.Driving(m: Machine) { val s = m.store
     Says("Hold a pedal and slide up to press harder. N revs freely, D drives and shifts by itself, and M leaves the shifting to you.")

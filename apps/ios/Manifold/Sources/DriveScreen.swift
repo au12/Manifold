@@ -30,11 +30,15 @@ private struct Starter: View { let m: Machine, flat: Bool
     var body: some View { VStack(spacing: 22) { StartButton(m: m, side: flat ? 104 : 148)
         if !flat { Text("\(m.garage.cars.count) engines, simulated from the crankshaft out. No recordings: you hear gas leaving cylinders.").words().multilineTextAlignment(.center).frame(maxWidth: 320) } }.padding(.bottom, flat ? 10 : 30) }
 }
+/// The rim of the start button fills with the revs.
+private struct RevRing: View { let m: Machine, wide: CGFloat
+    var body: some View { let beat = m.beat; Canvas { g, s in _ = beat; let box = CGRect(origin: .zero, size: s).insetBy(dx: wide, dy: wide); g.stroke(Path(ellipseIn: box), with: .color(C.line2), lineWidth: wide)
+        let f = Double(m[MF_RPM] / max(1, m[MF_TOP])); if m[MF_RPM] > 20 { var p = Path(); p.addArc(center: CGPoint(x: s.width / 2, y: s.height / 2), radius: box.width / 2, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * min(1, f)), clockwise: false); g.stroke(p, with: .color(C.chalk), style: StrokeStyle(lineWidth: wide, lineCap: .round)) } } }
+}
 struct StartButton: View { let m: Machine, side: CGFloat
     var body: some View { let big = side > 90, name = m.on ? "Stop" : "Start"
         Button { m.ignition() } label: { ZStack {
-            Circle().fill(C.iron2); TimelineView(.animation(minimumInterval: 1 / 30)) { t in Canvas { g, s in _ = t.date; let w = big ? 4.0 : 2.5, box = CGRect(origin: .zero, size: s).insetBy(dx: w, dy: w); g.stroke(Path(ellipseIn: box), with: .color(C.line2), lineWidth: w)
-                let f = Double(m[MF_RPM] / max(1, m[MF_TOP])); if m[MF_RPM] > 20 { var p = Path(); p.addArc(center: CGPoint(x: s.width / 2, y: s.height / 2), radius: box.width / 2, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * min(1, f)), clockwise: false); g.stroke(p, with: .color(C.chalk), style: StrokeStyle(lineWidth: w, lineCap: .round)) } } }
+            Circle().fill(C.iron2); RevRing(m: m, wide: big ? 4 : 2.5)
             VStack(spacing: 0) { if big { Text("ENGINE").label() }; Text(name.uppercased()).number(big ? 34 : 17) } }.frame(width: side, height: side) }.buttonStyle(Quiet()).accessibilityLabel("\(name) the engine") }
 }
 
@@ -87,7 +91,7 @@ private struct Cluster: View { let m: Machine, height: CGFloat; var small = fals
             case 0: Dials(m: m, size: small ? 34 : height < 100 ? 54 : 68)
             case 1: Numbers(m: m, rows: small ? [0] : [0, 3])
             case 2: Named(m.car.order.isEmpty ? "Every firing" : "Firing order \(m.car.order)") { Instrument(m, MF_TRACE) }
-            case 3: Named(m.note.isEmpty ? "What you hear, low notes left" : m.note) { Instrument(m, MF_SPECTRUM, every: 1 / 20) }
+            case 3: Named(m.note.isEmpty ? "What you hear, low notes left" : m.note) { Instrument(m, MF_SPECTRUM) }
             default: Named("Cylinder 1, \(m.peak) bar at the peak") { Instrument(m, MF_PRESSURE) } } }.padding(.horizontal, 6).containerRelativeFrame(.horizontal).frame(height: height) } }.scrollTargetLayout() }
             .scrollTargetBehavior(.paging).scrollPosition(id: $page).frame(height: height)
         if !small { HStack(spacing: 6) { ForEach(0..<5, id: \.self) { Circle().fill($0 == page ?? 0 ? C.chalk : C.line2).frame(width: 6, height: 6) } }.accessibilityHidden(true) }
@@ -105,7 +109,7 @@ private struct WideInstruments: View { let m: Machine
     var body: some View { HStack(spacing: 22) {
         Named(m.car.order.isEmpty ? "Every firing" : "Firing order \(m.car.order)") { Instrument(m, MF_TRACE) }
         VStack(spacing: 6) { Dials(m: m).frame(height: 94); Numbers(m: m).frame(height: 84) }.frame(width: 340)
-        Named(m.note.isEmpty ? "What you hear, low notes left" : m.note) { Instrument(m, MF_SPECTRUM, every: 1 / 20) }
+        Named(m.note.isEmpty ? "What you hear, low notes left" : m.note) { Instrument(m, MF_SPECTRUM) }
     }.frame(height: 184) }
 }
 

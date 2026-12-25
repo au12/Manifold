@@ -160,7 +160,7 @@ fun speed(p: Double) = if (p > 0.45) "Half" else "1/${(1 / p).roundToInt()}"
             0 -> Dials(m, if (small) 33 else if (height < 100.dp) 54 else 68)
             1 -> Numbers(m, if (small) 3 else 6)
             2 -> Named("Firing order ${m.car.order}".takeIf { m.car.order.isNotEmpty() } ?: "Every firing") { Instrument(m, Core.TRACE, Modifier.fillMaxSize()) }
-            3 -> Named(m.note.ifEmpty { "What you hear, low notes left" }) { Instrument(m, Core.SPECTRUM, Modifier.fillMaxSize(), 3) }
+            3 -> Named(m.note.ifEmpty { "What you hear, low notes left" }) { Instrument(m, Core.SPECTRUM, Modifier.fillMaxSize()) }
             else -> { val peak by remember { derivedStateOf { m.beat; m[S.PEAK].roundToInt() } }; Named("Cylinder 1, $peak bar at the peak") { Instrument(m, Core.PRESSURE, Modifier.fillMaxSize()) } }
         } }
         if (!small) Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(6.dp)) { repeat(5) { Box(Modifier.size(6.dp).clip(CircleShape).background(if (it == pager.currentPage) C.chalk else C.line2)) } }
@@ -182,7 +182,7 @@ fun speed(p: Double) = if (p > 0.45) "Half" else "1/${(1 / p).roundToInt()}"
 @Composable private fun WideInstruments(m: Machine) = Row(Modifier.fillMaxWidth().height(184.dp), Arrangement.spacedBy(22.dp), Alignment.CenterVertically) {
     Box(Modifier.weight(1f)) { Named(if (m.car.order.isEmpty()) "Every firing" else "Firing order ${m.car.order}") { Instrument(m, Core.TRACE, Modifier.fillMaxSize()) } }
     Column(Modifier.width(360.dp)) { Box(Modifier.height(82.dp)) { Dials(m) }; Box(Modifier.height(102.dp).padding(top = 8.dp)) { Numbers(m) } }
-    Box(Modifier.weight(1f)) { Named(m.note.ifEmpty { "What you hear, low notes left" }) { Instrument(m, Core.SPECTRUM, Modifier.fillMaxSize(), 3) } }
+    Box(Modifier.weight(1f)) { Named(m.note.ifEmpty { "What you hear, low notes left" }) { Instrument(m, Core.SPECTRUM, Modifier.fillMaxSize()) } }
 }
 
 // ---- a tablet on its side: the pedals under the thumbs, the instruments between them ---------------------------------------------

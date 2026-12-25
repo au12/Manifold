@@ -39,8 +39,8 @@ struct Root: View { let m: Machine; @State private var parcel: Parcel?; @State p
     /// Sixty times a second. The tour asks for fewer (`-gentle YES`), because a simulator on a rented Mac draws without a graphics chip.
     nonisolated static let gentle = UserDefaults.standard.bool(forKey: "gentle")
     nonisolated static let rate = gentle ? CAFrameRateRange(minimum: 6, maximum: 10, preferred: 8) : CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
-    init(_ m: Machine) { let t = Target { m.frame() }; let l = CADisplayLink(target: t, selector: #selector(Target.step)); l.preferredFrameRateRange = Beat.rate; l.add(to: .main, forMode: .common); link = l }
-    private final class Target: NSObject { let go: @MainActor () -> Void; init(_ g: @escaping @MainActor () -> Void) { go = g }; @objc func step() { MainActor.assumeIsolated { go() } } }
+    init(_ m: Machine) { let t = Target { m.frame(at: $0) }; let l = CADisplayLink(target: t, selector: #selector(Target.step(_:))); l.preferredFrameRateRange = Beat.rate; l.add(to: .main, forMode: .common); link = l }
+    private final class Target: NSObject { let go: @MainActor (Double) -> Void; init(_ g: @escaping @MainActor (Double) -> Void) { go = g }; @objc func step(_ l: CADisplayLink) { let at = l.timestamp; MainActor.assumeIsolated { go(at) } } }
 }
 
 /// Keeps the engine out from under the controls: it is drawn in the space between them.

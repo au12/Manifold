@@ -16,7 +16,7 @@ const run = promisify(execFile), cxx = process.env.CXX || 'c++', obj = (f) => jo
 await Promise.all(['check.cpp', 'manifold.cpp'].map((f) => run(cxx, ['-std=c++17', '-O2', '-Wall', '-Wextra', '-Werror', ...(gl ? ['-DMANIFOLD_GL'] : []), '-I', join(root, 'build/phone'), '-c', join(root, 'apps/phone', f), '-o', obj(f)])));
 await run(cxx, [obj('check.cpp'), obj('manifold.cpp'), '-o', exe, ...(gl ? ['-lEGL', '-lGLESv2'] : []), '-lpthread']);
 const check = (...a) => run(exe, a, { maxBuffer: 1 << 28 }).then((r) => r.stdout), DAYS = ['2026-01-31', '2026-12-25', '2027-02-28', '2028-02-29', '2030-07-04'];
-const model = check('model'), app = check('app'), days = DAYS.map((d) => check('quiz', d)), shots = gl ? ['vw-cc', 'mazda-787b'].map((e) => check('shot', '--engine', e, '--d', '1', '--secs', '2')) : []; for (const p of [model, app, ...days, ...shots]) p.catch(() => {});
+const model = check('model'), stand = check('stand'), app = check('app'), chart = check('chart'), days = DAYS.map((d) => check('quiz', d)), shots = gl ? ['vw-cc', 'mazda-787b'].map((e) => check('shot', '--engine', e, '--d', '1', '--secs', '2')) : []; for (const p of [model, stand, app, chart, ...days, ...shots]) p.catch(() => {});
 
 test('every engine is drawn as on the web, corner for corner', async () => {
   const { EngineModel } = await import('../web/public/js/model.js'), r = { mesh: (g) => ({ g, free() {} }) }, models = {}, all = (a) => (a || []).reduce((t, v) => t + v, 0), far = (a, b) => Math.abs(a - b) / Math.max(1, Math.abs(a)); let worst = 0, n = 0;
@@ -35,6 +35,49 @@ test('every engine is drawn as on the web, corner for corner', async () => {
     assert.equal(bad.length, 0, `${row.id} with ${JSON.stringify(row.parts)}: ${bad.join('; ')}. Parts that differ: ${parts}`);
   }
   assert.equal(n, engines.length * 4 * 5); console.log(`# ${n} poses, largest difference ${worst.toExponential(1)}`);
+});
+test('the camera stands where the web\'s does, and every engine and its rev counter fit the space they have', async () => {
+  globalThis.addEventListener ||= () => {}; const { Stage } = await import('../web/public/js/stage.js'), { EngineModel } = await import('../web/public/js/model.js'); let worst = 0, n = 0, m = null, id = '', at = null;
+  const r = { mesh: (g) => { const box = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; g.p.forEach((v, k) => { box[k % 3] = Math.min(box[k % 3], v); box[k % 3 + 3] = Math.max(box[k % 3 + 3], v); }); return { g, box, free() {} }; } };
+  for (const row of (await stand).trim().split('\n').map((l) => JSON.parse(l))) {
+    const spec = engines.find((e) => e.id === row.id), [W, H, x, y, w, h] = row.screen, area = { x, y, w, h }, view = ['engine', 'exhaust', 'apart'][row.view], key = `${row.id}, ${view}, ${W} by ${H}`;
+    if (id !== row.id) { m = new EngineModel(r, spec); m.crossAt = row.cross; m.exhaust(row.pipes, { manifold: 0, cat: 0, mid: 0, muffler: 0, exit: 0, metal: 0 }); for (const it of m.exhaustItems) it.fresh = 0; id = row.id; at = { engineAt: Stage.prototype.corners(m.items), pipesAt: [] }; }
+    const s = Object.assign(Object.create(Stage.prototype), at, { model: m, spec, view, area, W, H, redline: row.redline, secret: false, calm: false, turn: { yaw: 0, pitch: 0, zoom: 1, to: 1 }, lean: [0, 0], leanTo: [0, 0] }); s.collect(); s.aim(0.016);
+    const q = s.want; [q.yaw, q.pitch, q.x, q.y, q.z, q.dist, q.sx, q.sy, q.low, q.radius].forEach((v, k) => { worst = Math.max(worst, Math.abs(v - row.stand[k])); assert.ok(Math.abs(v - row.stand[k]) < 2e-3, `${key}: number ${k} is ${v} on the web, ${row.stand[k]} here`); });
+    const vp = s.cam.vp, over = (X, Y, Z) => { const d = vp[3] * X + vp[7] * Y + vp[11] * Z + vp[15], a = ((vp[0] * X + vp[4] * Y + vp[8] * Z + vp[12]) / d * 0.5 + 0.5) * W, b = (0.5 - (vp[1] * X + vp[5] * Y + vp[9] * Z + vp[13]) / d * 0.5) * H; return Math.max(x - a, a - x - w, y - b, b - y - h); };
+    m.update({ deg: 40, heat: 0.5, load: 0.5, fuel: 0.5, late: 0, spool: 1, explode: view === 'apart' ? 1 : 0, rock: 0 }, 0.016);
+    for (const it of m.items) if (!it.hide && it.layer !== 'glow' && it.name !== 'prop') { const M = it.m, p = it.mesh.g.p; for (let k = 0; k < p.length; k += 21) { const o = over(M[0] * p[k] + M[4] * p[k + 1] + M[8] * p[k + 2] + M[12], M[1] * p[k] + M[5] * p[k + 1] + M[9] * p[k + 2] + M[13], M[2] * p[k] + M[6] * p[k + 1] + M[10] * p[k + 2] + M[14]); assert.ok(o < 1, `${key}: the ${it.name} is ${o.toFixed(0)} points over the edge`); } }
+    if (view !== 'apart') for (let k = 0; k < 24; k++) { const o = over(q.x + Math.cos(k * Math.PI / 12) * q.radius * 1.2, q.low, q.z + Math.sin(k * Math.PI / 12) * q.radius * 1.2); assert.ok(o < -8, `${key}: a number of the rev counter is ${(-o).toFixed(0)} points from the edge`); } n++;
+  }
+  assert.equal(n, engines.length * 12); console.log(`# ${n} places, at most ${worst.toExponential(1)} apart`);
+});
+test('the stroke chart is the web\'s, mark for mark', async () => {
+  globalThis.ResizeObserver ||= class { observe() {} }; globalThis.devicePixelRatio ||= 1; const { Trace, cycleOf } = await import('../web/public/js/panels.js'), { S } = await import('../web/public/js/audio.js');
+  const colour = (c, a) => { const h = /^#(..)(..)(..)$/.exec(c); return h ? [...h.slice(1).map((v) => parseInt(v, 16) / 255), a] : c.match(/[\d.]+/g).map(Number).map((v, i) => (i < 3 ? v / 255 : v * a)); }, runs = {}; let n = 0, worst = 0;
+  for (const row of (await chart).trim().split('\n').map((l) => JSON.parse(l))) {
+    const e = engines.find((q) => q.id === row.id), key = `${row.id} at ${row.rpm}`, rate = row.rpm < 1000 ? row.rpm * 6 : 1100, out = []; let path = [];
+    const pen = { globalAlpha: 1, fillStyle: '#000', setTransform() {}, clearRect() {}, measureText: (t) => ({ width: { burns: 29.9, exhaust: 41.6, in: 9.6, squeeze: 43.7, bang: 25.9, out: 17.5 }[t] }), beginPath() { path = []; }, closePath() {}, moveTo(x, y) { path.push([x, y]); }, lineTo(x, y) { path.push([x, y]); }, arc(x, y, r) { path = { x, y, r }; }, fill() { out.push([path.r ? 'dot' : 'shape', path.r ? [path.x, path.y, path.r] : path.flat(), colour(this.fillStyle, this.globalAlpha)]); }, fillRect(...a) { out.push(['box', a, colour(this.fillStyle, this.globalAlpha)]); }, fillText(t, x, y) { out.push([`word ${t}`, [x, y], colour(this.fillStyle, this.globalAlpha)]); } };
+    if (!runs[key]) {
+      const t = runs[key] = new Trace({ getContext: () => null }), snap = new Float32Array(700); t.turned = 0; let count = 0; snap[S.rpm] = row.rpm; snap[S.cycle] = cycleOf(e); t.take(snap, 0, rate);
+      for (let j = 0; j < 600; j++) {
+        const news = []; e.cyl.forEach((_, c) => { if ((j + c * 5) % 9 === 0 && (c !== 1 || j < 480)) news.push([0.004 * (c % 4), c, (j + c) % 7 === 0 ? 1 : (j + c) % 11 === 0 ? 2 : 0]); }); if (j % 13 === 0) news.push([8 / rate, 0, 3]);
+        snap[S.seconds] = j / 60; snap[S.events] = count += news.length; news.reverse().forEach((q, i) => snap.set(q, S.event + i * 3)); t.take(snap, t.turned, rate); t.turned += rate / 60; t.run(e, snap, t.turned, 0.5);
+      }
+    }
+    const t = runs[key]; t.b.x = pen; t.b.w = row.w; t.b.h = row.h; t.b.fresh = true; t.draw(t.turned);
+    const mine = [], v = row.v; for (let i = 0; i < v.length;) { const op = v[i]; if (op === 2) { const m = v[i + 6], p = v.slice(i + 7, i + 7 + m * 2), c = v.slice(i + 2, i + 6); if (m === 16) { const x = p.filter((_, k) => k % 2 === 0).reduce((a, b) => a + b) / 16, y = p.filter((_, k) => k % 2).reduce((a, b) => a + b) / 16; mine.push(['dot', [x, y, Math.hypot(p[0] - x, p[1] - y)], c]); } else mine.push(['shape', p, c]); i += 7 + m * 2; } else if (op === 3) { mine.push(['box', v.slice(i + 1, i + 5), v.slice(i + 5, i + 9)]); i += 9; } else { const m = v[i + 9]; mine.push([`word ${String.fromCharCode(...v.slice(i + 10, i + 10 + m))}`, [v[i + 1], v[i + 2] - 4], v.slice(i + 5, i + 9)]); i += 10 + m; } }
+    const seen = (l) => l.filter(([, , c]) => c[3] > 0.004); assert.deepEqual(seen(mine).map((q) => q[0]), seen(out).map((q) => q[0]), `${key}, ${row.w} by ${row.h}: the same marks in the same order`);
+    seen(mine).forEach((q, i) => { const w = seen(out)[i]; q[1].forEach((x, k) => { worst = Math.max(worst, Math.abs(x - w[1][k])); assert.ok(Math.abs(x - w[1][k]) < 0.05, `${key} ${q[0]} ${i}: ${q[1]} here, ${w[1]} on the web`); }); q[2].forEach((x, k) => assert.ok(Math.abs(x - w[2][k]) < 0.04, `${key} ${q[0]} ${i}: colour ${q[2]} here, ${w[2]} on the web`)); n++; });
+  }
+  assert.ok(n > 3000, `${n}`); console.log(`# ${n} marks, at most ${worst.toFixed(3)} of a point apart`);
+});
+test('a browser that is late draws fewer pictures, and all of them in time', async () => {
+  const { Rhythm } = await import('../web/public/js/rhythm.js');
+  // Half a minute on a display with so many pictures a second, where drawing one takes so many seconds. The browser starts the next one when the last is drawn.
+  for (const [hz, needs, least, most] of [[60, 0.010, 598, 602], [120, 0.004, 1196, 1204], [120, 0.010, 590, 602], [144, 0.009, 710, 722], [60, 0.024, 580, 602], [60, 0.09, 580, 602], [240, 0.006, 1190, 1204]]) {
+    const r = new Rhythm(), steps = []; let at = 10, need = needs; for (let k = 0; at < 70; k++) { const dt = r.beat(at); if (r.heavy) need *= 0.8; if (dt && at > 60) steps.push(dt); at += Math.max(1, Math.ceil((dt ? need * (0.95 + k % 7 / 60) : 0) * hz - 1e-6)) / hz; }
+    const mid = [...steps].sort((a, b) => a - b)[steps.length >> 1], late = steps.filter((d) => d > mid * 1.4).length; assert.ok(steps.length >= least && steps.length <= most && late * 20 <= steps.length, `${hz} Hz, ${needs * 1000} ms: ${steps.length} in ten seconds, ${late} late`);
+  }
 });
 test('today\'s five are the same five', async () => {
   const { makeRound } = await import('../web/public/js/quiz.js');

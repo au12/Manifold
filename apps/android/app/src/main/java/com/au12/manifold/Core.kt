@@ -19,7 +19,7 @@ object Core {
     external fun fling()
     external fun pinch(k: Double)
     external fun tilt(x: Double, y: Double)
-    external fun state(out: FloatArray)
+    external fun state(at: Double, out: FloatArray)
     external fun ink(what: Int, engine: Int, w: Double, h: Double): FloatArray
     external fun text(what: Int, v: Double): String
     external fun dyno()

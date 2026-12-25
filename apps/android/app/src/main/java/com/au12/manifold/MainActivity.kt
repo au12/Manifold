@@ -125,7 +125,7 @@ class MainActivity : ComponentActivity() {
 @Composable fun App(m: Machine, paused: Boolean, onResume: () -> Unit, onShare: (File) -> Unit, picture: @Composable () -> Unit) {
     val stage = remember { Stage() }; var size by remember { mutableStateOf(IntSize.Zero) }; val density = LocalDensity.current.density
     val still = androidx.compose.ui.platform.LocalInspectionMode.current // a test turns the clock itself
-    LaunchedEffect(Unit) { while (!still) { withFrameNanos { }; m.frame() } }
+    LaunchedEffect(Unit) { while (!still) m.frame(withFrameNanos { it } / 1e9) }
     LaunchedEffect(m.page, m.panel, size) { stage.right = 0f }
     LaunchedEffect(stage.top, stage.bottom, stage.right, size, m.page, m.panel) {
         if (size == IntSize.Zero) return@LaunchedEffect

@@ -43,6 +43,8 @@ enum Panel { case none, build, listen, slow }
     private(set) var loud = ""
     private(set) var numbers: [String] = Array(repeating: "", count: 6)
     private(set) var peak = 0
+    /// Counts the frames, for what is drawn again in every one of them.
+    private(set) var beat = 0
     /// What the simulation is doing, copied once a frame.
     @ObservationIgnored private(set) var now = [Float](repeating: 0, count: Int(MF_STATE))
     @ObservationIgnored private var frames = 0
@@ -63,9 +65,9 @@ enum Panel { case none, build, listen, slow }
         speaker.onPause = { [weak self] why in MainActor.assumeIsolated { self?.pause(why) } }; speaker.onResume = { [weak self] in MainActor.assumeIsolated { self?.resume() } }
     }
 
-    /// Once a frame: reads the simulation and passes on what the hands should feel.
-    func frame() {
-        mf_state(core, &now, Int32(MF_STATE)); frames += 1; func set<V: Equatable>(_ k: ReferenceWritableKeyPath<Machine, V>, _ v: V) { if self[keyPath: k] != v { self[keyPath: k] = v } }
+    /// Once a frame: reads the simulation and passes on what the hands should feel. `at` is the screen's own time in seconds: the instruments move by it.
+    func frame(at: Double = CACurrentMediaTime()) {
+        mf_state(core, at, &now, Int32(MF_STATE)); frames += 1; beat += 1; func set<V: Equatable>(_ k: ReferenceWritableKeyPath<Machine, V>, _ v: V) { if self[keyPath: k] != v { self[keyPath: k] = v } }
         let runs = self[MF_ON] > 0.5; if runs != on { on = runs; Trace.log("engine", runs ? "running" : "off") }
         set(\.rpm, Int((self[MF_RPM] / 10).rounded()) * 10); set(\.speed, Int(self[MF_SPEED].rounded())); set(\.over, flag(2) || self[MF_RPM] > self[MF_REDLINE] * 0.985); set(\.lever, Int(self[MF_LEVER_NOW])); set(\.demo, self[MF_DEMO_NOW] > 0.5); set(\.mic, Int(self[MF_MIC_NOW])); set(\.tapeSeconds, Int(self[MF_RECORDING]))
         let d = Int(self[MF_DYNO]); if d != dynoRuns { dynoRuns = d; measured() }

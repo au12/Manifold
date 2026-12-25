@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Checks the phones' shared C++ on a computer: tests/phone.test.mjs runs it and compares the answers with the web's.
 //   check model              every engine with four exhausts at five crank angles, as sums over all corners
+//   check chart              the stroke chart of a few engines after the same made-up run, as drawing orders
+//   check stand              where the camera stands for every engine, in every view, on four screens
 //   check quiz 2026-01-31    the five questions of that day
 //   check app                starts, revs, records, measures and plays the quiz through manifold.h, faster than real time
 //   check shot --out x.ppm   draws one picture with OpenGL ES off screen (needs EGL; compiled with -DMANIFOLD_GL)
@@ -52,9 +54,37 @@ static void rhythm() {
     }
 }
 
+static int stand() {
+    draw::Stage t; for (const EngineSpec& g : garage()) {
+        Engine e(g, false); t.load3d(g, e.system().pipes, Parts(), e.system().crossAfter); t.redline = Tune::of(g).redline;
+        for (const auto& q : std::vector<std::array<double, 6>>{{390, 844, 0, 72, 390, 430}, {360, 640, 0, 72, 360, 262}, {844, 390, 168, 60, 508, 210}, {1280, 800, 0, 64, 1280, 440}}) for (int v = 0; v < 3; ++v) {
+            t.W = q[0]; t.H = q[1]; t.area = {q[2], q[3], q[4], q[5]}; t.look(static_cast<draw::View>(v)); t.frame(0.016, nullptr, 1, 0);
+            std::printf("{\"id\":\"%s\",\"view\":%d,\"screen\":[%g,%g,%g,%g,%g,%g],\"redline\":%g,\"cross\":%d,\"pipes\":[", g.id.c_str(), v, q[0], q[1], q[2], q[3], q[4], q[5], t.redline, e.system().crossAfter); const char* c = "";
+            for (auto& p : e.system().pipes) { std::printf("%s{\"len\":%.9g,\"dia\":%.9g,\"part\":%d}", c, p.len, p.dia, static_cast<int>(p.part)); c = ","; }
+            std::printf("],\"stand\":["); c = ""; for (double x : t.stand()) { std::printf("%s%.9g", c, x); c = ","; } std::puts("]}");
+        }
+    }
+    return 0;
+}
+
+// Ten seconds of news that tests/phone.test.mjs makes up in the same way, and what the chart looks like then.
+static int chart() {
+    for (const char* id : {"ferrari-458", "vw-cc", "wright-cyclone", "mazda-787b", "ktm-200", "cummins", "chainsaw"}) for (const EngineSpec& e : garage()) if (e.id == id) for (double rpm : {900.0, 4200.0}) {
+        draw::Trace t; std::array<float, Host::SNAP> s{}; double turned = 0; const double rate = rpm < 1000 ? rpm * 6 : 1100, cyc = draw::cycleOf(e); const int n = static_cast<int>(e.cyl.size());
+        for (int j = 0; j < 600; ++j) {
+            const double sec = j / 60.0; s[draw::snap::rpm] = static_cast<float>(rpm); s[draw::snap::cycle] = static_cast<float>(cyc); s[draw::snap::seconds] = static_cast<float>(sec);
+            for (int c = 0; c < n; ++c) if ((j + c * 5) % 9 == 0 && (c != 1 || j < 480)) t.fired(c, (j + c) % 7 == 0 ? 1 : (j + c) % 11 == 0 ? 2 : 0, s[draw::snap::seconds] - 0.004f * (c % 4));
+            if (j % 13 == 0) t.popped(turned - 8);
+            turned += rate / 60; t.run(e, s.data(), turned, rate, 0.5);
+        }
+        for (const auto& [w, h] : std::vector<std::pair<double, double>>{{366, 84}, {310, 36}, {520, 160}}) { draw::Sheet x; x.begin(w, h); t.draw(x, turned); std::printf("{\"id\":\"%s\",\"rpm\":%g,\"w\":%g,\"h\":%g,\"v\":[", id, rpm, w, h); for (size_t i = 0; i < x.v.size(); ++i) std::printf("%s%.7g", i ? "," : "", x.v[i]); std::puts("]}"); }
+    }
+    return 0;
+}
+
 static int app() {
     mf* a = mf_new(); double b[MF_BUILD]; float s[MF_STATE]; std::vector<float> out(1024 * 2); const auto id = [](const char* n) { for (size_t i = 0; i < garage().size(); ++i) if (garage()[i].id == n) return static_cast<int>(i); return -1; };
-    float peak = 0; const auto run = [&](double secs) { for (int k = 0; k < secs * 60; ++k) { mf_audio(a, out.data(), 800); for (int i = 0; i < 1600; ++i) { OK(std::isfinite(out[i]), "sample"); peak = std::max(peak, std::fabs(out[i])); } mf_tick(a, 1 / 60.0); } mf_state(a, s, MF_STATE); };
+    float peak = 0; double now = 0; const auto run = [&](double secs) { for (int k = 0; k < secs * 60; ++k) { mf_audio(a, out.data(), 800); for (int i = 0; i < 1600; ++i) { OK(std::isfinite(out[i]), "sample"); peak = std::max(peak, std::fabs(out[i])); } mf_tick(a, 1 / 60.0); mf_state(a, now += 1 / 60.0, s, MF_STATE); } };
     mf_layout(a, 390, 844, 3, 0, 90, 390, 420); const int cc = id("vw-cc"); mf_stock(a, cc, b); mf_choose(a, cc, b, 0); run(1); OK(peak < 1e-3 && s[MF_RPM] == 0, "a stopped engine is silent, peak %g", peak);
     mf_ignition(a); run(5); OK(s[MF_ON] == 1 && std::fabs(s[MF_RPM] - 800) < 160, "idles at %g", s[MF_RPM]); OK(std::string(mf_text(a, MF_HINT, 0)).find("Hold the gas") == 0, "%s", mf_text(a, MF_HINT, 0));
     OK(mf_record(a, "/tmp/manifold-check.wav"), "record"); mf_pedals(a, 1, 0); run(2); OK(s[MF_RPM] > 5500, "revs to %g", s[MF_RPM]); OK(s[MF_BOOST] > 0.05, "boost %g", s[MF_BOOST]); std::this_thread::sleep_for(std::chrono::milliseconds(150)); const double secs = mf_record_stop(a); OK(std::fabs(secs - 2) < 0.05, "%g s", secs);
@@ -65,13 +95,13 @@ static int app() {
     mf_set(a, MF_PACE, 0.02); run(1); OK(std::string(mf_text(a, MF_HINT, 0)).find("The glow in the pipes") == 0, "%s", mf_text(a, MF_HINT, 0)); mf_set(a, MF_PACE, 1);
     mf_set(a, MF_DEMO, 1); run(9); OK(s[MF_DEMO_NOW] == 1, "demo"); mf_pedals(a, 0.5, 0); run(0.2); OK(s[MF_DEMO_NOW] == 0, "a pedal ends the demo"); mf_pedals(a, 0, 0);
     mf_set(a, MF_MIC, 3); run(3); OK(std::string(mf_text(a, MF_HINT, 0)).find("away, pitch") != std::string::npos, "%s", mf_text(a, MF_HINT, 0)); mf_pedals(a, 0.5, 0); run(0.2); OK(s[MF_MIC_NOW] == 0, "a pedal brings the microphone back"); mf_pedals(a, 0, 0);
-    b[P_CAT] = 2; b[P_MUFFLER] = 3; b[P_BOOST] = 1.0; mf_build(a, b); mf_dyno(a); for (int k = 0; k < 400 && s[MF_DYNO] < 1; ++k) { std::this_thread::sleep_for(std::chrono::milliseconds(50)); mf_state(a, s, MF_STATE); } const std::string power = mf_text(a, MF_DYNO_POWER, 0), loud = mf_text(a, MF_DYNO_LOUD, 0); OK(power.find("more than stock") != std::string::npos && loud.find("louder") != std::string::npos, "%s / %s", power.c_str(), loud.c_str()); std::printf("dyno: %s. %s\n", power.c_str(), loud.c_str());
+    b[P_CAT] = 2; b[P_MUFFLER] = 3; b[P_BOOST] = 1.0; mf_build(a, b); mf_dyno(a); for (int k = 0; k < 400 && s[MF_DYNO] < 1; ++k) { std::this_thread::sleep_for(std::chrono::milliseconds(50)); mf_state(a, now, s, MF_STATE); } const std::string power = mf_text(a, MF_DYNO_POWER, 0), loud = mf_text(a, MF_DYNO_LOUD, 0); OK(power.find("more than stock") != std::string::npos && loud.find("louder") != std::string::npos, "%s / %s", power.c_str(), loud.c_str()); std::printf("dyno: %s. %s\n", power.c_str(), loud.c_str());
     OK(!std::strcmp(mf_text(a, MF_VALUE + P_BOOST, 2.2), "2.20 bar, 32 psi"), "%s", mf_text(a, MF_VALUE + P_BOOST, 2.2)); OK(!std::strcmp(mf_text(a, MF_VALUE + P_PIPE, 1.2), "+20%"), "%s", mf_text(a, MF_VALUE + P_PIPE, 1.2));
     int q[MQ_STATE]; mf_quiz_begin(a, 1, "2026-01-31"); run(2); mf_quiz(a, q); OK(q[MQ_PHASE] == quiz::Ask && q[MQ_SIZE] == 10, "asks"); OK(a->stage.reveal < 0.01, "keeps the engine hidden"); mf_quiz_answer(a, q[MQ_ANSWER]); run(1); mf_quiz(a, q); OK(q[MQ_PHASE] == quiz::Told && q[MQ_POINTS] > 100 && a->stage.reveal > 0.9, "tells: %d points", q[MQ_POINTS]);
     for (int k = 0; k < 9; ++k) { mf_quiz_next(a); mf_quiz_hint(a); OK(std::strlen(mf_text(a, MF_QUIZ_HINT, 0)) > 10, "hint"); mf_quiz(a, q); mf_quiz_answer(a, k % 2 ? q[MQ_ANSWER] : (q[MQ_OPTION] == q[MQ_ANSWER] ? q[MQ_OPTION + 1] : q[MQ_OPTION])); } mf_quiz_next(a); mf_quiz(a, q); OK(q[MQ_PHASE] == quiz::Over && q[MQ_RIGHT] == 5, "ends with %d right", q[MQ_RIGHT]); mf_quiz_end(a, cc, b); run(1); OK(s[MF_ON] == 1, "and gives the car back");
     for (int e = 0; e < mf_count(); ++e) { mf_stock(a, e, b); mf_choose(a, e, b, 2); mf_pedals(a, 1, 0); run(0.5); OK(s[MF_RPM] > 0, "%s", garage()[e].id.c_str()); } OK(peak > 0.2 && peak <= 1, "peak %g", peak);
     // The audio thread and the screen at the same time, while everything is being changed.
-    std::atomic<bool> go{true}; std::thread play([&] { std::vector<float> o(512); while (go) mf_audio(a, o.data(), 256); }); std::thread see([&] { while (go) { const float* v; mf_ink(a, MF_SPECTRUM, -1, 300, 90, &v); mf_state(a, s, MF_STATE); std::this_thread::sleep_for(std::chrono::milliseconds(1)); } });
+    std::atomic<bool> go{true}; std::thread play([&] { std::vector<float> o(512); while (go) mf_audio(a, o.data(), 256); }); std::thread see([&] { while (go) { const float* v; mf_ink(a, MF_SPECTRUM, -1, 300, 90, &v); mf_ink(a, MF_TRACE, -1, 300, 90, &v); mf_state(a, now += 0.001, s, MF_STATE); std::this_thread::sleep_for(std::chrono::milliseconds(1)); } });
     for (int k = 0; k < 200; ++k) { const int e = k * 7 % mf_count(); mf_stock(a, e, b); mf_choose(a, e, b, k % 3); mf_tick(a, 0.016); b[P_MUFFLER] = k % 4; mf_build(a, b); mf_pedals(a, k % 2, 0); mf_view(a, k % 3); mf_tick(a, 0.016); std::this_thread::sleep_for(std::chrono::milliseconds(2)); } go = false; play.join(); see.join();
     mf_free(a); rhythm(); std::puts(failed ? "failed" : "ok"); return failed ? 1 : 0;
 }
@@ -98,8 +128,10 @@ int main(int n, char** v) {
     if (what == "model") return model();
     if (what == "quiz" && n > 2) { for (auto& q : quiz::makeRound(garage(), 5, false, quiz::dice(quiz::seedOf(std::string("firing-order ") + v[2])))) { std::printf("%s", garage()[q.answer].id.c_str()); for (int e : q.options) std::printf(" %s", garage()[e].id.c_str()); std::puts(""); } return 0; }
     if (what == "app") return app();
+    if (what == "chart") return chart();
+    if (what == "stand") return stand();
 #ifdef MANIFOLD_GL
     if (what == "shot") return shot(n - 2, v + 2);
 #endif
-    std::puts("check model | quiz DATE | app | shot"); return 2;
+    std::puts("check model | chart | stand | quiz DATE | app | shot"); return 2;
 }

@@ -48,10 +48,10 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
 
     init { applySettings(); Core.choose(car.index, build, 0); Trace.log("engine") { "${car.id}, ${car.changes(build)} changes from stock" } }
 
-    /** Once a frame: reads the simulation and passes on what the hands should feel. */
+    /** Once a frame: reads the simulation and passes on what the hands should feel. [at] is the screen's own time in seconds: the instruments move by it. */
     private var under = 0; private var covered = false
-    fun frame() {
-        Core.state(now); beat++; frame++
+    fun frame(at: Double = System.nanoTime() / 1e9) {
+        Core.state(at, now); beat++; frame++
         if (on != this[S.ON] > 0.5f) { on = this[S.ON] > 0.5f; Trace.log("engine") { if (on) "running" else "off" } }
         lever = this[S.LEVER_NOW].toInt(); demo = this[S.DEMO_NOW] > 0.5f; if (mic != this[S.MIC_NOW].toInt()) mic = this[S.MIC_NOW].toInt()
         // Under the garage and the settings the engine isn't drawn, once they have faded in. That saves the battery.

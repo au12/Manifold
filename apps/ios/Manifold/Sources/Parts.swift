@@ -14,10 +14,10 @@ struct Pen {
     }
     static func ink<T: BinaryInteger, U: BinaryInteger>(_ g: GraphicsContext, _ size: CGSize, _ app: OpaquePointer, _ what: T, _ engine: U) { var v: UnsafePointer<Float>?; let n = mf_ink(app, Int32(what), Int32(engine), size.width, size.height, &v); if let v, n > 0 { play(g, UnsafeBufferPointer(start: v, count: Int(n))) } }
 }
-/// An instrument that moves with the engine.
-struct Instrument: View { let m: Machine, what: Int, every: Double
-    init<T: BinaryInteger>(_ m: Machine, _ what: T, every: Double = 1 / 30) { self.m = m; self.what = Int(what); self.every = every }
-    var body: some View { TimelineView(.animation(minimumInterval: every)) { t in Canvas { g, s in _ = t.date; Pen.ink(g, s, m.core, what, -1) } }.accessibilityHidden(true) }
+/// An instrument that moves with the engine: drawn again every time the machine's beat counts up.
+struct Instrument: View { let m: Machine, what: Int
+    init<T: BinaryInteger>(_ m: Machine, _ what: T) { self.m = m; self.what = Int(what) }
+    var body: some View { let beat = m.beat; Canvas { g, s in _ = beat; Pen.ink(g, s, m.core, what, -1) }.accessibilityHidden(true) }
 }
 /// The small drawing that stands for an engine: its block from the front, and a mark where each cylinder fires.
 struct Emblem: View { let m: Machine, engine: Int, side: CGFloat; var body: some View { Canvas { g, s in Pen.ink(g, s, m.core, MF_EMBLEM, engine) }.frame(width: side, height: side).accessibilityHidden(true) } }
@@ -74,8 +74,8 @@ struct Pedal: View { let name: String, holes: Int; let glow: () -> Double, chang
         let far = v * s.width * 0.07, drop = v * s.height * 0.05, r = 16.0, w = s.width - 1.5, h = s.height - 1.5; var p = Path()       // seen from above, the top of the pedal goes away from you as it is pressed
         p.move(to: CGPoint(x: far + r, y: drop + 1)); p.addLine(to: CGPoint(x: w - far - r, y: drop + 1)); p.addQuadCurve(to: CGPoint(x: w - far, y: drop + r), control: CGPoint(x: w - far, y: drop + 1)); p.addLine(to: CGPoint(x: w, y: h - r)); p.addQuadCurve(to: CGPoint(x: w - r, y: h), control: CGPoint(x: w, y: h)); p.addLine(to: CGPoint(x: r, y: h)); p.addQuadCurve(to: CGPoint(x: 1, y: h - r), control: CGPoint(x: 1, y: h)); p.addLine(to: CGPoint(x: far + 1, y: drop + r)); p.addQuadCurve(to: CGPoint(x: far + r, y: drop + 1), control: CGPoint(x: far + 1, y: drop + 1)); p.closeSubpath()
         g.fill(p, with: .color(v > 0 ? C.iron : C.iron2)); g.stroke(p, with: .color(v > 0 ? C.line2 : C.line), lineWidth: 1.5)
-        let cols = w > 90 ? 4 : 3, top = drop + h * 0.12, bottom = h * 0.80, heat = min(1, max(0, glow()))
-        for row in 0..<holes { let t = holes == 1 ? 0 : Double(row) / Double(holes - 1), y = top + (bottom - top) * t, inset = far * (1 - y / h); for c in 0..<cols {
+        let cols = w > 90 ? 4 : 3, top = drop + h * 0.12, bottom = min(h * 0.80, h - 38), rows = min(holes, max(3, Int((bottom - top) / 15) + 1)), heat = min(1, max(0, glow()))      // a short pedal gets fewer rows, clear of its name
+        for row in 0..<rows { let t = Double(row) / Double(rows - 1), y = top + (bottom - top) * t, inset = far * (1 - y / h); for c in 0..<cols {
             let x = inset + w * 0.07 + (w * 0.86 - 2 * inset) * (Double(c) + 0.5 + (row % 2 == 1 ? 0.2 : -0.2)) / Double(cols), q = 5.2 * (1 - v * 0.12 * (1 - t)), hole = Path(ellipseIn: CGRect(x: x - q, y: y - q, width: q * 2, height: q * 2)); g.fill(hole, with: .color(C.floor))
             if heat > 0.02 { var b = g; b.opacity = min(1, heat * 1.4); b.fill(Path(ellipseIn: CGRect(x: x - q * 0.86, y: y - q * 0.86, width: q * 1.72, height: q * 1.72)), with: .color(C.heat(0.25 + heat * 0.7))) }; g.stroke(hole, with: .color(C.line2.opacity(0.7)), lineWidth: 1) } }
     }

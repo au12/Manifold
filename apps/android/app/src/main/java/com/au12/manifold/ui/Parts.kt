@@ -84,10 +84,10 @@ class Pen(private val font: Typeface?) {
 }
 @Composable fun rememberPen(): Pen { val c = LocalContext.current; return remember { Pen(runCatching { ResourcesCompat.getFont(c, R.font.barlow_medium) }.getOrNull()) } }
 
-/** An instrument that moves with the engine. */
-@Composable fun Instrument(m: Machine, what: Int, modifier: Modifier, every: Int = 2) {
-    val pen = rememberPen(); val last = remember(what) { arrayOf(FloatArray(0)) }; val drawn = remember(what) { intArrayOf(-99) }
-    Canvas(modifier) { val b = m.beat; if (b - drawn[0] >= every || b < drawn[0]) { drawn[0] = b; last[0] = Core.ink(what, -1, (size.width / density).toDouble(), (size.height / density).toDouble()) }; with(pen) { play(last[0]) } }
+/** An instrument that moves with the engine: drawn again every time [Machine.beat] counts up. */
+@Composable fun Instrument(m: Machine, what: Int, modifier: Modifier) {
+    val pen = rememberPen()
+    Canvas(modifier) { m.beat; with(pen) { play(Core.ink(what, -1, (size.width / density).toDouble(), (size.height / density).toDouble())) } }
 }
 /** The small drawing that stands for an engine: its block from the front, and a mark where each cylinder fires. */
 @Composable fun Emblem(engine: Int, side: Dp, modifier: Modifier = Modifier) {
@@ -145,8 +145,8 @@ fun Modifier.held(onChange: (Float) -> Unit, across: Boolean = false): Modifier 
             // Seen from above, the top of the pedal goes away from you as it is pressed.
             val body = androidx.compose.ui.graphics.Path().apply { moveTo(far + r, drop); lineTo(w - far - r, drop); quadraticTo(w - far, drop, w - far, drop + r); lineTo(w, h - r); quadraticTo(w, h, w - r, h); lineTo(r, h); quadraticTo(0f, h, 0f, h - r); lineTo(far, drop + r); quadraticTo(far, drop, far + r, drop); close() }
             drawPath(body, androidx.compose.ui.graphics.lerp(C.iron2, C.iron, v)); drawPath(body, if (v > 0) C.line2 else C.line, style = Stroke(1.5.dp.toPx()))
-            val cols = if (w > 90.dp.toPx()) 4 else 3; val top = drop + h * 0.12f; val bottom = h * 0.80f; val g = glow().coerceIn(0f, 1f)
-            for (row in 0 until holes) { val t = if (holes == 1) 0f else row / (holes - 1f); val y = top + (bottom - top) * t; val inset = far * (1 - y / h); for (c in 0 until cols) { val x = inset + w * 0.07f + (w * 0.86f - 2 * inset) * (c + 0.5f + (if (row % 2 == 1) 0.2f else -0.2f)) / cols; val rad = 5.2.dp.toPx() * (1 - v * 0.12f * (1 - t))
+            val cols = if (w > 90.dp.toPx()) 4 else 3; val top = drop + h * 0.12f; val bottom = minOf(h * 0.80f, h - 38.dp.toPx()); val rows = ((bottom - top) / 15.dp.toPx()).toInt().plus(1).coerceIn(3, holes); val g = glow().coerceIn(0f, 1f)      // a short pedal gets fewer rows, clear of its name
+            for (row in 0 until rows) { val t = row / (rows - 1f); val y = top + (bottom - top) * t; val inset = far * (1 - y / h); for (c in 0 until cols) { val x = inset + w * 0.07f + (w * 0.86f - 2 * inset) * (c + 0.5f + (if (row % 2 == 1) 0.2f else -0.2f)) / cols; val rad = 5.2.dp.toPx() * (1 - v * 0.12f * (1 - t))
                 drawCircle(C.floor, rad, Offset(x, y)); if (g > 0.02f) drawCircle(C.heat(0.25f + g * 0.7f), rad * 0.86f, Offset(x, y), alpha = (g * 1.4f).coerceAtMost(1f)); drawCircle(C.line2, rad, Offset(x, y), style = Stroke(1.dp.toPx()), alpha = 0.7f) } }
         }
         Text(name, Modifier.align(Alignment.BottomCenter).padding(bottom = 9.dp), style = T.small, color = if (v > 0) C.chalk else C.soft)
