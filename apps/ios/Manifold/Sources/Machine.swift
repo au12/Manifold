@@ -174,7 +174,8 @@ enum Panel { case none, build, listen, slow }
     /// Whoever goes past the first page has heard the engine, and finds it running afterwards.
     func turn(to: Int) { guard (0...Machine.live).contains(to) else { return }; if tour == Machine.live { lift() }; unmuffled = false; tour = to; if to > 0 { awake = true }; mf_show(core, Int32(to)); buzz.click() }
     /// On the last page: the muffler off, and back on.
-    private(set) var canUnmuffle = false, unmuffled = false
+    private(set) var canUnmuffle = false
+    private(set) var unmuffled = false
     func muffler(off: Bool) { _ = mf_show_muffler(core, off ? 1 : 0); unmuffled = off; buzz.click() }
     func leaveTour() { lift(); store.toured = true; mf_show(core, awake ? -2 : -1); page = .drive; pops = -1; buzz.click() }
 
