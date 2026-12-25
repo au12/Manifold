@@ -1,5 +1,5 @@
-// The shaders of web/public/js/gl.js in Metal's language, line for line. tests/phone.test.mjs checks that the numbers
-// in them are still the web's. Compiled when the app starts, so building the app doesn't need Apple's shader compiler.
+// The shaders of web/public/js/gl.js in Metal's language, line for line. tests/phone.test.mjs checks that they still
+// give the web's colours. Compiled when the app starts, so building the app doesn't need Apple's shader compiler.
 #pragma once
 static const char *const MSL = R"msl(
 #include <metal_stdlib>

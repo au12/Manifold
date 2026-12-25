@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { compareShaders } from './shaders.mjs';
 
 globalThis.addEventListener ||= () => {};
 const root = fileURLToPath(new URL('../', import.meta.url)), engines = JSON.parse(readFileSync(join(root, 'dist/engines.json'))), phone = JSON.parse(readFileSync(join(root, 'build/phone/assets/phone.json'))).engines, exe = join(root, 'build/phone/check');
@@ -103,6 +104,10 @@ test('it draws a picture with OpenGL ES', { skip: !gl && 'no EGL here' }, async 
 test('the iPhone\'s shaders have the web\'s numbers', async () => {
   const { SHADERS } = await import('../web/public/js/gl.js'), msl = readFileSync(join(root, 'apps/ios/Manifold/Sources/Shaders.h'), 'utf8'), numbers = (t) => t.replace(/#version.*/, '').match(/(?<![\w.])(?:\d*\.\d+|\d+\.(?!\d))/g).map(Number);
   for (const name of ['FS', 'SHELL', 'GLOW', 'GAS', 'BLUR', 'FINAL']) { const at = msl.indexOf(`//${name}\n`); assert.ok(at > 0, name); const body = msl.slice(at + name.length + 3), end = body.search(/\n\/\/[A-Z]+\n/); assert.deepEqual(numbers(body.slice(0, end)), numbers(SHADERS[name]), name); }
+});
+test('and give the web\'s colours, wherever the light falls', async () => {
+  const { SHADERS } = await import('../web/public/js/gl.js'), rows = await compareShaders(SHADERS, readFileSync(join(root, 'apps/ios/Manifold/Sources/Shaders.h'), 'utf8'), join(root, 'build/phone'), cxx);
+  for (const { name, lit, worst } of rows) { assert.ok(lit > 10000, `${name}: only ${lit} points are lit`); assert.ok(worst < 1e-4, `${name} is off by up to ${worst}`); }
 });
 test('the garage lists fit every engine', () => {
   assert.equal(phone.length, engines.length);
