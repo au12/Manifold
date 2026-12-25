@@ -18,7 +18,7 @@ private struct Menu: View { let m: Machine
 private func colour(_ mark: Character) -> Color { mark == "y" ? C.good : mark == "h" ? C.warn : C.red }
 
 private struct Question: View { let m: Machine, stage: Stage
-    var body: some View { GeometryReader { g in let flat = g.size.height < 500, told = m.asked == 2
+    var body: some View { GeometryReader { g in let flat = g.size.flat, told = m.asked == 2
         VStack(spacing: 0) {
             Top(m: m, title: m.ear(MQ_SIZE) > 10 ? "In a row: \(m.ear(MQ_RIGHT))" : "\(m.ear(MQ_AT) + 1) of \(m.ear(MQ_SIZE))", back: { m.quizLeave(false) }) { marks; Text(commas(Double(m.ear(MQ_SCORE)))).number(26) }.below(stage)
             if flat { HStack(alignment: .bottom, spacing: 0) { Group { if told { Color.clear } else { Instrument(m, MF_FINGERPRINT).aspectRatio(1, contentMode: .fit).padding(.bottom, 10) } }.frame(maxWidth: .infinity, maxHeight: .infinity); ScrollView { Sheet(m: m, told: told, flat: true) }.scrollBounceBehavior(.basedOnSize).frame(width: g.size.width * 0.56).beside(stage) } }

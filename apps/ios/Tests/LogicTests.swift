@@ -74,6 +74,9 @@ import XCTest
             }
             let before = room(); _ = watch("build again", for: 0.12) { m.open(.build) }; let after = watch("shut at once") { m.open(.build) }.last!
             XCTAssertEqual(after.y, before.y, accuracy: 1, shape); XCTAssertEqual(after.x, before.x, accuracy: 1, shape)
+            // What opens above the tools leaves room for the engine too, and doesn't lie over it.
+            _ = watch("listen") { m.open(.listen) }; let place = stage.room(m, size, EdgeInsets()); print("SCREEN room \(shape): the engine gets \(place.map { Int($0) })")
+            XCTAssertGreaterThan(place[5], 110, shape); XCTAssertLessThanOrEqual(place[3] + place[5], stage.bottom + 1, shape)
             w.isHidden = true; w.rootViewController = nil
         }
     }

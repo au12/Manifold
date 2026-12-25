@@ -2,9 +2,9 @@ import SwiftUI
 
 struct DriveScreen: View { let m: Machine, stage: Stage, share: ([Any]) -> Void
     var body: some View { GeometryReader { g in
-        let flat = g.size.height < 500, beside = flat || g.size.width >= 1000, wide = !flat && g.size.width >= 700, short = g.size.height < 660, build = m.awake && m.panel == .build
+        let flat = g.size.flat, beside = flat || g.size.width >= 1000, wide = !flat && g.size.width >= 700, short = g.size.height < 660, build = m.awake && m.panel == .build
         ZStack(alignment: .top) {
-            Header(m: m, dials: flat && m.awake && !build).below(stage)
+            Header(m: m, flat: flat && m.awake, stage: stage).below(stage)
             if !m.awake { Starter(m: m, flat: flat).above(stage).frame(maxHeight: .infinity, alignment: .bottom) }
             Sliding(shown: build, from: beside ? .trailing : .bottom, stage: stage) { at in
                 BuildPanel(m: m).frame(width: beside ? (flat ? 400 : 460) : nil, height: beside ? nil : g.size.height * (short ? 0.59 : 0.62)).whereabouts(in: "still", at)
@@ -25,12 +25,15 @@ private struct Sliding<V: View>: View { let shown: Bool, from: Edge, stage: Stag
             .onChange(of: shown ? place : nil, initial: true) { _, p in if let p { stage.bottom = up ? p.minY : 0; stage.right = up ? 0 : p.minX } } }
 }
 
-private struct Header: View { let m: Machine, dials: Bool
+private struct Header: View { let m: Machine, flat: Bool, stage: Stage
     var body: some View { HStack(spacing: 8) {
         Button { m.buzz.click(); m.page = .garage } label: { HStack(spacing: 12) { Mark(side: 34)
             VStack(alignment: .leading, spacing: 0) { HStack(spacing: 5) { Text(m.car.short).head().lineLimit(1); Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(C.quiet) }; Text([m.car.code, m.car.layout].filter { !$0.isEmpty }.joined(separator: " · ")).small().lineLimit(1) } }.padding(6) }
             .buttonStyle(Quiet()).accessibilityLabel("\(m.car.name). Choose an engine")
-        Spacer(minLength: 4); if dials { Cluster(m: m, height: 56, small: true).frame(width: 320) }; IconPress(icon: "ear", name: "Guess the engine") { m.openQuiz() }; IconPress(icon: "gearshape", name: "Settings") { m.buzz.click(); m.page = .settings }
+        Spacer(minLength: 4)
+        // A phone on its side has its dials here. What opens above the tools leaves the engine little room below, and it comes up to where they were.
+        if flat { ZStack { if m.panel == .none { Cluster(m: m, height: 56, small: true) } }.frame(width: 320, height: 56).whereabouts { stage.dials = $0 } }
+        IconPress(icon: "ear", name: "Guess the engine") { m.openQuiz() }; IconPress(icon: "gearshape", name: "Settings") { m.buzz.click(); m.page = .settings }
     }.padding(.horizontal, 12).padding(.vertical, 6) }
 }
 
