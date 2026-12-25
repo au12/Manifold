@@ -108,7 +108,7 @@ FN(jintArray, speakerFacts) { int q[8]; speaker().facts(q); const jintArray a = 
 FN(void, pump, jint frames) { std::vector<float> a(960); while (frames > 0) { const int n = std::min<int>(frames, 480); mf_audio(app(), a.data(), n); frames -= n; } }
 FN(jstring, pictureMake) { drawn = {}; const bool ok = picture().make(); const std::string name = picture().name(); { const Lock l(app()->m); rendererName = ok ? name : name + ", which failed: " + picture().error; } return say(e, ok ? "" : picture().error); }
 FN(void, pictureDraw, jint w, jint h) { const auto t = std::chrono::steady_clock::now(); const double dt = drawn.time_since_epoch().count() ? std::chrono::duration<double>(t - drawn).count() : 0.016; drawn = t;
-    const Lock l(app()->m); app()->tick(std::min(dt, 0.1)); picture().frame(app()->stage, w, h); }
+    static draw::Still still; { const Lock l(app()->m); app()->tick(std::min(dt, 0.1)); still.take(app()->stage); } picture().frame(still, w, h); }
 FN(void, tick, jdouble dt) { mf_tick(app(), dt); }
 FN(jstring, pictureName) { const Lock l(app()->m); return say(e, rendererName); }
 
@@ -124,7 +124,7 @@ extern "C" JNIEXPORT jintArray JNICALL Java_com_au12_manifold_Bench_picture(JNIE
     }
     eglMakeCurrent(d, EGL_NO_SURFACE, EGL_NO_SURFACE, c); static draw::Gles gl; static const bool ok = gl.make(); if (!ok) { std::fprintf(stderr, "%s\n", gl.error.c_str()); return nullptr; }
     GLuint t, f; glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D, t); glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, w, h); glGenFramebuffers(1, &f); glBindFramebuffer(GL_FRAMEBUFFER, f); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t, 0);
-    { const Lock l(app()->m); gl.frame(app()->stage, w, h, f); }
+    static draw::Still still; { const Lock l(app()->m); still.take(app()->stage); } gl.frame(still, w, h, f);
     std::vector<uint8_t> px(static_cast<size_t>(w) * h * 4); glBindFramebuffer(GL_FRAMEBUFFER, f); glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); glDeleteFramebuffers(1, &f); glDeleteTextures(1, &t); eglMakeCurrent(d, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     std::vector<jint> out(static_cast<size_t>(w) * h); for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) { const uint8_t* p = &px[(static_cast<size_t>(h - 1 - y) * w + x) * 4]; out[static_cast<size_t>(y) * w + x] = static_cast<jint>(0xff000000u | p[0] << 16 | p[1] << 8 | p[2]); }
     const jintArray a = e->NewIntArray(w * h); e->SetIntArrayRegion(a, 0, w * h, out.data()); return a;

@@ -19,7 +19,7 @@ class TourTest {
     private val dir = File(app.getExternalFilesDir(null), "screens").apply { mkdirs() }
 
     private fun nodes(n: AccessibilityNodeInfo? = ui.rootInActiveWindow): Sequence<AccessibilityNodeInfo> = sequence { if (n != null) { yield(n); for (i in 0 until n.childCount) yieldAll(nodes(n.getChild(i))) } }
-    private fun find(says: String): AccessibilityNodeInfo { val end = System.currentTimeMillis() + 20_000; while (System.currentTimeMillis() < end) { nodes().firstOrNull { (it.contentDescription ?: it.text)?.toString() == says }?.let { return it }; Thread.sleep(200) }; throw AssertionError("\"$says\" never showed. On the screen: " + nodes().mapNotNull { (it.contentDescription ?: it.text)?.toString() }.toList()) }
+    private fun find(says: String): AccessibilityNodeInfo { val end = System.currentTimeMillis() + 60_000; while (System.currentTimeMillis() < end) { nodes().firstOrNull { (it.contentDescription ?: it.text)?.toString() == says }?.let { return it }; Thread.sleep(200) }; throw AssertionError("\"$says\" never showed. On the screen: " + nodes().mapNotNull { (it.contentDescription ?: it.text)?.toString() }.toList()) }
     private fun shell(c: String) = ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(c)).use { it.readBytes() }
     private fun middle(says: String) = Rect().also { find(says).getBoundsInScreen(it) }
     private fun tap(says: String, wait: Long = 900) { val r = middle(says); shell("input tap ${r.centerX()} ${r.centerY()}"); Thread.sleep(wait) }

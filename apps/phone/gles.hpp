@@ -26,13 +26,13 @@ public:
     }
 
     // W, H: the surface in pixels. The engine may be drawn smaller, the floor and the edges never are.
-    void frame(Stage& s, int W, int H, GLuint screen = 0) {
+    void frame(const Still& s, int W, int H, GLuint screen = 0) {
         if (!made || W < 8 || H < 8) return;
         const double k = std::min(1.0, s.scale() * s.W / W); size(std::max(8, static_cast<int>(std::lround(W * k))), std::max(8, static_cast<int>(std::lround(H * k))));
-        if (s.model && s.reveal > 0.004) engine(s);
+        if (s.shows) engine(s);
         glBindFramebuffer(GL_FRAMEBUFFER, screen); glViewport(0, 0, W, H); glDisable(GL_DEPTH_TEST); glClearColor(0.0588f, 0.0745f, 0.0824f, 1); glClear(GL_COLOR_BUFFER_BIT); glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
         paint(s.floor);
-        if (s.model && s.reveal > 0.004) {
+        if (s.shows) {
             use(last); glBindVertexArray(empty); int unit = 0;
             for (auto [name, t] : {std::pair<const char*, GLuint>{"tC", tC}, {"tN", tN}, {"tE", tE}, {"tD", tD}, {"sN", sN}, {"sF", sF}, {"sD", sD}, {"b1", q1}, {"b2", r1}}) { glActiveTexture(GL_TEXTURE0 + unit); glBindTexture(GL_TEXTURE_2D, t); glUniform1i(at(name), unit++); }
             glUniform2f(at("px"), static_cast<float>(s.line() / w), static_cast<float>(s.line() / h)); one("ink", 0.85); one("ghost", s.ghost()); one("reveal", s.reveal); glDrawArrays(GL_TRIANGLES, 0, 3); glActiveTexture(GL_TEXTURE0);
@@ -84,9 +84,9 @@ private:
         fSolid = target({tC, tN, tE}, tD); fGlow = target({tE}, tD); fShell = target({sN, sF}, sD); fq0 = target({q0}, 0); fq1 = target({q1}, 0); fr0 = target({r0}, 0); fr1 = target({r1}, 0);
     }
 
-    template <class F> static void each(const Stage& s, Layer layer, const F& f) { for (const auto* list : {&s.model->items, &s.model->exhaustItems}) for (const auto& it : *list) if (it->layer == layer && !it->hide) f(*it); }
+    template <class F> static void each(const Still& s, Layer layer, const F& f) { for (const Item& it : s.items) if (it.layer == layer) f(it); }
 
-    void engine(const Stage& s) {
+    void engine(const Still& s) {
         const GLfloat none[4] = {0, 0, 0, 0}, far = 1; const auto clear = [&](GLuint f, int n) { glBindFramebuffer(GL_FRAMEBUFFER, f); for (GLint k = 0; k < n; ++k) glClearBufferfv(GL_COLOR, k, none); glClearBufferfv(GL_DEPTH, 0, &far); };
         const auto view = [&] { glUniformMatrix4fv(at("vp"), 1, GL_FALSE, s.cam.vp.data()); three("eye", s.cam.eye); }; const double light = 0.42 + 0.58 * s.lit;
         glViewport(0, 0, w, h); glDisable(GL_BLEND); glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LESS); glDepthMask(GL_TRUE);

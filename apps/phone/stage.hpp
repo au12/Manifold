@@ -3,6 +3,7 @@
 // The same picture as web/public/js/stage.js, framed for a screen held in the hand: the camera finds the place
 // from which this engine fills the space it is given, and the pipes come towards you.
 #pragma once
+#include <deque>
 #include "digits.hpp"
 #include "model.hpp"
 
@@ -272,6 +273,20 @@ private:
         if (fixed) { quality = fixed == 1 ? 1 : 0.6; return; }
         if (a > 0.0235 && quality > 0.5) { quality = std::max(0.5, quality * 0.82); held = 20; } else if (a < 0.0185 && quality < 1 && held <= 0) quality = std::min(1.0, quality * 1.08);
     }
+};
+
+// One moment of the stage, copied out so it can be drawn while the app goes on. Drawing can take a while on a slow phone,
+// and nobody should wait for it to press a pedal.
+class Still {
+public:
+    std::vector<Item> items; Camera cam; Painter floor, over; double W = 1, lit = 0, reveal = 0; bool shows = false;
+    double line() const { return lines; } double scale() const { return scales; } double ghost() const { return ghosts; }
+    void take(const Stage& s) {
+        cam = s.cam; floor = s.floor; over = s.over; W = s.W; lit = s.lit; reveal = s.reveal; lines = s.line(); scales = s.scale(); ghosts = s.ghost(); shows = s.model && s.reveal > 0.004; items.clear(); waves.clear(); if (!shows) return;
+        for (const auto* list : {&s.model->items, &s.model->exhaustItems}) for (const auto& it : *list) if (!it->hide) { items.push_back(*it); if (it->wave) { waves.push_back(*it->wave); items.back().wave = &waves.back(); } }
+    }
+private:
+    std::deque<Wave> waves; double lines = 1, scales = 1, ghosts = 0;
 };
 
 }  // namespace draw
