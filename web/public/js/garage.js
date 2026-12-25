@@ -1,5 +1,5 @@
 // Exhaust and engine: what can be changed on a car, and the panel where you change it.
-import { STOCK, RANGE, stockBuild } from './state.js';
+import { STOCK, RANGE, saveBuild, stockBuild } from './state.js';
 import { PARTS, TUNE, S, numbers } from './audio.js';
 import { PART } from './model.js';
 import { Sheet, Strip } from './panels.js';
@@ -122,7 +122,10 @@ export class Garage {
     n = slider({ label: r.label, hint: r.hint, min: r.min, max: r.max, step: r.step, value: this.value(r.id), base: stock, show: (v) => (SAYS[k] || pct)(v, a.build.tune), on: (v) => (set === 'parts' ? this.later(() => put(v)) : put(v)) }); this.sync.push(() => n.sync(this.value(r.id))); return n;
   }
   later(f) { clearTimeout(this.t); this.t = setTimeout(f, 60); }         // every new pipe size is a new set of pipes: not for each pixel the mouse moves
-  reset() { const a = this.app, was = a.build; a.build = stockBuild(a.engine); this.picked = null; this.changed('all'); this.draw(); toast('Back to stock', ['Undo', () => { a.build = was; this.changed('all'); this.draw(); }]); }
+  reset() {
+    const a = this.app, e = a.engine, was = a.build; a.build = stockBuild(e); this.picked = null; this.changed('all'); this.draw();
+    toast('Back to stock', ['Undo', () => { if (a.engine !== e || a.quiz.on) return saveBuild(e, was); a.build = was; this.changed('all'); this.draw(); }]);          // a build belongs to its engine, whichever is on the screen by now
+  }
   toggleFoot() { if (!this.go) return; const on = this.app.on; this.go.hidden = !document.body.classList.contains('bare') || on; this.rev.hidden = !document.body.classList.contains('bare') || !on; }
   frame(dt, s) { if (!this.open) return; const a = this.app; this.sheet.draw(dt); if (s && this.tab === 'exhaust') this.strip.draw(a.engine, s, a.stage, a.pace, this.picked ? Object.values(PART).filter((p) => this.picked >> p & 1) : null); if (this.saw !== a.on) { this.saw = a.on; this.toggleFoot(); } if (s) this.rev.show(Math.max(a.ped.gas, s[S.pedal])); }
 

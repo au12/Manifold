@@ -75,6 +75,12 @@ await step('build: every row changes the build, and back to stock can be undone'
   assert.ok(rows > 20, `${rows} rows`); assert.match(await p.locator('#b-garage').innerText(), /Build . \d+/); const built = await now(); await p.click('#b-stock'); assert.equal(await get(p, () => window.manifold.changes), 0); await p.click('#toast >> text=Undo'); assert.equal(await now(), built);
   const b = await p.locator('text=Hold for stock').boundingBox(); await p.mouse.move(b.x + 9, b.y + 9); await p.mouse.down(); assert.ok(await get(p, () => window.manifold.stock)); await p.mouse.up(); assert.ok(!await get(p, () => window.manifold.stock)); await p.keyboard.press('Escape'); assert.ok(!await p.locator('#drawer').isVisible()); await c.close();
 });
+await step('build: the K04 stays on the CC, also when another engine is chosen before Undo', async () => {
+  const [p, c] = await plain(); await idle(p); const pick = (id) => get(p, (i) => window.manifold.choose(i), id), maps = () => p.locator('#drawer [role=radio]:has-text("K04")').count(), boost = () => get(p, () => window.manifold.build.tune.boost);
+  await pick('vw-cc'); await p.click('#b-garage'); await p.click('#drawer .seg >> nth=0 >> text=Engine'); assert.equal(await maps(), 2); await p.click('#drawer [role=radio]:has-text("K04 Extreme")'); assert.equal(await boost(), 2.2);
+  await p.click('#b-stock'); await pick('golf-gti'); const was = await get(p, () => JSON.stringify(window.manifold.build)); assert.equal(await maps(), 0); await p.click('#toast >> text=Undo'); assert.equal(await get(p, () => JSON.stringify(window.manifold.build)), was); assert.equal(await maps(), 0);
+  await pick('vw-cc'); assert.equal(await boost(), 2.2); assert.equal(await p.locator('#drawer [role=radio]:has-text("K04 Extreme")').getAttribute('aria-checked'), 'true'); await c.close();
+});
 await step('every engine draws, sounds and refits', async () => {
   const [p, c] = await open(); await idle(p); const ids = await get(p, () => window.manifold.engines.map((e) => e.id));
   for (const id of ids) { await get(p, (i) => window.manifold.choose(i), id); await until(p, () => window.manifold.snap && window.manifold.sections && window.manifold.snap[0] > 100); await get(p, () => { const a = window.manifold, b = [...a.deck.n.presets.children].at(-1); b?.click(); a.view('apart'); }); await p.waitForTimeout(120); } await c.close();
