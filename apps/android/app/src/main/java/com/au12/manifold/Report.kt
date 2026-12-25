@@ -39,6 +39,7 @@ object Report {
         },
         when {
             "failed" in f.picture || f.picture.isEmpty() -> Finding("Picture", false, "The graphics chip refused the drawing. " + f.picture.take(200))
+            f.fps in 0.1..24.0 && f.quality <= 0.61 -> Finding("Picture", null, "Drawing ${f.fps.toInt()} times a second, at the lowest detail. The phone may be hot or saving its battery.")
             f.fps in 0.1..24.0 -> Finding("Picture", null, "Drawing ${f.fps.toInt()} times a second. Choosing low detail makes it smoother.", "Use low detail")
             else -> Finding("Picture", true, "Drawing ${f.fps.toInt()} times a second at ${pct(f.quality)} detail.")
         },

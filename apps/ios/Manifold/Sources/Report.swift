@@ -29,6 +29,7 @@ enum Report {
         else if f.load > 0.55 { simulation = Finding(title: "Simulation", good: nil, text: "Keeping up, using \(pct(f.load)) of the time there is.") }
         else { simulation = Finding(title: "Simulation", good: true, text: "Keeping up easily, using \(pct(f.load)) of the time there is.") }
         if f.picture.isEmpty || !f.pictureTrouble.isEmpty { picture = Finding(title: "Picture", good: false, text: "The graphics chip refused the drawing. \(f.pictureTrouble.prefix(200))") }
+        else if f.fps > 0.1, f.fps < 24, f.quality <= 0.61 { picture = Finding(title: "Picture", good: nil, text: "Drawing \(Int(f.fps)) times a second, at the lowest detail. The device may be hot or saving its battery.") }
         else if f.fps > 0.1, f.fps < 24 { picture = Finding(title: "Picture", good: nil, text: "Drawing \(Int(f.fps)) times a second. Choosing low detail makes it smoother.", fix: "Use low detail") }
         else { picture = Finding(title: "Picture", good: true, text: "Drawing \(Int(f.fps)) times a second at \(pct(f.quality)) detail.") }
         let vibration = !f.vibrates ? Finding(title: "Vibration", good: nil, text: "This device can't vibrate.") : !f.haptics ? Finding(title: "Vibration", good: nil, text: "Switched off in the app.", fix: "Switch it on") : Finding(title: "Vibration", good: true, text: "On. Hold a pedal to feel the engine.")

@@ -46,10 +46,10 @@ struct BuildPanel: View { let m: Machine; @State private var tab = 0
         .onChange(of: tab) { _, t in m.look(t == 0 ? 1 : 0); m.point(0) }.onDisappear { m.lift() } }
 }
 private struct Choice: View { let name: String, text: String, on: Bool; let go: () -> Void
-    var body: some View { Button(action: go) { VStack(alignment: .leading, spacing: 2) { Text(name).item(on ? C.floor : C.chalk); if !text.isEmpty { Text(text).small(on ? C.iron3 : C.quiet).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) } }.padding(.horizontal, 12).padding(.vertical, 10).frame(width: 168).frame(minHeight: 74, maxHeight: .infinity, alignment: .topLeading) }.buttonStyle(PressStyle(on: on)).accessibilityAddTraits(on ? .isSelected : []) }
+    var body: some View { Button(action: go) { VStack(alignment: .leading, spacing: 2) { Text(name).item(on ? C.floor : C.chalk); if !text.isEmpty { Text(text).small(on ? C.iron3 : C.quiet).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) } }.padding(.horizontal, 12).padding(.vertical, 10).frame(width: 168, alignment: .leading).frame(minHeight: 74, maxHeight: .infinity, alignment: .topLeading) }.buttonStyle(PressStyle(on: on)).accessibilityAddTraits(on ? .isSelected : []) }
 }
 private struct SectionRows: View { let m: Machine, s: Section
-    var body: some View { VStack(alignment: .leading, spacing: 0) { Text(s.title).strong().padding(.horizontal, 14).padding(.bottom, 6); ForEach(s.rows.filter { $0.shown(m.build) }, id: \.id) { r in row(r) } }.padding(.top, 16) }
+    var body: some View { VStack(alignment: .leading, spacing: 0) { Text(s.title).strong().padding(.horizontal, 14).padding(.bottom, 6); ForEach(Array(s.rows.filter { $0.shown(m.build) }.enumerated()), id: \.element.label) { _, r in row(r) } }.padding(.top, 16) }
     private func set(_ id: Int, _ v: Double) { m.point(s.point); m.change(id, v) }
     @ViewBuilder private func row(_ r: Tweak) -> some View { let v = m.build[r.id]
         switch r.kind {

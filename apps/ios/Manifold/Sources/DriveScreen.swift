@@ -104,9 +104,9 @@ private struct Numbers: View { let m: Machine; var rows = [0, 3]
 private struct WideInstruments: View { let m: Machine
     var body: some View { HStack(spacing: 22) {
         Named(m.car.order.isEmpty ? "Every firing" : "Firing order \(m.car.order)") { Instrument(m, MF_TRACE) }
-        VStack(spacing: 4) { Dials(m: m).frame(height: 80); Numbers(m: m).frame(height: 84) }.frame(width: 340)
+        VStack(spacing: 6) { Dials(m: m).frame(height: 94); Numbers(m: m).frame(height: 84) }.frame(width: 340)
         Named(m.note.isEmpty ? "What you hear, low notes left" : m.note) { Instrument(m, MF_SPECTRUM, every: 1 / 20) }
-    }.frame(height: 170) }
+    }.frame(height: 184) }
 }
 
 // MARK: a tablet on its side: the pedals under the thumbs, the instruments between them

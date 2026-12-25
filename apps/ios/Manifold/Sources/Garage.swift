@@ -57,4 +57,4 @@ struct Garage {
     func find(_ text: String) -> [Car] { let words = text.lowercased().split { $0 == " " || $0 == "," }; return cars.filter { c in words.allSatisfy { c.words.contains($0) } } }
 }
 
-func commas(_ v: Double) -> String { let f = NumberFormatter(); f.locale = Locale(identifier: "en_US"); f.numberStyle = .decimal; f.maximumFractionDigits = 0; return f.string(from: NSNumber(value: v.isFinite ? v.rounded() : 0)) ?? "" }
+func commas(_ v: Double) -> String { let f = NumberFormatter(); f.locale = Locale(identifier: "en_US"); f.numberStyle = .decimal; f.maximumFractionDigits = 0; return f.string(from: NSNumber(value: v.isFinite ? v.rounded() + 0 : 0)) ?? "" }
