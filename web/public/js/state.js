@@ -1,9 +1,9 @@
-// What you chose, kept on this device: settings, a build per engine, quiz scores. And links that carry a build.
+// What you chose, kept on this device: settings, favourites, a build per engine, quiz scores. And links that carry a build.
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* not allowed here; it still works until you close it */ } };
 
 const US = /-(US|GB|LR|MM)$/i.test(navigator.language || '');
-export const settings = { units: US ? 'mph' : 'kmh', volume: 0.8, mic: 0, tunnel: false, traction: true, automatic: false, detail: 'auto', awake: true, haptics: true, shake: true, ...get('fo.settings', {}) };
+export const settings = { units: US ? 'mph' : 'kmh', volume: 0.8, mic: 0, tunnel: false, traction: true, automatic: false, detail: 'auto', awake: true, haptics: true, shake: true, lefty: false, places: {}, ...get('fo.settings', {}) };
 export const saveSettings = () => put('fo.settings', settings);
 
 export const STOCK = { manifold: 0, cat: 0, mid: 0, muffler: 0, exit: 0, valve: 0, metal: 0, pipe: 1, tip: 1, intake: 0 };
@@ -17,6 +17,10 @@ export function diff(e, b) {
   for (const k in e.tune) if (Math.abs(b.tune[k] - e.tune[k]) > 1e-6) { tune[k] = +Number(b.tune[k]).toPrecision(5); n++; }
   return { parts, tune, n };
 }
+export const built = () => Object.keys(builds);
+export function forgetBuilds() { for (const k in builds) delete builds[k]; put('fo.builds', builds); }
+const starred = new Set(get('fo.stars', []));
+export const stars = { has: (id) => starred.has(id), flip: (id) => { if (!starred.delete(id)) starred.add(id); put('fo.stars', [...starred]); return starred.has(id); } };
 export const last = { get: () => get('fo.last', null), set: (id) => put('fo.last', id) };
 
 export function link(e, b) {

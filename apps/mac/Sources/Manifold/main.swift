@@ -105,7 +105,7 @@ main.addItem(menu("Manifold", [item("About Manifold", #selector(NSApplication.or
                                    item("Hide Manifold", #selector(NSApplication.hide(_:)), "h"), item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]), .separator(), item("Quit Manifold", #selector(NSApplication.terminate(_:)), "q")]))
 main.addItem(menu("Edit", [item("Cut", #selector(NSText.cut(_:)), "x"), item("Copy", #selector(NSText.copy(_:)), "c"), item("Paste", #selector(NSText.paste(_:)), "v"), item("Select All", #selector(NSText.selectAll(_:)), "a")]))
 main.addItem(menu("Engine", [item("Start or Stop", #selector(App.startStop), "\r"), .separator(), item("All Engines", #selector(App.allEngines), "k"), item("Next Engine", #selector(App.nextEngine), "]"), item("Previous Engine", #selector(App.previousEngine), "["), .separator(),
-                             item("Exhaust and Tune", #selector(App.garage), "e"), item("Guess the Engine", #selector(App.quiz), "g"), .separator(), item("Record or Stop Recording", #selector(App.record), "r")]))
+                             item("Build", #selector(App.garage), "e"), item("Guess the Engine", #selector(App.quiz), "g"), .separator(), item("Record or Stop Recording", #selector(App.record), "r")]))
 let windows = menu("Window", [item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"), item("Zoom", #selector(NSWindow.performZoom(_:))), item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]), item("Close", #selector(NSWindow.performClose(_:)), "w")])
 main.addItem(windows); app.windowsMenu = windows.submenu
 main.addItem(menu("Help", [item("Manifold on GitHub", #selector(App.source))]))

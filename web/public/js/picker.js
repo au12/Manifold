@@ -1,21 +1,28 @@
-// The engine list.
-import { el, sheet, icon } from './ui.js';
+// The list of engines, to look through or to search.
+import { el, emblem, icon, sheet } from './ui.js';
+import { built, stars } from './state.js';
 
 const layoutName = (e) => { const n = e.kind === 'rotary' ? e.cyl.length / 3 : e.cyl.length; return e.kind === 'rotary' ? `${['', 'Single', 'Twin', 'Three', 'Four'][n]}-rotor` : e.layout === 'radial' ? `Radial ${n}` : n === 1 ? 'Single' : e.layout === 'inline' ? `Inline ${n}` : e.layout === 'flat' ? `Flat ${n}` : e.bankAngle < 30 ? `VR${n}` : `V${n}`; };
 export { layoutName };
 export const words = (e) => `${e.name} ${e.short} ${e.code} ${e.blurb} ${e.family} ${layoutName(e)} ${layoutName(e).replace(' ', '').replace('Inline', 'i').replace('Flat', 'f')} ${e.blown === 'none' ? 'na naturally aspirated' : e.blown === 'turbo' ? 'turbo' : 'supercharged blower'} ${e.diesel ? 'diesel' : ''} ${e.kind}`.toLowerCase();
 
 export function pick(app) {
-  const find = el('input', { class: 'find', type: 'search', placeholder: 'V8, turbo, Honda, diesel', 'aria-label': 'Search engines', autocomplete: 'off', enterKeyHint: 'go' }), list = el('div', { class: 'cars' }); let at = -1, shown = [];
-  const choose = (e) => { d.close(); app.choose(e.id); };
-  const draw = () => {
-    const q = find.value.toLowerCase().split(/\s+/).filter(Boolean), fam = new Map(); shown = []; at = q.length ? 0 : -1;
-    for (const e of app.engines) if (q.every((w) => words(e).includes(w))) { if (!fam.has(e.family)) fam.set(e.family, []); fam.get(e.family).push(e); }
-    list.replaceChildren(...[...fam].map(([name, es]) => el('section', {}, el('h3', {}, name), ...es.map((e) => { const b = el('button', { 'aria-current': String(e.id === app.engine.id), onclick: () => choose(e) }, el('b', {}, e.short), el('em', {}, layoutName(e)), el('span', {}, e.blurb)); shown.push([b, e]); return b; }))));
-    if (!fam.size) list.replaceChildren(el('p', { class: 'sub' }, 'No engine matches. Try a maker, a layout like V8, or a word like turbo.')); if (at === 0) shown[0]?.[0].classList.add('at');
+  const find = el('input', { class: 'find', type: 'search', placeholder: `Search ${app.engines.length} engines: V8, turbo, Honda, diesel`, 'aria-label': 'Search engines', autocomplete: 'off', spellcheck: false, enterKeyHint: 'go' }), chips = el('div', { class: 'chips' }), list = el('div', { class: 'cars' }), changed = new Set(built()); let at = -1, shown = [], family = '';
+  const choose = (e) => { d.close(); if (app.quiz.on) app.tab('drive'); app.choose(e.id); }, mark = (k) => { shown[at]?.n.classList.remove('at'); at = k; const n = shown[at]?.n; n?.classList.add('at'); n?.scrollIntoView({ block: 'nearest' }); };
+  const card = (e) => {
+    const n = el('div', { class: 'car', 'aria-current': e.id === app.engine.id ? 'true' : undefined }), star = el('button', { class: 'star', html: icon.star }), say = (on) => { star.setAttribute('aria-pressed', String(on)); star.title = on ? 'Not a favourite any more' : 'Add to favourites'; star.setAttribute('aria-label', `${star.title}: ${e.short}`); }; say(stars.has(e.id)); star.onclick = () => { say(stars.flip(e.id)); if (family === '*') draw(); };
+    n.append(el('div', { class: 'above' }, emblem(e, 62), changed.has(e.id) && el('span', { class: 'was', title: 'Changed from stock', html: icon.wrench }), star), el('button', { class: 'open', title: e.name, onclick: () => choose(e) }, el('b', {}, e.short), el('em', {}, [layoutName(e), e.litres && `${e.litres.toFixed(1)} L`, e.hp && `${e.hp.toLocaleString('en-US')} hp`].filter(Boolean).join(' \u00b7 ')), el('span', {}, e.blurb))); return n;
   };
-  find.addEventListener('input', draw);
-  find.addEventListener('keydown', (k) => { if (k.key === 'Enter' && shown[Math.max(0, at)]) { k.preventDefault(); choose(shown[Math.max(0, at)][1]); } if (k.key === 'ArrowDown' || k.key === 'ArrowUp') { k.preventDefault(); shown[at]?.[0].classList.remove('at'); at = (at + (k.key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length; shown[at]?.[0].classList.add('at'); shown[at]?.[0].scrollIntoView({ block: 'nearest' }); } });
-  const lucky = el('button', { class: 'plain', onclick: () => choose(app.engines[Math.floor(Math.random() * app.engines.length)]) }, 'Surprise me');
-  const d = sheet([find, lucky], list); draw(); if (matchMedia('(pointer: fine)').matches) find.focus(); else d.focus(); d.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'center' });
+  const draw = () => {
+    const q = find.value.toLowerCase().split(/[\s,]+/).filter(Boolean), fam = new Map(); shown = []; at = -1;
+    for (const e of app.engines) if ((!family || (family === '*' ? stars.has(e.id) : e.family === family)) && q.every((w) => words(e).includes(w))) { if (!fam.has(e.family)) fam.set(e.family, []); fam.get(e.family).push(e); }
+    list.replaceChildren(...[...fam].map(([name, es]) => el('section', {}, el('h3', {}, name), el('div', { class: 'grid' }, ...es.map((e) => { const n = card(e); shown.push({ n, e }); return n; }))))); if (!fam.size) list.replaceChildren(el('div', { class: 'none' }, el('h3', {}, family === '*' && !q.length ? 'No favourites yet' : 'No engine matches'), el('p', {}, family === '*' && !q.length ? 'Press the star on an engine to keep it here.' : 'Try a maker, a layout like V8, a code like 2JZ, or a word like turbo.')));
+    if (q.length) mark(0); list.parentNode && (list.parentNode.scrollTop = 0);
+  };
+  const tabs = [['', 'All'], ['*', 'Favourites'], ...[...new Set(app.engines.map((e) => e.family))].map((f) => [f, f])]; chips.append(...tabs.map(([k, t]) => el('button', { class: 'chip', 'aria-pressed': String(k === ''), onclick: (q) => { family = k; for (const b of chips.children) b.setAttribute('aria-pressed', String(b === q.currentTarget)); draw(); } }, t)));
+  find.addEventListener('input', draw); find.addEventListener('keydown', (k) => {
+    if (k.key === 'Enter' && shown[Math.max(0, at)]) { k.preventDefault(); choose(shown[Math.max(0, at)].e); return; } const across = Math.max(1, getComputedStyle(list.querySelector('.grid') || list).gridTemplateColumns.split(' ').length), d = { ArrowDown: across, ArrowUp: -across, ArrowRight: find.value ? 0 : 1, ArrowLeft: find.value ? 0 : -1 }[k.key]; if (!d || !shown.length) return; k.preventDefault(); mark(at < 0 ? 0 : Math.max(0, Math.min(shown.length - 1, at + d)));
+  });
+  const lucky = el('button', { class: 'tile wide', title: 'Any engine', onclick: () => choose(app.engines[Math.floor(Math.random() * app.engines.length)]) }, el('i', { html: icon.shuffle }), el('span', {}, 'Surprise me'));
+  const d = sheet([el('label', { class: 'search' }, el('i', { html: icon.search }), find), lucky], el('div', {}, chips, list), 'picker'); draw(); if (matchMedia('(pointer: fine)').matches) find.focus(); else d.focus(); const now = d.querySelector('.car[aria-current]'), body = d.querySelector('.body'); if (now) body.scrollTop = now.offsetTop - body.clientHeight / 2 + now.offsetHeight / 2;
 }
