@@ -100,9 +100,9 @@ function set(m, st, q, i, turn, by, H, far) {
   g[8] = far * y ** 0.42; g[9] = slow ? far * clamp((y - 0.20) / 0.80) ** 0.55 + 2.2 * smooth((xb - (s.diesel ? 0.55 : 0.8)) / 0.2) : 9; g[10] = leaving; g[11] = piston ? flown(m.flow.out, a) : 0.013 * Math.max(0, a - evo);
   const age = (k) => q.seed + ((Math.floor((turn * by - k) / 720) % 6) + 6) % 6 * 1.7; g[23] = age(piston ? 420 : open); if (piston) { g[28] = age(open); g[29] = m.swirls ? 1 : 0; g[30] = a >= open ? smooth((m.shuts - a) / 50) : 0; } g[25] = m.whole < 3 ? 14 : swept < 15 ? 6 : swept < 40 ? 3 : 2; g[26] = sharp; g[27] = H; q.space.hide = g[0] < 0.004 && g[4] * hot < 0.004 && g[7] < 0.004;
 }
-// The spark: a thousandth of a second or two in slow motion, and at speed in the moment it falls into. The three chambers of a rotor share their plugs. Says how bright this one's is.
+// The spark: a thousandth of a second or two in slow motion, from when the simulation has it, even if the picture is a few degrees behind; and at speed in the moment it falls into. The three chambers of a rotor share their plugs. Says how bright this one's is.
 function spark(m, st, q, i, by, deg, more) {
-  if (!q.sparks) return 0; let f = 0; if (m.awake > 0.01) { const ms = st.gas[S.gas + i * 7 + 6], since = wrap(q.a - q.start); f = m.whole < 10 ? (ms >= 0 && ms < 2 && since < 24 ? 1 - 0.6 * Math.max(ms / 2, since / 24) : 0) : since < q.swept ? 0.8 * Math.min(1, m.swept * by / q.swept) : 0; f *= m.awake; }
+  if (!q.sparks) return 0; let f = 0; if (m.awake > 0.01) { const ms = st.gas[S.gas + i * 7 + 6], since = wrap(q.a - q.start), late = since > 705 ? 0 : since; f = m.whole < 10 ? (ms >= 0 && ms < 2 && late < 24 ? 1 - 0.6 * Math.max(ms / 2, late / 24) : 0) : since < q.swept ? 0.8 * Math.min(1, m.swept * by / q.swept) : 0; f *= m.awake; }
   for (const it of q.sparks) { if (more && !(f > it.g[0])) continue; it.g[0] = f; it.g[23] = m.whole < 10 ? Math.floor(deg * 0.7) % 97 : q.space.g[23]; it.hide = f < 0.01; }
   return f;
 }

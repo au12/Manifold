@@ -112,10 +112,10 @@ inline Sight setGas(const Body& m, const Pose& st, Body::Charge& q, int i, doubl
     put(q.space, 25, {m.whole < 3 ? 14.0 : swept < 15 ? 6.0 : swept < 40 ? 3.0 : 2.0, sharp, H}); q.space->hide = g[0] < 0.004 && g[4] * seen.hot < 0.004 && g[7] < 0.004;
     return seen;
 }
-// The spark: a thousandth of a second or two in slow motion, and at speed in the moment it falls into. The three chambers of a rotor share their plugs. Says how bright this one's is.
+// The spark: a thousandth of a second or two in slow motion, from when the simulation has it, even if the picture is a few degrees behind; and at speed in the moment it falls into. The three chambers of a rotor share their plugs. Says how bright this one's is.
 inline double spark(const Body& m, const Pose& st, Body::Charge& q, int i, double by, double deg, bool more = false) {
     if (!q.sparks[0]) return 0;
-    double f = 0; if (m.awake > 0.01) { const double ms = st.gas[snap::gas + i * 7 + 6], since = wrap(q.a - q.start); f = m.whole < 10 ? (ms >= 0 && ms < 2 && since < 24 ? 1 - 0.6 * std::max(ms / 2, since / 24) : 0) : since < q.swept ? 0.8 * std::min(1.0, m.swept * by / q.swept) : 0; f *= m.awake; }
+    double f = 0; if (m.awake > 0.01) { const double ms = st.gas[snap::gas + i * 7 + 6], since = wrap(q.a - q.start), late = since > 705 ? 0 : since; f = m.whole < 10 ? (ms >= 0 && ms < 2 && late < 24 ? 1 - 0.6 * std::max(ms / 2, late / 24) : 0) : since < q.swept ? 0.8 * std::min(1.0, m.swept * by / q.swept) : 0; f *= m.awake; }
     for (Item* it : q.sparks) if (it && !(more && !(f > it->g[0]))) { put(it, 0, {f}); put(it, 23, {m.whole < 10 ? std::fmod(std::floor(deg * 0.7), 97) : q.space->g[23]}); it->hide = f < 0.01; }
     return f;
 }
