@@ -43,7 +43,7 @@ fragment float4 GLOW(Mid in [[stage_in]], constant Eye &q [[buffer(1)]], constan
 
 //QUAD
 struct Flat { float4 at [[position]]; float2 uv; };
-vertex Flat QUAD(uint i [[vertex_id]]) { float2 p = float2(float((i<<1)&2), float(i&2)); Flat o; o.uv = float2(p.x, 1.-p.y); o.at = float4(p*2.-1.,0.,1.); return o; }
+vertex Flat QUAD(uint i [[vertex_id]], constant float2 &part [[buffer(0)]]) { float2 p = float2(float((i<<1)&2), float(i&2)); Flat o; o.uv = float2(p.x, 1.-p.y) * part; o.at = float4(p*2.-1.,0.,1.); return o; }
 
 //BLUR
 fragment float4 BLUR(Flat in [[stage_in]], texture2d<float> t [[texture(0)]], constant float2 &d [[buffer(0)]]) {
@@ -53,24 +53,27 @@ fragment float4 BLUR(Flat in [[stage_in]], texture2d<float> t [[texture(0)]], co
 struct Last { float2 px; float ink, ghost, reveal; };
 static float lin(float z){ return .1*60./(60. - z*(60.-.1)); }
 static float edge(texture2d<float> n, depth2d<float> d, float2 p, float2 q, thread float &fill){
-  float4 a = n.sample(smooth_,p); float da = lin(d.sample(exact,p)), e = 0.; fill = step(.002,a.a);
-  float2 k[4]; k[0]=float2(q.x,0.); k[1]=float2(0.,q.y); k[2]=-k[0]; k[3]=-k[1];
-  for(int i=0;i<4;i++){ float4 b = n.sample(smooth_,p+k[i]); float db = lin(d.sample(exact,p+k[i]));
-    e = max(e, step(.002, abs(a.a-b.a)) ); e = max(e, smoothstep(.55,.95, distance(a.rgb,b.rgb)*2.) * step(.002,a.a) * .8);
+  float4 a = n.sample(smooth_,p,level(0.)), b[4]; float2 k[4]; k[0]=float2(q.x,0.); k[1]=float2(0.,q.y); k[2]=-k[0]; k[3]=-k[1]; float some = a.a, e = 0.;
+  for(int i=0;i<4;i++){ b[i] = n.sample(smooth_,p+k[i],level(0.)); some += b[i].a; }
+  fill = step(.002,a.a); if (some < .002) return 0.;
+  float da = lin(d.sample(exact,p,level(0.)));
+  for(int i=0;i<4;i++){ float db = lin(d.sample(exact,p+k[i],level(0.)));
+    e = max(e, step(.002, abs(a.a-b[i].a)) ); e = max(e, smoothstep(.55,.95, distance(a.rgb,b[i].rgb)*2.) * step(.002,a.a) * .8);
     e = max(e, smoothstep(.05,.10, abs(da-db)/da*3.) * step(.002,a.a)); }
   return e; }
 fragment float4 FINAL(Flat in [[stage_in]], constant Last &z [[buffer(0)]], texture2d<float> tC [[texture(0)]], texture2d<float> tN [[texture(1)]], texture2d<float> tE [[texture(2)]], depth2d<float> tD [[texture(3)]],
     texture2d<float> sN [[texture(4)]], texture2d<float> sF [[texture(5)]], depth2d<float> sD [[texture(6)]], texture2d<float> b1 [[texture(7)]], texture2d<float> b2 [[texture(8)]]) {
   float2 uv = in.uv, px = z.px; float ink = z.ink, ghost = z.ghost;
   float f, g; float e = edge(tN,tD,uv,px,f), s = edge(sN,sD,uv,px,g);
-  float zd = tD.sample(exact,uv), zs = sD.sample(exact,uv), infront = step(zs, zd + .0004);
-  float3 c = tC.sample(smooth_,uv).rgb * f, line = float3(.93,.92,.88);
+  float3 em = tE.sample(smooth_,uv,level(0.)).rgb, bl = b1.sample(smooth_,uv,level(0.)).rgb * .55 + b2.sample(smooth_,uv,level(0.)).rgb * .85;
+  float3 c = tC.sample(smooth_,uv,level(0.)).rgb * f, line = float3(.93,.92,.88);
   float a = f;
   c = mix(c, line * .92, e * ink); a = max(a, e * ink);
-  float3 em = tE.sample(smooth_,uv).rgb; c += em;
-  float gh = s * infront * ghost; c = mix(c, float3(.74,.80,.82), gh * .55); a = max(a, gh * .5);
-  float3 fl = sF.sample(smooth_,uv).rgb * g * infront * ghost; c += fl; a = max(a, max(fl.r,fl.b));
-  float3 bl = b1.sample(smooth_,uv).rgb * .55 + b2.sample(smooth_,uv).rgb * .85; c += bl; a = max(a, clamp(max(bl.r,max(bl.g,bl.b)),0.,1.));
+  c += em;
+  if (s + g > 0.) {
+    float infront = step(sD.sample(exact,uv,level(0.)), tD.sample(exact,uv,level(0.)) + .0004), gh = s * infront * ghost; c = mix(c, float3(.74,.80,.82), gh * .55); a = max(a, gh * .5);
+    float3 fl = sF.sample(smooth_,uv,level(0.)).rgb * g * infront * ghost; c += fl; a = max(a, max(fl.r,fl.b)); }
+  c += bl; a = max(a, clamp(max(bl.r,max(bl.g,bl.b)),0.,1.));
   a = max(a, clamp(max(em.r,max(em.g,em.b)),0.,1.));
   c = c / (1. + .18*max(c.r,max(c.g,c.b)));
   return float4(c, clamp(a,0.,1.)) * z.reveal; }

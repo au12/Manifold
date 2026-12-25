@@ -4,6 +4,7 @@
 #import <Foundation/Foundation.h>
 #include <unordered_map>
 #include "app.hpp"
+#include "place.hpp"
 
 namespace {
 struct Eye { float vp[16], eye[4], sun[4]; };
@@ -15,7 +16,7 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
 
 @implementation MFPicture {
     mf *app; id<MTLCommandQueue> queue; id<MTLRenderPipelineState> solid, shell, glow, blur, last, ink; id<MTLDepthStencilState> writes, reads; dispatch_semaphore_t free;
-    id<MTLTexture> tC, tN, tE, tD, sN, sF, sD, q0, q1, r0, r1; int w, h; std::unordered_map<int, Loaded> meshes; id<MTLBuffer> flat[3][2]; int turn; draw::Still still;
+    id<MTLTexture> tC, tN, tE, tD, sN, sF, sD, q0, q1, r0, r1; draw::Place spot; std::unordered_map<int, Loaded> meshes; id<MTLBuffer> flat[3][2]; int turn; draw::Still still;
     std::atomic<bool> ready; NSString *wrong;
 }
 
@@ -44,9 +45,7 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
     ready = wrong.length == 0;
 }
 
-- (void)size:(int)W :(int)H {
-    if (W == w && H == h) return;
-    w = W; h = H;
+- (void)textures:(int)w :(int)h {
     auto tex = [&](int x, int y, MTLPixelFormat f) { MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:f width:NSUInteger(std::max(1, x)) height:NSUInteger(std::max(1, y)) mipmapped:NO]; d.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead; d.storageMode = MTLStorageModePrivate; return [self->_device newTextureWithDescriptor:d]; };
     const MTLPixelFormat C = MTLPixelFormatRGBA8Unorm, D = MTLPixelFormatDepth32Float;
     tC = tex(w, h, C); tN = tex(w, h, C); tE = tex(w, h, C); tD = tex(w, h, D); sN = tex(w, h, C); sF = tex(w, h, C); sD = tex(w, h, D); q0 = tex(w >> 2, h >> 2, C); q1 = tex(w >> 2, h >> 2, C); r0 = tex(w >> 3, h >> 3, C); r1 = tex(w >> 3, h >> 3, C);
@@ -58,6 +57,9 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
     if (depth) { p.depthAttachment.texture = depth; p.depthAttachment.loadAction = keep ? MTLLoadActionLoad : MTLLoadActionClear; p.depthAttachment.storeAction = MTLStoreActionStore; p.depthAttachment.clearDepth = 1; }
     return [b renderCommandEncoderWithDescriptor:p];
 }
+// The top left corner of a texture that is by halvings smaller, as much of it as the picture needs.
+- (void)corner:(int)by of:(id<MTLRenderCommandEncoder>)e { [e setViewport:(MTLViewport){0, 0, double(spot.iw >> by), double(spot.ih >> by), 0, 1}]; }
+- (void)part:(id<MTLRenderCommandEncoder>)e { const float d[2] = {float(spot.iw) / float(spot.tw), float(spot.ih) / float(spot.th)}; [e setVertexBytes:d length:sizeof d atIndex:0]; }
 
 - (void)put:(const draw::Item &)it with:(Piece &)d on:(id<MTLRenderCommandEncoder>)e {
     Loaded &l = meshes[it.mesh->id];
@@ -68,9 +70,10 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
 }
 
 - (void)engine:(const draw::Still &)s into:(id<MTLCommandBuffer>)b {
-    Eye q; std::copy(s.cam.vp.begin(), s.cam.vp.end(), q.vp); three(q.eye, s.cam.eye); three(q.sun, s.cam.sun); const double light = 0.42 + 0.58 * s.lit;
+    if (spot.grown) [self textures:spot.tw :spot.th];
+    const draw::M4 vp = spot.look(s.cam.vp); Eye q; std::copy(vp.begin(), vp.end(), q.vp); three(q.eye, s.cam.eye); three(q.sun, s.cam.sun); const double light = 0.42 + 0.58 * s.lit;
     const auto each = [&](draw::Layer layer, const auto &f) { for (const auto &it : s.items) if (it.layer == layer) f(it); };
-    const auto look = [&](id<MTLRenderCommandEncoder> e, id<MTLRenderPipelineState> p, bool write) { [e setRenderPipelineState:p]; [e setDepthStencilState:write ? self->writes : self->reads]; [e setVertexBytes:&q length:sizeof q atIndex:1]; [e setFragmentBytes:&q length:sizeof q atIndex:1]; };
+    const auto look = [&](id<MTLRenderCommandEncoder> e, id<MTLRenderPipelineState> p, bool write) { [self corner:0 of:e]; [e setRenderPipelineState:p]; [e setDepthStencilState:write ? self->writes : self->reads]; [e setVertexBytes:&q length:sizeof q atIndex:1]; [e setFragmentBytes:&q length:sizeof q atIndex:1]; };
     int n = 0; id<MTLRenderCommandEncoder> e = [self pass:b to:@[tC, tN, tE] depth:tD keep:NO]; look(e, solid, true);
     each(draw::Layer::Solid, [&](const draw::Item &it) {
         n = n % 250 + 1; Piece d{}; three(d.color, it.color * light); three(d.emit, it.emit); d.hot[0] = float(it.hot0); d.hot[1] = float(it.hot1); d.hot[2] = float(n / 255.0); d.hot[3] = it.rough; d.how[0] = it.wave ? 1 : 0; d.how[1] = it.cold ? 1 : 0; if (it.wave) std::copy(it.wave->begin(), it.wave->end(), d.wave);
@@ -78,8 +81,8 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
     [e endEncoding];
     e = [self pass:b to:@[tE] depth:tD keep:YES]; look(e, glow, false); each(draw::Layer::Glow, [&](const draw::Item &it) { Piece d{}; three(d.color, it.color); d.how[2] = it.soft; [self put:it with:d on:e]; }); [e endEncoding];
     e = [self pass:b to:@[sN, sF] depth:sD keep:NO]; look(e, shell, true); n = 0; if (s.ghost() > 0.01) each(draw::Layer::Shell, [&](const draw::Item &it) { n = n % 250 + 1; Piece d{}; d.hot[2] = float(n / 255.0); [self put:it with:d on:e]; }); [e endEncoding];
-    const auto smear = [&](id<MTLTexture> to, id<MTLTexture> from, double dx, double dy) { id<MTLRenderCommandEncoder> x = [self pass:b to:@[to] depth:nil keep:NO]; [x setRenderPipelineState:self->blur]; [x setFragmentTexture:from atIndex:0]; const float d[2] = {float(dx / to.width), float(dy / to.height)}; [x setFragmentBytes:d length:8 atIndex:0]; [x drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3]; [x endEncoding]; };
-    smear(q0, tE, 1, 0); smear(q1, q0, 0, 1); smear(q0, q1, 1.6, 0); smear(q1, q0, 0, 1.6); smear(r0, q1, 1.5, 0); smear(r1, r0, 0, 1.5); smear(r0, r1, 2.8, 0); smear(r1, r0, 0, 2.8);
+    const auto smear = [&](id<MTLTexture> to, id<MTLTexture> from, int by, double dx, double dy) { id<MTLRenderCommandEncoder> x = [self pass:b to:@[to] depth:nil keep:NO]; [x setRenderPipelineState:self->blur]; [self corner:by of:x]; [self part:x]; [x setFragmentTexture:from atIndex:0]; const float d[2] = {float(dx / to.width), float(dy / to.height)}; [x setFragmentBytes:d length:8 atIndex:0]; [x drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3]; [x endEncoding]; };
+    smear(q0, tE, 2, 1, 0); smear(q1, q0, 2, 0, 1); smear(q0, q1, 2, 1.6, 0); smear(q1, q0, 2, 0, 1.6); smear(r0, q1, 3, 1.5, 0); smear(r1, r0, 3, 0, 1.5); smear(r0, r1, 3, 2.8, 0); smear(r1, r0, 3, 0, 2.8);
 }
 
 - (void)paint:(const draw::Painter &)p slot:(int)k on:(id<MTLRenderCommandEncoder>)e {
@@ -95,13 +98,13 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
     id<MTLCommandBuffer> b = [queue commandBuffer]; turn = (turn + 1) % 3;
     { std::lock_guard<std::recursive_timed_mutex> l(app->m); app->tick(dt); still.take(app->stage); }        // drawn from a copy, so that no button waits for the picture
     {
-        const draw::Still &s = still; const int W = int(out.texture.width), H = int(out.texture.height); const bool shows = s.shows;
-        const double k = std::min(1.0, s.scale() * s.W / W); [self size:std::max(8, int(std::lround(W * k))) :std::max(8, int(std::lround(H * k)))]; if (shows) [self engine:s into:b];
+        const draw::Still &s = still; const int W = int(out.texture.width), H = int(out.texture.height);
+        const bool shows = s.shows && spot.find(s.items, s.cam.vp, W, H, std::min(1.0, s.scale() * s.W / W)); if (shows) [self engine:s into:b];
         MTLRenderPassDescriptor *p = [MTLRenderPassDescriptor new]; p.colorAttachments[0].texture = out.texture; p.colorAttachments[0].loadAction = MTLLoadActionClear; p.colorAttachments[0].clearColor = MTLClearColorMake(0.0588, 0.0745, 0.0824, 1); p.colorAttachments[0].storeAction = MTLStoreActionStore;
         id<MTLRenderCommandEncoder> e = [b renderCommandEncoderWithDescriptor:p]; [self paint:s.floor slot:0 on:e];
         if (shows) {
-            const Last z{{float(s.line() / w), float(s.line() / h)}, 0.85f, float(s.ghost()), float(s.reveal), 0}; [e setRenderPipelineState:last]; [e setFragmentBytes:&z length:sizeof z atIndex:0]; NSUInteger i = 0; for (id<MTLTexture> t : {tC, tN, tE, tD, sN, sF, sD, q1, r1}) [e setFragmentTexture:t atIndex:i++];
-            [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+            const Last z{{float(s.line() / spot.tw), float(s.line() / spot.th)}, 0.85f, float(s.ghost()), float(s.reveal), 0}; [e setViewport:(MTLViewport){double(spot.x), double(H - spot.y - spot.h), double(spot.w), double(spot.h), 0, 1}]; [e setRenderPipelineState:last]; [self part:e]; [e setFragmentBytes:&z length:sizeof z atIndex:0]; NSUInteger i = 0; for (id<MTLTexture> t : {tC, tN, tE, tD, sN, sF, sD, q1, r1}) [e setFragmentTexture:t atIndex:i++];
+            [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3]; [e setViewport:(MTLViewport){0, 0, double(W), double(H), 0, 1}];
         }
         [self paint:s.over slot:1 on:e]; [e endEncoding];
         for (auto it = meshes.begin(); it != meshes.end();) it = it->second.of.expired() ? meshes.erase(it) : std::next(it);

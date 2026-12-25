@@ -5,6 +5,7 @@
 #include <GLES3/gl3.h>
 #include <string>
 #include <unordered_map>
+#include "place.hpp"
 #include "shaders.hpp"
 #include "stage.hpp"
 
@@ -17,7 +18,7 @@ public:
 
     // Call with a current context. Everything the last context held is gone, so nothing is freed.
     bool make() {
-        made = false; error.clear(); meshes.clear(); w = h = 0; for (GLuint* t : {&tC, &tN, &tE, &tD, &sN, &sF, &sD, &q0, &q1, &r0, &r1}) *t = 0;
+        made = false; error.clear(); meshes.clear(); spot.forget(); w = h = 0; for (GLuint* t : {&tC, &tN, &tE, &tD, &sN, &sF, &sD, &q0, &q1, &r0, &r1}) *t = 0;
         const std::string flat = "#version 300 es\nlayout(location=0) in vec2 p; layout(location=1) in vec4 c; out vec4 k; void main(){ k = c; gl_Position = vec4(p,0.,1.); }", paint = "#version 300 es\nprecision mediump float; in vec4 k; out vec4 o; void main(){ o = k; }";
         solid = program(shader::VS, shader::FS); shell = program(shader::VS, shader::SHELL); glow = program(shader::VS, shader::GLOW); blur = program(shader::QUAD, shader::BLUR); last = program(shader::QUAD, shader::FINAL); ink = program(flat.c_str(), paint.c_str());
         glGenVertexArrays(1, &empty); glGenVertexArrays(1, &inkArray); glGenBuffers(1, &inkBuffer); glBindVertexArray(inkArray); glBindBuffer(GL_ARRAY_BUFFER, inkBuffer);
@@ -28,14 +29,13 @@ public:
     // W, H: the surface in pixels. The engine may be drawn smaller, the floor and the edges never are.
     void frame(const Still& s, int W, int H, GLuint screen = 0) {
         if (!made || W < 8 || H < 8) return;
-        const double k = std::min(1.0, s.scale() * s.W / W); size(std::max(8, static_cast<int>(std::lround(W * k))), std::max(8, static_cast<int>(std::lround(H * k))));
-        if (s.shows) engine(s);
+        const bool shows = s.shows && spot.find(s.items, s.cam.vp, W, H, std::min(1.0, s.scale() * s.W / W)); if (shows) engine(s);
         glBindFramebuffer(GL_FRAMEBUFFER, screen); glViewport(0, 0, W, H); glDisable(GL_DEPTH_TEST); glClearColor(0.0588f, 0.0745f, 0.0824f, 1); glClear(GL_COLOR_BUFFER_BIT); glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
         paint(s.floor);
-        if (s.shows) {
-            use(last); glBindVertexArray(empty); int unit = 0;
+        if (shows) {
+            glViewport(spot.x, spot.y, spot.w, spot.h); use(last); glBindVertexArray(empty); int unit = 0;
             for (auto [name, t] : {std::pair<const char*, GLuint>{"tC", tC}, {"tN", tN}, {"tE", tE}, {"tD", tD}, {"sN", sN}, {"sF", sF}, {"sD", sD}, {"b1", q1}, {"b2", r1}}) { glActiveTexture(GL_TEXTURE0 + unit); glBindTexture(GL_TEXTURE_2D, t); glUniform1i(at(name), unit++); }
-            glUniform2f(at("px"), static_cast<float>(s.line() / w), static_cast<float>(s.line() / h)); one("ink", 0.85); one("ghost", s.ghost()); one("reveal", s.reveal); glDrawArrays(GL_TRIANGLES, 0, 3); glActiveTexture(GL_TEXTURE0);
+            part(); glUniform2f(at("px"), static_cast<float>(s.line() / spot.tw), static_cast<float>(s.line() / spot.th)); one("ink", 0.85); one("ghost", s.ghost()); one("reveal", s.reveal); glDrawArrays(GL_TRIANGLES, 0, 3); glActiveTexture(GL_TEXTURE0); glViewport(0, 0, W, H);
         }
         paint(s.over); glDisable(GL_BLEND); glBindVertexArray(0); sweep();
     }
@@ -44,7 +44,7 @@ public:
 private:
     struct Program { GLuint id = 0; std::unordered_map<std::string, GLint> at; };
     struct Loaded { std::weak_ptr<Mesh> of; GLuint array = 0, points = 0, order = 0; GLsizei n = 0; };
-    Program solid, shell, glow, blur, last, ink; const Program* now = nullptr; std::unordered_map<int, Loaded> meshes; bool made = false; int w = 0, h = 0;
+    Program solid, shell, glow, blur, last, ink; const Program* now = nullptr; std::unordered_map<int, Loaded> meshes; bool made = false; Place spot; int w = 0, h = 0;
     GLuint empty = 0, inkArray = 0, inkBuffer = 0, tC = 0, tN = 0, tE = 0, tD = 0, sN = 0, sF = 0, sD = 0, q0 = 0, q1 = 0, r0 = 0, r1 = 0, fSolid = 0, fGlow = 0, fShell = 0, fq0 = 0, fq1 = 0, fr0 = 0, fr1 = 0;
 
     Program program(const char* vs, const char* fs) {
@@ -60,6 +60,7 @@ private:
     void use(const Program& p) { glUseProgram(p.id); now = &p; }
     GLint at(const char* n) const { const auto f = now->at.find(n); return f == now->at.end() ? -1 : f->second; }
     void one(const char* n, double v) { glUniform1f(at(n), static_cast<float>(v)); }
+    void part() { glUniform2f(at("part"), static_cast<float>(spot.iw) / static_cast<float>(spot.tw), static_cast<float>(spot.ih) / static_cast<float>(spot.th)); }
     void three(const char* n, V3 v) { glUniform3f(at(n), static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z)); }
 
     void draw(const Item& it) {
@@ -73,9 +74,8 @@ private:
     }
     void sweep() { for (auto it = meshes.begin(); it != meshes.end();) { if (it->second.of.expired()) { glDeleteVertexArrays(1, &it->second.array); glDeleteBuffers(1, &it->second.points); glDeleteBuffers(1, &it->second.order); it = meshes.erase(it); } else ++it; } }
 
-    void size(int W, int H) {
-        if (W == w && H == h) return;
-        w = W; h = H; const GLuint old[] = {tC, tN, tE, tD, sN, sF, sD, q0, q1, r0, r1}; glDeleteTextures(11, old); const GLuint gone[] = {fSolid, fGlow, fShell, fq0, fq1, fr0, fr1}; glDeleteFramebuffers(7, gone);
+    void textures(int w, int h) {
+        const GLuint old[] = {tC, tN, tE, tD, sN, sF, sD, q0, q1, r0, r1}; glDeleteTextures(11, old); const GLuint gone[] = {fSolid, fGlow, fShell, fq0, fq1, fr0, fr1}; glDeleteFramebuffers(7, gone);
         const auto tex = [](int x, int y, GLenum f) { GLuint t; glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D, t); glTexStorage2D(GL_TEXTURE_2D, 1, f, std::max(1, x), std::max(1, y)); const GLint q = f == GL_RGBA8 ? GL_LINEAR : GL_NEAREST; glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, q); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, q); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); return t; };
         const auto target = [](std::initializer_list<GLuint> colours, GLuint depth) { GLuint f; glGenFramebuffers(1, &f); glBindFramebuffer(GL_FRAMEBUFFER, f); std::vector<GLenum> to; for (GLuint c : colours) { to.push_back(GL_COLOR_ATTACHMENT0 + static_cast<GLenum>(to.size())); glFramebufferTexture2D(GL_FRAMEBUFFER, to.back(), GL_TEXTURE_2D, c, 0); } if (depth) glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depth, 0); glDrawBuffers(static_cast<GLsizei>(to.size()), to.data()); return f; };
         for (GLuint* t : {&tC, &tN, &tE, &sN, &sF}) *t = tex(w, h, GL_RGBA8);
@@ -87,8 +87,11 @@ private:
     template <class F> static void each(const Still& s, Layer layer, const F& f) { for (const Item& it : s.items) if (it.layer == layer) f(it); }
 
     void engine(const Still& s) {
+        if (spot.grown) { textures(spot.tw, spot.th); w = 0; }
+        if (w != spot.iw || h != spot.ih) { w = spot.iw; h = spot.ih; glDisable(GL_SCISSOR_TEST); glClearColor(0, 0, 0, 0); for (GLuint f : {fq0, fq1, fr0, fr1}) { glBindFramebuffer(GL_FRAMEBUFFER, f); glClear(GL_COLOR_BUFFER_BIT); } }     // or old light would leak in from the sides
+        const M4 vp = spot.look(s.cam.vp);
         const GLfloat none[4] = {0, 0, 0, 0}, far = 1; const auto clear = [&](GLuint f, int n) { glBindFramebuffer(GL_FRAMEBUFFER, f); for (GLint k = 0; k < n; ++k) glClearBufferfv(GL_COLOR, k, none); glClearBufferfv(GL_DEPTH, 0, &far); };
-        const auto view = [&] { glUniformMatrix4fv(at("vp"), 1, GL_FALSE, s.cam.vp.data()); three("eye", s.cam.eye); }; const double light = 0.42 + 0.58 * s.lit;
+        const auto view = [&] { glUniformMatrix4fv(at("vp"), 1, GL_FALSE, vp.data()); three("eye", s.cam.eye); }; const double light = 0.42 + 0.58 * s.lit;
         glViewport(0, 0, w, h); glDisable(GL_BLEND); glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LESS); glDepthMask(GL_TRUE);
         clear(fSolid, 3); use(solid); view(); three("sun", s.cam.sun); int id = 0;
         each(s, Layer::Solid, [&](const Item& it) {
@@ -97,11 +100,10 @@ private:
         each(s, Layer::Glow, [&](const Item& it) { three("color", it.color); one("soft", it.soft); draw(it); });
         glDisable(GL_BLEND); glDepthMask(GL_TRUE); clear(fShell, 2); use(shell); view(); id = 0;
         if (s.ghost() > 0.01) each(s, Layer::Shell, [&](const Item& it) { id = id % 250 + 1; one("id", id / 255.0); draw(it); });
-        glDisable(GL_DEPTH_TEST); glBindVertexArray(empty); use(blur); glActiveTexture(GL_TEXTURE0); glUniform1i(at("t"), 0);
-        const auto pass = [&](GLuint f, GLuint from, int W, int H, double dx, double dy) { W = std::max(1, W); H = std::max(1, H); glBindFramebuffer(GL_FRAMEBUFFER, f); glViewport(0, 0, W, H); glBindTexture(GL_TEXTURE_2D, from); glUniform2f(at("d"), static_cast<float>(dx / W), static_cast<float>(dy / H)); glDrawArrays(GL_TRIANGLES, 0, 3); };
-        const int qw = w >> 2, qh = h >> 2, rw = w >> 3, rh = h >> 3;
-        pass(fq0, tE, qw, qh, 1, 0); pass(fq1, q0, qw, qh, 0, 1); pass(fq0, q1, qw, qh, 1.6, 0); pass(fq1, q0, qw, qh, 0, 1.6);
-        pass(fr0, q1, rw, rh, 1.5, 0); pass(fr1, r0, rw, rh, 0, 1.5); pass(fr0, r1, rw, rh, 2.8, 0); pass(fr1, r0, rw, rh, 0, 2.8);
+        glDisable(GL_DEPTH_TEST); glBindVertexArray(empty); use(blur); glActiveTexture(GL_TEXTURE0); glUniform1i(at("t"), 0); part();
+        const auto pass = [&](GLuint f, GLuint from, int by, double dx, double dy) { glBindFramebuffer(GL_FRAMEBUFFER, f); glViewport(0, 0, w >> by, h >> by); glBindTexture(GL_TEXTURE_2D, from); glUniform2f(at("d"), static_cast<float>(dx / (spot.tw >> by)), static_cast<float>(dy / (spot.th >> by))); glDrawArrays(GL_TRIANGLES, 0, 3); };
+        pass(fq0, tE, 2, 1, 0); pass(fq1, q0, 2, 0, 1); pass(fq0, q1, 2, 1.6, 0); pass(fq1, q0, 2, 0, 1.6);
+        pass(fr0, q1, 3, 1.5, 0); pass(fr1, r0, 3, 0, 1.5); pass(fr0, r1, 3, 2.8, 0); pass(fr1, r0, 3, 0, 2.8);
     }
     void paint(const Painter& p) {
         if (p.v.empty()) return;

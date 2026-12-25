@@ -52,7 +52,7 @@ inline V3 heat(double t) {
 }
 
 // What the graphics chip is given: position, normal and a place along the part, seven floats to a corner.
-struct Mesh { int id; std::vector<float> v; std::vector<uint32_t> i; };
+struct Mesh { int id; std::vector<float> v; std::vector<uint32_t> i; std::array<float, 6> box{{1e9f, 1e9f, 1e9f, -1e9f, -1e9f, -1e9f}}; };   // box: from x, y, z to x, y, z
 
 using Path = std::function<V3(double)>;
 inline Path curve(std::vector<V3> p) {                                    // Catmull-Rom through the points
@@ -139,7 +139,7 @@ public:
     }
     std::shared_ptr<Mesh> mesh() const {
         static std::atomic<int> next{1}; auto m = std::make_shared<Mesh>(); m->id = next++; m->v.reserve(p.size() * 7);
-        for (size_t k = 0; k < p.size(); ++k) for (double f : {p[k].x, p[k].y, p[k].z, n[k].x, n[k].y, n[k].z, u[k]}) m->v.push_back(static_cast<float>(f));
+        for (size_t k = 0; k < p.size(); ++k) { for (double f : {p[k].x, p[k].y, p[k].z, n[k].x, n[k].y, n[k].z, u[k]}) m->v.push_back(static_cast<float>(f)); for (int c = 0; c < 3; ++c) { m->box[c] = std::min(m->box[c], static_cast<float>(p[k][c])); m->box[c + 3] = std::max(m->box[c + 3], static_cast<float>(p[k][c])); } }
         m->i = i; return m;
     }
 };
