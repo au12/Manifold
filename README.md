@@ -1,6 +1,6 @@
 <p align="center"><img src="icon.png" width="112" alt=""></p>
 <h1 align="center">Manifold</h1>
-<p align="center">Sixty-one engines you can hear, see into, modify and drive.<br>A physics-based engine sound simulator. There are no recordings: you hear gas leaving cylinders, worked out as you listen.</p>
+<p align="center">Real engines you can hear, see into, modify and drive.<br>A physics-based engine sound simulator. There are no recordings: you hear gas leaving cylinders, worked out as you listen.</p>
 
 ![A Ferrari 458's V8 at 9,000 rpm, drawn in cutaway on its own rev counter, with glowing headers](docs/screenshots/desktop-drive.jpg)
 
