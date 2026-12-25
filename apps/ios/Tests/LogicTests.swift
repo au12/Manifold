@@ -40,13 +40,19 @@ import XCTest
     }
     /// Every screen, at the size of a phone and of a tablet, in the time a slow Mac needs. A layout that never settles
     /// is slow every time; a rented Mac that stops for a moment isn't, so a slow screen gets two more tries.
+    /// With SCREENS set to a folder a picture of each is kept there. The engine isn't on them, it has a test of its own.
     func testEveryScreenOpens() throws {
-        let m = try machine(), scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        for size in [CGSize(width: 375, height: 667), CGSize(width: 402, height: 874), CGSize(width: 874, height: 402), CGSize(width: 820, height: 1180)] { for (name, page) in [("drive", Page.drive), ("garage", .garage), ("quiz", .quiz), ("settings", .settings)] {
-            m.page = page; var best = Double.infinity
-            for _ in 0..<3 where best >= 15 { let w = UIWindow(windowScene: scene), from = Date(); w.frame = CGRect(origin: .zero, size: size); w.rootViewController = UIHostingController(rootView: page == .drive ? AnyView(DriveScreen(m: m, stage: Stage(), share: { _ in })) : page == .garage ? AnyView(GarageScreen(m: m)) : page == .quiz ? AnyView(QuizScreen(m: m, stage: Stage(), share: { _ in })) : AnyView(SettingsScreen(m: m, share: { _ in })))
-            w.isHidden = false; w.layoutIfNeeded(); let laid = Date().timeIntervalSince(from); RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3)); w.layoutIfNeeded(); let all = Date().timeIntervalSince(from); w.isHidden = true; w.rootViewController = nil; best = min(best, all)
-            print("SCREEN \(name) \(Int(size.width))x\(Int(size.height)): laid out in \(String(format: "%.2f", laid)) s, settled in \(String(format: "%.2f", all)) s") }
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first), nowhere: ([Any]) -> Void = { _ in }, two = UIGraphicsImageRendererFormat(); two.scale = 2
+        for size in [CGSize(width: 375, height: 667), CGSize(width: 402, height: 874), CGSize(width: 874, height: 402), CGSize(width: 820, height: 1180)] { let m = try machine(); for name in ["start", "drive", "build", "garage", "quiz", "settings"] {
+            m.page = name == "garage" ? .garage : name == "quiz" ? .quiz : name == "settings" ? .settings : .drive; var best = Double.infinity
+            if name == "drive" { m.ignition(); run(m, 2); m.press(0, 0.7); run(m, 1) } else if name == "build" { m.lift(); m.open(.build); run(m, 0.5) } else if name == "garage" { m.open(.build) }
+            for _ in 0..<3 where best >= 15 {
+                let w = UIWindow(windowScene: scene), from = Date(); w.frame = CGRect(origin: .zero, size: size)
+                switch m.page { case .drive: w.rootViewController = UIHostingController(rootView: DriveScreen(m: m, stage: Stage(), share: nowhere)); case .garage: w.rootViewController = UIHostingController(rootView: GarageScreen(m: m)); case .quiz: w.rootViewController = UIHostingController(rootView: QuizScreen(m: m, stage: Stage(), share: nowhere)); case .settings: w.rootViewController = UIHostingController(rootView: SettingsScreen(m: m, share: nowhere)) }
+                w.rootViewController?.view.backgroundColor = UIColor(named: "Floor"); w.isHidden = false; w.layoutIfNeeded(); let laid = Date().timeIntervalSince(from); RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3)); w.layoutIfNeeded(); let all = Date().timeIntervalSince(from); best = min(best, all)
+                if let to = ProcessInfo.processInfo.environment["SCREENS"] { try UIGraphicsImageRenderer(bounds: w.bounds, format: two).pngData { _ in w.drawHierarchy(in: w.bounds, afterScreenUpdates: true) }.write(to: URL(fileURLWithPath: to).appendingPathComponent("\(Int(size.width))x\(Int(size.height))-\(name).png")) }
+                w.isHidden = true; w.rootViewController = nil; print("SCREEN \(name) \(Int(size.width))x\(Int(size.height)): laid out in \(String(format: "%.2f", laid)) s, settled in \(String(format: "%.2f", all)) s")
+            }
             XCTAssertLessThan(best, 15, name)
         } }
     }
