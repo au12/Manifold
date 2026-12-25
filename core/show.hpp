@@ -89,7 +89,7 @@ private:
     struct Pt { double x, y; };
     struct Bit { double x, y, vx, vy, warm, life; int where; };      // a speck of gas: in the runner (0), in the cylinder (1) or on its way out (2). In bores, from the middle of the deck
     std::unique_ptr<Host> own; std::vector<std::array<float, N>> news; std::vector<Bit> bits; float mail[N]{}; std::array<float, N> now{};
-    int which = 0, page = -1, count = 4; double W = 0, H = 0, U = 1, time = 0, since = 0, fed = 0, rest = 0, at = 0, after = 0, moved = 0, warm = 0, pace = 1, hold = 0, load = 0, shown = 0; uint32_t dice = 2463534242u;
+    int which = 0, page = -1, count = 4; double W = 0, H = 0, U = 1, time = 0, since = 0, fed = 0, rest = 0, at = 0, after = 0, moved = 0, warm = 0, pace = 1, hold = 0, load = 0, shown = 0, front = 9; uint32_t dice = 2463534242u;
     const EngineSpec& spec() const { return garage()[which]; }
     double roll() { dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5; return dice / 4294967296.0; }
     static double mix(double a, double b, double t) { return a + (b - a) * t; }
@@ -153,7 +153,7 @@ private:
         return std::max(0.0, d);
     }
     static Rgb gasColour(double T, double fresh, double& a) {       // cool air is blue and fades as it is squeezed hot; burnt gas glows
-        if (fresh > 0.5) { const double w = smooth01((T - 360) / 330); a = mix(0.34, 0.10, w); return blend(COLD, QUIET, w); }
+        if (fresh > 0.5) { const double w = smooth01((T - 363) / 210); a = mix(0.34, 0.10, w); return blend(COLD, QUIET, w); }
         const double t = clampd((T - 500) / 2100, 0, 1); a = 0.18 + 0.72 * t; return hot(0.30 + 0.62 * std::pow(t, 0.7));
     }
     void cylinder(double x, double y, double w, double h) {
@@ -177,7 +177,7 @@ private:
         const std::vector<Pt> room = all({{-0.5, 0}, {0, -R}, {0.5, 0}, {0.5, py}, {-0.5, py}}); shape(room, FLOOR);
         double alpha; Rgb gas = gasColour(T, fired && !burning && xb > 0.5 ? 0 : fresh, alpha);
         if (a > 335 && !burning) { const double old = clampd(1 - now[9], 0, 1); double b; const Rgb burnt = gasColour(std::max(700.0, T), 0, b), cool = gasColour(T, 1, alpha); gas = blend(cool, burnt, old * 0.5 * clampd((640 - a) / 100, 0, 1)); alpha = mix(alpha, 0.3, old * 0.5 * clampd((640 - a) / 100, 0, 1)); }
-        if (!burning) shape(room, gas, alpha);
+        if (!burning) { front = 9; shape(room, gas, alpha); }
         else flame(room, py, T, xb);
         specks(py, a, in, ex, burning || (fired && a < 340));
         if (burning) { const double hard = clampd(bar / 45, 0.15, 1) * std::sin(PI * clampd(xb, 0.05, 1)); glow(cx, cy + (py * 0.4 - R * 0.4) * k, k * (0.6 + 0.65 * hard), hot(0.72), 0.34 * hard); }
@@ -203,8 +203,8 @@ private:
         // the spark, when this charge is lit
         const double lit = mod(a - now[12] + 360, 720) - 360;
         if (lit > -3 && lit < 11 && fresh + xb > 0.02) {
-            const double s = 1 - std::fabs(lit - 1) / 11, X = cx, Y = cy + (-R + 0.035) * k; glow(X, Y, k * 0.42 * s, {0.75, 0.88, 1}, 0.8 * s); glow(X, Y, k * 0.13, {1, 1, 1}, s);
-            for (int i = 0; i < 6; ++i) { const double q = roll() * 2 * PI, l = k * (0.05 + 0.13 * roll()) * s; line({{X, Y}, {X + std::cos(q) * l * 0.5 + (roll() - 0.5) * 5, Y + std::sin(q) * l * 0.5 + (roll() - 0.5) * 5}, {X + std::cos(q) * l, Y + std::fabs(std::sin(q)) * l}}, 1.4, {0.86, 0.94, 1}, 0.9); }
+            const double s = 1 - std::fabs(lit - 1) / 11, X = cx, Y = cy + (-R + 0.035) * k; glow(X, Y, k * 0.42 * s, {0.74, 0.70, 1}, 0.8 * s); glow(X, Y, k * 0.13, {1, 1, 1}, s);
+            for (int i = 0; i < 6; ++i) { const double q = roll() * 2 * PI, l = k * (0.05 + 0.13 * roll()) * s; line({{X, Y}, {X + std::cos(q) * l * 0.5 + (roll() - 0.5) * 5, Y + std::sin(q) * l * 0.5 + (roll() - 0.5) * 5}, {X + std::cos(q) * l, Y + std::fabs(std::sin(q)) * l}}, 1.4, {0.86, 0.84, 1}, 0.9); }
         }
         if (title) return;
         const double small = clampd(k * 0.075, 12, 14); Pt m; double half, nx, ny; way(1, 1, m, half, nx, ny); const double Y = P(0, m.y + half).y + small + 5; words("intake", P(-1.20, 0).x, Y, small, -1, COLD); words("exhaust", P(1.20, 0).x, Y, small, 1, hot(0.68));
@@ -218,14 +218,14 @@ private:
     void flame(const std::vector<Pt>& room, double py, double T, double xb) {
         double al; const Rgb ahead = gasColour(std::min(T, 800.0), 1, al); shape(room, ahead, al); const double y0 = -roof() + 0.04, part = xb / (xb + (1 - xb) / 3.5), seed = std::floor(now[14] * 0.1); constexpr int M = 72;
         double d[M], area = 0; for (int i = 0; i < M; ++i) { const double q = i * 2 * PI / M; d[i] = reach(std::cos(q), std::sin(q), y0, py); area += d[i] * d[i] * PI / M; }
-        const auto within = [&](double rad) { double s = 0; for (double x : d) s += std::pow(std::min(rad, x), 2) * PI / M; return s; }; double lo = 0, hi = 3; for (int i = 0; i < 18; ++i) { const double m = (lo + hi) / 2; if (within(m) < part * area) lo = m; else hi = m; } const double rad = hi;
-        const double t = clampd((T - 700) / 1900, 0, 1); const struct { double size, heat, a; } skins[] = {{1.10, 0.50, 0.45}, {1.0, 0.64, 0.85}, {0.80, 0.78, 0.75}, {0.55, 0.92, 0.75}};
+        const auto within = [&](double rad) { double s = 0; for (double x : d) s += std::pow(std::min(rad, x), 2) * PI / M; return s; }; double lo = 0, hi = 3; for (int i = 0; i < 18; ++i) { const double m = (lo + hi) / 2; if (within(m) < part * area) lo = m; else hi = m; } const double rad = front = hi;
+        const double t = clampd((T - 700) / 1900, 0, 1); const struct { double size, heat, a; } skins[] = {{1.16, 0, 0.55}, {1.10, 0.50, 0.45}, {1.0, 0.64, 0.85}, {0.80, 0.78, 0.75}, {0.55, 0.92, 0.75}};
         for (const auto& s : skins) {
             std::vector<Pt> o; for (int i = 0; i < M; ++i) {
                 const double q = i * 2 * PI / M, w = 1 + 0.13 * std::sin(q * 5 + time * 5.1 + seed) + 0.10 * std::sin(q * 9 - time * 7.3 + seed * 2.1) + 0.07 * std::sin(q * 17 + time * 11 + s.size * 9) + 0.05 * std::sin(q * 29 - time * 13);
                 const double l = std::min(rad * s.size * w, d[i] * (s.size > 0.95 ? 1 : 0.30 + 0.70 * s.size * w)); o.push_back(P(std::cos(q) * l, y0 + std::sin(q) * l));
             }
-            shape(o, hot(s.heat * (0.72 + 0.28 * t)), s.a);
+            shape(o, s.heat > 0 ? hot(s.heat * (0.72 + 0.28 * t)) : Rgb{0.10, 0.30, 0.85}, s.heat > 0 ? s.a : s.a * (1 - xb));      // the front itself burns blue, as in the engine's own drawing (GAS in gl.js)
         }
         glow(cx, cy + (y0 + py * 0.25) * k, std::max(0.12, std::min(rad, 0.55)) * k * 0.8, {1, 0.96, 0.86}, 0.75 * t * (1 - 0.6 * xb));
     }
@@ -241,7 +241,7 @@ private:
             else if (b.where == 1) {
                 if (!jump && b.y > 0) b.y *= py / from;
                 const double shake = 0.0035 * std::sqrt(step) * (burnt ? 1.8 : 1); b.vx += (roll() - 0.5) * shake; b.vy += (roll() - 0.5) * shake; const double calm = std::exp(-step * 0.009); b.vx *= calm; b.vy *= calm; b.x += b.vx * step; b.y += b.vy * step;
-                b.warm += ((burnt ? 1 : 0) - b.warm) * (burnt ? std::min(1.0, step * 0.10) : 0);
+                if (burnt && std::hypot(b.x, b.y + R - 0.04) < front) b.warm += (1 - b.warm) * std::min(1.0, step * 0.25);       // lit when the flame gets there
                 if (ex > 0.01 && a > 90 && a < 420) { const double dx = 0.245 - b.x, dy = -R * 0.5 - b.y, l = std::sqrt(dx * dx + dy * dy) + 0.05, pull = step * (0.0010 + 0.0028 * push) * std::sqrt(ex) / l; b.x += dx * std::min(1.0, pull * 2.2); b.y += dy * std::min(1.0, pull * 2.2); if (l < 0.20 && b.x > 0.08) { b.where = 2; b.life = 0; b.vx = roll() * 2 - 1; b.warm = 1; } }
                 if (std::fabs(b.x) > 0.48) { b.x = clampd(b.x, -0.48, 0.48); b.vx = -b.vx * 0.7; } const double top = -R + 2 * R * std::fabs(b.x) + 0.012; if (b.y < top) { b.y = top; b.vy = std::fabs(b.vy); } if (b.y > py - 0.012) { b.y = std::max(top, py - 0.012); b.vy = -std::fabs(b.vy) * 0.6; }
             } else { b.life += step * (0.0035 + 0.0050 * push); if (b.life > 1) continue; }
@@ -249,7 +249,7 @@ private:
         }
         bits.resize(n); int over = inside - static_cast<int>(want * 1.25 + 4); for (size_t i = 0; over > 0 && i < bits.size();) if (bits[i].where == 1) { bits[i] = bits.back(); bits.pop_back(); --over; } else ++i;
         if (a > 340 && a < 640) for (Bit& b : bits) if (b.where == 1) b.warm *= std::exp(-step * 0.02);
-        const double T = now[6], press = smooth01((T - 360) / 330), size = std::max(1.3, k * 0.0105);
+        const double T = now[6], press = smooth01((T - 363) / 210), size = std::max(1.3, k * 0.0105);
         for (const Bit& b : bits) {
             if (b.where == 1) { const Rgb c = b.warm > 0.5 ? hot(0.42 + 0.5 * clampd((T - 700) / 1800, 0, 1)) : blend(COLD, {0.75, 0.78, 0.78}, press); const Pt p = P(b.x, b.y); disc(p.x, p.y, size, c, b.warm > 0.5 ? 0.85 : mix(0.95, 0.35, press)); }
             else { const int q = b.where ? 1 : -1; const double t = clampd(b.life, 0, 1); Pt m; double half, nx, ny; way(q, t, m, half, nx, ny); const double o = b.vx * half * 0.8, len = 0.05; const Pt p = P(m.x + nx * o, m.y + ny * o), e = P(m.x + nx * o + ny * len, m.y + ny * o - nx * len); line({p, e}, size * 1.5, q > 0 ? hot(0.80 - 0.28 * t) : COLD, q > 0 ? 0.95 : clampd((1.0 - t) * 3 + 0.35, 0, 0.95)); }
