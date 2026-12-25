@@ -1,0 +1,104 @@
+name: Phone screens
+
+# Runs both phone apps in a simulator and an emulator, taps through every screen and keeps the pictures. By hand only:
+# Actions, Phone screens, Run workflow. The pictures are the run's artifacts. It publishes nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      which:
+        description: Which apps
+        type: choice
+        options: [both, android, ios]
+        default: both
+      runner:
+        description: Which Macs to ask for
+        type: choice
+        options: [macos-26-intel, macos-26]
+        default: macos-26-intel
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android, ${{ matrix.device }}
+    if: inputs.which != 'ios'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { device: phone, profile: pixel_7 }
+          - { device: tablet, profile: pixel_tablet }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - name: Tools
+        run: |
+          pip install --break-system-packages ziglang==0.17.1
+          npm run build && npm run phone
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "ndk;29.0.14206865" "cmake;3.31.6" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64" > /dev/null
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - name: Build
+        working-directory: apps/android
+        run: ./gradlew --no-daemon --console=plain :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Tour
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH" ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME" out; echo no | avdmanager create avd -n t -k "system-images;android-35;google_apis;x86_64" -d ${{ matrix.profile }}
+          emulator -avd t -no-window -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > out/emulator.txt 2>&1 &
+          timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; sleep 15
+          adb shell settings put global window_animation_scale 0; adb shell settings put secure immersive_mode_confirmations confirmed; adb logcat -c
+          cd apps/android/app/build/outputs/apk; adb install -r -g debug/app-debug.apk; adb install -r -g androidTest/debug/app-debug-androidTest.apk; cd -
+          timeout 900 adb shell am instrument -w com.au12.manifold.debug.test/androidx.test.runner.AndroidJUnitRunner | tee out/result.txt || true
+          adb pull /sdcard/Android/data/com.au12.manifold.debug/files/screens out/ || true
+          adb logcat -d > out/logcat.txt; grep -E "FATAL|AndroidRuntime|DEBUG   :|libmanifold" out/logcat.txt | head -40 || true
+          grep -q "^OK" out/result.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screens-android-${{ matrix.device }}
+          path: out
+          retention-days: 14
+
+  ios:
+    name: iOS, ${{ matrix.device }}
+    if: inputs.which != 'android'
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iPhone, iPad]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Project
+        run: |
+          python3 -m pip install --break-system-packages ziglang==0.17.1
+          node tools/build-web.mjs && node tools/build-phone.mjs && apps/ios/tools/generate.sh
+      - name: Tour
+        working-directory: apps/ios
+        run: |
+          sim=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | startswith("${{ matrix.device }}"))] | last | .udid')
+          export TEST_RUNNER_SCREENS="$RUNNER_TEMP/screens"; mkdir -p "$RUNNER_TEMP/screens"        # reaches the test without TEST_RUNNER_
+          perl -e 'alarm shift; exec @ARGV' 1500 xcodebuild test -project Manifold.xcodeproj -scheme Tour -destination "id=$sim" CODE_SIGNING_ALLOWED=NO > test.log 2>&1 || true
+          grep -E "error:|Test Case .* (failed|skipped)|Executed [0-9]+ tests|(TEST|BUILD) (SUCCEEDED|FAILED)" test.log | sort -u | head -60 || true
+          cp test.log "$RUNNER_TEMP/screens/"; ls -la "$RUNNER_TEMP/screens"
+          grep -q "TEST SUCCEEDED" test.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screens-ios-${{ matrix.device }}
+          path: ${{ runner.temp }}/screens
+          retention-days: 14
