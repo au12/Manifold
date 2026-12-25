@@ -100,7 +100,7 @@ class ScreensTest {
         car("mazda-787b", 0, 1.0, 3.0); rule.runOnUiThread { m.pedals(0.0, 0.0) }; go(0.35); shot("app-rotary")
         car("bmw-m3-e46".takeIf { m.garage[it] != null } ?: "vw-cc", 0, 0.0, 2.0); rule.runOnUiThread { m.open(Panel.BUILD); m.fit(m.car.presets.first { it.name == "Straight pipe" }) }; go(3.0); rule.runOnUiThread { m.pedals(1.0, 0.0) }; go(2.0); shot("app-build"); rule.runOnUiThread { m.pedals(0.0, 0.0); m.reset(); m.open(Panel.BUILD) }
         car("wright-cyclone", 0, 0.8, 4.0); shot("app-radial"); rule.runOnUiThread { m.pedals(0.0, 0.0); m.page = Page.GARAGE }; go(); shot("app-garage")
-        rule.runOnUiThread { m.page = Page.DRIVE; m.choose(m.garage["ferrari-458"]!!); m.openTour(); m.tour(3) }; watch(2.5); shot("app-tour")
+        rule.runOnUiThread { m.page = Page.DRIVE; m.choose(m.garage["ferrari-458"]!!); m.openTour(); m.tour(3) }; watch(2.5); shot("app-tour"); rule.runOnUiThread { m.leaveTour() }; go()          // the engine outlives this test
     }
     @Test @Config(qualifiers = "w800dp-h360dp-land-xhdpi") fun albumSideways() { open(); tap("Start the engine"); car("ford-mustang-gt".takeIf { m.garage[it] != null } ?: "ferrari-458", 1, 1.0, 7.0); shot("app-sideways") }
     /** The controls and the Build panel slide in, and the engine makes room for them. It goes straight to its new place, without growing or shrinking too far on the way, also when the panel is shut before it has arrived. */
