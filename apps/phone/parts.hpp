@@ -70,7 +70,7 @@ struct Body {
     double under = 0, face = 0, half = 0, lean = 0, length = 0, xEnd = 0, nose = 0, drum = 0, drumX = 0; int back = 1; bool across = false, two = false, vr = false, flat = false, vee = false, radial = false; V3 S = Z, A = X, cam;
     std::vector<Place> place; std::vector<Port> port; std::vector<Turning> turning; std::vector<Wheel> wheels; std::vector<Log> logs; std::vector<std::unique_ptr<Wave>> waves;
     std::vector<Gear> valves; std::vector<float> lobes[2]; bool row = false; int to = -1; double coil = 0;
-    double time = 0;
+    double time = 0, swept = 0, thin = 1, faint = 1;
 
     explicit Body(const Look& look) : s(look), pulse(look.cyl.size()), suck(look.cyl.size()), flash(look.cyl.size()) { for (auto& w : pulse) w.fill(0); for (auto& w : suck) w.fill(0); }
 
@@ -82,6 +82,12 @@ struct Body {
     // A point beside a cylinder: up the bore, out of its exhaust side, x along the crank.
     V3 by(const Place& c, double up, double out, double x = 0) const { return c.o + (A * x + (c.u * up + c.ex * out)); }
     double phase(double deg, double fire) const { const double a = std::fmod(deg - fire, s.cycle()); return a < 0 ? a + s.cycle() : a; }
+    // At speed the crank turns a good part of a turn from one picture to the next. Something short, such as a flash, is shown at its
+    // brightest since the last picture, or some would be missed and the light would stutter: f peaks at peak, ph is where it is now.
+    template <class F> double since(const F& f, double peak, double ph) const { return ph > peak && ph - swept < peak ? f(peak) : std::max(f(ph), f(ph - swept)); }
+    // Something that moves, such as a pulse in a pipe, is drawn as long as the way it has come and that much fainter, as an eye would see it.
+    // way: how far it went; sharp: how short it is, as in exp(-q * q * sharp). Sets how short it looks (thin) and how bright (faint).
+    void smear(double sharp, double way) { thin = 1 / (1 / sharp + way * way / 6); faint = std::sqrt(thin / sharp); }
     double flicker(int k) const { const double x = std::sin((std::fmod(std::floor(time * 30), 977) + k * 57) * 12.9898) * 43758.5453; return x - std::floor(x); }     // 0..1, a new value thirty times a second
 };
 inline void set(M4& m, int column, V3 v) { for (int k = 0; k < 3; ++k) m[column * 4 + k] = static_cast<float>(v[k]); }

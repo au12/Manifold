@@ -283,7 +283,8 @@ private:
         turns(add("flywheel", fly.mesh(), still(), Style().color(IRON).rough(0.35).out({0.35 + (n - 1) * 0.225, 0, 0})), 1);
     }
 
-    // How brightly the charge burns, ph degrees after the top.
+    // How brightly the charge burns, ph degrees after the top, and the spark that lit it.
+    static double sparkAt(double ph) { return clamp(1 - std::fabs(ph - 6) / 20); }
     static double flashAt(double ph) { return ph > -8 && ph < 75 ? std::pow(std::sin(clamp((ph + 8) / 83) * PI), 0.7) * (ph < 20 ? 1 : 1 - (ph - 20) / 75) : 0; }
 
 public:
@@ -296,7 +297,7 @@ public:
     // ---- motion ----------------------------------------------------------------------------------------------------
     void update(const Pose& st, double dt) {
         // How far the crank turned since the last picture, so that everything geared to it turns on evenly.
-        const double cyc = s.cycle(), by = begun ? st.deg - deg - std::round((st.deg - deg) / cyc) * cyc : st.deg; begun = true; deg = st.deg; run += by * RAD; time += dt;
+        const double cyc = s.cycle(), turned = begun ? st.deg - deg - std::round((st.deg - deg) / cyc) * cyc : st.deg; swept = begun ? std::fabs(turned) : 0; begun = true; deg = st.deg; run += turned * RAD; time += dt;
         for (auto& t : turning) { const double a = run * t.rate, c = std::cos(a), q = std::sin(a); M4& m = t.it->home; set(m, 1, {S.x * q, c, S.z * q}); set(m, 2, {S.x * c, -q, S.z * c}); set(m, 3, t.at); }
         if (s.kind == Kind::Rotary) turnRotors(st); else movePistons(st);
         moveLine(*this, spool, st, dt);
@@ -323,11 +324,11 @@ private:
             M4& m = p.rod->home; set(m, 1, u * up + w * over); set(m, 2, w * up - u * over); set(m, 3, c.axis + u * pu + w * pw);
             const double crown = d + B * 0.24; set(p.piston->home, 3, mad(c.o, u, crown));
 
-            const double ph = a > cyc / 2 ? a - cyc : a, f = (st.glow ? st.glow[std::min(c.i, 11) * 4] : flashAt(ph) * st.fuel) * (0.30 + 0.70 * st.load), h = std::max(B * 0.05, D - crown), r = B * 0.44; Gas& g = gas[c.i]; flash[c.i] = f;
+            const double ph = a > cyc / 2 ? a - cyc : a, f = (st.glow ? st.glow[std::min(c.i, 11) * 4] : since(flashAt, 21, ph) * st.fuel) * (0.30 + 0.70 * st.load), h = std::max(B * 0.05, D - crown), r = B * 0.44; Gas& g = gas[c.i]; flash[c.i] = f;
             g.glow->home = frame(mad(c.o, u, crown + h / 2), A * r, u * (h * 0.62 + B * 0.02), w * r); g.glow->color = heat(0.50 + 0.48 * f) * (f * 0.95); g.glow->hide = f < 0.01; p.piston->emit = heat(0.45 + 0.4 * f) * (f * 0.55);
-            const double lit = !s.diesel && st.fuel > 0.05 ? clamp(1 - std::fabs(ph - 6) / 20) : 0; g.plug->emit = {0.55 * lit, 0.66 * lit, 0.85 * lit};
+            const double lit = !s.diesel && st.fuel > 0.05 ? since(sparkAt, 6, ph) : 0; g.plug->emit = {0.55 * lit, 0.66 * lit, 0.85 * lit};
             shape(pulse[c.i], a, s.evo, two ? 360 - s.evo : s.evc, st, false);
-            const double io = two ? 200 : s.ivo - 10, ic = two ? 330 : s.ivc + 30, v = (a - io) / (ic - io); for (int j = 0; j < 8; ++j) { const double q = v * 1.7 - 0.3 - j / 8.0; suck[c.i][j] = static_cast<float>(v > 0 && v < 1 ? std::exp(-q * q * 22) * (0.25 + 0.75 * st.load) : 0); }
+            const double io = two ? 200 : s.ivo - 10, ic = two ? 330 : s.ivc + 30, v = (a - io) / (ic - io); smear(22, swept * 1.7 / (ic - io)); for (int j = 0; j < 8; ++j) { const double q = v * 1.7 - 0.3 - j / 8.0; suck[c.i][j] = static_cast<float>(v > 0 && v < 1 ? std::exp(-q * q * thin) * faint * (0.25 + 0.75 * st.load) : 0); }
         }
         moveValves(*this, st);
     }
@@ -335,16 +336,17 @@ private:
         const double q0 = rotScale, ecc = 0.10 * q0;
         for (auto& w : wankel) {
             const double a = (270 + st.deg - w.phase) * RAD, spin = (90 + (st.deg - w.phase) / 3) * RAD, q = std::cos(spin), n = std::sin(spin); w.it->home = frame({w.x, ecc * std::cos(a), ecc * std::sin(a)}, {0, q, n}, {0, n, -q}, X);
-            double f = 0; for (int j = 0; j < 3; ++j) { const double p = phase(st.deg, w.phase + j * 360) * 2 / 3; f = std::max(f, flashAt(p > 360 ? p - 720 : p)); shape(pulse[w.r], p, s.evo, s.evc, st, j > 0); }
+            double f = 0; for (int j = 0; j < 3; ++j) { const double p = phase(st.deg, w.phase + j * 360) * 2 / 3; f = std::max(f, since(flashAt, 21, p > 360 ? p - 720 : p)); shape(pulse[w.r], p, s.evo, s.evc, st, j > 0); }
             f *= st.fuel * (0.35 + 0.65 * st.load); flash[w.r] = f; w.glow->home = frame({w.x, 0, -0.60 * q0}, X * (0.18 * q0), Y * (0.27 * q0 * (1 + f * 0.4)), Z * (0.09 * q0 * (1 + f))); w.glow->color = heat(0.55 + 0.45 * f) * (f * 1.1); w.glow->hide = f < 0.01;
-            const double io = s.ivo - 10, ic = s.ivc + 30; for (int j = 0; j < 8; ++j) { double y = 0; for (int t = 0; t < 3; ++t) { const double u = (phase(st.deg, w.phase + t * 360) * 2 / 3 - io) / (ic - io), r = u * 1.7 - 0.3 - j / 8.0; if (u > 0 && u < 1) y = std::max(y, std::exp(-r * r * 22) * (0.25 + 0.75 * st.load)); } suck[w.r][j] = static_cast<float>(y); }
+            const double io = s.ivo - 10, ic = s.ivc + 30; smear(22, swept * 2 / 3 * 1.7 / (ic - io)); for (int j = 0; j < 8; ++j) { double y = 0; for (int t = 0; t < 3; ++t) { const double u = (phase(st.deg, w.phase + t * 360) * 2 / 3 - io) / (ic - io), r = u * 1.7 - 0.3 - j / 8.0; if (u > 0 && u < 1) y = std::max(y, std::exp(-r * r * thin) * faint * (0.25 + 0.75 * st.load)); } suck[w.r][j] = static_cast<float>(y); }
         }
     }
     // A pulse leaving the port and running down its header, timed from the exhaust valve.
-    void shape(Wave& w, double a, double o, double c, const Pose& st, bool more) const {
+    void shape(Wave& w, double a, double o, double c, const Pose& st, bool more) {
         const double u = (a - o) / (c - o) * 1.25; if (!more) w.fill(0);
         if (u < 0 || u > 1.5) return;
-        for (int j = 0; j < 8; ++j) { const double q = u * 1.25 - 0.1 - j / 8.0; w[j] = std::max(w[j], static_cast<float>(std::exp(-q * q * 26) * (0.18 + 0.95 * st.load) * std::max(st.fuel, 0.15) + (q > 0 && q < 0.8 ? st.late * 0.5 * flicker(j) : 0))); }
+        smear(26, swept * 1.5625 / (c - o));
+        for (int j = 0; j < 8; ++j) { const double q = u * 1.25 - 0.1 - j / 8.0; w[j] = std::max(w[j], static_cast<float>(std::exp(-q * q * thin) * faint * (0.18 + 0.95 * st.load) * std::max(st.fuel, 0.15) + (q > 0 && q < 0.8 ? st.late * 0.5 * flicker(j) : 0))); }
     }
 };
 

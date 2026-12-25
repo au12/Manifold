@@ -258,7 +258,7 @@ export function moveLine(m, st, dt) {
     if (it.header !== undefined) { it.hot[0] = H * 0.78; it.hot[1] = H * 0.62; } else if (it.turbine) it.hot[0] = it.hot[1] = H * 0.70; else if (it.log) { it.hot[0] = it.hot[1] = H * 0.72; for (let k = 0; k < 8; k++) { let y = 0; for (const i of it.log) y = Math.max(y, m.pulse[i][Math.min(7, 4 + (k >> 1))]); it.wave[k] = y * 0.8; } } else if (it.hot) it.hot[0] = it.hot[1] = H * 0.35;
     if (it.fresh > 0) it.fresh = Math.max(0, it.fresh - dt * 2.2);
   }
-  const two = line.length && line[line.length - 1].bank ? 2 : 1;
+  const two = line.length && line[line.length - 1].bank ? 2 : 1; m.smear(900, m.swept / m.cycle);
   for (const l of line) {
     if (l.it) { const f = l.j / Math.max(1, line.length / two), base = l.q.part === PART.Cat ? 0.66 : 0.55 - f * 0.55; l.it.hot[0] = H * Math.max(0, base); l.it.hot[1] = H * Math.max(0, base - 0.06); }
     if (st.pipe) { const o = (l.bank * 12 + l.j) * 4; for (let k = 0; k < 8; k++) l.wave[k] = st.pipe[o + (k >> 1)] * 3.4; } else for (let k = 0; k < 8; k++) l.wave[k] = follow(m, l, k, st, two);
@@ -271,6 +271,6 @@ export function moveLine(m, st, dt) {
 // Further down, the pulses of one bank follow one another.
 function follow(m, l, k, st, two) {
   let y = 0; const s = m.spec, cyc = m.cycle, f = (l.j + (k + 0.5) / 8) * 0.55 / Math.max(3, m.line.length);
-  for (const c of s.cyl) { if (s.kind !== 'rotary' && two > 1 && c.bank !== l.bank) continue; let a = m.phase(st.deg, c.fire) / cyc - s.evo / 720 - 0.20 - f; a -= Math.floor(a); if (a > 0.5) a -= 1; y += Math.exp(-a * a * 900); }
-  return y * (0.10 + 0.60 * st.load) * Math.max(st.fuel, 0.1) * (1 - l.j * 0.06);
+  for (const c of s.cyl) { if (s.kind !== 'rotary' && two > 1 && c.bank !== l.bank) continue; let a = m.phase(st.deg, c.fire) / cyc - s.evo / 720 - 0.20 - f; a -= Math.floor(a); if (a > 0.5) a -= 1; y += Math.exp(-a * a * m.thin); }
+  return y * m.faint * (0.10 + 0.60 * st.load) * Math.max(st.fuel, 0.1) * (1 - l.j * 0.06);
 }

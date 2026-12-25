@@ -279,8 +279,8 @@ private:
 // Further down, the pulses of one bank follow one another.
 inline double follow(const Body& m, const Body::Section& l, int k, const Pose& st, bool two) {
     double y = 0; const Look& s = m.s; const double cyc = s.cycle(), f = (l.j + (k + 0.5) / 8) * 0.55 / std::max(3.0, static_cast<double>(m.line.size()));
-    for (auto& c : s.cyl) { if (s.kind != Kind::Rotary && two && c.bank != l.bank) continue; double a = m.phase(st.deg, c.fire) / cyc - s.evo / 720 - 0.20 - f; a -= std::floor(a); if (a > 0.5) a -= 1; y += std::exp(-a * a * 900); }
-    return y * (0.10 + 0.60 * st.load) * std::max(st.fuel, 0.1) * (1 - l.j * 0.06);
+    for (auto& c : s.cyl) { if (s.kind != Kind::Rotary && two && c.bank != l.bank) continue; double a = m.phase(st.deg, c.fire) / cyc - s.evo / 720 - 0.20 - f; a -= std::floor(a); if (a > 0.5) a -= 1; y += std::exp(-a * a * m.thin); }
+    return y * m.faint * (0.10 + 0.60 * st.load) * std::max(st.fuel, 0.1) * (1 - l.j * 0.06);
 }
 // How fast a turbo's wheel is shown to turn, since a real one spins a thousand times a second.
 struct Spool { double last = 0, rate = 0, spin = 0; bool begun = false; };
@@ -289,13 +289,13 @@ inline void moveLine(Body& m, Spool& w, const Pose& st, double dt) {
         const double by = w.begun ? st.spool - w.last : 0; w.last = st.spool; w.begun = true; if (by >= 0 && dt > 0) w.rate = by / dt;
         w.spin = std::fmod(w.spin + dt * (w.rate < 3 ? w.rate : 3 + 1.4 * std::log(w.rate / 3)), TURN); const double c = std::cos(w.spin), q = std::sin(w.spin); for (auto& e : m.wheels) e.it->home = frame(e.at, {0, c, q}, {-1, 0, 0}, {0, q, -c});
     }
-    const double H = st.heat;
+    const Look& s = m.s; const double H = st.heat;
     for (auto& it : m.exhaustItems) {
         if (it->header >= 0) { it->hot0 = H * 0.78; it->hot1 = H * 0.62; } else if (it->turbine) it->hot0 = it->hot1 = H * 0.70; else if (it->log) it->hot0 = it->hot1 = H * 0.72; else if (it->heats) it->hot0 = it->hot1 = H * 0.35;
         if (it->fresh > 0) it->fresh = std::max(0.0, it->fresh - dt * 2.2);
     }
     for (auto& l : m.logs) for (int k = 0; k < 8; ++k) { float y = 0; for (int i : l.from) y = std::max(y, m.pulse[i][std::min(7, 4 + (k >> 1))]); (*l.wave)[k] = y * 0.8f; }
-    const bool two = !m.line.empty() && m.line.back().bank; const double per = static_cast<double>(m.line.size()) / (two ? 2 : 1);
+    const bool two = !m.line.empty() && m.line.back().bank; const double per = static_cast<double>(m.line.size()) / (two ? 2 : 1); m.smear(900, m.swept / s.cycle());
     for (auto& l : m.line) {
         if (l.it) { const double base = l.q.part == Part::Cat ? 0.66 : 0.55 - l.j / std::max(1.0, per) * 0.55; l.it->hot0 = H * std::max(0.0, base); l.it->hot1 = H * std::max(0.0, base - 0.06); }
         const int o = (l.bank * 12 + l.j) * 4; for (int k = 0; k < 8; ++k) (*l.wave)[k] = st.pipe && l.j < 12 ? st.pipe[o + (k >> 1)] * 3.4f : static_cast<float>(follow(m, l, k, st, two));

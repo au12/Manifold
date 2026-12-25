@@ -288,7 +288,7 @@ export class EngineModel {
   update(st, dt) {
     const s = this.spec, cyc = this.cycle, { A, S, B } = this;
     // How far the crank turned since the last picture, so that everything geared to it turns on evenly.
-    const by = this.deg === undefined ? st.deg : st.deg - this.deg - Math.round((st.deg - this.deg) / cyc) * cyc; this.deg = st.deg; this.run += by * RAD; this.time += dt;
+    const first = this.deg === undefined, by = first ? st.deg : st.deg - this.deg - Math.round((st.deg - this.deg) / cyc) * cyc; this.deg = st.deg; this.run += by * RAD; this.time += dt; this.swept = first ? 0 : Math.abs(by);
     for (const t of this.turning) { const m = t.it.home, a = this.run * t.rate, c = Math.cos(a), q = Math.sin(a); m[4] = S[0] * q; m[5] = c; m[6] = S[2] * q; m[8] = S[0] * c; m[9] = -q; m[10] = S[2] * c; m[12] = t.at[0]; m[13] = t.at[1]; m[14] = t.at[2]; }
     if (s.kind === 'rotary') this.turnRotors(st); else this.movePistons(st);
     moveLine(this, st, dt);
@@ -302,6 +302,12 @@ export class EngineModel {
     }
   }
   phase(deg, fire) { const a = (deg - fire) % this.cycle; return a < 0 ? a + this.cycle : a; }
+  // At speed the crank turns a good part of a turn from one picture to the next. Something short, such as a flash, is shown at its
+  // brightest since the last picture, or some would be missed and the light would stutter: f peaks at peak, ph is where it is now.
+  since(f, peak, ph) { return ph > peak && ph - this.swept < peak ? f(peak) : Math.max(f(ph), f(ph - this.swept)); }
+  // Something that moves, such as a pulse in a pipe, is drawn as long as the way it has come and that much fainter, as an eye would see it.
+  // by: how far it went; sharp: how short it is, as in exp(-q * q * sharp). Sets how short it looks (thin) and how bright (faint).
+  smear(sharp, by) { this.thin = 1 / (1 / sharp + by * by / 6); this.faint = Math.sqrt(this.thin / sharp); }
 
   movePistons(st) {
     const s = this.spec, two = this.cycle === 360, { A, R, B, D } = this; let lead = 0;                              // lead: how far a star's master rod leans
@@ -313,12 +319,12 @@ export class EngineModel {
       m[12] = o[0] + u[0] * pu + w[0] * pw; m[13] = o[1] + u[1] * pu + w[1] * pw; m[14] = o[2] + u[2] * pu + w[2] * pw;
       const crown = d + B * 0.24, b = c.o; m = p.piston.home; m[12] = b[0] + u[0] * crown; m[13] = b[1] + u[1] * crown; m[14] = b[2] + u[2] * crown;
 
-      const ph = a > this.cycle / 2 ? a - this.cycle : a, f = (st.glow ? st.glow[c.i] : flashAt(ph) * st.fuel) * (0.30 + 0.70 * st.load), g = this.gas[c.i], h = Math.max(B * 0.05, D - crown), r = B * 0.44, tall = h * 0.62 + B * 0.02, mid = crown + h / 2; this.flash[c.i] = f;
+      const ph = a > this.cycle / 2 ? a - this.cycle : a, f = (st.glow ? st.glow[c.i] : this.since(flashAt, 21, ph) * st.fuel) * (0.30 + 0.70 * st.load), g = this.gas[c.i], h = Math.max(B * 0.05, D - crown), r = B * 0.44, tall = h * 0.62 + B * 0.02, mid = crown + h / 2; this.flash[c.i] = f;
       m = g.glow.home; m[0] = A[0] * r; m[1] = A[1] * r; m[2] = A[2] * r; m[4] = u[0] * tall; m[5] = u[1] * tall; m[6] = u[2] * tall; m[8] = w[0] * r; m[9] = w[1] * r; m[10] = w[2] * r; m[12] = b[0] + u[0] * mid; m[13] = b[1] + u[1] * mid; m[14] = b[2] + u[2] * mid;
       heatInto(g.glow.color, 0.50 + 0.48 * f, f * 0.95); g.glow.hide = f < 0.01; heatInto(p.piston.emit, 0.45 + 0.4 * f, f * 0.55);
-      const lit = !s.diesel && st.fuel > 0.05 ? clamp(1 - Math.abs(ph - 6) / 20) : 0, e = g.plug.emit; e[0] = 0.55 * lit; e[1] = 0.66 * lit; e[2] = 0.85 * lit;
+      const lit = !s.diesel && st.fuel > 0.05 ? this.since(sparkAt, 6, ph) : 0, e = g.plug.emit; e[0] = 0.55 * lit; e[1] = 0.66 * lit; e[2] = 0.85 * lit;
       this.shape(this.pulse[c.i], a, s.evo, two ? 360 - s.evo : s.evc, st);
-      const sp = this.suck[c.i], io = two ? 200 : s.ivo - 10, ic = two ? 330 : s.ivc + 30, k = (a - io) / (ic - io); for (let j = 0; j < 8; j++) { const q = k * 1.7 - 0.3 - j / 8; sp[j] = k > 0 && k < 1 ? Math.exp(-q * q * 22) * (0.25 + 0.75 * st.load) : 0; }
+      const sp = this.suck[c.i], io = two ? 200 : s.ivo - 10, ic = two ? 330 : s.ivc + 30, k = (a - io) / (ic - io); this.smear(22, this.swept * 1.7 / (ic - io)); for (let j = 0; j < 8; j++) { const q = k * 1.7 - 0.3 - j / 8; sp[j] = k > 0 && k < 1 ? Math.exp(-q * q * this.thin) * this.faint * (0.25 + 0.75 * st.load) : 0; }
     }
     moveValves(this, st);
   }
@@ -326,18 +332,20 @@ export class EngineModel {
     const s = this.spec, k = this.rotScale, ecc = 0.10 * k;
     for (const w of this.wankel) {
       const a = (270 + st.deg - w.phase) * RAD, spin = (90 + (st.deg - w.phase) / 3) * RAD, q = Math.cos(spin), n = Math.sin(spin); let m = w.it.home; m[0] = 0; m[1] = q; m[2] = n; m[4] = 0; m[5] = n; m[6] = -q; m[8] = 1; m[9] = m[10] = 0; m[12] = w.x; m[13] = ecc * Math.cos(a); m[14] = ecc * Math.sin(a);
-      let f = 0; for (let j = 0; j < 3; j++) { const p = this.phase(st.deg, w.phase + j * 360) * 2 / 3; f = Math.max(f, flashAt(p > 360 ? p - 720 : p)); this.shape(this.pulse[w.r], p, s.evo, s.evc, st, j > 0); }
+      let f = 0; for (let j = 0; j < 3; j++) { const p = this.phase(st.deg, w.phase + j * 360) * 2 / 3; f = Math.max(f, this.since(flashAt, 21, p > 360 ? p - 720 : p)); this.shape(this.pulse[w.r], p, s.evo, s.evc, st, j > 0); }
       f *= st.fuel * (0.35 + 0.65 * st.load); this.flash[w.r] = f; m = w.glow.home; m[0] = 0.18 * k; m[5] = 0.27 * k * (1 + f * 0.4); m[10] = 0.09 * k * (1 + f); m[12] = w.x; m[13] = 0; m[14] = -0.60 * k; heatInto(w.glow.color, 0.55 + 0.45 * f, f * 1.1); w.glow.hide = f < 0.01;
-      const io = s.ivo - 10, ic = s.ivc + 30, sp = this.suck[w.r]; for (let j = 0; j < 8; j++) { let y = 0; for (let t = 0; t < 3; t++) { const u = (this.phase(st.deg, w.phase + t * 360) * 2 / 3 - io) / (ic - io), r = u * 1.7 - 0.3 - j / 8; if (u > 0 && u < 1) y = Math.max(y, Math.exp(-r * r * 22) * (0.25 + 0.75 * st.load)); } sp[j] = y; }
+      const io = s.ivo - 10, ic = s.ivc + 30, sp = this.suck[w.r]; this.smear(22, this.swept * 2 / 3 * 1.7 / (ic - io)); for (let j = 0; j < 8; j++) { let y = 0; for (let t = 0; t < 3; t++) { const u = (this.phase(st.deg, w.phase + t * 360) * 2 / 3 - io) / (ic - io), r = u * 1.7 - 0.3 - j / 8; if (u > 0 && u < 1) y = Math.max(y, Math.exp(-r * r * this.thin) * this.faint * (0.25 + 0.75 * st.load)); } sp[j] = y; }
     }
   }
   // A pulse leaving the port and running down its header, timed from the exhaust valve.
   shape(w, a, o, c, st, more) {
     const u = (a - o) / (c - o) * 1.25; if (!more) w.fill(0); if (u < 0 || u > 1.5) return;
-    for (let k = 0; k < 8; k++) { const q = u * 1.25 - 0.1 - k / 8; w[k] = Math.max(w[k], Math.exp(-q * q * 26) * (0.18 + 0.95 * st.load) * Math.max(st.fuel, 0.15) + (q > 0 && q < 0.8 ? st.late * 0.5 * this.flicker(k) : 0)); }
+    this.smear(26, this.swept * 1.5625 / (c - o));
+    for (let k = 0; k < 8; k++) { const q = u * 1.25 - 0.1 - k / 8; w[k] = Math.max(w[k], Math.exp(-q * q * this.thin) * this.faint * (0.18 + 0.95 * st.load) * Math.max(st.fuel, 0.15) + (q > 0 && q < 0.8 ? st.late * 0.5 * this.flicker(k) : 0)); }
   }
   flicker(k) { const x = Math.sin((Math.floor(this.time * 30) % 977 + k * 57) * 12.9898) * 43758.5453; return x - Math.floor(x); }     // 0..1, a new value thirty times a second
   pop(bank, size) { const n = this.tips.length; for (const t of this.tips) if (t.bank === bank || n === 1 || (n === 2 && Math.random() < 0.5)) { t.life = 1; t.size = Math.max(0.12, size) * 0.42; } }
 }
-// How brightly the charge burns, ph degrees after the top.
+// How brightly the charge burns, ph degrees after the top, and the spark that lit it.
 function flashAt(ph) { return ph > -8 && ph < 75 ? Math.pow(Math.sin(clamp((ph + 8) / 83) * Math.PI), 0.7) * (ph < 20 ? 1 : 1 - (ph - 20) / 75) : 0; }
+function sparkAt(ph) { return clamp(1 - Math.abs(ph - 6) / 20); }
