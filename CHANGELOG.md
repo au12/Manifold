@@ -8,6 +8,10 @@
 - **Spark and fire are clearer, most of all in slow motion.** The spark comes first and lights up the plug, the valves and the piston. The flame starts as a crisp, folded sheet of blue, and golden tongues with dark gaps between them follow. What is left streams to the exhaust valve in streaks, and its pattern no longer jumps when that valve opens.
 - **Zoom in on the fire.** Zooming in now goes to the cylinders that face you, and up to three times closer, so you can watch the air curl and the flame spread. Until now it went to the middle of everything, and the cylinders slid off the screen. Slow motion reminds you of it.
 
+### Fixed
+
+- **Turning a phone.** The engine keeps its size and glides to its new place. It used to drop to half its size and swell again, or jump out over the edge when the phone was turned upright. On iPhone it was also squashed while the screen turned.
+
 ## v2.4.0 — 2026-12-25
 
 The engines sound, rev and pull like the real cars now, the picture runs at their true speed, and you can watch the air, the spark and the fire inside every cylinder.

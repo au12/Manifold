@@ -137,7 +137,7 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
     if (dispatch_semaphore_wait(free, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC))) return;
     id<CAMetalDrawable> out = [layer nextDrawable]; if (!out) { dispatch_semaphore_signal(free); return; }
     id<MTLCommandBuffer> b = [queue commandBuffer]; turn = (turn + 1) % 3;
-    { std::lock_guard<std::recursive_timed_mutex> l(app->m); app->tick(dt); still.take(app->stage); }        // drawn from a copy, so that no button waits for the picture
+    { std::lock_guard<std::recursive_timed_mutex> l(app->m); app->stage.canvas(out.texture.width / layer.contentsScale, out.texture.height / layer.contentsScale); app->tick(dt); still.take(app->stage); }        // drawn from a copy, so that no button waits for the picture
     {
         const draw::Still &s = still; const int W = int(out.texture.width), H = int(out.texture.height);
         const bool shows = s.shows && spot.find(s.reach(), W, H, std::min(1.0, s.scale() * s.W / W)), many = s.moments > 1; if (shows) [self engine:s into:b]; else summed = {};

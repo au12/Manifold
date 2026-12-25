@@ -69,8 +69,12 @@ export class Stage {
       this.sparks.push({ x: m[12], y: m[13], z: m[14], u: d[0] * s, v: d[1] * s, w: d[2] * s, life: 0.35 + Math.random() * 0.5, heat: 0.72 + Math.random() * 0.28 });
     }
   }
-  // The page tells the size and the free space; nothing here ever asks the browser for it.
-  size(w, h, density, area) { this.W = w; this.H = h; this.density = density; this.area = area; this.want = null; }
+  // The page tells the size and the free space; nothing here ever asks the browser for it. When it gets another size, as when a phone is turned, the engine
+  // starts from the size it had, as far from the middle as it was or in proportion on a smaller page, and glides to its new place. Otherwise it would jump to half or twice its size.
+  size(w, h, density, area) {
+    const n = this.now; if (n && this.W && this.H && w && h) { n.lens *= h / this.H; n.sx *= Math.min(1, this.W / w); n.sy *= Math.min(1, this.H / h); }
+    this.W = w; this.H = h; this.density = density; this.area = area; this.want = null;
+  }
   get quality() { return this.fixed || LEVELS[this.level]; }
   get scale() { const d = Math.min(this.density, 2), s = d < 1.4 ? 1.35 : d; return Math.min(s, 2600 / Math.max(this.W, this.H, 1)) * this.quality; }
 
@@ -173,12 +177,13 @@ export class Stage {
     } return false;
   }
   aim(dt) {
-    if (!this.boxes) this.collect(); if (!this.want) this.solve(); const w = this.want, n = this.now ||= { ...w }, q = ease(dt, 4.2), t = this.turn; for (const k in w) n[k] = mix(n[k], w[k], q);
+    if (!this.boxes) this.collect(); if (!this.want) this.solve(); const w = this.want, n = this.now ||= { ...w, lens: 1 }, q = ease(dt, 4.2), t = this.turn, far = mix(n.lens * n.dist, w.dist, q); for (const k in w) n[k] = mix(n[k], w[k], q);
+    n.lens = far / n.dist;                                                       // how much wider it sees than FOV. Eased this way, the engine only grows or only shrinks
     if (this.back) { const s = this.back; s.t = Math.min(1, s.t + dt * 1.6); const f = smooth(s.t); t.yaw = mix(s.yaw, 0, f); t.pitch = mix(s.pitch, 0, f); t.zoom = t.to = mix(s.zoom, 1, f); if (s.t >= 1) this.back = null; }
     if (this.spin) { t.yaw += this.spin * dt; this.spin *= Math.exp(-dt * 3.2); if (Math.abs(this.spin) < 0.02) this.spin = 0; }
     t.to = Math.max(t.to, this.closest()); t.zoom = mix(t.zoom, t.to, ease(dt, 14)); for (let k = 0; k < 2; k++) this.lean[k] = mix(this.lean[k], this.calm ? 0 : this.leanTo[k], ease(dt, 5));
     const yaw = n.yaw + t.yaw + this.lean[0], pitch = clamp(n.pitch + t.pitch + this.lean[1], -0.05, 1.45), near = n.fire * smooth((1 - t.zoom) / 0.45), f = this.fire([Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)]);
-    this.cam = camera([mix(n.x, f[0], near), mix(n.y, f[1], near), mix(n.z, f[2], near)], yaw, pitch, n.dist * t.zoom, FOV, this.W / this.H, [n.sx, n.sy]);
+    this.cam = camera([mix(n.x, f[0], near), mix(n.y, f[1], near), mix(n.z, f[2], near)], yaw, pitch, n.dist * t.zoom, 2 * Math.atan(Math.tan(FOV / 2) * n.lens), this.W / this.H, [n.sx, n.sy]);
   }
 
   // ---- the floor ------------------------------------------------------------------------------------------------------

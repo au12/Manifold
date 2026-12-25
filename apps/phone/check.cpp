@@ -84,23 +84,42 @@ static void rhythm() {
     }
 }
 
-// An Android phone is turned, and the picture has its new size before or after the screen has said where things are now.
+// A phone is turned. Whatever the size of the picture, and whether the screen has said its new size before or after it, circles stay round and the engine
+// starts from the size and the place it had. Only on a picture that is smaller than the old screen is it nearer to the middle, or it would be cut off.
+struct Seat { double x, y, w, h, round; };                                           // the engine on the screen, in points, from the middle of the screen to the middle of its box; and how much wider than high a circle is that faces you
+static Seat seat(draw::Stage& t, double dt = 1e-4) {
+    static draw::Still s; t.frame(dt, nullptr, 1, 0); s.take(t); const auto r = s.reach(); const auto& m = t.cam.vp; const auto along = [&](int k, draw::V3 a) { return m[k] * a.x + m[k + 4] * a.y + m[k + 8] * a.z; };
+    return {(r[0] + r[2]) * t.W / 4, -(r[1] + r[3]) * t.H / 4, (r[2] - r[0]) * t.W / 2, (r[3] - r[1]) * t.H / 2, along(0, t.cam.right) * t.W / (along(1, t.cam.up) * t.H)};
+}
 static void turning() {
-    draw::Stage t; const EngineSpec& g = garage()[0]; Engine e(g, false); t.load3d(g, e.system().pipes, Parts(), e.system().crossAfter); t.density = 2.5;
-    const auto lay = [&](double W, double H, draw::Rect a) { t.W = W; t.H = H; t.area = a; }; const auto is = [&](double W, double H, draw::Rect a) { double off = std::fabs(t.W - W) + std::fabs(t.H - H); for (double d : {t.area.x - a.x, t.area.y - a.y, t.area.w - a.w, t.area.h - a.h}) off += std::fabs(d); return off < 1e-6; };
-    // How much wider than high a circle that faces you comes out in a picture of w by h pixels: 1 is round.
-    const auto round = [&](double w, double h) { t.frame(0.016, nullptr, 1, 0); const auto& m = t.cam.vp; const double x = std::sqrt(m[0] * m[0] + m[4] * m[4] + m[8] * m[8]) * w, y = std::sqrt(m[1] * m[1] + m[5] * m[5] + m[9] * m[9]) * h; return x / y; };
-    lay(400, 900, {0, 90, 400, 450}); t.reshape(1000, 2250); OK(is(400, 900, {0, 90, 400, 450}), "a picture that fits is left alone"); const double before = round(1000, 2250); t.reshape(0, 0); OK(is(400, 900, {0, 90, 400, 450}), "and so is no picture");
-    const double flat = round(2250, 1000); t.reshape(2250, 1000); OK(is(900, 400, {0, 40, 900, 200}), "the same part of the new picture: %g by %g, %g %g %g %g", t.W, t.H, t.area.x, t.area.y, t.area.w, t.area.h);
-    const double turned = round(2250, 1000); OK(std::fabs(before - 1) < 0.03 && std::fabs(turned - 1) < 0.03 && flat > 4, "round before and after, and flat without it: %g, %g, %g", before, turned, flat);
-    lay(900, 400, {170, 60, 500, 210}); t.reshape(1000, 2250); OK(t.H > t.W, "one more picture of the old size"); t.reshape(2250, 1000); OK(is(900, 400, {170, 60, 500, 210}), "and back to what the screen said: %g by %g, %g %g %g %g", t.W, t.H, t.area.x, t.area.y, t.area.w, t.area.h);
+    const EngineSpec& g = garage()[0]; Engine e(g, false); const draw::Rect up{0, 90, 400, 450}, flat{170, 60, 500, 210}; struct Way { bool flat; double w, h; draw::Rect r; };
+    const Way one{false, 400, 900, up}, other{true, 900, 400, flat}; const auto fresh = [&](draw::Stage& t, const Way& w) { t.load3d(g, e.system().pipes, Parts(), e.system().crossAfter); t.size(w.w, w.h, 2.5, w.r); return seat(t); };
+    const auto same = [](const Seat& a, const Seat& b, bool place) { return std::fabs(a.w - b.w) < 1 && std::fabs(a.h - b.h) < 1 && std::fabs(b.round - 1) < 1e-3 && (!place || (std::fabs(a.x - b.x) < 1 && std::fabs(a.y - b.y) < 1)); };
+    for (const auto& [from, to] : {std::pair{one, other}, std::pair{other, one}}) for (int how = 0; how < 4; ++how) {                                       // 0: Android; 1: the screen speaks first; 2 and 3: the same on an iPhone
+        draw::Stage t, end; const char* name = from.flat ? "upright again" : "on its side"; const Seat was = fresh(t, from), goal = fresh(end, to); t.canvas(from.w, from.h); OK(same(was, seat(t), true), "a picture that fits changes nothing");
+        const bool iphone = how > 1; const auto picture = [&] { if (iphone) t.canvas(900, 900); else t.canvas(to.w, to.h); }; const auto screen = [&] { t.size(to.w, to.h, 2.5, to.r); };
+        if (how % 2) screen(); else picture(); const Seat first = seat(t); if (how % 2) picture(); else screen(); const Seat second = seat(t);
+        OK(same(was, first, how > 0) && same(first, second, true), "%s, %d: %g by %g at %g,%g, then %g by %g at %g,%g and %g by %g at %g,%g", name, how, was.w, was.h, was.x, was.y, first.w, first.h, first.x, first.y, second.w, second.h, second.x, second.y);
+        double least = 1e9, most = 0, step = 0; Seat now = second; for (int k = 0; k < 180; ++k) { const Seat n = seat(t, 1 / 60.0); step = std::max(step, std::max(std::fabs(n.w - now.w) / now.w, std::hypot(n.x - now.x, n.y - now.y) / 400)); now = n; least = std::min(least, n.w); most = std::max(most, n.w); if (iphone && k == 40) { const Seat before = seat(t); t.canvas(to.w, to.h); OK(same(before, seat(t), true), "%s: the engine stays where it is when the picture is cut to the screen", name); } }
+        OK(same(goal, now, true) && least > std::min(was.w, goal.w) * 0.95 && most < std::max(was.w, goal.w) * 1.05 && step < 0.09, "%s, %d: from %g to %g points wide, on the way %g to %g, at most %g at once; it ends at %g,%g and should at %g,%g", name, how, was.w, goal.w, least, most, step, now.x, now.y, goal.x, goal.y);
+    }
+}
+
+// The camera while a phone is turned and turned back, for tests/phone.test.mjs: the web's has to go the same way.
+static int turn() {
+    for (const char* id : {"vw-cc", "mazda-787b", "ferrari-812"}) for (const EngineSpec& g : garage()) if (g.id == id) {
+        draw::Stage t; Engine e(g, false); t.load3d(g, e.system().pipes, Parts(), e.system().crossAfter); t.redline = Tune::of(g).redline; std::printf("{\"id\":\"%s\",\"redline\":%g,\"cross\":%d,\"pipes\":[", id, t.redline, e.system().crossAfter); const char* c = "";
+        for (auto& p : e.system().pipes) { std::printf("%s{\"len\":%.9g,\"dia\":%.9g,\"part\":%d}", c, p.len, p.dia, static_cast<int>(p.part)); c = ","; }
+        std::printf("],\"vp\":["); c = ""; for (int k = 0; k < 3; ++k) { if (k % 2) t.size(844, 390, 2, {168, 60, 508, 210}); else t.size(390, 844, 2, {0, 72, 390, 430}); for (double dt : {0.016, 0.1, 0.1, 0.3}) { t.frame(dt, nullptr, 1, 0); std::printf("%s[", c); for (int i = 0; i < 16; ++i) std::printf("%s%.9g", i ? "," : "", t.cam.vp[i]); std::printf("]"); c = ","; } } std::puts("]}");
+    }
+    return 0;
 }
 
 static int stand() {
     draw::Stage t; for (const EngineSpec& g : garage()) {
         Engine e(g, false); t.load3d(g, e.system().pipes, Parts(), e.system().crossAfter); t.redline = Tune::of(g).redline;
         for (const auto& q : std::vector<std::array<double, 6>>{{390, 844, 0, 72, 390, 430}, {360, 640, 0, 72, 360, 262}, {844, 390, 168, 60, 508, 210}, {1280, 800, 0, 64, 1280, 440}}) for (int v = 0; v < 3; ++v) {
-            t.W = q[0]; t.H = q[1]; t.area = {q[2], q[3], q[4], q[5]}; t.look(static_cast<draw::View>(v)); t.frame(9, nullptr, 1, 0);
+            t.size(q[0], q[1], 1, {q[2], q[3], q[4], q[5]}); t.look(static_cast<draw::View>(v)); t.frame(9, nullptr, 1, 0);
             std::printf("{\"id\":\"%s\",\"view\":%d,\"screen\":[%g,%g,%g,%g,%g,%g],\"redline\":%g,\"cross\":%d,\"pipes\":[", g.id.c_str(), v, q[0], q[1], q[2], q[3], q[4], q[5], t.redline, e.system().crossAfter); const char* c = "";
             for (auto& p : e.system().pipes) { std::printf("%s{\"len\":%.9g,\"dia\":%.9g,\"part\":%d}", c, p.len, p.dia, static_cast<int>(p.part)); c = ","; }
             std::printf("],\"stand\":["); c = ""; for (double x : t.stand()) { std::printf("%s%.9g", c, x); c = ","; }
@@ -195,8 +214,9 @@ int main(int n, char** v) {
     if (what == "app") return app();
     if (what == "order") return order();
     if (what == "stand") return stand();
+    if (what == "turn") return turn();
 #ifdef MANIFOLD_GL
     if (what == "shot") return shot(n - 2, v + 2);
 #endif
-    std::puts("check model | order | stand | quiz DATE | app | shot"); return 2;
+    std::puts("check model | order | stand | turn | quiz DATE | app | shot"); return 2;
 }

@@ -94,13 +94,20 @@ import XCTest
             w.isHidden = true; w.rootViewController = nil
         }
     }
+    /// While the phone turns, the picture covers the screen both ways round and is never stretched to fit it.
+    func testThePictureKeepsItsShapeWhileThePhoneTurns() throws {
+        let m = try machine(), v = Screen.EngineView(nil, m.core), metal = try XCTUnwrap(v.layer as? CAMetalLayer), scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first), w = UIWindow(windowScene: scene); w.addSubview(v)
+        func lay(_ w: Double, _ h: Double) -> CGSize { v.frame = CGRect(x: 0, y: 0, width: w, height: h); v.layoutIfNeeded(); let k = metal.contentsScale; return CGSize(width: metal.drawableSize.width / k, height: metal.drawableSize.height / k) }
+        XCTAssertEqual(metal.contentsGravity, .center); XCTAssertEqual(lay(402, 874), CGSize(width: 402, height: 874)); XCTAssertEqual(lay(874, 402), CGSize(width: 874, height: 874)); XCTAssertEqual(lay(874, 402), CGSize(width: 874, height: 874))
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 1)); XCTAssertEqual(lay(874, 402), CGSize(width: 874, height: 402)); v.end(); v.removeFromSuperview(); RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5)); withExtendedLifetime(m) {}        // its thread has let go of the simulation by then
+    }
     /// The engine as Metal draws it: whole, its exhaust, and taken apart. The shaders are a translation by hand and the phone
     /// itself compiles them, so nothing else says whether they work. With SCREENS set to a folder the pictures are kept there.
     func testTheEngineIsDrawn() throws {
         let m = try machine(); guard let p = MFPicture(app: m.core) else { throw XCTSkip("This Mac has no Metal.") }
         let late = Date(timeIntervalSinceNow: 120); while !p.drawing, p.trouble.isEmpty, Date() < late { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05)) }
         XCTAssertEqual(p.trouble, ""); XCTAssertTrue(p.drawing, "the shaders were never ready")
-        let w = 768, h = 1280, sheet = Sheet(); sheet.device = p.device; sheet.pixelFormat = .bgra8Unorm; sheet.framebufferOnly = false; sheet.drawableSize = CGSize(width: w, height: h)
+        let w = 768, h = 1280, sheet = Sheet(); sheet.device = p.device; sheet.pixelFormat = .bgra8Unorm; sheet.framebufferOnly = false; sheet.contentsScale = 2; sheet.drawableSize = CGSize(width: w, height: h)
         let c = try XCTUnwrap(m.garage["vw-cc"]); mf_set(m.core, Int32(MF_DETAIL), 1); m.choose(c, start: 2); m.fit(try XCTUnwrap(c.presets.first { $0.name == "Race" })); mf_layout(m.core, Double(w) / 2, Double(h) / 2, 2, 0, 0, Double(w) / 2, Double(h) / 2); m.press(0, 1)
         for (view, name) in ["engine", "exhaust", "apart"].enumerated() {
             m.look(Int32(view)); run(m, 2.5); let from = Date(); p.draw(in: sheet, at: CACurrentMediaTime(), for: 1 / 60); p.finish(); let took = Date().timeIntervalSince(from), px = try pixels(try XCTUnwrap(sheet.last, name).texture)
