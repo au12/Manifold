@@ -95,6 +95,7 @@ public:
             put(500 + i * 3, e.seconds() - v.t); put(501 + i * 3, v.cyl); put(502 + i * 3, v.kind);
         }
         for (int i = 0; i < nc; ++i) for (int k = 0; k < 4; ++k) put(596 + i * 4 + k, e.intakeWave(i, (k + 0.5) / 4) * 1e-5);
+        put(644, e.ventNow());
     }
 
 private:

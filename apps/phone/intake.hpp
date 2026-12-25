@@ -75,7 +75,7 @@ private:
 inline void moveIntake(Body& m, const Spool& w, const Pose& st) {
     if (m.plate.it) { const V3 d = m.plate.d, x = m.plate.x; const double a = (6 + 80 * clamp(st.throttle < 0 ? st.load : st.throttle)) * RAD; const V3 y = d * std::cos(a) + cross(x, d) * std::sin(a); m.plate.it->home = frame(m.plate.at, x, y, cross(x, y)); }
     if (m.boost) m.boost->fill(static_cast<float>(clamp((w.rate - 2) / 40) * 0.55));                // the wheel's speed says how hard it blows
-    const double v = st.vent; for (auto& t : m.breath) { t.it->hide = v < 0.02; if (!t.it->hide) { Body::blow(t, m.B * (0.5 + 1.3 * v) * (0.85 + 0.3 * m.flicker(7)), 0.7 + 0.5 * v); t.it->color = COLD * v; } }
+    const double v = std::sqrt(st.vent); for (auto& t : m.breath) { t.it->hide = v < 0.14; if (!t.it->hide) { Body::blow(t, m.B * (0.5 + 1.3 * v) * (0.85 + 0.3 * m.flicker(7)), 0.7 + 0.5 * v); t.it->color = COLD * v; } }
 }
 
 }  // namespace draw

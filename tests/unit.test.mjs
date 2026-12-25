@@ -10,7 +10,7 @@ const mod = new WebAssembly.Module(bytes), need = {}; for (const i of WebAssembl
 const fresh = () => { const x = new WebAssembly.Instance(mod, need).exports; x._initialize?.(); return x; };
 const at = (id) => engines.findIndex((e) => e.id === id);
 const { S, FLAG, PARTS, TUNE } = await js('audio.js');
-const snap = (x) => new Float32Array(x.memory.buffer, x.fo_snapshot(), 644).slice();
+const snap = (x) => new Float32Array(x.memory.buffer, x.fo_snapshot(), 645).slice();
 const run = (x, secs) => { let peak = 0; for (let i = 0; i < secs * 375; i++) { const p = x.fo_render(128), a = new Float32Array(x.memory.buffer, p, 256); for (const v of a) { assert.ok(Number.isFinite(v)); peak = Math.max(peak, Math.abs(v)); } } return peak; };
 
 test('sixty-one engines, each with what the screen needs', () => {

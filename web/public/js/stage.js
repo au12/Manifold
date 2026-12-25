@@ -91,7 +91,7 @@ export class Stage {
     this.lit = mix(this.lit, on ? 1 : rpm > 20 ? 0.35 + 0.35 * Math.sin(this.deg * RAD * 1.5) ** 2 : 0, ease(dt, on ? 5 : 9)); this.flare = Math.max(0, this.flare - dt * 5);
     this.explode = clamp(this.explode + (this.view === 'apart' ? dt : -dt) / 1.1); this.reveal = mix(this.reveal, this.revealTo, ease(dt, 7));
     if (this.reveal > 0.004) {
-      const st = this.pose; st.deg = this.deg; st.heat = this.heat; st.load = this.load; st.fuel = this.fuel; st.late = this.late; st.spool = this.spool; st.explode = this.explode; st.rock = this.rock; st.throttle = snap ? snap[S.throttle] : 0; st.glow = st.pipe = null;
+      const st = this.pose; st.deg = this.deg; st.heat = this.heat; st.load = this.load; st.fuel = this.fuel; st.late = this.late; st.spool = this.spool; st.explode = this.explode; st.rock = this.rock; st.throttle = snap ? snap[S.throttle] : 0; st.vent = snap ? snap[S.vent] : 0; st.glow = st.pipe = null;
       if (snap && slow) { st.glow = this.live ||= new Float32Array(16); for (let i = 0; i < snap[S.cyls]; i++) st.glow[i] = snap[S.cyl + i * 4 + 2]; st.pipe = snap.subarray(S.pipe, S.pipe + 96); }
       m.update(st, Math.min(dt, 0.05)); if (st.pipe) for (let h = 0; h < Math.min(m.pulse.length, snap[S.headers]); h++) for (let q = 0; q < 8; q++) m.pulse[h][q] = snap[S.header + h * 8 + q] * 2.6;   // the simulation's own waves
       let g = 0; for (const f of m.flash) if (f > g) g = f; this.glow = mix(this.glow, g, ease(dt, 22));

@@ -14,7 +14,7 @@ export function start(id, tune = {}) {
   const i = engines.findIndex((e) => e.id === id), e = engines[i], x = new WebAssembly.Instance(mod, need).exports; x._initialize?.();
   x.fo_select(i, ...e.levels); for (const k in tune) x.fo_set(TUNE[k], tune[k]); x.fo_retune(); x.fo_start(1);
   const car = {
-    e, x, peak: 0, set: (k, v) => x.fo_set(k, v), snap: () => new Float32Array(x.memory.buffer, x.fo_snapshot(), 644).slice(),
+    e, x, peak: 0, set: (k, v) => x.fo_set(k, v), snap: () => new Float32Array(x.memory.buffer, x.fo_snapshot(), 645).slice(),
     // Lets time pass and returns the sound, both ears as one.
     hear(secs) {
       const y = new Float32Array(Math.ceil(secs * RATE / BLOCK) * BLOCK);

@@ -12,7 +12,7 @@ namespace draw {
 
 // Named places in a snapshot, see Host::snapshot().
 namespace snap { enum { rpm, throttle, pedal, brake, clutch, map, boost, kmh, kw, nm, slip, g, gear, flags, valve, egt, crank, cycle, seconds, carX, distance, doppler, cyls, headers, banks, sections, cross, events, load, heat, spool, redline,
-                       cyl = 32, header = 80, section = 176, pipe = 224, pv = 320, event = 500, intake = 596 }; }
+                       cyl = 32, header = 80, section = 176, pipe = 224, pv = 320, event = 500, intake = 596, vent = 644 }; }
 namespace flag { enum { running = 1, limiter = 2, shifting = 4, slipping = 8, traction = 16, launch = 32, automatic = 64, tc = 128, cam2 = 256, tooFast = 512, tunnel = 1024 }; }
 
 inline double niceTop(double red) { const double s = red > 12000 ? 2000 : red <= 2400 ? 250 : red <= 4800 ? 500 : 1000; return std::ceil(red * 1.06 / s) * s; }
@@ -147,7 +147,7 @@ public:
         // The light over the engine comes up as it catches, and flickers with every compression while the starter turns it.
         lit = mix(lit, on ? 1 : rpm > 20 ? 0.35 + 0.35 * std::pow(std::fabs(std::sin(deg * RAD * 1.5)), 2) : 0, ease(dt, on ? 5 : 9));
         explode = clamp(explode + (view == View::Apart ? dt : -dt) / 1.1); reveal = mix(reveal, revealTo, ease(dt, 7)); flare = std::max(0.0, flare - dt * 5);
-        Pose st; st.deg = deg; st.heat = heat; st.load = load; st.fuel = fuel; st.late = late; st.spool = spool; st.explode = explode; st.rock = rock; st.throttle = s ? s[snap::throttle] : 0; if (s && slow) { st.glow = s + snap::cyl + 2; st.pipe = s + snap::pipe; }
+        Pose st; st.deg = deg; st.heat = heat; st.load = load; st.fuel = fuel; st.late = late; st.spool = spool; st.explode = explode; st.rock = rock; st.throttle = s ? s[snap::throttle] : 0; st.vent = s ? s[snap::vent] : 0; if (s && slow) { st.glow = s + snap::cyl + 2; st.pipe = s + snap::pipe; }
         m.update(st, std::min(dt, 0.05));
         if (st.pipe) for (int h = 0; h < std::min<int>(static_cast<int>(m.pulse.size()), static_cast<int>(s[snap::headers])); ++h) for (int q = 0; q < 8; ++q) m.pulse[h][q] = s[snap::header + h * 8 + q] * 2.6f;     // the simulation's own waves
         double g = 0; for (double f : m.flash) g = std::max(g, f);

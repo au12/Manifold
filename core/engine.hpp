@@ -161,6 +161,13 @@ public:
     double speed() const { return vel; }              // m/s
     double heatNow() const { return heat; }
     double spoolNow() const { return spec.blown == Blown::Turbo ? turbo : 0; }
+    // How far the blow-off valve is open, 0..1: as much as you hear of it. A turbo that flutters has none.
+    double ventNow() const {
+        if (bovT <= 0 || spec.bov == Valve::Flutter) return 0;
+        const double t = vented(), choked = 0.12 * (bovGust - 1);                    // full flow until the pressure drops
+        const double hunts = spec.bov == Valve::Hunting ? 1 - (0.13 + 0.22 * smooth01(t / 0.35)) * (0.5 - 0.5 * std::cos(2 * PI * bovPhase)) : 1;
+        return bovAmp * hunts * std::exp(-std::max(0.0, t - choked) * 8.5 / std::pow(bovGust, 0.7)) * (1 - std::exp(-t * 220));
+    }
     std::array<double, 4> levels() const { return {{gEx, gIn, gMech, gPower}}; }
     // Held at one speed, flat out. Returns torque in Nm; loud is the exhaust's level in dB.
     double dyno(double atRpm, double& loud) {
@@ -1300,6 +1307,7 @@ private:
     }
 
     // ---- turbo, blow-off valve, supercharger, propeller ----------------------------------------
+    double vented() const { return 0.55 * std::sqrt(bovGust) - bovT; }                // seconds since the blow-off valve opened
     double blowerSound() {
         if (muteExtras || spec.blown == Blown::None) return 0;
         wob += 0.0006 * (rng.bi() - wob);
@@ -1314,12 +1322,8 @@ private:
                 bovT -= DT;
                 double nz = bovLp.lp(rng.bi()); nz = bovHp.hp(nz);
                 if (spec.bov != Valve::Flutter) {
-                    const double t = 0.55 * std::sqrt(bovGust) - bovT, choked = 0.12 * (bovGust - 1);     // full flow until the pressure drops
-                    if (spec.bov == Valve::Hunting) {                               // spring and pressure near balance: the valve hunts, about 15 times a second
-                        bovPhase += (17 - 4 * t) * DT; bovPhase -= std::floor(bovPhase);
-                        nz *= 1 - (0.13 + 0.22 * smooth01(t / 0.35)) * (0.5 - 0.5 * std::cos(2 * PI * bovPhase));
-                    }
-                    y += nz * bovAmp * bovGust * std::exp(-std::max(0.0, t - choked) * 8.5 / std::pow(bovGust, 0.7)) * (1 - std::exp(-t * 220)) * 0.95;
+                    if (spec.bov == Valve::Hunting) { bovPhase += (17 - 4 * vented()) * DT; bovPhase -= std::floor(bovPhase); }      // spring and pressure near balance: the valve hunts, about 15 times a second
+                    y += nz * bovGust * ventNow() * 0.95;
                 } else {                                                            // compressor surge: "stu-tu-tu"
                     const double t = 0.95 - bovT;
                     bovPhase += (27 - 15 * t) * DT; bovPhase -= std::floor(bovPhase);
