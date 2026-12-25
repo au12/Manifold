@@ -7,7 +7,7 @@
 
 namespace {
 struct Eye { float vp[16], eye[4], sun[4]; };
-struct Part { float model[16], color[4], emit[4], hot[4], how[4], wave[8]; };
+struct Piece { float model[16], color[4], emit[4], hot[4], how[4], wave[8]; };
 struct Last { float px[2], ink, ghost, reveal, pad; };
 struct Loaded { std::weak_ptr<draw::Mesh> of; id<MTLBuffer> points, order; NSUInteger n; };
 void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2] = float(v.z); to[3] = 0; }
@@ -58,7 +58,7 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
     return [b renderCommandEncoderWithDescriptor:p];
 }
 
-- (void)put:(const draw::Item &)it with:(Part &)d on:(id<MTLRenderCommandEncoder>)e {
+- (void)put:(const draw::Item &)it with:(Piece &)d on:(id<MTLRenderCommandEncoder>)e {
     Loaded &l = meshes[it.mesh->id];
     if (!l.points) { l.of = it.mesh; l.n = it.mesh->i.size(); l.points = [_device newBufferWithBytes:it.mesh->v.data() length:it.mesh->v.size() * 4 options:MTLResourceStorageModeShared]; l.order = [_device newBufferWithBytes:it.mesh->i.data() length:it.mesh->i.size() * 4 options:MTLResourceStorageModeShared]; }
     if (!l.n) return;
@@ -72,11 +72,11 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
     const auto look = [&](id<MTLRenderCommandEncoder> e, id<MTLRenderPipelineState> p, bool write) { [e setRenderPipelineState:p]; [e setDepthStencilState:write ? self->writes : self->reads]; [e setVertexBytes:&q length:sizeof q atIndex:1]; [e setFragmentBytes:&q length:sizeof q atIndex:1]; };
     int n = 0; id<MTLRenderCommandEncoder> e = [self pass:b to:@[tC, tN, tE] depth:tD keep:NO]; look(e, solid, true);
     each(draw::Layer::Solid, [&](const draw::Item &it) {
-        n = n % 250 + 1; Part d{}; three(d.color, it.color * light); three(d.emit, it.emit); d.hot[0] = float(it.hot0); d.hot[1] = float(it.hot1); d.hot[2] = float(n / 255.0); d.hot[3] = it.rough; d.how[0] = it.wave ? 1 : 0; d.how[1] = it.cold ? 1 : 0; if (it.wave) std::copy(it.wave->begin(), it.wave->end(), d.wave);
+        n = n % 250 + 1; Piece d{}; three(d.color, it.color * light); three(d.emit, it.emit); d.hot[0] = float(it.hot0); d.hot[1] = float(it.hot1); d.hot[2] = float(n / 255.0); d.hot[3] = it.rough; d.how[0] = it.wave ? 1 : 0; d.how[1] = it.cold ? 1 : 0; if (it.wave) std::copy(it.wave->begin(), it.wave->end(), d.wave);
         [self put:it with:d on:e]; });
     [e endEncoding];
-    e = [self pass:b to:@[tE] depth:tD keep:YES]; look(e, glow, false); each(draw::Layer::Glow, [&](const draw::Item &it) { Part d{}; three(d.color, it.color); d.how[2] = it.soft; [self put:it with:d on:e]; }); [e endEncoding];
-    e = [self pass:b to:@[sN, sF] depth:sD keep:NO]; look(e, shell, true); n = 0; if (s.ghost() > 0.01) each(draw::Layer::Shell, [&](const draw::Item &it) { n = n % 250 + 1; Part d{}; d.hot[2] = float(n / 255.0); [self put:it with:d on:e]; }); [e endEncoding];
+    e = [self pass:b to:@[tE] depth:tD keep:YES]; look(e, glow, false); each(draw::Layer::Glow, [&](const draw::Item &it) { Piece d{}; three(d.color, it.color); d.how[2] = it.soft; [self put:it with:d on:e]; }); [e endEncoding];
+    e = [self pass:b to:@[sN, sF] depth:sD keep:NO]; look(e, shell, true); n = 0; if (s.ghost() > 0.01) each(draw::Layer::Shell, [&](const draw::Item &it) { n = n % 250 + 1; Piece d{}; d.hot[2] = float(n / 255.0); [self put:it with:d on:e]; }); [e endEncoding];
     const auto smear = [&](id<MTLTexture> to, id<MTLTexture> from, double dx, double dy) { id<MTLRenderCommandEncoder> x = [self pass:b to:@[to] depth:nil keep:NO]; [x setRenderPipelineState:self->blur]; [x setFragmentTexture:from atIndex:0]; const float d[2] = {float(dx / to.width), float(dy / to.height)}; [x setFragmentBytes:d length:8 atIndex:0]; [x drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3]; [x endEncoding]; };
     smear(q0, tE, 1, 0); smear(q1, q0, 0, 1); smear(q0, q1, 1.6, 0); smear(q1, q0, 0, 1.6); smear(r0, q1, 1.5, 0); smear(r1, r0, 0, 1.5); smear(r0, r1, 2.8, 0); smear(r1, r0, 0, 2.8);
 }
