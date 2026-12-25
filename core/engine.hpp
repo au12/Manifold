@@ -150,8 +150,11 @@ public:
     const Parts& fitted() const { return parts; }
     const Fitted& system() const { return line; }
     void retune(const Tune& t) {
-        // Too light a crank, or too wild a cam, doesn't carry the pistons over a compression any slower.
-        spec.idle = std::max(t.idle, stock.idle * std::sqrt((0.5 + 0.5 * t.lope) / std::max(0.1, t.flywheel)));
+        // The flywheel has to carry the pistons over the next compression, and too light a crank, or too wild a cam, doesn't do that any slower.
+        // As it left the factory a car's holds more than four times what it takes, and can spare half of it. A motorcycle's can spare a quarter,
+        // and a Rotary that breathes its own exhaust nothing: several of its burns in a row can fail.
+        const double w = stock.idle * 2 * PI / 60, held = stock.inertia * w * w / 2, spare = held > 4 * hump ? 0.5 : stock.kind == Kind::Rotary ? 0 : 0.25;
+        spec.idle = std::max(t.idle, stock.idle * std::sqrt((1 - spare + 0.5 * t.lope) / std::max(0.1, t.flywheel)));
         spec.redline = t.redline; spec.boostBar = stock.blown == Blown::None ? 0 : t.boost;
         spec.spool = std::max(0.15, t.spool); turbine = spec.spool / std::max(0.15, stock.spool); spec.whistle = t.whistle; spec.crackle = t.crackle; spec.popLoud = t.popLoud;
         spec.popSharp = t.popSharp; spec.popWindow = t.popWindow; spec.popFrom = t.popFrom; spec.brap = t.brap; spec.launch = t.launch;
@@ -411,6 +414,7 @@ private:
     double tick = 0, squirt = 0, ringing = 0; OnePole wobble, tickLp, knockHp, mechLp, ringLp1, ringLp2;
 
     double gEx = 1, gIn = 1, gMech = 1, gPower = 1;
+    double hump = 0;                             // J, see build()
 
     // ---- construction --------------------------------------------------------
     void build() {
@@ -446,6 +450,15 @@ private:
             const double Sr = 0.28 * pistonA * spec.breath;
             c.runner.init(spec.runnerLen * (1 + 0.008 * rng.bi()), Sr, cIn, rhoIn, 6500, 1.0, 0);   // no broadband loss: it would act as an air leak
         }
+        // What the crank has to give, at the worst, to get over the next compression when nothing burns.
+        const double shut = volume(150); double most = 0, least = 1e9;
+        const auto squeeze = [&](double ph) { return ph < 150 ? PATM * shut / 0.35 * (std::pow(shut / volume(ph), 0.35) - 1) : 0; };
+        for (double at = 0; at < cycle; at += 4) {
+            double work = 0;
+            for (const Cylinder& c : cyls) work += squeeze(std::fabs(std::remainder(at - c.s.fireDeg, cycle)) * norm);
+            most = std::max(most, work); least = std::min(least, work);
+        }
+        hump = spec.kind == Kind::Rotary ? squeeze(0) * (spec.evc - spec.ivo) / 40 : most - least;       // ports in the rim let the exhaust back in
         plumb();
 
         inlet();

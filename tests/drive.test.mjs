@@ -39,6 +39,12 @@ test('settings at their limits do not stop an engine: the lightest flywheel, no 
   }
   for (const id of ['hellcat', 'gasser-55']) { const c = start(id, { boost: 0 }); c.set(GAS, 1); c.hear(1); c.peak = 0; c.hear(0.5); assert.ok(c.peak > 0.1, `${id} without boost: ${c.peak}`); }
 });
+test('light engines keep idling: a superbike with the race map, a Rotary with the lightest flywheel', () => {
+  for (const [id, tune] of [['panigale-v4', TUNES(engines.find((e) => e.id === 'panigale-v4')).find((t) => t[0] === 'Race')[2]], ['rx3-peripheral', { flywheel: 0.4 }]]) {
+    const c = start(id, tune); let died = 0, ran = true; for (let k = 0; k < 600; k++) { c.hear(0.05); const runs = c.snap()[S.flags] % 2 > 0; if (ran && !runs) died++; ran = runs; }
+    assert.ok(died < 2, `${id}: stopped ${died} times in half a minute`);
+  }
+});
 test('the K04 on the CC takes a moment, then pulls: a hard pull in third from 1,500 rpm', () => {
   const kits = engines.find((e) => e.id === 'vw-cc').kits, got = {};
   for (const k of kits) {

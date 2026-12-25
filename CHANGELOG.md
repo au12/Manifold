@@ -28,6 +28,7 @@
 - **The start button** changes once when the engine catches. It used to flicker between Start and Stop.
 - **The numbers in Build agree.** A slider shows the value in use, and the extra horsepower is the difference between the two numbers you see.
 - **The chainsaw and the aircraft engines** no longer show a gear and a speed.
+- **Light engines keep idling.** With the Race map the superbikes and the KTM 450 kept stalling, and the starter had to turn them over again. Now the idle speed is one their light flywheel can hold.
 - **Flames at the tailpipe** can be seen from every side. Seen from behind the car they almost vanished.
 
 ## v2.3.0 — 2026-12-24
