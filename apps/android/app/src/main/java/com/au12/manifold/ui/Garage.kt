@@ -72,9 +72,9 @@ import kotlinx.coroutines.delay
 }
 private const val STARRED = "*"
 @Composable private fun CarCard(m: Machine, c: Car, built: Boolean) { val on = c.id == m.car.id; val starred = c.id in m.favourites
-    Column(Modifier.fillMaxWidth().height(172.dp).clip(Round).background(if (on) C.iron3 else C.iron).border(if (on) 2.dp else 1.dp, if (on) C.chalk else C.line, Round).clickable(role = Role.Button) { m.buzz.click(); m.choose(c) }.semantics { selected = on; contentDescription = c.name }.padding(12.dp)) {
-        Row(Modifier.fillMaxWidth()) { Emblem(c.index, 62.dp); Spacer(Modifier.weight(1f)); Icon(if (starred) Icons.Rounded.Star else Icons.Outlined.StarBorder, if (starred) "Not a favourite any more" else "Add to favourites", Modifier.offset(8.dp, (-8).dp).clip(Small).clickable { m.favourite(c) }.padding(10.dp).size(22.dp), if (starred) C.chalk else C.quiet) }
-        Spacer(Modifier.weight(1f)); Text(c.short, style = T.item, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = T.small.lineHeight * 1.12f); Text(c.facts + if (built) " · your build" else "", Modifier.padding(top = 3.dp), style = T.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Column(Modifier.fillMaxWidth().height(156.dp).clip(Round).background(if (on) C.iron3 else C.iron).border(if (on) 2.dp else 1.dp, if (on) C.chalk else C.line, Round).clickable(role = Role.Button) { m.buzz.click(); m.choose(c) }.semantics { selected = on; contentDescription = c.name }.padding(12.dp)) {
+        Row(Modifier.fillMaxWidth()) { Emblem(c.index, 74.dp); Spacer(Modifier.weight(1f)); if (built) Icon(Icons.Outlined.Build, "Changed from stock", Modifier.padding(top = 2.dp, end = 2.dp).size(18.dp), C.soft); Icon(if (starred) Icons.Rounded.Star else Icons.Outlined.StarBorder, if (starred) "Not a favourite any more" else "Add to favourites", Modifier.offset(8.dp, (-8).dp).clip(Small).clickable { m.favourite(c) }.padding(10.dp).size(22.dp), if (starred) C.chalk else C.quiet) }
+        Spacer(Modifier.weight(1f)); Text(c.short, style = T.item, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = T.small.lineHeight * 1.12f); Text(c.facts, Modifier.padding(top = 3.dp), style = T.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -45,7 +45,7 @@ class ScreensTest {
 
     private fun open() {
         val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("s", 0).edit().clear().commit()
-        m = Machine(Garage(app.assets.open("phone.json").bufferedReader().readText()), Store(app.getSharedPreferences("s", 0)), app.cacheDir, Buzz(null)); m.choose(m.garage["vw-cc"]!!, 0)
+        m = Machine(Garage(app.assets.open("phone.json").bufferedReader().readText()), Store(app.getSharedPreferences("s", 0)), app.cacheDir, Buzz(null)); m.choose(m.garage["vw-cc"]!!, 0); m.mic(0); m.lever(0); Core.set(Core.LEVER, 0.0); m.pace(1.0); m.setting { detail = 1 }; m.reset()
         rule.setContent { CompositionLocalProvider(LocalInspectionMode provides true) { ManifoldTheme { root = LocalView.current.rootView; App(m, false, {}, {}) { engine?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) } } } } }; rule.mainClock.autoAdvance = false; go()
     }
     private fun turn() { Snapshot.sendApplyNotifications(); rule.mainClock.advanceTimeBy(50); shadowOf(Looper.getMainLooper()).idle() }
@@ -64,7 +64,7 @@ class ScreensTest {
     }
 
     private fun everything(size: String) {
-        open(); sees("START"); shot("$size-1-cold"); tap("Start the engine"); go(2.0); assertTrue(m.on); rule.onNodeWithContentDescription("Brake").assertExists(); shot("$size-2-drive")
+        open(); sees("START"); shot("$size-1-cold"); tap("Start the engine"); go(2.0); assertTrue(m.on); rule.onNodeWithContentDescription("Brake").assertExists(); shot("$size-2-drive"); rule.runOnUiThread { m.pedals(1.0, 0.0) }; go(2.5); assertTrue(m[S.RPM] > 4000); shot("$size-2-flat-out"); rule.runOnUiThread { m.pedals(0.0, 0.0) }; go(1.0)
         tap("Where you listen from"); sees("Tunnel"); tapText("Cabin"); assertEquals(2, m.mic); shot("$size-3-listen"); tap("Slow motion"); m.pace(0.02); go(); sees("50 times slower"); shot("$size-4-slow"); tapText("Back to real time"); tap("Slow motion")
         tapText("M"); assertEquals(2, m.lever); tap("Shift up"); shot("$size-5-manual"); tapText("N")
         tap("Exhaust and engine"); sees("Muffler"); go(3.0); shot("$size-6-build"); press("Straight pipe"); go(3.0); assertTrue(m.car.changes(m.build) > 0); shot("$size-7-straight"); tapText("Engine"); sees("Power, against stock"); shot("$size-8-tune"); tap("Done")

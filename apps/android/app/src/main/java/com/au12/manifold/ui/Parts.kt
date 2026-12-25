@@ -156,7 +156,7 @@ fun Modifier.held(onChange: (Float) -> Unit, across: Boolean = false): Modifier 
 @Composable fun RevBar(text: String, modifier: Modifier, onChange: (Float) -> Unit) {
     var v by remember { mutableFloatStateOf(0f) }; val send by rememberUpdatedState(onChange)
     Box(modifier.height(56.dp).clip(Round).background(C.iron2).border(1.dp, if (v > 0) C.line2 else C.line, Round).semantics { contentDescription = text; role = Role.Button }.held({ v = it; send(it) }, across = true), Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) { val n = 26; val step = size.width / n; for (i in 0 until n) for (row in 0..2) { val on = (i + 0.5f) / n < v; val x = (i + 0.5f) * step + if (row == 1) step * 0.25f else -step * 0.25f; drawCircle(if (on) C.heat(0.3f + 0.65f * i / n) else C.floor, 3.dp.toPx(), Offset(x, size.height * (0.25f + row * 0.25f)), alpha = if (on) 1f else 0.6f) } }
+        Canvas(Modifier.fillMaxSize()) { val n = (size.width / 13.dp.toPx()).toInt().coerceAtLeast(8); val step = size.width / n; for (i in 0 until n) for (row in 0..2) { val on = (i + 0.5f) / n < v; val x = (i + 0.5f) * step + if (row == 1) step * 0.25f else -step * 0.25f; drawCircle(if (on) C.heat(0.3f + 0.65f * i / n) else C.floor, 3.dp.toPx(), Offset(x, size.height * (0.25f + row * 0.25f)), alpha = if (on) 1f else 0.6f) } }
         Text(text, Modifier.clip(CircleShape).background(C.iron2.copy(alpha = 0.92f)).padding(horizontal = 14.dp, vertical = 5.dp), style = T.button.copy(fontSize = T.body.fontSize))
     }
 }

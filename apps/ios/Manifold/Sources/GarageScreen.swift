@@ -20,9 +20,10 @@ struct GarageScreen: View { let m: Machine; @State private var text = ""; @State
 private struct CarCard: View { let m: Machine, c: Car, built: Bool
     var body: some View { let on = c.id == m.car.id, starred = m.favourites.contains(c.id)
         ZStack(alignment: .topTrailing) {
-            Button { m.buzz.click(); m.choose(c) } label: { VStack(alignment: .leading, spacing: 3) { Emblem(m: m, engine: c.index, side: 62); Spacer(minLength: 4); Text(c.short).item().lineLimit(2).multilineTextAlignment(.leading); Text(c.facts + (built ? " · your build" : "")).label().lineLimit(1) }.padding(12).frame(maxWidth: .infinity, alignment: .leading).frame(height: 172)
+            Button { m.buzz.click(); m.choose(c) } label: { VStack(alignment: .leading, spacing: 3) { Emblem(m: m, engine: c.index, side: 74); Spacer(minLength: 4); Text(c.short).item().lineLimit(2).multilineTextAlignment(.leading); Text(c.facts).label().lineLimit(1) }.padding(12).frame(maxWidth: .infinity, alignment: .leading).frame(height: 156)
                 .background(on ? C.iron3 : C.iron, in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(on ? C.chalk : C.line, lineWidth: on ? 2 : 1)) }.buttonStyle(Quiet()).accessibilityLabel(c.name).accessibilityAddTraits(on ? .isSelected : [])
-            Button { m.favourite(c) } label: { Image(systemName: starred ? "star.fill" : "star").font(.system(size: 17)).foregroundStyle(starred ? C.chalk : C.quiet).frame(width: 46, height: 46) }.buttonStyle(Quiet()).accessibilityLabel(starred ? "Not a favourite any more" : "Add to favourites")
+            HStack(spacing: 0) { if built { Image(systemName: "wrench.fill").font(.system(size: 13)).foregroundStyle(C.soft).accessibilityLabel("Changed from stock") }
+            Button { m.favourite(c) } label: { Image(systemName: starred ? "star.fill" : "star").font(.system(size: 17)).foregroundStyle(starred ? C.chalk : C.quiet).frame(width: 46, height: 46) }.buttonStyle(Quiet()).accessibilityLabel(starred ? "Not a favourite any more" : "Add to favourites") }
         } }
 }
 

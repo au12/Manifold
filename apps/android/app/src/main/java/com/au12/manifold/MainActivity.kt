@@ -126,7 +126,7 @@ class MainActivity : ComponentActivity() {
     LaunchedEffect(stage.top, stage.bottom, stage.right, size, m.page, m.panel) {
         if (size == IntSize.Zero) return@LaunchedEffect
         val w = size.width / density; val h = size.height / density; val top = stage.top / density; val right = if (stage.right > 0) stage.right / density else w; val bottom = if (stage.bottom > stage.top) stage.bottom / density else h
-        Core.layout(w.toDouble(), h.toDouble(), density.toDouble(), 0.0, top.toDouble(), right.toDouble(), (bottom - top).coerceAtLeast(80f).toDouble())
+        Core.layout(w.toDouble(), h.toDouble(), density.toDouble(), 0.0, top.toDouble(), right.toDouble(), (bottom - top - (if (m.panel == Panel.BUILD) 14f else 0f)).coerceAtLeast(80f).toDouble())
     }
     Box(Modifier.fillMaxSize().background(C.floor).onSizeChanged { size = it }) {
         picture()

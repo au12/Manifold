@@ -74,22 +74,24 @@ fun Modifier.turnable(): Modifier = pointerInput(Unit) {
 
 @Composable fun DriveScreen(m: Machine, stage: Stage, onShare: (java.io.File) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val flat = maxHeight < 520.dp; val wide = !flat && maxWidth >= 700.dp; val short = maxHeight < 720.dp
-    Header(m, Modifier.align(Alignment.TopCenter).below(stage))
+    val side = !flat && maxWidth >= 1000.dp && maxWidth > maxHeight
+    Header(m, Modifier.align(Alignment.TopCenter).below(stage), flat && m.awake && m.panel != Panel.BUILD)
     if (!m.awake) Starter(m, Modifier.align(Alignment.BottomCenter).above(stage), flat)
     AnimatedVisibility(m.awake && m.panel == Panel.BUILD, Modifier.align(if (flat || maxWidth >= 1000.dp) Alignment.CenterEnd else Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it / 3 }, exit = fadeOut()) {
         if (flat || this@BoxWithConstraints.maxWidth >= 1000.dp) BuildPanel(m, Modifier.fillMaxHeight().width(if (flat) 400.dp else 460.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical)).onRight(stage))
-        else BuildPanel(m, Modifier.fillMaxWidth().height(this@BoxWithConstraints.maxHeight * 0.62f).above(stage))
+        else BuildPanel(m, Modifier.fillMaxWidth().height(this@BoxWithConstraints.maxHeight * if (short) 0.58f else 0.62f).above(stage))
     }
     AnimatedVisibility(m.awake && m.panel != Panel.BUILD, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
-        if (flat) FlatControls(m, stage, onShare) else TallControls(m, stage, wide, short, onShare)
+        if (flat) FlatControls(m, stage, onShare) else if (side) SideControls(m, stage, onShare) else TallControls(m, stage, wide, short, onShare)
     }
 }
 
-@Composable private fun Header(m: Machine, modifier: Modifier) = Row(modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+@Composable private fun Header(m: Machine, modifier: Modifier, dials: Boolean) = Row(modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
     Row(Modifier.weight(1f).clip(Round).clickable(onClickLabel = "Choose an engine", role = Role.Button) { m.buzz.click(); m.page = Page.GARAGE }.semantics { contentDescription = "${m.car.name}. Choose an engine" }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Mark(34.dp); Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f, fill = false)) { Row(verticalAlignment = Alignment.CenterVertically) { Text(m.car.short, Modifier.weight(1f, fill = false), style = T.head, maxLines = 1, overflow = TextOverflow.Ellipsis); Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(24.dp), C.quiet) }; Text(listOf(m.car.code, m.car.layout).filter { it.isNotEmpty() }.joinToString(" · "), style = T.small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
+    if (dials) Cluster(m, 56.dp, Modifier.width(320.dp), small = true)
     Spacer(Modifier.width(8.dp)); IconPress(Icons.Outlined.Hearing, "Guess the engine", { m.openQuiz() }); Spacer(Modifier.width(8.dp)); IconPress(Icons.Outlined.Settings, "Settings", { m.buzz.click(); m.page = Page.SETTINGS })
 }
 
@@ -115,7 +117,7 @@ fun Modifier.turnable(): Modifier = pointerInput(Unit) {
         Row(Modifier.fillMaxWidth().height(tall), verticalAlignment = Alignment.Bottom) {
             val gas: @Composable () -> Unit = { Foot(m, true, Modifier.width(if (wide) 132.dp else 108.dp).fillMaxHeight()) }; val brake: @Composable () -> Unit = { Foot(m, false, Modifier.width(if (wide) 132.dp else 100.dp).fillMaxHeight()) }
             if (leftGas) gas() else brake()
-            Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp), Arrangement.SpaceBetween, Alignment.CenterHorizontally) { Lever(m, Modifier.widthIn(max = 260.dp).fillMaxWidth()); StartButton(m, if (short) 72.dp else 88.dp) { m.ignition() }; Text(if (m.on) commas(m.car.redline) + " redline" else "Ignition off", style = T.label, maxLines = 1) }
+            Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp), Arrangement.SpaceBetween, Alignment.CenterHorizontally) { Lever(m, Modifier.widthIn(max = 260.dp).fillMaxWidth()); StartButton(m, if (short) 72.dp else 88.dp) { m.ignition() }; if (!short) Text(if (m.on) commas(m.car.redline) + " redline" else "Ignition off", style = T.label, maxLines = 1) }
             if (leftGas) brake() else gas()
         }
     }
@@ -129,7 +131,7 @@ private val feet = FloatArray(2)
 private fun press(m: Machine, gas: Boolean, v: Float) { val i = if (gas) 0 else 1; if (v > 0 && feet[i] == 0f) m.buzz.tick(); feet[i] = v; m.buzz.touching = feet[0] > 0 || feet[1] > 0; m.pedals(feet[0].toDouble(), feet[1].toDouble()) }
 
 @Composable private fun Lever(m: Machine, modifier: Modifier) = Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-    if (m.car.gears > 0) { Segments(listOf(0 to "N", 1 to "D", 2 to "M"), m.lever, Modifier.fillMaxWidth(), 48.dp) { m.lever(it) }; Text(listOf("Neutral: free revving", "Drives and shifts by itself", "You shift")[m.lever.coerceIn(0, 2)], Modifier.padding(top = 5.dp), style = T.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    if (m.car.gears > 0) { Segments(listOf(0 to "N", 1 to "D", 2 to "M"), m.lever, Modifier.fillMaxWidth(), 48.dp) { m.lever(it) }; Text(listOf("Neutral, revs freely", "Shifts by itself", "You shift")[m.lever.coerceIn(0, 2)], Modifier.padding(top = 5.dp), style = T.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 @Composable private fun Hint(m: Machine) = Box(Modifier.heightIn(min = 26.dp).widthIn(max = 520.dp).padding(bottom = 4.dp), Alignment.Center) { Text(m.hint, style = T.body.copy(fontSize = T.small.fontSize), textAlign = TextAlign.Center, maxLines = 2, color = C.soft) }
 
@@ -149,62 +151,73 @@ fun speed(p: Double) = if (p > 0.45) "Half" else "1/${(1 / p).roundToInt()}"
 }
 
 // ---- the instruments --------------------------------------------------------------------------------------------------------
-@Composable private fun PanelOr(m: Machine, cluster: @Composable () -> Unit) = when (m.panel) { Panel.LISTEN -> ListenPanel(m); Panel.SLOW -> SlowPanel(m); else -> cluster() }
+@Composable private fun PanelOr(m: Machine, brief: Boolean = false, cluster: @Composable () -> Unit) = when (m.panel) { Panel.LISTEN -> ListenPanel(m, brief); Panel.SLOW -> SlowPanel(m, brief); else -> cluster() }
 
-@Composable fun Cluster(m: Machine, height: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+@Composable fun Cluster(m: Machine, height: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, small: Boolean = false) {
     val pager = rememberPagerState { 5 }
     Column(modifier.widthIn(max = 520.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         HorizontalPager(pager, Modifier.fillMaxWidth().height(height), pageSpacing = 24.dp) { p -> when (p) {
-            0 -> Dials(m)
-            1 -> Numbers(m)
+            0 -> Dials(m, if (small) 33 else if (height < 100.dp) 54 else 68)
+            1 -> Numbers(m, if (small) 3 else 6)
             2 -> Named("Firing order ${m.car.order}".takeIf { m.car.order.isNotEmpty() } ?: "Every firing") { Instrument(m, Core.TRACE, Modifier.fillMaxSize()) }
             3 -> Named(m.note.ifEmpty { "What you hear, low notes left" }) { Instrument(m, Core.SPECTRUM, Modifier.fillMaxSize(), 3) }
             else -> { val peak by remember { derivedStateOf { m.beat; m[S.PEAK].roundToInt() } }; Named("Cylinder 1, $peak bar at the peak") { Instrument(m, Core.PRESSURE, Modifier.fillMaxSize()) } }
         } }
-        Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(6.dp)) { repeat(5) { Box(Modifier.size(6.dp).clip(CircleShape).background(if (it == pager.currentPage) C.chalk else C.line2)) } }
+        if (!small) Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(6.dp)) { repeat(5) { Box(Modifier.size(6.dp).clip(CircleShape).background(if (it == pager.currentPage) C.chalk else C.line2)) } }
     }
 }
 @Composable private fun Named(title: String, content: @Composable () -> Unit) = Column(Modifier.fillMaxSize().padding(horizontal = 6.dp)) { Text(title, Modifier.padding(bottom = 4.dp), style = T.small, color = C.soft, maxLines = 1, overflow = TextOverflow.Ellipsis); Box(Modifier.fillMaxSize()) { content() } }
 
-@Composable private fun Dials(m: Machine) = Row(Modifier.fillMaxSize(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
+@Composable private fun Dials(m: Machine, size: Int = 68) = Row(Modifier.fillMaxSize(), Arrangement.SpaceEvenly, Alignment.Bottom) {
     val rpm by remember { derivedStateOf { m.beat; (m[S.RPM] / 10).roundToInt() * 10 } }; val gear by remember { derivedStateOf { m.beat; m[S.GEAR].toInt() } }; val speed by remember { derivedStateOf { m.beat; m[S.SPEED].roundToInt() } }; val over by remember { derivedStateOf { m.beat; m.flag(2) || m[S.RPM] > m[S.REDLINE] * 0.985f } }
-    Dial(if (m.car.gears == 0) "–" else if (gear == 0) "N" else "$gear", "gear", 44, Modifier.width(64.dp)); Dial(commas(rpm), "rpm", 68, Modifier.width(178.dp), if (over) C.hot else C.chalk); Dial("$speed", if (m.settings.let { m.store.mph }) "mph" else "km/h", 44, Modifier.width(76.dp))
+    Dial(if (m.car.gears == 0) "–" else if (gear == 0) "N" else "$gear", "gear", if (size < 50) 27 else 44, Modifier.width(64.dp)); Dial(commas(rpm), "rpm", size, Modifier.width((size * 2.6f).dp), if (over) C.hot else C.chalk); Dial("$speed", if (m.settings.let { m.store.mph }) "mph" else "km/h", if (size < 50) 27 else 44, Modifier.width(76.dp))
 }
 @Composable private fun Dial(v: String, unit: String, size: Int, modifier: Modifier, color: androidx.compose.ui.graphics.Color = C.chalk) = Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) { Text(v, style = T.number(size, color), maxLines = 1, softWrap = false); Text(unit, style = T.label) }
 
-@Composable private fun Numbers(m: Machine) {
+@Composable private fun Numbers(m: Machine, count: Int = 6) {
     val v by remember(m.car) { derivedStateOf { m.beat / 6; val boost = m[S.BOOST]; listOf("power" to "${commas(m[S.HP])} hp", "torque" to if (m.store.mph) "${commas(m[S.NM] * 0.7376)} lb-ft" else "${commas(m[S.NM])} Nm", (if (m.car.turbo) "boost" else "manifold") to if (m.car.turbo) (if (m.store.mph) "%.1f psi".format(Locale.US, boost * 14.5) else "%.2f bar".format(Locale.US, boost)) else "%.2f bar".format(Locale.US, m[S.MAP]),
         "exhaust" to if (m.store.mph) "${commas(m[S.EGT] * 1.8 + 32)} °F" else "${commas(m[S.EGT])} °C", "throttle" to "${(m[S.THROTTLE] * 100).roundToInt()}%", "firing" to "${commas(m[S.HZ])} Hz") } }
-    Column(Modifier.fillMaxSize(), Arrangement.SpaceEvenly) { v.chunked(3).forEach { r -> Row { r.forEach { (name, x) -> Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { Text(x, style = T.number(23), maxLines = 1, softWrap = false); Text(name, style = T.label) } } } } }
+    Column(Modifier.fillMaxSize(), Arrangement.SpaceEvenly) { v.take(count).chunked(3).forEach { r -> Row { r.forEach { (name, x) -> Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { Text(x, style = T.number(23), maxLines = 1, softWrap = false); Text(name, style = T.label) } } } } }
 }
-@Composable private fun WideInstruments(m: Machine) = Row(Modifier.fillMaxWidth().height(150.dp), Arrangement.spacedBy(22.dp), Alignment.CenterVertically) {
+@Composable private fun WideInstruments(m: Machine) = Row(Modifier.fillMaxWidth().height(184.dp), Arrangement.spacedBy(22.dp), Alignment.CenterVertically) {
     Box(Modifier.weight(1f)) { Named(if (m.car.order.isEmpty()) "Every firing" else "Firing order ${m.car.order}") { Instrument(m, Core.TRACE, Modifier.fillMaxSize()) } }
-    Column(Modifier.width(360.dp)) { Box(Modifier.height(82.dp)) { Dials(m) }; Box(Modifier.height(68.dp).padding(top = 6.dp)) { Numbers(m) } }
+    Column(Modifier.width(360.dp)) { Box(Modifier.height(82.dp)) { Dials(m) }; Box(Modifier.height(102.dp).padding(top = 8.dp)) { Numbers(m) } }
     Box(Modifier.weight(1f)) { Named(m.note.ifEmpty { "What you hear, low notes left" }) { Instrument(m, Core.SPECTRUM, Modifier.fillMaxSize(), 3) } }
+}
+
+// ---- a tablet on its side: the pedals under the thumbs, the instruments between them ---------------------------------------------
+@Composable private fun SideControls(m: Machine, stage: Stage, onShare: (java.io.File) -> Unit) = Row(Modifier.fillMaxWidth().above(stage).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = 14.dp).padding(bottom = 12.dp), verticalAlignment = Alignment.Bottom) {
+    val lefty = m.settings.let { m.store.lefty }
+    Foot(m, lefty, Modifier.width(140.dp).height(250.dp))
+    Column(Modifier.weight(1f).padding(horizontal = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Hint(m); PanelOr(m) { WideInstruments(m) }; Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { Lever(m, Modifier.width(200.dp)); Tools(m, Modifier.weight(1f, fill = false).widthIn(max = 480.dp), onShare); StartButton(m, 72.dp) { m.ignition() } }
+    }
+    Foot(m, !lefty, Modifier.width(140.dp).height(250.dp))
 }
 
 // ---- a phone on its side: the pedals at the corners, everything else between them -----------------------------------------------
 @Composable private fun FlatControls(m: Machine, stage: Stage, onShare: (java.io.File) -> Unit) = Row(Modifier.fillMaxWidth().fillMaxHeight(0.80f).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = 10.dp).padding(bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
     val lefty = m.settings.let { m.store.lefty }
     Column(Modifier.width(112.dp).fillMaxHeight(), Arrangement.spacedBy(8.dp, Alignment.Bottom)) { Lever(m, Modifier.fillMaxWidth()); Foot(m, lefty, Modifier.fillMaxWidth().weight(1f)) }
-    Column(Modifier.weight(1f).padding(horizontal = 12.dp).above(stage), horizontalAlignment = Alignment.CenterHorizontally) { Hint(m); PanelOr(m) { Cluster(m, 80.dp) }; Spacer(Modifier.height(6.dp)); Tools(m, Modifier.widthIn(max = 480.dp).fillMaxWidth(), onShare) }
+    Column(Modifier.weight(1f).padding(horizontal = 12.dp).above(stage), horizontalAlignment = Alignment.CenterHorizontally) { if (m.panel == Panel.NONE) Hint(m); PanelOr(m, true) { }; Spacer(Modifier.height(6.dp)); Tools(m, Modifier.widthIn(max = 480.dp).fillMaxWidth(), onShare) }
     Column(Modifier.width(112.dp).fillMaxHeight(), Arrangement.spacedBy(8.dp, Alignment.Bottom), Alignment.CenterHorizontally) { StartButton(m, 64.dp) { m.ignition() }; Foot(m, !lefty, Modifier.fillMaxWidth().weight(1f)) }
 }
 
 // ---- where you listen from, and how fast time goes ----------------------------------------------------------------------------------
-@Composable private fun ListenPanel(m: Machine) = Card(Modifier.widthIn(max = 520.dp)) {
+@Composable private fun ListenPanel(m: Machine, brief: Boolean) = Card(Modifier.widthIn(max = 520.dp)) {
     Column(Modifier.padding(12.dp), Arrangement.spacedBy(9.dp)) {
         Segments(Machine.MICS.mapIndexed { i, (n, _) -> i to n }, m.mic, Modifier.fillMaxWidth()) { m.mic(it) }
-        Text(Machine.MICS[m.mic].second, style = T.small, color = C.soft, maxLines = 2)
+        if (!brief) Text(Machine.MICS[m.mic].second, style = T.small, color = C.soft, maxLines = 2)
         Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.AutoMirrored.Outlined.VolumeUp, null, Modifier.size(20.dp), C.quiet); Slide(m.settings.let { m.store.volume }, { v -> m.setting { volume = v } }, modifier = Modifier.weight(1f).padding(horizontal = 6.dp), name = "Volume"); Text("Tunnel", Modifier.padding(horizontal = 8.dp), style = T.item); Flip(m.tunnel) { m.tunnel(it) } }
     }
 }
-@Composable private fun SlowPanel(m: Machine) = Card(Modifier.widthIn(max = 520.dp)) {
+@Composable private fun SlowPanel(m: Machine, brief: Boolean) = Card(Modifier.widthIn(max = 520.dp)) {
     val least = Machine.DETENTS.last(); val u = (kotlin.math.ln(m.pace) / kotlin.math.ln(least)).toFloat()
     Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(if (m.pace >= 1) "Real time" else if (m.pace > 0.45) "Half speed" else "${commas(1 / m.pace)} times slower", Modifier.weight(1f), style = T.strong); if (m.pace < 1) Text("Back to real time", Modifier.clip(Small).clickable { m.pace(1.0) }.padding(8.dp), style = T.button.copy(fontSize = T.small.fontSize)) }
         Slide(u, { m.pace(Math.pow(least, it.toDouble())) }, name = "How fast time goes")
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) { Machine.DETENTS.forEachIndexed { i, d -> Text(if (i == 0) "Real" else speed(d), Modifier.clickable { m.pace(d) }.padding(vertical = 4.dp), style = T.label, color = if (abs(m.pace - d) < 1e-6) C.chalk else C.quiet); if (i < Machine.DETENTS.size - 1) Spacer(Modifier.weight((kotlin.math.ln(Machine.DETENTS[i + 1] / d) / kotlin.math.ln(least)).toFloat())) } }
-        Text("Nothing is faked: the sound, flames and pressure are the same simulation, stretched.", Modifier.padding(top = 4.dp), style = T.small)
+        if (!brief) Text("Nothing is faked: the sound, flames and pressure are the same simulation, stretched.", Modifier.padding(top = 4.dp), style = T.small)
     }
 }

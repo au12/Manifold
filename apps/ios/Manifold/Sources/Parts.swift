@@ -83,7 +83,7 @@ struct Pedal: View { let name: String, holes: Int; let glow: () -> Double, chang
 /// A pedal lying on its side, for the pages without the real one.
 struct RevBar: View { let text: String; let change: (Double) -> Void; @State private var v = 0.0
     var body: some View { ZStack {
-        Canvas { g, s in let n = 26, step = s.width / Double(n); for i in 0..<n { for row in 0..<3 { let on = (Double(i) + 0.5) / Double(n) < v, x = (Double(i) + 0.5) * step + (row == 1 ? step * 0.25 : -step * 0.25), y = s.height * (0.25 + Double(row) * 0.25); g.fill(Path(ellipseIn: CGRect(x: x - 3, y: y - 3, width: 6, height: 6)), with: .color(on ? C.heat(0.3 + 0.65 * Double(i) / Double(n)) : C.floor.opacity(0.6))) } } }
+        Canvas { g, s in let n = max(8, Int(s.width / 13)), step = s.width / Double(n); for i in 0..<n { for row in 0..<3 { let on = (Double(i) + 0.5) / Double(n) < v, x = (Double(i) + 0.5) * step + (row == 1 ? step * 0.25 : -step * 0.25), y = s.height * (0.25 + Double(row) * 0.25); g.fill(Path(ellipseIn: CGRect(x: x - 3, y: y - 3, width: 6, height: 6)), with: .color(on ? C.heat(0.3 + 0.65 * Double(i) / Double(n)) : C.floor.opacity(0.6))) } } }
         Text(text).font(.custom("Barlow-SemiBold", size: 15)).foregroundStyle(C.chalk).padding(.horizontal, 14).padding(.vertical, 5).background(C.iron2.opacity(0.92), in: Capsule())
     }.modifier(Plate(down: v > 0, radius: 16)).modifier(Held(across: true) { v = $0; change($0) }).frame(height: 56).accessibilityElement(children: .ignore).accessibilityLabel(text).accessibilityAddTraits(.allowsDirectInteraction) }
 }
