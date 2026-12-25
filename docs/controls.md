@@ -8,7 +8,7 @@ The browser, Windows and Mac have the same screen, and the [phone apps](phones.m
 - **N, D, M.** N revs freely, D shifts by itself, and M leaves the shifting to you, with − and + by the pedals.
 - **Build** changes the exhaust and the engine. [More](exhaust-and-tune.md)
 - **Outside** is where you listen from: behind the car, in the engine bay, in the cabin or by the road, in a tunnel or not. The volume is there too.
-- **Slow** stretches time, up to 200 times.
+- **Slow** stretches time, up to 200 times. It starts at 10, or at 50 when the engine revs.
 - **Demo** drives by itself, and **Record** makes a WAV file.
 - **Instruments** stand between the pedals. Click a name above one to see another in its place. On a phone, swipe them.
 - **The engine:** drag to turn it, scroll or pinch to zoom, double-click to reset. The three views are above it.

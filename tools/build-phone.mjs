@@ -17,6 +17,7 @@ mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'shaders.hpp'), `// Written by tools/build-phone.mjs from web/public/js/gl.js. Do not edit.\n#pragma once\nnamespace draw::shader {\n${Object.entries(SHADERS).map(([k, v]) => `constexpr char ${k}[] = R"glsl(${v})glsl";`).join('\n')}\n}\n`);
 
 const engines = JSON.parse(readFileSync(join(root, 'dist', 'engines.json')));
+if (engines.some((e) => e.levels.length !== 4)) throw new Error('dist/ is from an older simulation. Run npm run build first, and wait for it to end.');
 writeFileSync(join(out, 'levels.hpp'), `// Written by tools/build-phone.mjs from dist/engines.json. Do not edit.\n#pragma once\nconstexpr double LEVELS[][4] = {        // exhaust, intake, mechanical, power\n${engines.map((e) => `    {${e.levels.join(', ')}},  // ${e.id}`).join('\n')}\n};\n`);
 
 // ---- the engines and the garage's rows, in words -----------------------------------------------------------------

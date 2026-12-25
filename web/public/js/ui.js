@@ -65,7 +65,7 @@ export function choice({ options, value, on, label }) { const box = el('div', { 
 // A few words side by side, one of them chosen. The light slides to the one you pick.
 export function segs(list, value, on, label) {
   const box = el('div', { class: 'seg', role: 'radiogroup', 'aria-label': label || '' }, el('i', { class: 'light' }));
-  const set = (v) => { const k = list.findIndex(([q]) => q === v); box.style.setProperty('--n', list.length); box.style.setProperty('--k', Math.max(0, k)); box.classList.toggle('none', k < 0); [...box.children].slice(1).forEach((b, i) => { b.setAttribute('aria-checked', String(i === k)); b.tabIndex = i === Math.max(0, k) ? 0 : -1; }); };
+  const set = (v) => { const k = list.findIndex(([q]) => q === v); box.style.setProperty('--n', list.length); box.style.setProperty('--k', Math.max(0, k)); box.classList.toggle('unlit', k < 0); [...box.children].slice(1).forEach((b, i) => { b.setAttribute('aria-checked', String(i === k)); b.tabIndex = i === Math.max(0, k) ? 0 : -1; }); };
   list.forEach(([v, name, title], i) => box.append(el('button', { role: 'radio', title, onclick: () => { set(v); on(v); }, onkeydown: (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); const b = box.children[1 + (i + d + list.length) % list.length]; b.focus(); b.click(); } } }, name)));
   box.set = set; set(value); return box;
 }

@@ -74,7 +74,9 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
     fun favourite(c: Car) { favourites = if (c.id in favourites) favourites - c.id else favourites + c.id; store.favourites = favourites; buzz.click() }
     fun start() { if (!awake) awake = true; if (!on) Core.ignition(); buzz.thump() }
     fun ignition() { buzz.thump(); awake = true; Core.ignition() }
-    fun lever(v: Int) { if (v == lever) return; buzz.click(); Core.set(Core.LEVER, v.toDouble()); lever = v }
+    /** In the demo and at the roadside the car drives and shifts, whatever the lever says. Touching the lever takes over. */
+    val byItself get() = demo || mic == 3
+    fun lever(v: Int) { if (v == lever && !byItself) return; buzz.click(); Core.set(Core.LEVER, v.toDouble()); lever = v }
     fun shift(d: Int) { buzz.click(); Core.shift(d) }
     fun pedals(gas: Double, brake: Double) = Core.pedals(gas, brake)
     fun demo(v: Boolean) { buzz.click(); awake = true; Core.set(Core.DEMO, if (v) 1.0 else 0.0) }
@@ -83,7 +85,7 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
     fun open(p: Panel) {
         if (stock) compare(false); panel = if (panel == p) Panel.NONE else p; buzz.click()
         if (panel == Panel.BUILD) { Core.view(1); Core.dyno() } else { Core.view(view); Core.set(Core.POINT, 0.0) }
-        if (panel != Panel.SLOW && pace != 1.0 && p == Panel.SLOW) pace(1.0)
+        if (p == Panel.SLOW) { if (panel != Panel.SLOW) { if (pace != 1.0) pace(1.0) } else if (pace == 1.0) pace(if (this[S.RPM] > 2500) 0.02 else 0.1) }      // one tap slows it: to a tenth, and at high revs, where that is still a blur, to a fiftieth
     }
     fun turnView() { view = (view + 1) % 3; Core.view(view); buzz.click() }
     fun mic(v: Int) { mic = v; Core.set(Core.MIC, v.toDouble()); buzz.click(); Trace.log("sound") { "listening from ${MICS[v].first}" } }

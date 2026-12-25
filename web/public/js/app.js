@@ -1,5 +1,5 @@
 // Manifold: ties the sound, the picture and the controls together.
-import { Sound, S, FLAG } from './audio.js';
+import { Sound, S, FLAG, bench } from './audio.js';
 import { Stage } from './stage.js';
 import { Deck, MICS, PACES } from './deck.js';
 import { Garage, groupsFor, presetsFor, sameParts } from './garage.js';
@@ -15,7 +15,7 @@ const app = {
   shell: window.__SHELL__ || '', version: 'dev', settings, sound: new Sound(), rhythm: new Rhythm(), started: false, on: false, ped: { gas: 0, brake: 0 }, keys: new Set(), pace: 1, demo: false, lever: settings.automatic ? 1 : 0, snapAt: 0, sections: '',
   async boot() {
     const [list, wasm, ver] = await Promise.all([fetch('engines.json').then((r) => r.json()), fetch('engine.wasm').then((r) => { if (!r.ok) throw new Error('The simulation did not load'); return r.arrayBuffer(); }), fetch('version.json').then((r) => r.json()).catch(() => ({ version: 'dev' })), document.fonts?.load('600 20px "Barlow Condensed"')]);
-    this.engines = list; this.wasm = wasm; this.version = ver.version;
+    this.engines = list; this.wasm = wasm; this.version = ver.version; this.bench = await bench(wasm).catch(() => null);
     const shared = fromLink(location.hash, list); this.engine = shared?.engine || list.find((e) => e.id === last.get()) || list.find((e) => e.id === 'vw-cc') || list[0]; this.build = shared?.build || loadBuild(this.engine);
     this.sheet = $('#sheet'); this.stage = new Stage($('#scene')); this.garage = new Garage(this); this.quiz = new Quiz(this); this.deck = new Deck(this);
     $('#app').hidden = false; this.wire(); this.layout(); this.show(); this.applySettings(); this.sound.onSnap = (s) => this.heard(s); this.t = performance.now(); requestAnimationFrame((t) => this.frame(t));
@@ -38,12 +38,13 @@ const app = {
   driver() { return settings.mic === 3 && !this.quiz.on ? 2 : this.demo || (this.quiz.on && this.quiz.phase === 'ask' && !this.qrev) ? 1 : 0; },
   step(d) { const n = this.engines.length; this.choose(this.engines[(this.index + d + n) % n].id); },
   show() {
-    const e = this.engine, seen = new Set(), order = e.cyl.map((c) => c.num).filter((n) => !seen.has(n) && seen.add(n)); this.title(); $('#blurb').textContent = e.note; this.deck.n.about.replaceChildren(el('b', {}, e.name), ` ${e.note}`); write(this.deck.note.trace, order.length > 1 ? order.join('-') : '');
-    document.title = `${e.short} - Manifold`; this.sections = ''; this.stage.load3d(e, this.guess(), this.build.parts); this.tuned(); this.presets(); this.deck.strip.set(this.stage.sections, groupsFor(e, this.build.parts)); this.deck.tell();
+    const e = this.engine, seen = new Set(), order = e.cyl.map((c) => c.num).filter((n) => !seen.has(n) && seen.add(n)); this.title(); $('#blurb').textContent = e.note; this.deck.n.about.replaceChildren(el('b', {}, e.name), ` ${e.note}`); write(this.deck.note.trace, order.length > 1 ? order.join('-') : ''); this.deck.note.trace.title = order.length > 1 ? `Firing order: ${order.join('-')}` : '';
+    this.stage.words = place($('#blurb')); document.title = `${e.short} - Manifold`; const s = this.bench?.(this.index, e, this.build); this.sections = s ? this.pipeKey(s) : ''; this.stage.load3d(e, s ? this.pipes(s) : [], this.build.parts, s?.[S.cross]); this.tuned(); this.presets(); this.deck.strip.set(this.stage.sections, groupsFor(e, this.build.parts)); this.deck.tell();
   },
   title() { const e = this.engine, long = this.free >= 1180; write($('#car'), long ? e.name : e.short); $('#name').title = `${e.name}. Choose another engine (C)`; write($('#code'), [e.code, layoutName(e), long && e.years].filter(Boolean).join(' \u00b7 ')); },
-  // Pipes to draw until the simulation has sent its own.
-  guess() { return (this.engine.exhaust.fixed ? [[0.4, 0.06, 1], [0.3, 0.06, 6]] : [[0.25, 0.063, 1], [0.13, 0.113, 3], [0.6, 0.063, 0], [1.5, 0.063, 0], [0.2, 0.15, 5], [0.5, 0.06, 0], [0.11, 0.075, 6]]).map(([len, dia, part]) => ({ len, dia, part, valved: 0 })); },
+  // The pipes in a snapshot, and a word that is different when they are.
+  pipes(s) { const out = []; for (let k = 0, o = S.section; k < s[S.sections]; k++, o += 4) out.push({ len: s[o], dia: s[o + 1], part: s[o + 2], valved: s[o + 3] }); return out; },
+  pipeKey(s) { let key = `${s[S.cross]} ${Object.values((this.stock || this.build).parts)}`; for (let k = 0, o = S.section; k < s[S.sections]; k++, o += 4) key += `|${s[o].toFixed(3)},${s[o + 1].toFixed(3)},${s[o + 2]}`; return key; },
   presets() { const p = this.build.parts; this.deck.presets(...presetsFor(this.engine).map((q) => el('button', { class: 'chip', 'aria-pressed': String(sameParts(q.parts, p)), onclick: () => { Object.assign(this.build.parts, q.parts); this.built('parts'); if (this.garage.open) this.garage.draw(); } }, q.name))); },
   tuned(b = this.build) { const st = this.stage; st.redline = b.tune.redline; st.boost = b.tune.boost; st.want = null; },
   built(what) { const b = this.build; saveBuild(this.engine, b); if (what !== 'tune') { this.sound.parts(b.parts); this.presets(); } if (what !== 'parts') this.sound.tune(b.tune); this.tuned(); this.deck.tell(); trace('build', what, JSON.stringify(b.parts)); },
@@ -55,8 +56,7 @@ const app = {
     this.snap = s; this.snapAt = performance.now(); const st = this.stage, T = this.deck.trace, kinds = T.take(s, st.turned, st.rate), n = kinds[0] + kinds[1] + kinds[2]; this.on = !!(s[S.flags] & FLAG.running); if (this.on) this.gone = false; if (s[S.throttle] > 0.5) this.revved = true;
     if (n) { st.fuel += ((kinds[0] + kinds[1] * 0.3) / n - st.fuel) * 0.4; st.late += (kinds[1] / n - st.late) * 0.5; } else if (s[S.rpm] < 30) st.fuel *= 0.9;
     if (kinds[3] || (kinds[1] > 1 && Math.random() < 0.35)) { const t = this.build.tune; st.pop(kinds[3] ? T.bank : Math.random() < 0.5 ? 0 : 1, (0.5 + Math.random()) * t.popLoud * (kinds[3] ? 1 : 0.5) * (this.build.parts.cat === 0 && this.engine.exhaust.cats ? 0.45 : 1)); if (settings.haptics && kinds[3] && this.touch) navigator.vibrate?.(9); }
-    const m = s[S.sections], fitted = (this.stock || this.build).parts; let key = `${s[S.cross]} ${Object.values(fitted)}`; for (let k = 0; k < m; k++) key += `|${s[S.section + k * 4].toFixed(3)},${s[S.section + k * 4 + 1].toFixed(3)},${s[S.section + k * 4 + 2]}`;
-    if (key !== this.sections && !st.secret) { const first = !this.sections, sec = []; for (let k = 0; k < m; k++) { const o = S.section + k * 4; sec.push({ len: s[o], dia: s[o + 1], part: s[o + 2], valved: s[o + 3] }); } this.sections = key; const p = { ...fitted }, g = groupsFor(this.engine, p); st.fit(sec, p, s[S.cross], first); this.deck.strip.set(sec, g); this.garage.strip?.set(sec, g); }
+    const key = this.pipeKey(s); if (key !== this.sections && !st.secret) { const first = !this.sections, sec = this.pipes(s), p = { ...(this.stock || this.build).parts }, g = groupsFor(this.engine, p); this.sections = key; st.fit(sec, p, s[S.cross], first); this.deck.strip.set(sec, g); this.garage.strip?.set(sec, g); }
     if (s[S.flags] & FLAG.tooFast) toast('Too fast for that gear: it would over-rev the engine');
   },
 
@@ -64,8 +64,10 @@ const app = {
   wire() {
     const on = (id, f) => { $(id).onclick = f; }; on('#prev', () => this.step(-1)); on('#next', () => this.step(1)); on('#name', () => pick(this)); on('#b-settings', () => openSettings(this)); on('#tab-quiz', () => this.tab('quiz'));
     on('#start', () => this.ignition()); on('#up', () => this.shift(1)); on('#down', () => this.shift(-1)); on('#b-garage', () => (this.garage.open ? this.garage.hide() : this.garage.show())); on('#b-view', () => { const v = ['engine', 'exhaust', 'apart']; this.view(v[(v.indexOf(this.stage.view) + 1) % 3]); });
-    on('#b-mic', () => this.deck.open('listen')); on('#b-pace', () => { if (this.pace < 1) { this.setPace(1); if (this.deck.card === 'slow') this.deck.shut(); } else { this.setPace(0.1); if (this.deck.card !== 'slow') this.deck.open('slow'); } }); on('#b-demo', () => this.setDemo(!this.demo)); on('#b-record', () => this.record());
+    on('#b-mic', () => this.deck.open('listen')); on('#b-pace', () => { if (this.pace < 1) { this.setPace(1); if (this.deck.card === 'slow') this.deck.shut(); } else { this.setPace(this.slowly()); if (this.deck.card !== 'slow') this.deck.open('slow'); } }); on('#b-demo', () => this.setDemo(!this.demo)); on('#b-record', () => this.record());
     addEventListener('keydown', (e) => this.key(e)); addEventListener('keyup', (e) => { this.keys.delete(e.code); if (this.quiz.on) this.quiz.key(e, false); }); addEventListener('blur', () => { this.keys.clear(); this.ped.gas = this.ped.brake = 0; if (this.quiz.on) this.quiz.key({ code: 'KeyW' }, false); });
+    // A button pressed with the mouse or a finger gives the keys back, or the space bar would press it again instead of working the clutch. One reached with Tab keeps them.
+    addEventListener('click', (e) => { if (e.detail && !$('dialog[open]')) document.activeElement?.blur(); }, true); addEventListener('pointerup', (e) => { if (e.target.type === 'range') setTimeout(() => e.target.blur()); });
     addEventListener('resize', () => this.layout()); addEventListener('hashchange', () => { const s = fromLink(location.hash, this.engines); if (s) { if (this.quiz.on) this.tab('drive'); this.engine = s.engine; this.build = s.build; this.show(); this.play('cold'); if (this.garage.open) this.garage.draw(); } });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.sound.set('throttle', 0); if (this.sound.ctx) this.sound.ctx.suspend(); } else { this.sound.resume(); this.awake(); this.t = performance.now(); } });
     for (const n of ['pointerdown', 'keydown']) addEventListener(n, () => { if (this.started) this.sound.resume(); }, { passive: true }); addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); this.install = e; }); $('#sheet').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
@@ -73,7 +75,7 @@ const app = {
   key(e) {
     if (e.ctrlKey || e.metaKey || e.altKey || $('dialog[open]')) return; const t = e.target, c = e.code; if (t.matches?.('input, select, textarea') && !(t.type === 'range' && !c.startsWith('Arrow'))) return; if (t.matches?.('button, a, summary') && (c === 'Enter' || c === 'Space')) return;
     if (this.quiz.on) { this.quiz.key(e, true); return; } if (['ArrowUp', 'ArrowDown', 'Space'].includes(c)) e.preventDefault(); if (e.repeat) return;
-    const act = { KeyC: () => { e.preventDefault(); pick(this); }, BracketLeft: () => this.step(-1), BracketRight: () => this.step(1), Digit1: () => this.view('engine'), Digit2: () => this.view('exhaust'), Digit3: () => this.view('apart'), Enter: () => this.ignition() }, drive = { KeyE: () => this.shift(1), KeyQ: () => this.shift(-1), ArrowRight: () => this.shift(1), ArrowLeft: () => this.shift(-1), KeyN: () => this.setLever(0), KeyG: () => this.setLever(this.lever === 1 ? 2 : 1), KeyX: () => $('#b-garage').click(), KeyP: () => { const i = [1, 0.1, 0.02].indexOf(this.pace); this.setPace([0.1, 0.02, 1][Math.max(0, i)]); }, KeyM: () => this.setMic((settings.mic + 1) % 4, true), KeyT: () => this.setTunnel(!settings.tunnel, true), KeyA: () => this.setDemo(!this.demo), KeyR: () => this.record(), Escape: () => (this.deck.card ? this.deck.shut() : this.garage.hide()) };
+    const act = { KeyC: () => { e.preventDefault(); pick(this); }, BracketLeft: () => this.step(-1), BracketRight: () => this.step(1), Digit1: () => this.view('engine'), Digit2: () => this.view('exhaust'), Digit3: () => this.view('apart'), Enter: () => this.ignition() }, drive = { KeyE: () => this.shift(1), KeyQ: () => this.shift(-1), ArrowRight: () => this.shift(1), ArrowLeft: () => this.shift(-1), KeyN: () => this.setLever(0), KeyG: () => this.setLever(this.lever === 1 ? 2 : 1), KeyX: () => $('#b-garage').click(), KeyP: () => this.setPace(this.pace === 0.1 ? 0.02 : this.pace < 1 ? 1 : this.slowly()), KeyM: () => this.setMic((settings.mic + 1) % 4, true), KeyT: () => this.setTunnel(!settings.tunnel, true), KeyA: () => this.setDemo(!this.demo), KeyR: () => this.record(), Escape: () => (this.deck.card ? this.deck.shut() : this.garage.hide()) };
     if (act[c]) act[c](); else if (this.started) { this.keys.add(c); if (['KeyW', 'ArrowUp', 'KeyS', 'ArrowDown', 'Space'].includes(c)) this.takeOver(); drive[c]?.(); }
   },
   pad() {
@@ -85,11 +87,13 @@ const app = {
   setDemo(v) { this.demo = v; if (!v && this.lever === 2) this.lever = 0; if (v && settings.mic === 3) this.setMic(0); this.sound.set('driver', this.driver()); if (v && !this.on) this.sound.send({ start: true }); this.deck.tell(); },
   ignition() { if (!this.started) return this.begin(); this.sound.resume(); if (this.on && this.demo) this.setDemo(false); this.sound.send({ ignition: true }); },
   // N revs freely, D shifts by itself, M leaves it to you.
-  setLever(v) { if (!this.engine.gears) return; if (this.demo) this.setDemo(false); this.lever = v; settings.automatic = v === 1; saveSettings(); this.sound.set('automatic', v === 1); if (!v) this.sound.send({ neutral: true }); else if (v === 2 && !this.snap?.[S.gear]) this.sound.send({ shift: 1 }); this.toldD ||= v === 1; this.deck.tell(); },
-  shift(d) { if (this.demo) this.setDemo(false); if (this.lever !== 2) { this.lever = 2; this.sound.set('automatic', false); this.deck.tell(); } this.sound.send({ shift: d }); this.revved = true; },
+  setLever(v) { if (!this.engine.gears) return; this.takeOver(); this.lever = v; settings.automatic = v === 1; saveSettings(); this.sound.set('automatic', v === 1); if (!v) this.sound.send({ neutral: true }); else if (v === 2 && !this.snap?.[S.gear]) this.sound.send({ shift: 1 }); this.toldD ||= v === 1; this.deck.tell(); },
+  shift(d) { this.takeOver(); if (this.lever !== 2) { this.lever = 2; this.sound.set('automatic', false); this.deck.tell(); } this.sound.send({ shift: d }); this.revved = true; },
   view(v) { this.stage.look(v); this.deck.tell(); },
   setMic(v, say) { const was = settings.mic; settings.mic = v; saveSettings(); this.applySettings(); if (v === 3 && was !== 3) { this.demo = false; toast('Standing by the road. The car drives past by itself'); } else if (say) toast(`Listening: ${MICS[v][0].toLowerCase()}`); this.deck.refresh?.(); this.deck.tell(); },
   setTunnel(v, say) { settings.tunnel = v; saveSettings(); this.applySettings(); if (say) toast(v ? 'In a tunnel' : 'Out of the tunnel'); this.deck.refresh?.(); this.deck.tell(); },
+  // The first step of slow motion: a tenth, and a fiftieth at high revs, where a tenth would still be a blur.
+  slowly() { return this.snap?.[S.rpm] > 2500 ? 0.02 : 0.1; },
   setPace(p) { this.pace = p; this.applySettings(); this.deck.refresh?.(); this.deck.tell(); },
   async record() {
     if (!this.started) return; const b = $('#b-record'); if (!this.recording) { this.recording = performance.now(); this.sound.record(); flag(b, 'aria-pressed', true); return; }
@@ -105,14 +109,14 @@ const app = {
   layout() {
     if (!this.deck) return; const W = innerWidth, H = innerHeight, B = document.body, flat = H < 520 && W > H, open = this.garage.open, side = flat || (W >= 760 && W > H), panel = open && side ? (flat ? 360 : 420) : 0, free = this.free = W - panel, fit = flat ? 'flat' : free < 850 ? 'tall' : free < 1180 ? 'mid' : free < 1700 ? 'wide' : 'vast', bare = open && (!side || free < 640);
     this.small = W <= 640 || H <= 520; B.style.setProperty('--panel', `${panel}px`); B.style.setProperty('--free', `${free}px`); B.classList.toggle('side', side); B.classList.toggle('short', H < 720); B.classList.toggle('bare', bare); this.deck.arrange(fit); this.title(); this.garage.toggleFoot();
-    this.stage.size(W, H, devicePixelRatio || 1, this.area ? this.area() : this.room(W, H, free, fit, bare));
+    this.stage.words = place($('#blurb')); this.stage.size(W, H, devicePixelRatio || 1, this.area ? this.area() : this.room(W, H, free, fit, bare));
   },
   // The part of the window nothing stands on: the engine goes there.
   room(W, H, free, fit, bare) {
     const B = document.body.classList;
     const box = (s) => place($(s)), top = box('#bar')?.bottom || 0; if (this.quiz.on) return this.quiz.room(W, H); if (bare && B.contains('side')) return { x: 0, y: top, w: free, h: H - top - 10 };
     if (fit === 'flat' && !this.started) return { x: 0, y: top, w: W * 0.56, h: H - top - 10 };
-    if (fit === 'flat') { const a = box(settings.lefty ? '#right' : '#left'), z = box(settings.lefty ? '#left' : '#right'), t = box('#tools'); return { x: a.right + 6, y: top, w: z.left - a.right - 12, h: t.top - top - 26 }; }
+    if (fit === 'flat') { const a = box(settings.lefty ? '#right' : '#left'), z = box(settings.lefty ? '#left' : '#right'), c = this.deck.card ? box('#card') : null; return { x: a.right + 6, y: top, w: z.left - a.right - 12, h: c ? c.top - top - 4 : box('#tools').top - top - 26 }; }
     const low = box(!this.started ? '#welcome' : bare ? '#drawer' : '#deck'), y = top + 4; return { x: 0, y, w: free, h: Math.max(120, (low?.top ?? H) - y - 6) };
   },
 
@@ -131,7 +135,7 @@ const app = {
     requestAnimationFrame((q) => this.frame(q)); if (t <= this.t) return; this.t = t; const s = this.snap, K = this.keys, g = this.pad(), d = this.sound;
     if (this.started && !this.quiz.on) { const gas = Math.max(this.ped.gas, K.has('KeyW') || K.has('ArrowUp') ? 1 : 0, g?.gas || 0), brake = Math.max(this.ped.brake, K.has('KeyS') || K.has('ArrowDown') ? 1 : 0, g?.brake || 0); d.set('throttle', gas); d.set('brake', brake); d.set('clutch', Math.max(K.has('Space') ? 1 : 0, g?.clutch || 0)); }
     const dt = Math.min(0.1, this.rhythm.beat(t / 1000)); if (!dt) return;
-    if (!(this.sheet.open && this.small)) { if (this.rhythm.heavy) this.stage.lighter(); this.stage.frame(dt, s, this.quiz.on ? 1 : this.pace, (performance.now() - this.snapAt) / 1000); }      // on a small screen a dialog covers all of it
+    if (!(this.sheet.open && this.small)) { if (this.rhythm.heavy) this.stage.lighter(); this.stage.frame(dt, s, this.quiz.on ? 1 : this.pace, (performance.now() - this.snapAt) / 1000); flag($('#blurb'), 'data-off', !!this.stage.crowded); }      // on a small screen a dialog covers all of it
     if (this.quiz.on) this.quiz.frame(dt, s); else if (this.started) { this.deck.frame(dt, t, s); this.garage.frame(dt, s); }
   },
 

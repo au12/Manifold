@@ -51,9 +51,9 @@ export class Stage {
   look(view) { this.view = view; const t = this.turn; this.spin = 0; this.back = { yaw: t.yaw - TURN * Math.round(t.yaw / TURN), pitch: t.pitch, zoom: t.zoom, t: 0 }; this.boxes = null; }
 
   // ---- which engine, which pipes ----------------------------------------------------------------------------------
-  load3d(spec, sections, parts) {
+  load3d(spec, sections, parts, cross) {
     this.spec = spec; this.sections = sections; this.parts = parts; this.model?.free(); this.model = new EngineModel(this.r, spec); this.engineAt = this.corners(this.model.items); this.pipesAt = []; this.boost = spec.tune.boost; this.sparks.length = 0; this.rock = this.rockV = 0; this.boxes = null; this.now = null;
-    if (sections) this.fit(sections, parts, -1, true);
+    this.fit(sections, parts, cross ?? -1, true);
   }
   fit(sections, parts, cross, quiet) {
     this.sections = sections; this.parts = parts; this.cross = cross ?? this.cross; if (!this.model) return;
@@ -105,7 +105,7 @@ export class Stage {
   // Where to stand. On a tall screen you look down on the engine from behind, so the pipes and their flames come towards you.
   shot() {
     const a = this.area, tall = a.h > a.w * 0.86, rotary = this.spec.kind === 'rotary';
-    if (this.view === 'exhaust') return tall ? [1.38, 0.24] : [0.50, 0.30]; if (this.view === 'apart') return tall ? [1.08, 0.34] : [-0.62, 0.26];
+    if (this.view === 'exhaust') return tall ? [1.05, 0.32] : [0.50, 0.30]; if (this.view === 'apart') return tall ? [1.08, 0.34] : [-0.62, 0.26];
     return rotary ? (tall ? [0.86, 0.42] : [0.80, 0.26]) : tall ? [0.96, 0.50] : [0.62, 0.32];
   }
   // The corners of every part's box as it was built, and which way the part goes when the engine is taken apart. A propeller may reach over the edge.
@@ -119,6 +119,7 @@ export class Stage {
   }
   collect() {
     const e = this.view === 'apart' ? 1 : 0, out = [], all = this.engineAt.concat(this.pipesAt); for (let k = 0; k < all.length; k += 6) out.push(all[k] + all[k + 3] * e, all[k + 1] + all[k + 4] * e, all[k + 2] + all[k + 5] * e);
+    this.solid = out.length; if (this.view === 'exhaust') for (const { p, y } of this.model.tips) out.push(p[0] + y[0] * 0.7, p[1] + y[1] * 0.7, p[2] + y[2] * 0.7);      // and room for a flame at the end of each pipe
     this.boxes = out.length ? out : [0, 1, 2, 3, 4, 5, 6, 7].flatMap((c) => [c & 1 ? 0.9 : -0.9, c & 2 ? 0.7 : -0.5, c & 4 ? 0.6 : -0.6]); this.want = null;
   }
   // The place from which the engine fills the free space, with room for a small rev counter on the floor in front of it, and how wide that can be. Worked out once for each view, engine and window.
@@ -137,11 +138,21 @@ export class Stage {
       }
       d = far; if (Math.abs(cx) < 10) { mu += cx * d; mv += cy * d; }
     }
-    const at = [0, 1, 2].map((k) => right[k] * mu + up[k] * mv + back[k] * mz), sx = (a.x + a.w / 2) / W * 2 - 1, end = 1 - (a.y + a.h - UNDER) / H * 2; let sy = 1 - (a.y + a.h * (main ? 0.46 : 0.5)) / H * 2; if (dial) sy = Math.max(sy, end - foot(d) / tan);
-    // It is as wide as the space allows, whatever the engine.
-    const cam = camera(at, yaw, pitch, d, FOV, W / H, [sx, sy]), most = wide / tan * H / W; let r0 = LEAST, r1 = 1.5;
+    const at = [0, 1, 2].map((k) => right[k] * mu + up[k] * mv + back[k] * mz), sx = (a.x + a.w / 2) / W * 2 - 1, end = 1 - (a.y + a.h - UNDER) / H * 2;
+    const high = (d) => { const y = 1 - (a.y + a.h * (main ? 0.46 : 0.5)) / H * 2; return dial ? Math.max(y, end - foot(d) / tan) : y; }, from = (d) => camera(at, yaw, pitch, d, FOV, W / H, [sx, high(d)]);
+    // Words may stand in a corner of the space. The whole engine makes itself up to a tenth smaller to leave them alone. If that is not enough, crowded says that they have to go.
+    let cam = from(d); this.crowded = !!this.words && this.covers(cam, this.words); if (this.crowded && main) for (const more of [1.03, 1.06, 1.1]) { const c = from(d * more); if (!this.covers(c, this.words)) { cam = c; d *= more; this.crowded = false; break; } }
+    // The dial is as wide as the space allows, whatever the engine.
+    const sy = high(d), most = wide / tan * H / W; let r0 = LEAST, r1 = 1.5;
     for (let k = 0; k < 12; k++) { const r = (r0 + r1) / 2; let ok = true; for (let j = 0; j < 24 && ok; j++) { const t = j / 24 * TURN; project(cam.vp, at[0] + Math.cos(t) * r * RIM, low, at[2] + Math.sin(t) * r * RIM); ok = pw > 0.2 && Math.abs(px - sx) < most && py > end; } if (ok) r0 = r; else r1 = r; }
     this.want = { yaw, pitch, x: at[0], y: at[1], z: at[2], dist: d, sx, sy, low, radius: r0 };
+  }
+  // Whether a part of the engine is drawn over a place on the page.
+  covers(cam, r) {
+    const B = this.boxes, { W, H } = this; for (let k = 0; k < this.solid; k += 24) {
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (let j = k; j < k + 24; j += 3) { project(cam.vp, B[j], B[j + 1], B[j + 2]); const x = (px * 0.5 + 0.5) * W, y = (0.5 - py * 0.5) * H; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      if (x0 < r.right + 10 && x1 > r.left - 10 && y0 < r.bottom + 6 && y1 > r.top - 6) return true;
+    } return false;
   }
   aim(dt) {
     if (!this.boxes) this.collect(); if (!this.want) this.solve(); const w = this.want, n = this.now ||= { ...w }, q = ease(dt, 4.2), t = this.turn; for (const k in w) n[k] = mix(n[k], w[k], q);
@@ -173,10 +184,10 @@ export class Stage {
     const arc = (r0, r1, f0, f1, colour) => { const n = clamp(Math.ceil(Math.abs(f1 - f0) * 90), 2, 94); for (let k = 0; k <= n; k++) { const t = mix(f0, f1, k / n), a = ang(t); at(r0, a); P[k * 2] = X; P[k * 2 + 1] = Y; at(r1, a); Q[k * 2] = X; Q[k * 2 + 1] = Y; C[k] = colour(t); } x.band(P, Q, C, n + 1); };
     const grey = rgba(150, 170, 176, 0.13 * show), late = rgba(214, 66, 34, 0.55 * dim); arc(R * 0.955, R, 0, 1, () => grey); arc(R * 0.955, R, red / top, 1, () => late);
     if (f > 0.002) arc(R * 0.955, R, 0, f, (t) => { const u = t * top / red; return tint(heatOf(lim ? 0.95 : 0.24 + 0.68 * u ** 1.4), Math.min(1, 0.55 + 0.45 * u) * show); });
-    const step = top > 12000 ? 2000 : top <= 2600 ? 250 : top <= 5000 ? 500 : 1000, minor = step / 5, hotLine = rgba(226, 84, 44, 0.95 * dim), past = fade(CHALK, 0.95 * show), next = rgba(168, 182, 186, 0.5 * show);
+    const step = top > 12000 ? 2000 : top <= 2600 ? 250 : top <= 5000 ? 500 : 1000, minor = step / 5, every = half < 26 ? 4 : half < 48 ? 2 : 1, hotLine = rgba(226, 84, 44, 0.95 * dim), past = fade(CHALK, 0.95 * show), next = rgba(168, 182, 186, 0.5 * show);
     for (let j = 0; j * minor <= top + 1; j++) {
       const r = j * minor, a = ang(r / top), major = j % 5 === 0, hot = r >= red - 1, was = r <= rpm, c = hot ? hotLine : was ? past : next; at(R * 1.025, a); const x0 = X, y0 = Y; at(R * (major ? 1.10 : 1.06), a); x.line(x0, y0, X, Y, major ? 2 : 1, c);
-      if (!major) continue;                                                       // its number stands just past the line, by its own size, so the two never touch however small or flat the dial is
+      if (!major || j / 5 % every) continue;                                      // its number stands just past the line, by its own size, so the two never touch however small or flat the dial is. On a very small one only some have a number
       const l = Math.hypot(X - x0, Y - y0) || 1, dx = (X - x0) / l, dy = (Y - y0) / l, says = String(top <= 5000 ? r : r / 1000), size = clamp(6 + half * 0.066, 10, 30) * depth / Math.max(pw, 0.2), far = 3 + half * (0.016 + 0.024 * Math.abs(dx)) + size * (Math.abs(dx) * says.length * 0.22 + Math.abs(dy) * 0.36);
       x.number(says, X + dx * far, Y + dy * far, size, hot ? rgba(232, 92, 50, dim) : was ? fade(CHALK, show) : rgba(168, 182, 186, 0.75 * show));
     }

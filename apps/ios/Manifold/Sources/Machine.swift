@@ -99,7 +99,9 @@ enum Panel { case none, build, listen, slow }
     func surprise() { if let c = garage.cars.filter({ $0.id != car.id }).randomElement() { buzz.thump(); choose(c) } }
     func favourite(_ c: Car) { if favourites.contains(c.id) { favourites.remove(c.id) } else { favourites.insert(c.id) }; store.favourites = favourites; buzz.click() }
     func ignition() { buzz.thump(); awake = true; mf_ignition(core) }
-    func setLever(_ v: Int) { guard v != lever else { return }; buzz.click(); mf_set(core, Int32(MF_LEVER), Double(v)); lever = v }
+    /// In the demo and at the roadside the car drives and shifts, whatever the lever says. Touching the lever takes over.
+    var byItself: Bool { demo || mic == 3 }
+    func setLever(_ v: Int) { guard v != lever || byItself else { return }; buzz.click(); mf_set(core, Int32(MF_LEVER), Double(v)); lever = v }
     func shift(_ d: Int32) { buzz.click(); mf_shift(core, d) }
     /// How far down a foot is: the gas is 0, the brake 1.
     func press(_ foot: Int, _ v: Double) { if v > 0, feet[foot] == 0 { buzz.tick() }; feet[foot] = v; let any = feet[0] > 0 || feet[1] > 0; if buzz.touching != any { buzz.touching = any }; mf_pedals(core, feet[0], feet[1]) }
@@ -111,6 +113,7 @@ enum Panel { case none, build, listen, slow }
         if stock { compare(false) }; let was = panel; panel = panel == p ? .none : p; buzz.click()
         if panel == .build { mf_view(core, 1); mf_dyno(core); measured() } else { mf_view(core, Int32(view)); mf_set(core, Int32(MF_POINT), 0) }
         if was == .slow, panel != .slow, pace != 1 { setPace(1) }
+        if panel == .slow, pace == 1 { setPace(self[MF_RPM] > 2500 ? 0.02 : 0.1) }      // one tap slows it: to a tenth, and at high revs, where that is still a blur, to a fiftieth
     }
     func turnView() { view = (view + 1) % 3; mf_view(core, Int32(view)); buzz.click() }
     func setMic(_ v: Int) { mic = v; mf_set(core, Int32(MF_MIC), Double(v)); buzz.click(); Trace.log("sound", "listening from \(Machine.mics[v].name)") }

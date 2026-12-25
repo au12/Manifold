@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.au12.manifold.ui.ManifoldTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -65,8 +66,9 @@ class ScreensTest {
 
     private fun everything(size: String) {
         open(); sees("START"); shot("$size-1-cold"); tap("Start the engine"); go(2.0); assertTrue(m.on); rule.onNodeWithContentDescription("Brake").assertExists(); shot("$size-2-drive"); rule.runOnUiThread { m.pedals(1.0, 0.0) }; go(2.5); assertTrue(m[S.RPM] > 4000); shot("$size-2-flat-out"); rule.runOnUiThread { m.pedals(0.0, 0.0) }; go(1.0)
-        tap("Where you listen from"); sees("Tunnel"); tapText("Cabin"); assertEquals(2, m.mic); shot("$size-3-listen"); tap("Slow motion"); m.pace(0.02); go(); sees("50 times slower"); shot("$size-4-slow"); tapText("Back to real time"); tap("Slow motion"); tap("View: engine"); assertEquals(1, m.view); go(2.0); shot("$size-4-exhaust"); tap("View: exhaust"); go(2.0); shot("$size-4-apart"); tap("View: taken apart"); assertEquals(0, m.view)
+        tap("Where you listen from"); sees("Tunnel"); tapText("Cabin"); assertEquals(2, m.mic); shot("$size-3-listen"); tap("Slow motion"); assertTrue("one tap slows it", m.pace < 0.2); m.pace(0.02); go(); sees("50 times slower"); shot("$size-4-slow"); tapText("Back to real time"); tap("Slow motion"); tap("View: engine"); assertEquals(1, m.view); go(2.0); shot("$size-4-exhaust"); tap("View: exhaust"); go(2.0); shot("$size-4-apart"); tap("View: taken apart"); assertEquals(0, m.view)
         tapText("M"); assertEquals(2, m.lever); tap("Shift up"); shot("$size-5-manual"); tapText("N")
+        tap("Let it drive by itself"); go(1.0); sees("Drives by itself"); tapText("D"); assertFalse("the lever takes over", m.demo); sees("Shifts by itself"); rule.runOnUiThread { m.lever(0) }; go()
         tap("Exhaust and engine"); sees("Muffler"); go(3.0); shot("$size-6-build"); press("Straight pipe"); go(3.0); assertTrue(m.car.changes(m.build) > 0); shot("$size-7-straight"); tapText("Engine"); sees("Power, against stock"); shot("$size-8-tune"); tap("Done")
         tap("${m.car.name}. Choose an engine"); sees("Search"); shot("$size-9-garage"); tap("Surprise me"); assertEquals(Page.DRIVE, m.page)
         tap("Guess the engine"); sees("Today's five"); shot("$size-10-quiz"); tapText("Easy ten"); go(1.5); sees("Which engine is this?"); shot("$size-11-question"); rule.runOnIdle { m.quizAnswer(m.ear(Q.ANSWER)) }; go(); sees("Right"); shot("$size-12-answer"); repeat(9) { rule.runOnIdle { m.quizNext(); m.quizAnswer(m.quiz[Q.OPTION.ordinal]) } }; rule.runOnIdle { m.quizNext() }; go(); sees("of 10"); shot("$size-13-result"); press("Back to the engine"); go()

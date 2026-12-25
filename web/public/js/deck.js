@@ -53,11 +53,11 @@ export class Deck {
     const a = this.app, e = a.engine, n = diff(e, a.build).n, W = this.words, press = (id, on) => flag($(id), 'aria-pressed', !!on); write(W.garage, n ? `Build \u00b7 ${n}` : 'Build'); press('#b-garage', a.garage.open);
     const v = VIEWS.findIndex(([k]) => k === a.stage.view); if (this.v !== v) { this.v = v; $('#b-view svg').outerHTML = icon[VIEWS[v][0]]; write(W.view, ['Engine', 'Exhaust', 'Apart'][v]); press('#b-view', v); this.views.set(a.stage.view); }
     write(W.mic, MICS[settings.mic][0]); press('#b-mic', settings.mic || settings.tunnel || this.card === 'listen'); write(W.pace, speed(a.pace)); press('#b-pace', a.pace < 1); press('#b-demo', a.demo);
-    document.body.dataset.lever = e.gears ? a.lever : 'none'; this.lever.set(a.lever); write(this.says, LEVER[a.lever]); write(this.n.unit, settings.units === 'mph' ? 'mph' : 'km/h'); document.body.classList.toggle('lefty', !!settings.lefty);
+    const own = a.demo || settings.mic === 3; document.body.dataset.lever = e.gears ? a.lever : 'none'; this.lever.set(own ? null : a.lever); write(this.says, own ? 'Drives by itself' : LEVER[a.lever]); write(this.n.unit, settings.units === 'mph' ? 'mph' : 'km/h'); document.body.classList.toggle('lefty', !!settings.lefty);
   }
 
   // ---- where you listen from, and how fast time goes. They open where the dials are ---------------------------------------------
-  open(what) { this.card = this.card === what ? null : what; const c = $('#card'); c.hidden = !this.card; document.body.classList.toggle('carded', !!this.card); if (this.card) { c.replaceChildren(...(what === 'listen' ? this.listen() : this.slow())); c.dataset.what = what; } this.tell(); }
+  open(what) { this.card = this.card === what ? null : what; const c = $('#card'); c.hidden = !this.card; document.body.classList.toggle('carded', !!this.card); if (this.card) { c.replaceChildren(...(what === 'listen' ? this.listen() : this.slow())); c.dataset.what = what; } this.tell(); if (this.fit === 'flat') this.app.layout(); }
   shut() { if (this.card) this.open(this.card); }
   listen() {
     const a = this.app, text = el('p', {}, MICS[settings.mic][1]), places = segs(MICS.map(([t], i) => [i, t]), settings.mic, (i) => { a.setMic(i); text.textContent = MICS[i][1]; }, 'Where you listen from'), vol = volume(a);
@@ -92,7 +92,7 @@ export class Deck {
     const a = this.app, st = a.stage, r = s[S.rpm], by = settings.mic === 3, key = this.keys ??= matchMedia('(pointer: fine)').matches; let h = '';
     if (by) { const d = s[S.distance], c = (s[S.doppler] - 1) * 100; this.road.firstChild.style.transform = `translateX(${clamp((s[S.carX] + 220) / 440) * 100}%)`; h = `${s[S.carX] < 0 ? 'Coming' : 'Going'}: ${settings.units === 'mph' ? `${fmt(d * 3.281)} ft` : `${fmt(d)} m`} away, pitch ${c >= 0 ? '+' : '\u2212'}${Math.abs(c).toFixed(1)}%`; }
     else if (!on) h = r > 20 && !a.gone ? 'Turning it over' : 'Press Start to turn it over'; else if (f & FLAG.launch) h = 'Launch control. Let go of the brake'; else if (Math.abs(s[S.slip]) > 0.3 && s[S.kmh] > 1) h = s[S.slip] > 0 ? 'Wheelspin' : 'Wheels locking'; else if (f & FLAG.traction) h = 'Traction control';
-    else if (a.pace < 0.999) h = `${a.pace > 0.45 ? 'Half speed' : `${fmt(1 / a.pace)} times slower than real`}. The glow in the pipes is the pressure in them`; else if (!a.revved && !a.demo) h = a.lever === 0 || !e.gears ? (key ? 'Hold W, or press the gas pedal, to rev it' : 'Hold the gas. Higher up is harder') : key ? 'Hold W, or press the gas pedal, to drive' : 'Hold the gas to drive. Higher up is harder';
+    else if (a.pace < 0.999) h = `${PLACES[this.fit] ? `${a.pace > 0.45 ? 'Half speed' : `${fmt(1 / a.pace)} times slower than real`}. ` : ''}The glow in the pipes is the pressure in them`; else if (!a.revved && !a.demo) h = a.lever === 0 || !e.gears ? (key ? 'Hold W, or press the gas pedal, to rev it' : 'Hold the gas. Higher up is harder') : key ? 'Hold W, or press the gas pedal, to drive' : 'Hold the gas to drive. Higher up is harder';
     else if (f & FLAG.cam2 && e.camRpm) h = 'High-lift cam'; else if (!a.toldD && a.lever === 0 && e.gears && !a.demo && r < 2500) h = 'Pick D and it drives itself: you only need the pedals'; else if (st.strobe > 1.6 && st.view !== 'exhaust') h = `Drawn ${st.strobe < 10 ? st.strobe.toFixed(1) : Math.round(st.strobe)} times slower so you can follow it`;
     flag(this.n.hint, 'data-road', by); write(this.hintText, h);
   }

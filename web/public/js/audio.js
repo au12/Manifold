@@ -7,6 +7,12 @@ export const TUNE = { idle: 40, redline: 41, boost: 42, spool: 43, whistle: 44, 
   launch: 51, lope: 52, flywheel: 53, finalDrive: 54, bov: 55, antiLag: 56, softLimit: 57, fuelCut: 58, water: 59 };
 export const numbers = (map, obj) => { const o = {}; for (const k in obj) if (k in map) o[map[k]] = Number(obj[k]); return o; };
 
+// A copy of the simulation that makes no sound: it says which pipes a build has before the engine was ever started.
+export async function bench(bytes) {
+  const mod = await WebAssembly.compile(bytes), need = {}; for (const i of WebAssembly.Module.imports(mod)) (need[i.module] ||= {})[i.name] = () => 52; const x = (await WebAssembly.instantiate(mod, need)).exports; x._initialize?.();
+  return (index, engine, build) => { x.fo_select(index, ...engine.levels); const set = numbers(PARTS, build.parts); for (const k in set) x.fo_set(+k, set[k]); x.fo_fit(); return new Float32Array(x.memory.buffer, x.fo_snapshot(), S.pipe).slice(); };
+}
+
 export class Sound {
   constructor() { this.snap = null; this.mode = 'off'; this.sent = {}; this.onSnap = null; this.tape = null; this.gaps = 0; }
 

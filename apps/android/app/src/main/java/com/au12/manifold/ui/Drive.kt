@@ -131,7 +131,7 @@ private val feet = FloatArray(2)
 private fun press(m: Machine, gas: Boolean, v: Float) { val i = if (gas) 0 else 1; if (v > 0 && feet[i] == 0f) m.buzz.tick(); feet[i] = v; m.buzz.touching = feet[0] > 0 || feet[1] > 0; m.pedals(feet[0].toDouble(), feet[1].toDouble()) }
 
 @Composable private fun Lever(m: Machine, modifier: Modifier) = Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-    if (m.car.gears > 0) { Segments(listOf(0 to "N", 1 to "D", 2 to "M"), m.lever, Modifier.fillMaxWidth(), 48.dp) { m.lever(it) }; Text(listOf("Neutral, revs freely", "Shifts by itself", "You shift")[m.lever.coerceIn(0, 2)], Modifier.padding(top = 5.dp), style = T.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    if (m.car.gears > 0) { Segments(listOf(0 to "N", 1 to "D", 2 to "M"), if (m.byItself) -1 else m.lever, Modifier.fillMaxWidth(), 48.dp) { m.lever(it) }; Text(if (m.byItself) "Drives by itself" else listOf("Neutral, revs freely", "Shifts by itself", "You shift")[m.lever.coerceIn(0, 2)], Modifier.padding(top = 5.dp), style = T.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 @Composable private fun Hint(m: Machine) = Box(Modifier.heightIn(min = 26.dp).widthIn(max = 520.dp).padding(bottom = 4.dp), Alignment.Center) { Text(m.hint, style = T.body.copy(fontSize = T.small.fontSize), textAlign = TextAlign.Center, maxLines = 2, color = C.soft) }
 

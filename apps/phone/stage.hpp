@@ -175,7 +175,7 @@ private:
     Shot shot() const {
         const bool tall = area.h > area.w * 0.86, rotary = spec.kind == Kind::Rotary;
         switch (view) {
-            case View::Exhaust: return tall ? Shot{1.38, 0.24} : Shot{0.50, 0.30};
+            case View::Exhaust: return tall ? Shot{1.05, 0.32} : Shot{0.50, 0.30};
             case View::Apart: return tall ? Shot{1.08, 0.34} : Shot{-0.62, 0.26};
             case View::Cover: return {0.72, 0.34};
             default: return rotary ? (tall ? Shot{0.86, 0.42} : Shot{0.80, 0.26}) : tall ? Shot{0.96, 0.50} : Shot{0.62, 0.32};
@@ -190,7 +190,10 @@ private:
         }
         return to;
     }
-    void collect() { boxes.clear(); boxed = view; const double e = view == View::Apart ? 1 : 0; for (const auto* l : {&engineAt, &pipesAt}) for (const Spot& s : *l) boxes.push_back(s.p + s.out * e); }
+    void collect() {
+        boxes.clear(); boxed = view; const double e = view == View::Apart ? 1 : 0; for (const auto* l : {&engineAt, &pipesAt}) for (const Spot& s : *l) boxes.push_back(s.p + s.out * e);
+        if (view == View::Exhaust) for (const auto& t : model->tips) boxes.push_back(t.p + t.y * 0.7);                                                   // and room for a flame at the end of each pipe
+    }
 
     // The place from which the engine fills the free space, with room for a small rev counter on the floor in front of it, and how wide that can be. Worked out once for each view, engine and screen.
     void solve(Rect a) {
@@ -253,11 +256,11 @@ private:
         arc(R * 0.955, R, 0, 1, [&](double) { return rgb(150, 170, 176, 0.13 * show); });
         arc(R * 0.955, R, red / top, 1, [&](double) { return rgb(214, 66, 34, 0.55 * dim); });
         if (f > 0.002) arc(R * 0.955, R, 0, f, [&](double t) { const double u = t * top / red; return ink(heatOf(lim ? 0.95 : 0.24 + 0.68 * std::pow(u, 1.4)), std::min(1.0, 0.55 + 0.45 * u) * show); });
-        const double step = top > 12000 ? 2000 : top <= 2600 ? 250 : top <= 5000 ? 500 : 1000, minor = step / 5;
+        const double step = top > 12000 ? 2000 : top <= 2600 ? 250 : top <= 5000 ? 500 : 1000, minor = step / 5; const int every = half < 26 ? 4 : half < 48 ? 2 : 1;
         for (int j = 0; j * minor <= top + 1; ++j) {
             const double r = j * minor, a = ang(r / top); const bool major = j % 5 == 0, hot = r >= red - 1, past = r <= rpm; const Ink c = hot ? rgb(226, 84, 44, 0.95 * dim) : past ? rgb(238, 235, 226, 0.95 * show) : rgb(168, 182, 186, 0.5 * show);
-            const P2 from = at(R * 1.025, a), to = at(R * (major ? 1.10 : 1.06), a); x.line(from, to, major ? 2 : 1, c, c); if (!major) continue;
-            // Its number stands just past the line, by its own size, so the two never touch however small or flat the dial is.
+            const P2 from = at(R * 1.025, a), to = at(R * (major ? 1.10 : 1.06), a); x.line(from, to, major ? 2 : 1, c, c); if (!major || j / 5 % every) continue;
+            // Its number stands just past the line, by its own size, so the two never touch however small or flat the dial is. On a very small one only some have a number.
             const double l = std::max(1e-6, std::hypot(to.x - from.x, to.y - from.y)), dx = (to.x - from.x) / l, dy = (to.y - from.y) / l, w = project(cam.vp, {mx + std::cos(right + a) * R * 1.10, low, mz + std::sin(right + a) * R * 1.10}).w; const int says = static_cast<int>(top <= 5000 ? r : r / 1000);
             const double size = clamp(6 + half * 0.066, 10, 30) * depth / std::max(w, 0.2), far = 3 + half * (0.016 + 0.024 * std::fabs(dx)) + size * (std::fabs(dx) * std::to_string(says).size() * 0.22 + std::fabs(dy) * 0.36);
             x.number(says, {to.x + dx * far, to.y + dy * far}, size, hot ? rgb(232, 92, 50, dim) : past ? rgb(238, 235, 226, show) : rgb(168, 182, 186, 0.75 * show));

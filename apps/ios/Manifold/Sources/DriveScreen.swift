@@ -63,7 +63,7 @@ private struct Foot: View { let m: Machine, gas: Bool
     } }
 }
 private struct Lever: View { let m: Machine
-    var body: some View { if m.car.gears > 0 { VStack(spacing: 5) { Segments(options: [(0, "N"), (1, "D"), (2, "M")], chosen: m.lever, height: 48) { m.setLever($0) }; Text(["Neutral, revs freely", "Shifts by itself", "You shift"][min(2, max(0, m.lever))]).label().lineLimit(1).minimumScaleFactor(0.7) } } }
+    var body: some View { if m.car.gears > 0 { VStack(spacing: 5) { Segments(options: [(0, "N"), (1, "D"), (2, "M")], chosen: m.byItself ? -1 : m.lever, height: 48) { m.setLever($0) }; Text(m.byItself ? "Drives by itself" : ["Neutral, revs freely", "Shifts by itself", "You shift"][min(2, max(0, m.lever))]).label().lineLimit(1).minimumScaleFactor(0.7) } } }
 }
 private struct Hint: View { let m: Machine; var body: some View { Text(m.hint.isEmpty ? " " : m.hint).small(C.soft).multilineTextAlignment(.center).lineLimit(2).frame(maxWidth: 520, minHeight: 24).padding(.bottom, 4) } }
 
