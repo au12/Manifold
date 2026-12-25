@@ -88,12 +88,12 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
 }
 
 - (void)drawIn:(CAMetalLayer *)layer after:(double)dt {
-    if (!ready || layer.drawableSize.width < 8 || layer.drawableSize.height < 8) { std::lock_guard<std::recursive_mutex> l(app->m); app->tick(dt); return; }
+    if (!ready || layer.drawableSize.width < 8 || layer.drawableSize.height < 8) { std::lock_guard<std::recursive_timed_mutex> l(app->m); app->tick(dt); return; }
     if (dispatch_semaphore_wait(free, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC))) return;
     id<CAMetalDrawable> out = [layer nextDrawable]; if (!out) { dispatch_semaphore_signal(free); return; }
     id<MTLCommandBuffer> b = [queue commandBuffer]; turn = (turn + 1) % 3;
     {
-        std::lock_guard<std::recursive_mutex> l(app->m); app->tick(dt); const draw::Stage &s = app->stage; const int W = int(out.texture.width), H = int(out.texture.height); const bool shows = s.model && s.reveal > 0.004;
+        std::lock_guard<std::recursive_timed_mutex> l(app->m); app->tick(dt); const draw::Stage &s = app->stage; const int W = int(out.texture.width), H = int(out.texture.height); const bool shows = s.model && s.reveal > 0.004;
         const double k = std::min(1.0, s.scale() * s.W / W); [self size:std::max(8, int(std::lround(W * k))) :std::max(8, int(std::lround(H * k)))]; if (shows) [self engine:s into:b];
         MTLRenderPassDescriptor *p = [MTLRenderPassDescriptor new]; p.colorAttachments[0].texture = out.texture; p.colorAttachments[0].loadAction = MTLLoadActionClear; p.colorAttachments[0].clearColor = MTLClearColorMake(0.0588, 0.0745, 0.0824, 1); p.colorAttachments[0].storeAction = MTLStoreActionStore;
         id<MTLRenderCommandEncoder> e = [b renderCommandEncoderWithDescriptor:p]; [self paint:s.floor slot:0 on:e];

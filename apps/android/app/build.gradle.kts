@@ -71,7 +71,7 @@ android {
             it.inputs.dir(native).optional()
             it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
             it.systemProperty("shots", project.findProperty("shots")?.toString() ?: "")
-            it.maxHeapSize = "2g"
+            it.maxHeapSize = "2g"; it.forkEvery = 1 // a library in C++ loads once in each
             it.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
         }
     }

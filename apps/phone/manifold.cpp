@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "app.hpp"
 
-using Lock = std::lock_guard<std::recursive_mutex>;
+using Lock = std::lock_guard<std::recursive_timed_mutex>;
 static Build from(const double* b) { Build x; std::copy(b, b + MF_BUILD, x.begin()); return x; }
 
 mf*  mf_new(void) { return new mf; }
@@ -23,7 +23,7 @@ void mf_fling(mf* a) { Lock l(a->m); a->stage.fling(); }
 void mf_pinch(mf* a, double k) { Lock l(a->m); a->stage.pinch(k); }
 void mf_tilt(mf* a, double x, double y) { Lock l(a->m); a->stage.tilt(x, y); }
 void mf_tick(mf* a, double dt) { Lock l(a->m); a->tick(dt); }
-int  mf_state(mf* a, float* out, int room) { if (room < MF_STATE) return 0; Lock l(a->m); a->state(out); return MF_STATE; }
+int  mf_state(mf* a, float* out, int room) { if (room < MF_STATE) return 0; std::unique_lock<std::recursive_timed_mutex> l(a->m, std::chrono::milliseconds(4)); if (!l) return 0; a->state(out); return MF_STATE; }
 int  mf_ink(mf* a, int what, int engine, double w, double h, const float** out) { static thread_local draw::Sheet s; s.begin(w, h); if (w > 4 && h > 4) { Lock l(a->m); a->ink(s, what, engine); } *out = s.v.data(); return static_cast<int>(s.v.size()); }
 const char* mf_text(mf* a, int what, double v) { static thread_local std::string s; Lock l(a->m); s = a->text(what, v); return s.c_str(); }
 void mf_dyno(mf* a) { Lock l(a->m); a->measure(); }

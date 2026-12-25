@@ -56,7 +56,7 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME" out; echo no | avdmanager create avd -n t -k "system-images;android-35;google_apis;x86_64" -d ${{ matrix.profile }}
           emulator -avd t -no-window -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > out/emulator.txt 2>&1 &
           timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; sleep 15
-          adb shell settings put global window_animation_scale 0; adb shell settings put secure immersive_mode_confirmations confirmed; adb logcat -c
+          adb shell settings put global window_animation_scale 0; [ ${{ matrix.device }} = tablet ] && { adb shell wm size 1280x800; adb shell wm density 160; } || { adb shell wm size 720x1600; adb shell wm density 280; }; adb shell settings put secure immersive_mode_confirmations confirmed; adb logcat -c
           cd apps/android/app/build/outputs/apk; adb install -r -g debug/app-debug.apk; adb install -r -g androidTest/debug/app-debug-androidTest.apk; cd -
           timeout 900 adb shell am instrument -w com.au12.manifold.debug.test/androidx.test.runner.AndroidJUnitRunner | tee out/result.txt || true
           adb pull /sdcard/Android/data/com.au12.manifold.debug/files/screens out/ || true

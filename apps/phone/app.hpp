@@ -65,7 +65,7 @@ private:
 
 struct mf {
     using Clock = std::chrono::steady_clock;
-    std::recursive_mutex m;                                                    // everything but the audio thread
+    std::recursive_timed_mutex m;                                                    // everything but the audio thread
     draw::Stage stage; quiz::Game game; Dyno dyno; Tape tape; draw::Instruments tools;
 
     mf() { garage(); choose(0, stockBuild(garage()[0]), 0); }
