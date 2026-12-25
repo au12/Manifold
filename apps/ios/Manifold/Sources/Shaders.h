@@ -6,7 +6,7 @@ static const char *const MSL = R"msl(
 using namespace metal;
 struct Vert { packed_float3 p; packed_float3 n; float u; };
 struct Eye { float4x4 vp; float4 eye, sun; };
-struct Part { float4x4 model; float4 color, emit, hot, how; float wave[8]; float4 g[8]; };     // hot: from, to, id, rough. how: waveOn, cold, soft. g: gas
+struct Part { float4x4 model; float4 color, hot, how; float wave[8]; float4 g[8]; };     // hot: from, to, id, rough. how: waveOn, cold, soft. g: gas
 struct Mid { float4 at [[position]]; float3 vn, vw; float vu; };
 constexpr sampler smooth_(filter::linear, address::clamp_to_edge), exact(filter::nearest, address::clamp_to_edge);
 
@@ -26,7 +26,7 @@ fragment Three FS(Mid in [[stage_in]], constant Eye &q [[buffer(1)]], constant P
   float spec = pow(max(dot(reflect(-normalize(sun),n),V),0.), mix(60.,14.,rough)) * mix(.55,.08,rough);
   float3 c = d.color.xyz * (.34 + .74 * s) + spec * float3(1.,.98,.94) * .5;
   c += float3(.10,.13,.15) * pow(1.-max(dot(n,V),0.),3.);
-  float3 e = d.emit.xyz; float h = mix(hot.x,hot.y,clamp(vu,0.,1.));
+  float3 e = float3(0.); float h = mix(hot.x,hot.y,clamp(vu,0.,1.));
   c *= 1. - .80 * smoothstep(.12,.55,h); if (h > .2) e += heat(h*.86) * smoothstep(.2,.62,h) * h * (.72 + .45*s);
   if (d.how.x > .5) { float a = w(d.wave,vu), k = max(a,0.) / (1. + .55*max(a,0.)); float r = clamp(-a,0.,1.); if (d.how.y < .5) c *= 1. - .70*smoothstep(0.,.60,k);
     e += d.how.y > .5 ? float3(.40,.72,.86) * k * .8 : heat(.40 + .5*k) * k * 1.3; e += float3(.10,.24,.34) * r * .8; }
@@ -74,7 +74,7 @@ fragment float4 GAS(Mid in [[stage_in]], constant Eye &from [[buffer(1)]], const
       for (int i = 0; i < 3; i++) if (b[i] > 0.) t0 = max(t0, t[i]); else t1 = min(t1, t[i]); }
     t0 = max(t0, 0.); t1 = min(t1, far); if (t1 <= t0) return float4(0); float L = length(float3(d.x,d.y*H,d.z))*(t1-t0)/n, thin = 1., sq = 1.5/sqrt(H), full = clamp((more.y-.6)/1.6,0.,1.);
     for (float i = 0.; i < n; i++) {
-      float3 p = q + d*(t0+(i+.5)/n*(t1-t0)), em = float3(0.), turned = p; p.y = (p.y-1.)*H; float dim = 0., in_ = 1.;
+      float3 p = q + d*(t0+(i+.5)/n*(t1-t0)), em = float3(0.), turned = p; p.y = (p.y-1.)*H; float dim = 0., in_ = 1., core = .60+.46*exp(-1.6*dot(p.xz,p.xz));
       if (rotor) {
         p.y += H*.5; float2 v = turn(p.xz - g[7].xy, to); float s = v.y/1.4546, u = s*s/.0289, face = v.x - .8398*(.5+.235*cos(s*3.1416)-.05*exp(-u*u)), r = length(p.xz);
         in_ = smoothstep(0.,.02,face) * smoothstep(0.,.02,(7.21+(p.x*p.x-p.z*p.z)/(r*r))/8.21-r); if (in_ < .01) continue; turned = float3(v.y,face,p.y)*1.9;
@@ -83,13 +83,13 @@ fragment float4 GAS(Mid in [[stage_in]], constant Eye &from [[buffer(1)]], const
         float2 m = float2(p.y+H*.5, p.z); m = spin(m, air.w*exp(-dot(m,m)*.9)); float3 s = way(float3(p.x,m.x-H*.5,m.y), g[3]), k = stir((rotor ? turned : along(s,-air.z))+plug.w, .16+.30*smoothstep(.5,2.,length(s)), air.z*.6);
         float v = strand(k), z = strand(k*2.1+2.); em += float3(.30,.62,.86)*air.x*smoothstep(0.,.35,air.y-length(s)*(1.+.25*(v-.5)))*mix(.42, .14+1.6*v*v*v*v*(.35+.65*z), sharp);
       }
-      if (fire.x > .003 && sharp < .01) { em += flame(fire.y*.755)*(1.08*fire.x*(.75+.22/H)); dim = .45*fire.x; } else if (fire.x > .003 || abs(fire.w) > .003) {
+      if (fire.x > .003 && sharp < .01) { em += flame(fire.y*core)*(1.25*fire.x*(.75+.22/H)); dim = .45*fire.x; } else if (fire.x > .003 || abs(fire.w) > .003) {
         float3 s = p - plug.xyz, m = s; float r = length(s); if (rotor) m = turned; else { m.xz = spin(m.xz, fire.z/(.45+dot(p.xz,p.xz))); m.y *= sq; } m *= 1.35*pow(r+.12, .75*(smoothstep(.2,1.6,more.y)-1.));
         float jet = fire.w < 0. ? mix(.15+1.1*pow(abs(cos(atan2(s.z,s.x)*fire.w*.5)),3.), 1., full) : 1.;
         if (more.z > .003 && !rotor) m = mix(m, along(way(p,g[4]), more.w), more.z);
         float3 k = stir(m+plug.w, .55, fire.z*1.2); float v = strand(k), z = strand(k*2.3+3.), front = more.x*(1.+.2*(v-.6)) - r, low = .5+.5*sin(k.x*.9+1.)*sin(k.z*.8+plug.w);
         em += float3(.10,.30,.85)*max(fire.w,0.)*(1.5*exp(-front*front*220.) + .10*smoothstep(0.,.3,front));
-        float st = mix(.30, pow(v,mix(5.,2.2,full))*(.25+.75*z), sharp), lit = smoothstep(0.,.25,more.y*(.75+.6*low)-r*.9)*fire.x*jet; em += flame(fire.y*(.62+.45*st))*(st*2.6+.30*full)*lit*(.75+.22/H); dim = st*lit*1.5;
+        float st = mix(.30, pow(v,mix(5.,2.2,full))*(.25+.75*z), sharp), lit = smoothstep(0.,.25,more.y*(.75+.6*low)-r*.9)*fire.x*jet; em += flame(fire.y*mix(core, .62+.45*st, sharp))*mix(1.25, st*2.6+.30*full, sharp)*lit*(.75+.22/H); dim = st*lit*1.5;
       }
       e += em*L*in_*thin; thin *= exp(-L*in_*dim);
     }
@@ -145,7 +145,7 @@ fragment float4 FINAL(Flat in [[stage_in]], constant Last &q [[buffer(0)]], text
   if (f > 0.) { c = GET(tC,p).rgb; if (w == 0.) w = near(tD,p); y = near(sD,p); }
   c = mix(c, LINE, e); float seen = f == 0. || 6. / y <= 6. / w + .015 ? 1. : 0.;
   if (moving) {
-    float4 m = GET(mC,p); c = c * (1. - m.a) + m.rgb; a = mix(a, 1., m.a); seen = mix(seen, 1., m.a) - GET(mE,p).a;
+    float4 m = GET(mC,p), l = GET(mE,p); c = c * (1. - m.a) + m.rgb * (1. - .7 * smoothstep(0.,.9,max(l.r,max(l.g,l.b)))); a = mix(a, 1., m.a); seen = mix(seen, 1., m.a) - l.a;
     e = pow(GET(mI,p).r, 1.5) * ink; c = mix(c, LINE, e); a = max(a, e); }
   c += em; if (seen > .004) s = edge(sN,sD,p,h,v,g,y) * ghost * seen;
   c = mix(c, float3(.74,.80,.82), s * .55); a = max(a, s * .5); if (g > 0.) { float3 fl = GET(sF,p).rgb * ghost * seen; c += fl; a = max(a, max(fl.r,fl.b)); }

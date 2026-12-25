@@ -149,7 +149,7 @@ const HEATGL = `vec3 heat(float t){ t = clamp(t,0.,1.);
 const FS = `#version 300 es
 precision highp float; precision highp sampler2D; in vec3 vn, vw; in float vu;
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oN; layout(location=2) out vec4 oE;
-uniform vec3 color, emit, eye, sun; uniform vec2 hot; uniform float id, wave[8], waveOn, cold, rough;
+uniform vec3 color, eye, sun; uniform vec2 hot; uniform float id, wave[8], waveOn, cold, rough;
 ${HEATGL}
 float w(float u){ float f = clamp(u,0.,.9999)*8.-.5; int i = int(floor(f)); float t = f-float(i); return mix(wave[clamp(i,0,7)], wave[clamp(i+1,0,7)], t); }
 void main(){
@@ -158,7 +158,7 @@ void main(){
   float spec = pow(max(dot(reflect(-normalize(sun),n),V),0.), mix(60.,14.,rough)) * mix(.55,.08,rough);
   vec3 c = color * (.34 + .74 * s) + spec * vec3(1.,.98,.94) * .5;
   c += vec3(.10,.13,.15) * pow(1.-max(dot(n,V),0.),3.);
-  vec3 e = emit; float h = mix(hot.x,hot.y,clamp(vu,0.,1.));
+  vec3 e = vec3(0.); float h = mix(hot.x,hot.y,clamp(vu,0.,1.));
   c *= 1. - .80 * smoothstep(.12,.55,h); if (h > .2) e += heat(h*.86) * smoothstep(.2,.62,h) * h * (.72 + .45*s);
   if (waveOn > .5) { float a = w(vu), k = max(a,0.) / (1. + .55*max(a,0.)); float r = clamp(-a,0.,1.); if (cold < .5) c *= 1. - .70*smoothstep(0.,.60,k);
     e += cold > .5 ? vec3(.40,.72,.86) * k * .8 : heat(.40 + .5*k) * k * 1.3; e += vec3(.10,.24,.34) * r * .8; }
@@ -205,7 +205,7 @@ void main(){
       for (int i = 0; i < 3; i++) if (b[i] > 0.) t0 = max(t0, t[i]); else t1 = min(t1, t[i]); }
     t0 = max(t0, 0.); t1 = min(t1, far); if (t1 <= t0) discard; float L = length(vec3(d.x,d.y*H,d.z))*(t1-t0)/n, thin = 1., sq = 1.5/sqrt(H), full = clamp((more.y-.6)/1.6,0.,1.);
     for (float i = 0.; i < n; i++) {
-      vec3 p = q + d*(t0+(i+.5)/n*(t1-t0)), em = vec3(0.), turned = p; p.y = (p.y-1.)*H; float dim = 0., in_ = 1.;
+      vec3 p = q + d*(t0+(i+.5)/n*(t1-t0)), em = vec3(0.), turned = p; p.y = (p.y-1.)*H; float dim = 0., in_ = 1., core = .60+.46*exp(-1.6*dot(p.xz,p.xz));
       if (rotor) {                                                       // between the housing and one face of the rotor: p is up, along the shaft and out, turned the same as the rotor sees it. All rotors are drawn alike
         p.y += H*.5; vec2 v = turn(p.xz - g[7].xy); float s = v.y/1.4546, u = s*s/.0289, face = v.x - .8398*(.5+.235*cos(s*3.1416)-.05*exp(-u*u)), r = length(p.xz);
         in_ = smoothstep(0.,.02,face) * smoothstep(0.,.02,(7.21+(p.x*p.x-p.z*p.z)/(r*r))/8.21-r); if (in_ < .01) continue; turned = vec3(v.y,face,p.y)*1.9;
@@ -214,13 +214,13 @@ void main(){
         vec2 m = vec2(p.y+H*.5, p.z); m = spin(m, air.w*exp(-dot(m,m)*.9)); vec3 s = way(vec3(p.x,m.x-H*.5,m.y), g[3]), k = stir((rotor ? turned : along(s,-air.z))+plug.w, .16+.30*smoothstep(.5,2.,length(s)), air.z*.6);
         float v = strand(k), z = strand(k*2.1+2.); em += vec3(.30,.62,.86)*air.x*smoothstep(0.,.35,air.y-length(s)*(1.+.25*(v-.5)))*mix(.42, .14+1.6*v*v*v*v*(.35+.65*z), sharp);
       }
-      if (fire.x > .003 && sharp < .01) { em += flame(fire.y*.755)*(1.08*fire.x*(.75+.22/H)); dim = .45*fire.x; } else if (fire.x > .003 || abs(fire.w) > .003) {
+      if (fire.x > .003 && sharp < .01) { em += flame(fire.y*core)*(1.25*fire.x*(.75+.22/H)); dim = .45*fire.x; } else if (fire.x > .003 || abs(fire.w) > .003) {
         vec3 s = p - plug.xyz, m = s; float r = length(s); if (rotor) m = turned; else { m.xz = spin(m.xz, fire.z/(.45+dot(p.xz,p.xz))); m.y *= sq; } m *= 1.35*pow(r+.12, .75*(smoothstep(.2,1.6,more.y)-1.));
         float jet = fire.w < 0. ? mix(.15+1.1*pow(abs(cos(atan(s.z,s.x)*fire.w*.5)),3.), 1., full) : 1.;                                      // a diesel burns where its jets of fuel reach
         if (more.z > .003 && !rotor) m = mix(m, along(way(p,g[4]), more.w), more.z);
         vec3 k = stir(m+plug.w, .55, fire.z*1.2); float v = strand(k), z = strand(k*2.3+3.), front = more.x*(1.+.2*(v-.6)) - r, low = .5+.5*sin(k.x*.9+1.)*sin(k.z*.8+plug.w);
         em += vec3(.10,.30,.85)*max(fire.w,0.)*(1.5*exp(-front*front*220.) + .10*smoothstep(0.,.3,front));
-        float st = mix(.30, pow(v,mix(5.,2.2,full))*(.25+.75*z), sharp), lit = smoothstep(0.,.25,more.y*(.75+.6*low)-r*.9)*fire.x*jet; em += flame(fire.y*(.62+.45*st))*(st*2.6+.30*full)*lit*(.75+.22/H); dim = st*lit*1.5;
+        float st = mix(.30, pow(v,mix(5.,2.2,full))*(.25+.75*z), sharp), lit = smoothstep(0.,.25,more.y*(.75+.6*low)-r*.9)*fire.x*jet; em += flame(fire.y*mix(core, .62+.45*st, sharp))*mix(1.25, st*2.6+.30*full, sharp)*lit*(.75+.22/H); dim = st*lit*1.5;
       }
       e += em*L*in_*thin; thin *= exp(-L*in_*dim);
     }
@@ -279,7 +279,7 @@ void main(){
   if (f > 0.) { c = GET(tC,p).rgb; if (w == 0.) w = near(tD,p); y = near(sD,p); }
   c = mix(c, LINE, e); float seen = f == 0. || 6. / y <= 6. / w + .015 ? 1. : 0.;
 #ifdef MOVING
-  vec4 m = GET(mC,p); c = c * (1. - m.a) + m.rgb; a = mix(a, 1., m.a); seen = mix(seen, 1., m.a) - GET(mE,p).a;
+  vec4 m = GET(mC,p), l = GET(mE,p); c = c * (1. - m.a) + m.rgb * (1. - .7 * smoothstep(0.,.9,max(l.r,max(l.g,l.b)))); a = mix(a, 1., m.a); seen = mix(seen, 1., m.a) - l.a;
   e = pow(GET(mI,p).r, 1.5) * ink; c = mix(c, LINE, e); a = max(a, e);            // an outline that stays where it is, as a flywheel's, shows; one that sweeps by hardly does
 #endif
   c += em; if (seen > .004) s = edge(sN,sD,p,h,v,g,y) * ghost * seen;
@@ -369,7 +369,7 @@ export class Renderer {
     if (iw !== this.iw || ih !== this.ih) { this.iw = iw; this.ih = ih; gl.clearColor(0, 0, 0, 0); for (const k of ['q0', 'q1', 'r0', 'r1']) { gl.bindFramebuffer(gl.FRAMEBUFFER, this.f[k]); gl.clear(gl.COLOR_BUFFER_BIT); } }   // or old light would leak in from the sides
   }
 
-  // items: { mesh, m, color, emit?, hot?, wave?, cold?, rough?, layer: 'solid' | 'shell' | 'glow' | 'gas', soft?, g?, hide?, quick? }; what glows never turns, and the gas always does
+  // items: { mesh, m, color, hot?, wave?, cold?, rough?, layer: 'solid' | 'shell' | 'glow' | 'gas', soft?, g?, hide?, quick? }; what glows never turns, and the gas always does
   // opt: ink and ghost, how strongly outlines and casings show; line, the width of an outline in canvas pixels; light and reveal, 0 to 1;
   //      under(gl) and over(gl) draw on the canvas before and after the engine, colours multiplied by alpha. They may leave any state behind.
   //      moments: how many moments the picture is made of. Before each, pose(k) puts the quick items where they were. flash: how much brighter than
@@ -401,7 +401,7 @@ export class Renderer {
     const solids = (quick) => {
       const u = solid.u; gl.useProgram(solid.p); gl.uniformMatrix4fv(u.vp, false, vp); gl.uniform3fv(u.eye, view.eye); gl.uniform3fv(u.sun, view.sun); let id = 0;
       for (const it of items) if (it.layer === 'solid' && !it.hide) {
-        id = id % 250 + 1; if (many && !!it.quick !== quick) continue; const c = it.color; gl.uniformMatrix4fv(u.model, false, it.m); gl.uniform3f(u.color, c[0] * light, c[1] * light, c[2] * light); gl.uniform3fv(u.emit, it.emit || BLACK); gl.uniform2fv(u.hot, it.hot || BLACK2);
+        id = id % 250 + 1; if (many && !!it.quick !== quick) continue; const c = it.color; gl.uniformMatrix4fv(u.model, false, it.m); gl.uniform3f(u.color, c[0] * light, c[1] * light, c[2] * light); gl.uniform2fv(u.hot, it.hot || COLD);
         gl.uniform1f(u.id, id / 255); gl.uniform1f(u.rough, it.rough ?? 0.6); gl.uniform1f(u.waveOn, it.wave ? 1 : 0); if (it.wave) { gl.uniform1f(u.cold, it.cold ? 1 : 0); gl.uniform1fv(u.wave, it.wave); }
         gl.bindVertexArray(it.mesh.a); gl.drawElements(gl.TRIANGLES, it.mesh.n, gl.UNSIGNED_INT, 0);
       }
@@ -446,7 +446,7 @@ export class Renderer {
     gl.disable(gl.CULL_FACE);
   }
 }
-const FLOOR = [0x0f / 255, 0x13 / 255, 0x15 / 255], NONE = new Float32Array(4), FAR = new Float32Array([1]), BLACK = new Float32Array(3), BLACK2 = new Float32Array(2), up8 = (n) => 8 * Math.ceil(n / 8 - 1e-6);
+const FLOOR = [0x0f / 255, 0x13 / 255, 0x15 / 255], NONE = new Float32Array(4), FAR = new Float32Array([1]), COLD = new Float32Array(2), up8 = (n) => 8 * Math.ceil(n / 8 - 1e-6);
 
 export function camera(target, yaw, pitch, dist, fov, aspect, shift) {
   const c = Math.cos(pitch), back = [Math.sin(yaw) * c, Math.sin(pitch), Math.cos(yaw) * c], eye = mad(target, back, dist);

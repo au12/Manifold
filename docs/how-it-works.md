@@ -40,7 +40,7 @@ The picture shows the same gas, at the same moment.
 - **The fire** spreads from the plug as fast as the fuel burns, behind a thin blue front. Its colour is its heat: nearly white at first, then orange, and red once the piston has taken most of the energy out.
 - **Warm gas** leaves through the exhaust valve as fast as it flows in the simulation, and runs on down the header. Each push moves the one before it along, and it cools on the way.
 
-Slow motion shows each step. At speed they run together into a glow, as they would for your eyes.
+Slow motion shows each step. At speed they run together, as they would for your eyes. Fire outshines air, so at high revs the cylinders glow orange, and the blue is left in the pipes and ports that lead to them.
 
 ## Listening
 

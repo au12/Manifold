@@ -112,7 +112,7 @@ export class Stage {
     const eye = this.calm ? 0.16 * smooth((fast - 2) / 6) : 0.034 * smooth((fast - 14) / 40), last = this.eyed, vp = this.cam?.vp; let go = 0; if (vp) { if (last) for (let k = 0; k < 16; k++) go = Math.max(go, Math.abs(vp[k] - last[k])); else this.eyed = new Float32Array(16); this.eyed.set(vp); }
     o.fresh = eye ? Math.max(1 - Math.exp(-dt / eye), clamp(go * 40)) : 1;
     // A flash is far brighter than a screen can show. So the shorter it is, the more it counts, and the cylinders glow at any speed.
-    this.model.gain = o.flash = n > 1 ? clamp(by / 45 * (0.5 + 0.5 / o.fresh), 1, 9) : 1; return at;
+    this.model.gain = o.flash = n > 1 ? clamp(by / 18 * (0.5 + 0.5 / o.fresh), 1, 9) : 1; return at;
   }
 
   // ---- the camera ---------------------------------------------------------------------------------------------------

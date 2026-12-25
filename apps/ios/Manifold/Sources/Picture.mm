@@ -9,7 +9,7 @@
 
 namespace {
 struct Eye { float vp[16], eye[4], sun[4]; };
-struct Piece { float model[16], color[4], emit[4], hot[4], how[4], wave[8], g[32]; };
+struct Piece { float model[16], color[4], hot[4], how[4], wave[8], g[32]; };
 struct Turn { float px[2], ink, share, flash, pad; };
 struct Last { float px[2], ink, ghost, reveal, pad; };
 struct Loaded { std::weak_ptr<draw::Mesh> of; id<MTLBuffer> points, order; NSUInteger n; };
@@ -88,7 +88,7 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
     const auto quad = [&](id<MTLRenderCommandEncoder> e, id<MTLRenderPipelineState> p, std::initializer_list<id<MTLTexture>> pictures) { [e setRenderPipelineState:p]; [self part:e]; NSUInteger i = 0; for (id<MTLTexture> t : pictures) [e setFragmentTexture:t atIndex:i++]; [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3]; };
     const auto solids = [&](id<MTLRenderCommandEncoder> e, const std::vector<draw::Item> &items) {
         look(e, self->solid, self->writes);
-        for (const auto &it : items) if (it.layer == draw::Layer::Solid) { Piece d{}; three(d.color, it.color * light); three(d.emit, it.emit); d.hot[0] = float(it.hot0); d.hot[1] = float(it.hot1); d.hot[2] = float(it.id / 255.0); d.hot[3] = it.rough; d.how[0] = it.wave ? 1 : 0; d.how[1] = it.cold ? 1 : 0; if (it.wave) std::copy(it.wave->begin(), it.wave->end(), d.wave); [self put:it with:d on:e]; }
+        for (const auto &it : items) if (it.layer == draw::Layer::Solid) { Piece d{}; three(d.color, it.color * light); d.hot[0] = float(it.hot0); d.hot[1] = float(it.hot1); d.hot[2] = float(it.id / 255.0); d.hot[3] = it.rough; d.how[0] = it.wave ? 1 : 0; d.how[1] = it.cold ? 1 : 0; if (it.wave) std::copy(it.wave->begin(), it.wave->end(), d.wave); [self put:it with:d on:e]; }
     };
     // The gas adds its light to what is there, but reads how far away the solid parts are, so that picture can't be written to meanwhile. Of a space only the far side is drawn, once for each ray through it, and of the skin of a port both.
     const auto gas = [&](id<MTLRenderCommandEncoder> e, const std::vector<draw::Item> &items, id<MTLTexture> far) {

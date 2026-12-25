@@ -35,7 +35,7 @@ test('every engine is drawn as on the web, corner for corner, and its gas number
       let pos = 0, nor = 0, look = 0, corners = 0; const named = {};
       for (const it of m.items) if (!it.hide) {
         const M = it.m, { p, n: q } = it.mesh.g, before = pos; corners += p.length / 3; for (let k = 0; k < p.length; k += 3) for (let c = 0; c < 3; c++) { pos += (c + 1) * Math.abs(M[c] * p[k] + M[4 + c] * p[k + 1] + M[8 + c] * p[k + 2] + M[12 + c]); nor += (c + 1) * Math.abs(M[c] * q[k] + M[4 + c] * q[k + 1] + M[8 + c] * q[k + 2]); }
-        look += all(it.hot) + all(it.emit) + all(it.color) + (it.wave ? all([...it.wave]) : 0); const w = named[it.name] ||= [0, 0]; w[0] += pos - before; w[1] += p.length / 3;
+        look += all(it.hot) + all(it.color) + (it.wave ? all([...it.wave]) : 0); const w = named[it.name] ||= [0, 0]; w[0] += pos - before; w[1] += p.length / 3;
       }
       const at = row.at[i], off = [pos, nor, look].map((v, k) => far(v, at[k])); worst = Math.max(worst, ...off); n++; if (corners !== at[3] || Math.max(...off) >= 2e-4) bad.push(`${when} ${corners} corners on the web, ${at[3]} here, off by ${off.map((x) => x.toExponential(1)).join(', ')}`);
       if (i++ === 1) { const other = Object.keys({ ...named, ...row.named }).filter((k) => { const a = named[k] || [0, 0], b = row.named[k] || [0, 0]; return a[1] !== b[1] || far(a[0], b[0]) >= 1e-4; }); if (other.length) parts = other.join(', '); }

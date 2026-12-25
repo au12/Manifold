@@ -18,7 +18,7 @@ export function fitGas(m) {
   const depth = (a) => (R + LL - R * Math.cos(a * RAD) - Math.sqrt(LL * LL - (R * Math.sin(a * RAD)) ** 2) + B * (ROOF + 0.04)) / r, wall = (a) => -(depth(a) + depth(180)) / 2; m.shallow = depth(0); m.deep = depth(180);
   for (const c of place) {
     const at = (p) => { const d = sub(p, c.o); return [dot(d, A) / r, (dot(d, c.u) - D - B * ROOF) / r, dot(d, c.ex) / r]; }, q = m.gas[c.i], out = mul(c.u, 0.36), g = (q.space = item(m, mesh, frame(c.o, A, c.u, c.ex), SPACE, { cyl: c.i, out })).g, list = m.valves.filter((v) => v.c === c);
-    q.now = new Float32Array(GASES); q.seed = c.i * 0.83; q.ports = []; g.set(at(q.tip), 20);
+    q.now = new Float32Array(GASES); q.seed = c.i * 0.83; q.fire = 0; q.ports = []; g.set(at(q.tip), 20);
     if (!s.diesel) { const l = B * 0.30; q.sparks = [item(m, ball, frame(mad(q.tip, c.u, -B * 0.034), mul(A, l), mul(c.u, l), mul(c.w, l)), SPARK, { cyl: c.i, out: mul(c.u, 0.85) })]; }
     // where it comes in and goes out: ports in the wall, or a valve or a pair of them overhead or beside the bore, each with a port through the head to its pipe
     // beside the bore there is a pocket over the valves
@@ -34,7 +34,7 @@ export function fitGas(m) {
 }
 // The three chambers of a rotor, between its faces and the housing. size: from the middle of the housing to where it reaches furthest, wide: how thick it is.
 export function fitChambers(m, mesh, ball, x, r, size, wide, out) {
-  const { spec: s } = m, f = 1 / size, list = [0, 1, 2].map((k) => { const it = item(m, mesh, frame([x - wide / 2, 0, 0], mul(Y, size), mul(X, wide), mul(Z, size)), CHAMBER, { cyl: r, out }), g = it.g; g.set([m.bulge[1] * f, 0, m.bulge[0] * f, 0, -m.bulge[1] * f, 0, m.bulge[0] * f, 0, 0, 0, -0.76, 0], 12); return m.gas[r * 3 + k] = { space: it, now: new Float32Array(GASES), seed: r * 1.9 + k * 0.83, ports: [] }; });
+  const { spec: s } = m, f = 1 / size, list = [0, 1, 2].map((k) => { const it = item(m, mesh, frame([x - wide / 2, 0, 0], mul(Y, size), mul(X, wide), mul(Z, size)), CHAMBER, { cyl: r, out }), g = it.g; g.set([m.bulge[1] * f, 0, m.bulge[0] * f, 0, -m.bulge[1] * f, 0, m.bulge[0] * f, 0, 0, 0, -0.76, 0], 12); return m.gas[r * 3 + k] = { space: it, now: new Float32Array(GASES), seed: r * 1.9 + k * 0.83, fire: 0, ports: [] }; });
   list[0].sparks = [-1, 1].map((k) => item(m, ball, frame([x, k * size * 0.145, -size * 0.735], mul(X, size * 0.14), mul(Z, -size * 0.14), mul(Y, size * 0.14)), SPARK, { cyl: r, out })); for (const q of list) q.sparks = list[0].sparks;
 }
 
@@ -70,16 +70,16 @@ const hide = (q) => { q.space.hide = true; for (const p of q.ports) p.hide = tru
 // Sets what is the same in every kind of engine. i: which cylinder, turn: how many degrees the crank is past the top where it fires, by: what makes those 720 to a cycle,
 // H: how deep the space is, drawn: how far its piston is down, 0 to 1, far: how far it reaches from the plug.
 function set(m, st, q, i, turn, by, H, drawn, far) {
-  const snap = st.gas, { awake, whole } = m; if (awake < 0.01) { hide(q); return; }
+  const snap = st.gas, { awake } = m; if (awake < 0.01) { hide(q); return; }
   const { spec: s, two } = m, g = q.space.g, now = q.now, a = q.a = wrap(turn * by), swept = q.swept = span(m, st, m.swept * by); ask(m, snap, i, now, a, swept);
-  const open = two ? 230 : Math.min(s.ivo, 352), evo = two ? s.evo * 2 : s.evo, start = q.start = snap[S.spark] * (two ? 2 : 1), ph = a > 400 ? a - 720 : a, late = Math.max(0, a - 540), slow = whole < 25, sharp = 1 - smooth((whole - 8) / 45), leaving = a < open + 60 ? smooth((a - evo) / 60) : 0;
+  const open = two ? 230 : Math.min(s.ivo, 352), evo = two ? s.evo * 2 : s.evo, start = q.start = snap[S.spark] * (two ? 2 : 1), ph = a > 400 ? a - 720 : a, late = Math.max(0, a - 540), slow = swept < 25, sharp = 1 - smooth((swept - 8) / 45), leaving = a < open + 60 ? smooth((a - evo) / 60) : 0;
   const { cold, lit, hot } = seen, T = now[1], fresh = now[2], xb = now[3], y = clamp(xb * (T + (1 - xb) * 1400) / T);
-  // the air: how blue, how far it has come from its valve, how far it has streamed, how far it has rolled over
-  g[0] = cold * 0.95 * awake; g[1] = a >= open && a < 600 && slow ? far * 1.25 * Math.sqrt(clamp(fresh * Math.min(1, 345 / T))) + 3 * smooth(late / 50) : 9; g[2] = a >= open ? 3.2 * (a < 540 ? drawn : 1) + late * 0.004 : 4 + a * 0.004; g[3] = a >= open ? 1.6 * clamp((a - open) / 190) + late * 0.006 : 2.7 + a * 0.006;
+  // the air: how blue, unless fire outshines it, how far it has come from its valve, how far it has streamed, how far it has rolled over
+  g[0] = cold * 0.95 * awake / (1 + 25 * q.fire * q.fire); g[1] = a >= open && a < 600 && slow ? far * 1.25 * Math.sqrt(clamp(fresh * Math.min(1, 345 / T))) + 3 * smooth(late / 50) : 9; g[2] = a >= open ? 3.2 * (a < 540 ? drawn : 1) + late * 0.004 : 4 + a * 0.004; g[3] = a >= open ? 1.6 * clamp((a - open) / 190) + late * 0.006 : 2.7 + a * 0.006;
   // the fire: how bright, how hot, how far it has turned, and its thin blue front (or a diesel's jets); how far that front has come from the plug, and the bright part behind it; what is on its way out, and how far
   g[4] = lit * awake; g[5] = hot; g[6] = 1.9 * (1 - Math.exp(-Math.max(0, ph - start) / 70)) + Math.max(0, ph) * 0.004; g[7] = s.diesel ? -7 : xb > 0 && xb < 0.999 ? (1 - smooth((xb - 0.3) / 0.5)) * awake * sharp : 0;
   g[8] = far * y ** 0.42; g[9] = slow ? far * clamp(y * 1.15 - 0.12) ** 0.42 + 2.2 * smooth((xb - (s.diesel ? 0.55 : 0.8)) / 0.2) : 9; g[10] = leaving; g[11] = 1.2 * smooth((a - evo) / 60) + (a > 180 && a < open + 60 ? 3 * (a < 360 ? 1 - drawn : 1) : 0);
-  g[23] = q.seed + ((Math.floor((turn * by - open) / 720) % 6) + 6) % 6 * 1.7; g[25] = whole < 15 ? 6 : whole < 40 ? 3 : 2; g[26] = sharp; g[27] = H; q.space.hide = g[0] < 0.004 && g[4] * hot < 0.004 && g[7] < 0.004;
+  g[23] = q.seed + ((Math.floor((turn * by - open) / 720) % 6) + 6) % 6 * 1.7; g[25] = swept < 15 ? 6 : swept < 40 ? 3 : 2; g[26] = sharp; g[27] = H; q.space.hide = g[0] < 0.004 && g[4] * hot < 0.004 && g[7] < 0.004;
 }
 // The spark: a thousandth of a second or two in slow motion, and at speed in the moment it falls into. The three chambers of a rotor share their plugs.
 function spark(m, st, q, i, by, deg, more) {

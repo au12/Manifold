@@ -5,11 +5,17 @@ import { spawn } from 'node:child_process';
 const port = 18498, base = `http://127.0.0.1:${port}`, out = new URL('../docs/screenshots/', import.meta.url).pathname, only = process.argv[2];
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const server = spawn('go', ['run', '.', '-dir', '../dist', '-port', String(port)], { cwd: new URL('../server', import.meta.url), detached: true }); const nap = (ms) => new Promise((r) => setTimeout(r, ms)); for (let i = 0; i < 100; i++) { try { if ((await fetch(`${base}/healthz`)).ok) break; } catch { /* not up yet */ } await nap(300); }
+// A screen shows sixty pictures a second. This computer, without a graphics card, shows a few, and each has far more of a turn in it. So the
+// last ones are drawn here, a sixtieth of a second apart, and then the engine keeps still.
+const still = async () => {
+  const { S } = await import('/js/audio.js'), a = window.manifold, st = a.stage, s = Float32Array.from(a.snap), pace = a.quiz.on ? 1 : a.pace, draw = st.frame.bind(st); st.frame = () => {};
+  for (let k = 0; k < 10; k++) { s[S.crank] = (s[S.crank] + s[S.rpm] * 0.1 * pace) % s[S.cycle]; draw(1 / 60, s, pace, 0); }
+};
 async function shot(name, { w = 1440, h = 900, phone = false, id, act, wait = 3500, until, scale, path, workers = 'block' }) {
   if (only && !name.includes(only)) return;
   const c = await browser.newContext({ viewport: { width: w, height: h }, isMobile: phone, hasTouch: phone, deviceScaleFactor: scale || (phone ? 2 : 1), serviceWorkers: workers });
-  await c.addInitScript(() => { localStorage.setItem('fo.settings', JSON.stringify({ detail: 'high', units: 'mph', shake: false })); localStorage.setItem('fo.toured', 'true'); });
-  const p = await c.newPage(); p.setDefaultTimeout(60000); await p.goto(base); await p.waitForSelector('#go:enabled'); if (id) await p.evaluate((i) => window.manifold.choose(i), id); await p.click('#go'); await p.waitForFunction(() => window.manifold.on); await nap(900); await act?.(p); await nap(wait); if (until) await p.waitForFunction(until);
+  await c.addInitScript(() => { localStorage.setItem('fo.settings', JSON.stringify({ detail: 'high', units: 'mph' })); localStorage.setItem('fo.toured', 'true'); });
+  const p = await c.newPage(); p.setDefaultTimeout(60000); await p.goto(base); await p.waitForSelector('#go:enabled'); if (id) await p.evaluate((i) => window.manifold.choose(i), id); await p.click('#go'); await p.waitForFunction(() => window.manifold.on); await nap(900); await act?.(p); await nap(wait); if (until) await p.waitForFunction(until); else await p.evaluate(still);
   await p.screenshot({ path: path || `${out}${name}.jpg`, type: 'jpeg', quality: 86 }); console.log(name); await c.close();
 }
 const gas = (v) => (p) => p.evaluate((g) => { const a = window.manifold; a.ped.gas = g; a.revved = true; }, v), js = (f) => (p) => p.evaluate(f), press = (...s) => async (p) => { for (const q of s) await p.click(q); await p.mouse.move(p.viewportSize().width / 2, 8); };

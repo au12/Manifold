@@ -40,7 +40,7 @@ enum class Layer { Solid, Shell, Glow, Gas };
 using Wave = std::array<float, 8>;
 
 struct Item {
-    const char* name = ""; std::shared_ptr<Mesh> mesh; M4 home, m; V3 color = STEEL, out, from, emit; Layer layer = Layer::Solid;
+    const char* name = ""; std::shared_ptr<Mesh> mesh; M4 home, m; V3 color = STEEL, out, from; Layer layer = Layer::Solid;
     float rough = 0.6f, soft = 1; double hot0 = 0, hot1 = 0, fresh = 0; const Wave* wave = nullptr;
     bool cold = false, hide = false, heats = false, turbine = false, log = false, air = false, quick = false, flip = false; int header = -1, id = 0; size_t key = 0; std::array<float, 32> g{};       // air: part of the intake. quick: it moves with the crank. from: the side a new part drops in from. id: which part, for its outline. g: gas, as numbers for its shader. flip: gas that stands in a mirrored frame, which turns its front and back around
 };
@@ -75,7 +75,7 @@ struct Body {
     struct Gear { const Place* c; int e; Item *it, *sp; V3 seat, up; double x; V3 top; double mid, k; const std::vector<float>* lift = nullptr; double camX = 0; V3 way{}; Item *push = nullptr, *rock = nullptr; V3 pushAt{}, rockU{}, rockG{}; double arm = 1; };
 
     // What a cylinder or a chamber holds: tip is the end of its plug. now: its gas, a: where it is in its cycle of 720 degrees, swept: how far it came in this moment of the picture, start: where the spark is.
-    struct Charge { V3 tip; Item *space = nullptr, *pocket = nullptr, *ports[2] = {nullptr, nullptr}, *sparks[2] = {nullptr, nullptr}; std::array<float, 6> now{}; double seed = 0, swept = 0, a = 0, start = 0; };
+    struct Charge { V3 tip; Item *space = nullptr, *pocket = nullptr, *ports[2] = {nullptr, nullptr}, *sparks[2] = {nullptr, nullptr}; std::array<float, 6> now{}; double seed = 0, fire = 0, swept = 0, a = 0, start = 0; };
 
     Look s; std::vector<std::unique_ptr<Item>> items, exhaustItems; std::vector<Tip> tips; std::vector<Section> line; std::vector<Wave> pulse, suck; std::vector<double> flash;
     double B = 0, P = 0, R = 0, LL = 0, D = 0, cr = 0, k = 0, span = 0, low = 0; int crossAt = -1;

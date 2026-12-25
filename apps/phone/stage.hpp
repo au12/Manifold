@@ -181,7 +181,7 @@ private:
         const double eye = calm ? 0.16 * smooth((fast - 2) / 6) : 0.034 * smooth((fast - 14) / 40); double go = 0; for (int k = 0; k < 16; ++k) go = std::max(go, std::fabs(static_cast<double>(cam.vp[k]) - eyed[k])); eyed = cam.vp;
         fresh = eye > 0 ? std::max(1 - std::exp(-t / eye), clamp(go * 40)) : 1;
         // A flash is far brighter than a screen can show. So the shorter it is, the more it counts, and the cylinders glow at any speed.
-        model->gain = flash = n > 1 ? clamp(by / 45 * (0.5 + 0.5 / fresh), 1, 9) : 1; return at;
+        model->gain = flash = n > 1 ? clamp(by / 18 * (0.5 + 0.5 / fresh), 1, 9) : 1; return at;
     }
 
     // Where to stand. On a tall screen you look down on the engine from behind, so the pipes and their flames come towards you.

@@ -350,7 +350,7 @@ private:
                 for (int j = 0; j < 8; ++j) { hot[j] = static_cast<float>(hot[j] + out[j] * part); cool[j] = static_cast<float>(cool[j] + in[j] * part); }
             }
             if (st.pipe) for (int j = 0; j < 8; ++j) hot[j] = st.gas[snap::header + i * 8 + j] * 2.6f;                       // in slow motion the simulation's own waves
-            flash[i] = shineGas(*this, st, i, each, st.deg - fire, hot) * gain; blend(pulse[i], hot); blend(suck[i], cool);
+            flash[i] = shineGas(*this, st, i, each, st.deg - fire, hot) * gain; for (int j = 0; j < each; ++j) { double& f = gas[i * each + j].fire; f += (flash[i] - f) * fresh; } blend(pulse[i], hot); blend(suck[i], cool);
         };
         for (auto& w : wankel) one(w.r, w.phase);
         for (auto& p : pistons) one(p.c->i, p.c->fire);

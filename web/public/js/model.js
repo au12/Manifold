@@ -124,7 +124,7 @@ export class EngineModel {
     const mesh = this.mesh(g); for (const c of this.place) this.piston(c, piston, mesh, LL, 0, A);
   }
   piston(c, piston, mesh, long, hang, A) {
-    this.pistons.push({ c, long, hang, piston: this.add('piston', piston, frame(c.o, A, c.u, c.w), { cyl: c.i, color: ALLOY, rough: 0.35, out: mul(c.u, 0.18), emit: [0, 0, 0], quick: true }), rod: this.add('rod', mesh, frame(c.o, A, c.u, c.w), { cyl: c.i, color: IRON, out: mul(c.u, this.radial ? 0 : 0.02), quick: true }) });
+    this.pistons.push({ c, long, hang, piston: this.add('piston', piston, frame(c.o, A, c.u, c.w), { cyl: c.i, color: ALLOY, rough: 0.35, out: mul(c.u, 0.18), quick: true }), rod: this.add('rod', mesh, frame(c.o, A, c.u, c.w), { cyl: c.i, color: IRON, out: mul(c.u, this.radial ? 0 : 0.02), quick: true }) });
   }
   // A star of cylinders has one crankpin: a master rod sits on it, and the others hang on pins around its big end.
   star() {
@@ -275,7 +275,7 @@ export class EngineModel {
     for (let r = 0; r < n; r++) {
       const x = x0 + V(r * gap), phase = s.cyl.find((c) => c.num === r + 1).fire % 360, out = [(r - (n - 1) / 2) * 0.45, 0, 0];
       this.add('chamber', hm, frame([x, 0, 0], Z, Y, X), { layer: 'shell', cyl: r, out }); this.add('housing', om, frame([x, 0, 0], Z, Y, X), { layer: 'shell', cyl: r, out });
-      const it = this.add('rotor', rm, frame([x, 0, 0], Z, Y, X), { cyl: r, rough: 0.3, out, emit: [0, 0, 0], quick: true });
+      const it = this.add('rotor', rm, frame([x, 0, 0], Z, Y, X), { cyl: r, rough: 0.3, out, quick: true });
       const al = (phase - 90) * RAD, c = [x, V(e) * Math.cos(al), V(e) * Math.sin(al)]; rod(shaft, add(c, [V(-wide * 0.42), 0, 0]), add(c, [V(wide * 0.42), 0, 0]), V(Rr * 0.26), 26);
       this.wankel.push({ x, phase, it, r }); fitChambers(this, round, ball, x, r, this.reach = V(Rr * 1.03 + e), this.thick = V(wide), out);
       this.port.push({ p: [x, -bulge[1], bulge[0]], d: Z, c: { i: r, x, ex: Z, u: Y, bank: 0, sign: 1 } });
@@ -342,7 +342,7 @@ export class EngineModel {
         for (let j = 0; j < 8; j++) { HOT[j] += ONE[j] * part; COOL[j] += TWO[j] * part; }
       }
       if (st.pipe) for (let j = 0; j < 8; j++) HOT[j] = st.gas[S.header + i * 8 + j] * 2.6;          // in slow motion the simulation's own waves
-      this.flash[i] = shineGas(this, st, i, each, st.deg - fire, HOT) * this.gain; blend(this.pulse[i], HOT); blend(this.suck[i], COOL);
+      this.flash[i] = shineGas(this, st, i, each, st.deg - fire, HOT) * this.gain; for (let j = 0; j < each; j++) { const q = this.gas[i * each + j]; q.fire += (this.flash[i] - q.fire) * fresh; } blend(this.pulse[i], HOT); blend(this.suck[i], COOL);
     }
   }
   lift(busy) { return 1 + (this.gain - 1) * 0.40 * (1 - Math.min(1, busy)) ** 2; }     // the same for the pulses in a pipe. busy: what part of the time there is one

@@ -17,7 +17,7 @@ export async function compareShaders(SHADERS, msl, out, cxx = 'c++', points = 10
   const names = ['FS', 'SHELL', 'GLOW', 'GAS', 'BLUR', 'FINAL', 'MOVING', 'MOMENT', 'MERGE'], body = msl.slice(msl.indexOf('//FS\n'), msl.indexOf('//INK\n')).replace(/\nvertex .*/g, '');
   writeFileSync(join(out, 'shaders.cpp'), `#include "metal.hpp"
 ${names.map((n) => `namespace web_${n} { float fragW; ${web(SHADERS[n] || SHADERS.FINAL, n === 'MOVING')} }`).join('\n')}
-namespace phone { enum { smooth_, exact }; struct Eye { float4x4 vp; float4 eye, sun; }; struct Part { float4x4 model; float4 color, emit, hot, how; float wave[8]; float4 g[8]; }; struct Mid { float4 at; float3 vn, vw; float vu; };
+namespace phone { enum { smooth_, exact }; struct Eye { float4x4 vp; float4 eye, sun; }; struct Part { float4x4 model; float4 color, hot, how; float wave[8]; float4 g[8]; }; struct Mid { float4 at; float3 vn, vw; float vu; };
 ${metal(body)} }
 static uint32_t dice = 2463534242u;
 static float u(float a = 0, float b = 1) { dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5; return a + (b - a) * static_cast<float>(dice >> 8) / 16777216.f; }
@@ -29,12 +29,12 @@ int main() {
     phone::Eye q; phone::Part d; phone::Mid in; const float3 eye(u(-3, 3), u(0, 3), u(3, 6)); q.eye = float4(eye, 0); q.sun = u4(-1, 1); q.sun.y = 1;
     d.model[0] = {u(.3f, .5f), u(-.1f, .1f), 0, 0}; d.model[1] = {u(-.1f, .1f), u(.3f, 1), 0, 0}; d.model[2] = {0, u(-.1f, .1f), u(.3f, .5f), 0}; d.model[3] = {u(-.2f, .2f), u(-.6f, 0), u(-.2f, .2f), 1};
     { const float r = std::sqrt(u()), a = u(0, 6.28f); in.vw = (d.model[0] * (r * std::cos(a)) + d.model[1] * u() + d.model[2] * (r * std::sin(a)) + d.model[3]).xyz_(); } in.vn = u3(-1, 1); in.vu = u(); const float away = length(in.vw - eye); in.at = {8, 8, .5f, 1 / away};
-    d.color = u4(0, 1); d.emit = u4(0, 1); d.hot = u4(0, 1); d.how = {n % 3 ? 1.f : 0.f, n % 2 ? 1.f : 0.f, n % 5 < 2 ? 2.f : u(), 0}; for (float &w : d.wave) w = u(-1, 2);
+    d.color = u4(0, 1); d.hot = u4(0, 1); d.how = {n % 3 ? 1.f : 0.f, n % 2 ? 1.f : 0.f, n % 5 < 2 ? 2.f : u(), 0}; for (float &w : d.wave) w = u(-1, 2);
     // a cylinder, a port, a rotor's chamber or a spark, at speed or not, with some of its air or fire missing
     const int kind = n % 4; const float a = u(0, 6.28f); d.g[0] = {u() < .3f ? 0 : u(), u() < .3f ? 9 : u(0, 4), u(0, 6), u(0, 4)}; d.g[1] = {u() < .3f ? 0 : u(), u(), u(0, 2), kind == 2 || u() < .7f ? u(0, .8f) : -7}; d.g[2] = {u(0, 4), u(0, 5), u() < .5f ? 0 : u(), u(0, 4)};
     for (int k : {3, 4}) d.g[k] = {u(-.5f, .5f), .42f, u(-.6f, .6f), u(-.4f, .4f)}; d.g[5] = {u(-.3f, .3f), -.1f, u(-.3f, .3f), u(0, 90)}; d.g[6] = {static_cast<float>(kind), n % 3 ? 6.f : 3.f, n % 7 ? u() : 0, kind == 1 ? 6 : u(.2f, 4)}; d.g[7] = {u(-.12f, .12f), u(-.12f, .12f), std::cos(a), std::sin(a)};
     Depths solid; solid.depth = (60 - 6 / (away * u(.85f, 1.4f))) / 59.9f;
-    { namespace w = web_FS; w::vn = in.vn; w::vw = in.vw; w::vu = in.vu; w::eye = eye; w::sun = q.sun.xyz_(); w::color = d.color.xyz_(); w::emit = d.emit.xyz_(); w::hot = d.hot.xy_(); w::id = d.hot.z; w::rough = d.hot.w; w::waveOn = d.how.x; w::cold = d.how.y; std::copy(d.wave, d.wave + 8, w::wave); w::go(); const phone::Three t = phone::FS(in, q, d); same(0, w::oC, t.c); same(0, w::oN, t.n); same(0, w::oE, t.e); }
+    { namespace w = web_FS; w::vn = in.vn; w::vw = in.vw; w::vu = in.vu; w::eye = eye; w::sun = q.sun.xyz_(); w::color = d.color.xyz_(); w::hot = d.hot.xy_(); w::id = d.hot.z; w::rough = d.hot.w; w::waveOn = d.how.x; w::cold = d.how.y; std::copy(d.wave, d.wave + 8, w::wave); w::go(); const phone::Three t = phone::FS(in, q, d); same(0, w::oC, t.c); same(0, w::oN, t.n); same(0, w::oE, t.e); }
     { namespace w = web_SHELL; w::vn = in.vn; w::vw = in.vw; w::eye = eye; w::id = d.hot.z; w::go(); const phone::Two t = phone::SHELL(in, q, d); same(1, w::oN, t.n); same(1, w::oF, t.f); }
     { namespace w = web_GLOW; w::vn = in.vn; w::vw = in.vw; w::vu = in.vu; w::eye = eye; w::model = d.model; w::color = d.color.xyz_(); w::soft = d.how.z; w::go(); same(2, w::o, phone::GLOW(in, q, d).e); }
     { namespace w = web_GAS; w::vn = in.vn; w::vw = in.vw; w::vu = in.vu; w::eye = eye; w::model = d.model; std::copy(d.g, d.g + 8, w::g); w::tD = solid; w::fragW = in.at.w; w::o = float4(0.f); w::go(); same(3, w::o, phone::GAS(in, q, d, solid)); }

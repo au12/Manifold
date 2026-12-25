@@ -76,9 +76,11 @@ class ScreensTest {
     private fun drawn(): Bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888).also { b -> rule.runOnUiThread { root.draw(Canvas(b)) } }
     /** The whole screen as a picture. The engine in it is drawn by the app's own renderer, on the computer's OpenGL. */
     private fun shot(name: String) {
-        val to = System.getProperty("shots").orEmpty(); if (to.isEmpty()) return; val w = root.width; val h = root.height
-        engine = Bitmap.createBitmap(Bench.picture(w, h), w, h, Bitmap.Config.ARGB_8888).asImageBitmap(); turn()
-        val b = drawn(); File(to).mkdirs(); val album = name.startsWith("app-"); File(to, if (album) "$name.jpg" else "$name.png").outputStream().use { b.compress(if (album) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG, 86, it) }
+        val to = System.getProperty("shots").orEmpty(); if (to.isEmpty()) return; val w = root.width; val h = root.height; val album = name.startsWith("app-")
+        // A phone shows sixty pictures a second, each with a trace of the ones before. The README shows what a phone shows.
+        var px = Bench.picture(w, h); if (album) repeat(10) { Core.pump(800); Core.tick(1.0 / 60); rule.runOnUiThread { m.frame() }; px = Bench.picture(w, h) }
+        engine = Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888).asImageBitmap(); turn()
+        val b = drawn(); File(to).mkdirs(); File(to, if (album) "$name.jpg" else "$name.png").outputStream().use { b.compress(if (album) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG, 86, it) }
     }
 
     private fun everything(size: String) {

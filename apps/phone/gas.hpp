@@ -76,16 +76,16 @@ inline double span(const Body& m, const Pose& st, double by) { return st.calm &&
 // Sets what is the same in every kind of engine, and returns how it looks. i: which cylinder, turn: how many degrees the crank is past the top where it fires, by: what makes those 720 to a cycle,
 // H: how deep the space is, drawn: how far its piston is down, 0 to 1, far: how far it reaches from the plug.
 inline Sight setGas(const Body& m, const Pose& st, Body::Charge& q, int i, double turn, double by, double H, double drawn, double far) {
-    const float* s = st.gas; const double awake = m.awake, whole = m.whole; if (awake < 0.01) { q.space->hide = true; for (Item* p : q.ports) if (p) p->hide = true; if (q.pocket) q.pocket->hide = true; return {}; }
+    const float* s = st.gas; const double awake = m.awake; if (awake < 0.01) { q.space->hide = true; for (Item* p : q.ports) if (p) p->hide = true; if (q.pocket) q.pocket->hide = true; return {}; }
     const Look& e = m.s; auto& g = q.space->g; const double a = q.a = wrap(turn * by), swept = q.swept = span(m, st, m.swept * by); const Sight seen = ask(m, s, i, q.now, a, swept);
-    const double open = m.two ? 230 : std::min(e.ivo, 352.0), evo = m.two ? e.evo * 2 : e.evo, start = q.start = s[snap::spark] * (m.two ? 2 : 1), ph = a > 400 ? a - 720 : a, late = std::max(0.0, a - 540), sharp = 1 - smooth((whole - 8) / 45), leaving = a < open + 60 ? smooth((a - evo) / 60) : 0; const bool slow = whole < 25;
+    const double open = m.two ? 230 : std::min(e.ivo, 352.0), evo = m.two ? e.evo * 2 : e.evo, start = q.start = s[snap::spark] * (m.two ? 2 : 1), ph = a > 400 ? a - 720 : a, late = std::max(0.0, a - 540), sharp = 1 - smooth((swept - 8) / 45), leaving = a < open + 60 ? smooth((a - evo) / 60) : 0; const bool slow = swept < 25;
     const double T = q.now[1], fresh = q.now[2], xb = q.now[3], y = clamp(xb * (T + (1 - xb) * 1400) / T);
-    // the air: how blue, how far it has come from its valve, how far it has streamed, how far it has rolled over
-    put(q.space, 0, {seen.cold * 0.95 * awake, a >= open && a < 600 && slow ? far * 1.25 * std::sqrt(clamp(fresh * std::min(1.0, 345 / T))) + 3 * smooth(late / 50) : 9, a >= open ? 3.2 * (a < 540 ? drawn : 1) + late * 0.004 : 4 + a * 0.004, a >= open ? 1.6 * clamp((a - open) / 190) + late * 0.006 : 2.7 + a * 0.006});
+    // the air: how blue, unless fire outshines it, how far it has come from its valve, how far it has streamed, how far it has rolled over
+    put(q.space, 0, {seen.cold * 0.95 * awake / (1 + 25 * q.fire * q.fire), a >= open && a < 600 && slow ? far * 1.25 * std::sqrt(clamp(fresh * std::min(1.0, 345 / T))) + 3 * smooth(late / 50) : 9, a >= open ? 3.2 * (a < 540 ? drawn : 1) + late * 0.004 : 4 + a * 0.004, a >= open ? 1.6 * clamp((a - open) / 190) + late * 0.006 : 2.7 + a * 0.006});
     // the fire: how bright, how hot, how far it has turned, and its thin blue front (or a diesel's jets); how far that front has come from the plug, and the bright part behind it; what is on its way out, and how far
     put(q.space, 4, {seen.lit * awake, seen.hot, 1.9 * (1 - std::exp(-std::max(0.0, ph - start) / 70)) + std::max(0.0, ph) * 0.004, e.diesel ? -7 : xb > 0 && xb < 0.999 ? (1 - smooth((xb - 0.3) / 0.5)) * awake * sharp : 0});
     put(q.space, 8, {far * std::pow(y, 0.42), slow ? far * std::pow(clamp(y * 1.15 - 0.12), 0.42) + 2.2 * smooth((xb - (e.diesel ? 0.55 : 0.8)) / 0.2) : 9, leaving, 1.2 * smooth((a - evo) / 60) + (a > 180 && a < open + 60 ? 3 * (a < 360 ? 1 - drawn : 1) : 0)});
-    put(q.space, 23, {q.seed + std::fmod(std::fmod(std::floor((turn * by - open) / 720), 6) + 6, 6) * 1.7}); put(q.space, 25, {whole < 15 ? 6.0 : whole < 40 ? 3.0 : 2.0, sharp, H}); q.space->hide = g[0] < 0.004 && g[4] * seen.hot < 0.004 && g[7] < 0.004;
+    put(q.space, 23, {q.seed + std::fmod(std::fmod(std::floor((turn * by - open) / 720), 6) + 6, 6) * 1.7}); put(q.space, 25, {swept < 15 ? 6.0 : swept < 40 ? 3.0 : 2.0, sharp, H}); q.space->hide = g[0] < 0.004 && g[4] * seen.hot < 0.004 && g[7] < 0.004;
     return seen;
 }
 // The spark: a thousandth of a second or two in slow motion, and at speed in the moment it falls into. The three chambers of a rotor share their plugs.
