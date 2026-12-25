@@ -1,0 +1,54 @@
+import CoreMotion
+import SwiftUI
+
+/// Where the engine is drawn. It has a thread of its own, so a busy screen never holds up the buttons.
+struct Screen: UIViewRepresentable {
+    let app: OpaquePointer
+    static private(set) var name = ""; static var trouble: String { picture?.trouble ?? (name.isEmpty ? "There is no Metal here." : "") }
+    private static var picture: MFPicture?
+
+    func makeUIView(context: Context) -> EngineView {
+        if Screen.picture == nil { Screen.picture = MFPicture(app: app); Screen.name = Screen.picture?.name ?? ""; if Screen.name.isEmpty { Trace.trouble("picture", "could not start: there is no Metal here") } else { Trace.log("picture", Screen.name) } }
+        return EngineView(Screen.picture, app)
+    }
+    func updateUIView(_ v: EngineView, context: Context) {}
+    static func dismantleUIView(_ v: EngineView, coordinator: ()) { v.end() }
+
+    final class EngineView: UIView {
+        private let picture: MFPicture?, app: OpaquePointer; private var link: CADisplayLink?, thread: Thread?, last = 0.0, away = false, watch: [NSObjectProtocol] = []
+        override class var layerClass: AnyClass { CAMetalLayer.self }
+        private var metal: CAMetalLayer { layer as! CAMetalLayer }
+        init(_ p: MFPicture?, _ a: OpaquePointer) {
+            picture = p; app = a; super.init(frame: .zero); isUserInteractionEnabled = false; isAccessibilityElement = false; backgroundColor = UIColor(named: "Floor"); metal.device = p?.device; metal.pixelFormat = .bgra8Unorm; metal.framebufferOnly = true; metal.isOpaque = true; metal.maximumDrawableCount = 3
+            let c = NotificationCenter.default; watch = [c.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.away = true }, c.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in self?.away = false }]
+            let t = Thread { [weak self] in
+                guard let self else { return }; let l = CADisplayLink(target: Proxy(self), selector: #selector(Proxy.step(_:))); l.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60); l.add(to: .current, forMode: .default); self.link = l
+                while !Thread.current.isCancelled { RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.2)) }; l.invalidate()
+            }
+            t.name = "picture"; t.qualityOfService = .userInteractive; t.stackSize = 2 << 20; thread = t; t.start()
+        }
+        required init?(coder: NSCoder) { nil }
+        func end() { thread?.cancel(); thread = nil; watch.forEach(NotificationCenter.default.removeObserver) }
+        override func layoutSubviews() { super.layoutSubviews(); let k = window?.screen.nativeScale ?? traitCollection.displayScale; metal.contentsScale = k; metal.drawableSize = CGSize(width: bounds.width * k, height: bounds.height * k) }
+        /// The display link holds on to its target, so it gets one that lets the view go.
+        private final class Proxy: NSObject { weak var v: EngineView?; init(_ v: EngineView) { self.v = v }; @objc func step(_ l: CADisplayLink) { v?.step(l) } }
+        private func step(_ l: CADisplayLink) {
+            let dt = last > 0 ? min(0.1, l.timestamp - last) : 1 / 60; last = l.timestamp; if away { return }
+            autoreleasepool { if let picture { picture.draw(in: metal, after: dt) } else { mf_tick(app, dt) } }
+        }
+    }
+}
+
+/// The engine turns a little as the hand does. What it leans from follows slowly, so any way of holding the phone is level.
+@MainActor final class Lean {
+    private let motion = CMMotionManager(); private var from: (Double, Double)?
+    func start(_ m: Machine) {
+        guard motion.isDeviceMotionAvailable, !motion.isDeviceMotionActive else { return }; motion.deviceMotionUpdateInterval = 1 / 60
+        motion.startDeviceMotionUpdates(to: .main) { [weak self] d, _ in MainActor.assumeIsolated {
+            guard let self, let a = d?.attitude, m.store.tilt else { return }; let was = self.from ?? (a.roll, a.pitch)
+            func off(_ v: Double, _ w: Double) -> Double { var x = v - w; while x > .pi { x -= 2 * .pi }; while x < -.pi { x += 2 * .pi }; return x }
+            let x = off(a.roll, was.0), y = off(a.pitch, was.1); self.from = (was.0 + x * 0.012, was.1 + y * 0.012); mf_tilt(m.core, max(-0.22, min(0.22, x * 0.35)), max(-0.12, min(0.12, -y * 0.25)))
+        } }
+    }
+    func stop() { motion.stopDeviceMotionUpdates(); from = nil }
+}

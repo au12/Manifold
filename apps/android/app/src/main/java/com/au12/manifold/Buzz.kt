@@ -31,7 +31,7 @@ class Buzz(private val v: Vibrator?) {
         val h = m[S.HUM]; if (h > 0.02f) { hummed = t; play(VibrationEffect.createOneShot(95, (6 + h * 58).toInt().coerceIn(1, 255))) }
     }
     private fun play(e: VibrationEffect) {
-        if (!on || v == null) return
+        if (!on) return; val v = v ?: return
         runCatching { if (Build.VERSION.SDK_INT >= 33) v.vibrate(e, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_MEDIA)) else v.vibrate(e) }
     }
     companion object { const val LIMITER = 2 }

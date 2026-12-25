@@ -61,7 +61,7 @@ const val REPO = "https://github.com/au12/Manifold"
     }
 }
 
-@Composable private fun Home(m: Machine, open: (Sub) -> Unit) { val c = LocalContext.current; val s = m.store; val built = s.builds().size; val crash = remember { Crash.last(c) != null }
+@Composable private fun ColumnScope.Home(m: Machine, open: (Sub) -> Unit) { val c = LocalContext.current; val s = m.store; val built = s.builds().size; val crash = remember { Crash.last(c) != null }
     if (crash) Notice("Manifold closed by itself last time", "Make a report so it can be fixed.") { open(Sub.HELP) }
     if (s.volume < 0.02f) Notice("The volume is all the way down", "Turn it up under Sound.") { open(Sub.SOUND) }
     Group("Hear and see") { NavRow(Icons.Outlined.VolumeUp, "Sound", "Volume ${(s.volume * 100).toInt()}%, vibration ${if (s.haptics) "on" else "off"}") { open(Sub.SOUND) }; Rule(); NavRow(Icons.Outlined.ViewInAr, "Picture", listOf("Detail adjusts itself", "High detail", "Low detail")[s.detail]) { open(Sub.PICTURE) } }
