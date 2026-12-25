@@ -4,6 +4,7 @@
 
 ### Changed
 
+- **The web, Windows and Mac app is a cockpit now, like the phone apps.** Brake and gas sit in the bottom corners, and the instruments are always in view between them. One row holds the N-D-M lever, the tools and a round start button, and the engine has the rest of the window. On a phone it is the phone apps' screen. Nothing was removed: every part, map, microphone, instrument, key and link is still there.
 - **The sound, from the valves to the microphone.** All engines rang at the same few notes, which made them sound generated. Now every car has its own pipe run, cast manifolds and silencer, gas leaves the valves as fast as it really can, and nothing rings on its own while the revs climb. Four-cylinders, the EA888 most of all, are less deep and less harsh.
 - **Revs and speed like the real car.** Real gear ratios, weights, drag, tyres and turbo lag. A Golf GTI needs 1.1 seconds from idle to the redline in neutral instead of 0.5, and 6.7 seconds to 100 km/h.
 - **Pops only where they belong.** Most stock cars don't pop when you lift. A few do because the real ones do, such as the RS3 and the C63. The Street, Race and Pops and bangs maps add them back, in that order.
@@ -11,6 +12,18 @@
 - **Engine power is real power.** The K04 Extreme makes about 435 hp in the simulation as well as on the dyno sheet.
 - **The chainsaw** has no gears and no speed any more. The brake pedal is the wood.
 - **Taking over from the demo or the roadside** keeps the car in gear when the lever is in D or M. It used to drop into neutral at speed.
+
+### Faster
+
+- **The instruments run evenly.** The stroke chart, the pressure loop and the glow in the exhaust move with the engine in the picture, no longer by the clock. At idle the chart's steps differed by 44% from one picture to the next; now it is 1%. The same goes for the phone apps.
+- **Slow computers keep up.** When too many pictures come late, the whole picture gets a little coarser instead of stuttering. Without a graphics card that is about 28 pictures a second instead of 11.
+
+### Fixed
+
+- **Space and Enter** work the clutch and the ignition after a click on a button too. They used to press that button again.
+- **The start button** changes once when the engine catches. It used to flicker between Start and Stop.
+- **The numbers in Build agree.** A slider shows the value in use, and the extra horsepower is the difference between the two numbers you see.
+- **The chainsaw and the aircraft engines** no longer show a gear and a speed.
 
 ## v2.3.0 — 2026-12-24
 

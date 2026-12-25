@@ -3,8 +3,8 @@
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 const port = 18498, base = `http://127.0.0.1:${port}`, out = new URL('../docs/screenshots/', import.meta.url).pathname, only = process.argv[2];
-const server = spawn('go', ['run', '.', '-dir', '../dist', '-port', String(port)], { cwd: new URL('../server', import.meta.url), detached: true }); const nap = (ms) => new Promise((r) => setTimeout(r, ms)); for (let i = 0; i < 100; i++) { try { if ((await fetch(`${base}/healthz`)).ok) break; } catch { /* not up yet */ } await nap(300); }
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const server = spawn('go', ['run', '.', '-dir', '../dist', '-port', String(port)], { cwd: new URL('../server', import.meta.url), detached: true }); const nap = (ms) => new Promise((r) => setTimeout(r, ms)); for (let i = 0; i < 100; i++) { try { if ((await fetch(`${base}/healthz`)).ok) break; } catch { /* not up yet */ } await nap(300); }
 async function shot(name, { w = 1440, h = 900, phone = false, id, act, wait = 3500, scale, path, workers = 'block' }) {
   if (only && !name.includes(only)) return;
   const c = await browser.newContext({ viewport: { width: w, height: h }, isMobile: phone, hasTouch: phone, deviceScaleFactor: scale || (phone ? 2 : 1), serviceWorkers: workers });
