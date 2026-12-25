@@ -84,6 +84,18 @@ static void rhythm() {
     }
 }
 
+// An Android phone is turned, and the picture has its new size before or after the screen has said where things are now.
+static void turning() {
+    draw::Stage t; const EngineSpec& g = garage()[0]; Engine e(g, false); t.load3d(g, e.system().pipes, Parts(), e.system().crossAfter); t.density = 2.5;
+    const auto lay = [&](double W, double H, draw::Rect a) { t.W = W; t.H = H; t.area = a; }; const auto is = [&](double W, double H, draw::Rect a) { double off = std::fabs(t.W - W) + std::fabs(t.H - H); for (double d : {t.area.x - a.x, t.area.y - a.y, t.area.w - a.w, t.area.h - a.h}) off += std::fabs(d); return off < 1e-6; };
+    // How much wider than high a circle that faces you comes out in a picture of w by h pixels: 1 is round.
+    const auto round = [&](double w, double h) { t.frame(0.016, nullptr, 1, 0); const auto& m = t.cam.vp; const double x = std::sqrt(m[0] * m[0] + m[4] * m[4] + m[8] * m[8]) * w, y = std::sqrt(m[1] * m[1] + m[5] * m[5] + m[9] * m[9]) * h; return x / y; };
+    lay(400, 900, {0, 90, 400, 450}); t.reshape(1000, 2250); OK(is(400, 900, {0, 90, 400, 450}), "a picture that fits is left alone"); const double before = round(1000, 2250); t.reshape(0, 0); OK(is(400, 900, {0, 90, 400, 450}), "and so is no picture");
+    const double flat = round(2250, 1000); t.reshape(2250, 1000); OK(is(900, 400, {0, 40, 900, 200}), "the same part of the new picture: %g by %g, %g %g %g %g", t.W, t.H, t.area.x, t.area.y, t.area.w, t.area.h);
+    const double turned = round(2250, 1000); OK(std::fabs(before - 1) < 0.03 && std::fabs(turned - 1) < 0.03 && flat > 4, "round before and after, and flat without it: %g, %g, %g", before, turned, flat);
+    lay(900, 400, {170, 60, 500, 210}); t.reshape(1000, 2250); OK(t.H > t.W, "one more picture of the old size"); t.reshape(2250, 1000); OK(is(900, 400, {170, 60, 500, 210}), "and back to what the screen said: %g by %g, %g %g %g %g", t.W, t.H, t.area.x, t.area.y, t.area.w, t.area.h);
+}
+
 static int stand() {
     draw::Stage t; for (const EngineSpec& g : garage()) {
         Engine e(g, false); t.load3d(g, e.system().pipes, Parts(), e.system().crossAfter); t.redline = Tune::of(g).redline;
@@ -155,7 +167,7 @@ static int app() {
     // The audio thread and the screen at the same time, while everything is being changed.
     std::atomic<bool> go{true}; std::thread play([&] { std::vector<float> o(512); while (go) mf_audio(a, o.data(), 256); }); std::thread see([&] { while (go) { const float* v; mf_ink(a, MF_SPECTRUM, -1, 300, 90, &v); mf_ink(a, MF_ORDER, -1, 300, 90, &v); mf_state(a, now += 0.001, s, MF_STATE); std::this_thread::sleep_for(std::chrono::milliseconds(1)); } });
     for (int k = 0; k < 200; ++k) { const int e = k * 7 % mf_count(); mf_stock(a, e, b); mf_choose(a, e, b, k % 3); mf_tick(a, 0.016); b[P_MUFFLER] = k % 4; mf_build(a, b); mf_pedals(a, k % 2, 0); mf_view(a, k % 3); mf_tick(a, 0.016); std::this_thread::sleep_for(std::chrono::milliseconds(2)); } go = false; play.join(); see.join();
-    mf_free(a); rhythm(); std::puts(failed ? "failed" : "ok"); return failed ? 1 : 0;
+    mf_free(a); rhythm(); turning(); std::puts(failed ? "failed" : "ok"); return failed ? 1 : 0;
 }
 
 #ifdef MANIFOLD_GL

@@ -109,6 +109,12 @@ public:
         model->crossAt = cross; model->exhaust(pipes, parts); pipesAt = corners(model->exhaustItems); if (quiet) for (auto& it : model->exhaustItems) it->fresh = 0;
         boxes.clear();
     }
+    // The size of the picture that is wanted now, in pixels. An Android phone that is turned wants one of its new size before the screen has said
+    // where things are now. Until it has, the engine gets the same part of the new one, or it would be drawn squashed.
+    void reshape(double w, double h) {
+        if (w < 1 || h < 1 || std::fabs(W * h - H * w) < 0.01 * W * h) return;
+        const double x = w / density / W, y = h / density / H; W *= x; H *= y; area = {area.x * x, area.y * y, area.w * x, area.h * y};
+    }
     void look(View v) { view = v; back0 = {std::remainder(turnBy.yaw, TURN), turnBy.pitch, turnBy.zoom, 0}; settling = true; gliding = false; }
     void drag(double dx, double dy) {
         const double t = clock(), dt = clamp(t - dragged, 0.002, 0.1); if (t - dragged > 0.1) spin = 0; dragged = t; settling = gliding = false;
