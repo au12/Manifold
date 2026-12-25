@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v2.4.0 — 2026-12-25
+
+The engines sound, rev and pull like the real cars now, the picture runs at their true speed, and you can watch the air, the spark and the fire inside every cylinder.
 
 ### Added
 
@@ -43,6 +45,7 @@
 - **Flames at the tailpipe** can be seen from every side. Seen from behind the car they almost vanished.
 - **Phones held sideways** show the whole engine while Listen or Slow is open. It used to shrink to a thumbnail, on Android half hidden by the panel. On Android the lever and the stop button no longer touch the engine's name and the buttons beside it.
 - **The engine goes straight to its place** when the controls or the Build panel slide in on a phone. It used to swell first and then shrink again.
+- **Turning an Android phone** no longer squashes the engine for a moment.
 
 ## v2.3.0 — 2026-12-24
 

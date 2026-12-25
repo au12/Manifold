@@ -2,6 +2,7 @@
 
 ## Shipped
 
+- **2.4.0:** sound, revs and speed like the real cars, the engine at its real speed, air, spark and fire in the cylinders, ESC, a look at how the sound is made, and one cockpit for every app.
 - **2.3.0:** native Android, iPhone and iPad apps that need no server.
 - **2.2.0:** K04 Extreme for the CC, cold air intake, water-methanol injection and light flutter.
 - **2.1.0:** the name Manifold and its logo, the Volkswagen CC 2.0 TSI, and its K04 turbo.
