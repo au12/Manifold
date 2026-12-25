@@ -36,14 +36,14 @@ enum class Layer { Solid, Shell, Glow };
 using Wave = std::array<float, 8>;
 
 struct Item {
-    const char* name = ""; std::shared_ptr<Mesh> mesh; M4 home, m; V3 color = STEEL, out, emit; Layer layer = Layer::Solid;
+    const char* name = ""; std::shared_ptr<Mesh> mesh; M4 home, m; V3 color = STEEL, out, from, emit; Layer layer = Layer::Solid;
     float rough = 0.6f, soft = 1; double hot0 = 0, hot1 = 0, fresh = 0; const Wave* wave = nullptr;
-    bool cold = false, hide = false, heats = false, turbine = false, log = false, air = false; int header = -1;               // air: part of the intake
+    bool cold = false, hide = false, heats = false, turbine = false, log = false, air = false; int header = -1; std::string key;      // air: part of the intake. from: the side a new part drops in from
 };
 // How a new part looks, chained: Style().color(...).out(...). out: which way it flies in the exploded view, and how far.
 struct Style {
     Item it;
-    Style& color(V3 c) { it.color = c; return *this; } Style& rough(double r) { it.rough = static_cast<float>(r); return *this; } Style& out(V3 o) { it.out = o; return *this; }
+    Style& color(V3 c) { it.color = c; return *this; } Style& rough(double r) { it.rough = static_cast<float>(r); return *this; } Style& out(V3 o) { it.out = o; return *this; } Style& from(V3 d) { it.from = d; return *this; }
     Style& shell() { it.layer = Layer::Shell; return *this; } Style& glow(double soft) { it.layer = Layer::Glow; it.soft = static_cast<float>(soft); it.color = {}; return *this; }
     Style& wave(const Wave* w) { it.wave = w; return *this; } Style& cold() { it.cold = true; return *this; } Style& heats() { it.heats = true; return *this; } Style& hide() { it.hide = true; return *this; } Style& header(int i) { it.header = i; return *this; }
 };

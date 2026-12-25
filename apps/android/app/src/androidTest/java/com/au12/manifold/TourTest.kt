@@ -40,7 +40,7 @@ class TourTest {
         tap("View: engine", "View: exhaust", 2500); shot("05-exhaust"); tap("View: exhaust", "View: taken apart", 2500); shot("06-apart"); tap("View: taken apart", "View: engine")
         tap("Where you listen from", "Tunnel"); shot("07-listen"); machine { it.open(Panel.LISTEN) }; machine { it.open(Panel.SLOW); it.pace(0.02) }; Thread.sleep(2500); shot("08-slow"); machine { it.open(Panel.SLOW) }
         tap("Exhaust and engine", "Done", 4000); shot("09-build"); tap("Full sport", 3500); hold("Hold to rev", 2500) { shot("10-sport") }; tap("Engine", 2500); shot("11-tune"); tap("Done")
-        tap(machine { it.car.name } + ". Choose an engine", 1500); shot("12-garage"); machine { it.choose(it.garage["mazda-787b"] ?: it.garage.cars[5]) }; Thread.sleep(4000); hold("Gas", 2500) { shot("13-another") }
+        tap(machine { it.car.name } + ". Choose an engine", "Surprise me"); shot("12-garage"); machine { it.choose(it.garage["mazda-787b"] ?: it.garage.cars[5]) }; Thread.sleep(4000); hold("Gas", 2500) { shot("13-another") }
         tap("Guess the engine", "Easy ten"); shot("14-quiz"); machine { it.quizBegin(0) }; Thread.sleep(3500); shot("15-question"); machine { it.quizAnswer(it.ear(Q.ANSWER)) }; Thread.sleep(2500); shot("16-answer"); machine { it.quizLeave(true) }; Thread.sleep(800)
         tap("Settings", "Help and support"); shot("17-settings"); tap("Help and support", "Check everything"); tap("Check everything", 3000); shot("18-help"); machine { it.page = Page.DRIVE }; find("Gas")
         ui.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90); Thread.sleep(3500); shot("19-sideways"); hold("Gas", 2500) { shot("20-sideways-gas") }; ui.setRotation(android.app.UiAutomation.ROTATION_FREEZE_0); Thread.sleep(1500)

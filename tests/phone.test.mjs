@@ -21,7 +21,7 @@ const model = check('model'), app = check('app'), days = DAYS.map((d) => check('
 test('every engine is drawn as on the web, corner for corner', async () => {
   const { EngineModel } = await import('../web/public/js/model.js'), r = { mesh: (g) => ({ g, free() {} }) }, models = {}, all = (a) => (a || []).reduce((t, v) => t + v, 0), far = (a, b) => Math.abs(a - b) / Math.max(1, Math.abs(a)); let worst = 0, n = 0;
   for (const row of (await model).trim().split('\n').map((l) => JSON.parse(l))) {
-    const m = models[row.id] ||= new EngineModel(r, engines.find((e) => e.id === row.id)); m.crossAt = row.cross; m.exhaust(row.pipes, row.parts); for (const it of m.items) it.fresh = 0;
+    const m = models[row.id] ||= new EngineModel(r, engines.find((e) => e.id === row.id)); m.crossAt = row.cross; m.exhaust(row.pipes, row.parts);
     const bad = []; let parts = 'none at 37.5 degrees';
     [0, 37.5, 251.25, 500.5, 1433.25].forEach((deg, i) => {
       m.update({ deg, heat: 0.7, load: 0.8, fuel: 0.9, late: 0, spool: 1.5 + i * 0.4, explode: 0.3, rock: 0.02 }, 0.016); let pos = 0, nor = 0, look = 0, corners = 0; const named = {};

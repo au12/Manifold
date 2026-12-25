@@ -195,7 +195,7 @@ private:
             const PipeSpec& q = sections[j]; const double R = rad(q);
             if (q.part == Part::Collector) across("collector", xc, y, reach, in, metal, 0.35, q, j);
             else if (q.part != Part::Tip) { const double RR = std::max(R, B * 0.34), xm = xc + in + RR + B * 0.12, h = y + (RR - in) * 0.5; across("muffler", xm, h, reach * 0.92, RR, mix(metal, {0.75, 0.76, 0.75}, 0.3), 0.2, q, j); for (double z : {-0.6, 0.6}) put("join", Geo().pipe({{xc, y, z * B}, {xm - RR * 0.7, h, z * B}}, B * 0.12, B, 12), Style().color(metal).out(out)); x = xm + RR; }
-            else for (int s : {1, -1}) { const double h = y + B * 0.02, z = s * B * 0.72; const V3 a{x - B * (x > xc ? 0.10 : 0), h, z}, b{x + B * 0.85, h, z}; const Way w({a, b}, 1); tip(w, 0, w.length(), a, b, R, R, 0, j, s > 0 ? &q : nullptr); }
+            else for (int s : {1, -1}) { const double h = y + B * 0.02, z = s * B * 0.72; const V3 a{x - B * (x > xc ? 0.10 : 0), h, z}, b{x + B * 0.85, h, z}; const Way w({a, b}, 1); tip(w, 0, w.length(), a, b, R, R, 0, j, s > 0 ? &q : nullptr, j); }
         }
     }
     // A star's pipes run back into a ring behind it.
@@ -239,25 +239,26 @@ private:
         double left = std::max(B * 0.3, all - done);
         if (tail > 0) { double s = -done; for (int j = 0; j < tail; ++j) s += big[j]; s = std::max(B * 0.3, s + std::min(big[tail] * 0.45, B * 0.6)); points.push_back(mad(points.back(), X, s)); left = std::max(B * 0.4, left - s); }
         points.push_back(points.back() + (tail > 0 ? norm({0.62, 0, 0.78 * turned}) : X) * left);
-        const Way way(points, soften); double s = 0; struct Can { int i; double s0, s1; int n; double r; }; std::vector<Can> cans;
+        const Way way(points, soften); double s = 0; struct Can { int i; double s0, s1; int n; double r; int piece; }; std::vector<Can> cans; int piece = first - 1;      // the chambers of one muffler are one piece
         for (int i = 0; i < n; ++i) {
-            const PipeSpec& q = list[i]; const int j = i + first; const double l = big[i], in = rad(q), prev = i ? rad(list[i - 1]) : in, next = i + 1 < n ? rad(list[i + 1]) : in, s0 = s, s1 = std::min(way.length(), s + l); Wave* v = wave(); Geo g; const V3 a = way.at(s0).p, b = way.at(s1).p; Style o = Style().color(metal).wave(v).heats().out(behind(j, turned)).rough(0.35); Item* it; s = s1;
-            if (q.part == Part::Tip) it = tip(way, s0, s1, a, b, prev, in, bank, j, nullptr);
+            if (!i || list[i].part != Part::Muffler || list[i - 1].part != Part::Muffler) ++piece;
+            const PipeSpec& q = list[i]; const int j = i + first; const double l = big[i], in = rad(q), prev = i ? rad(list[i - 1]) : in, next = i + 1 < n ? rad(list[i + 1]) : in, s0 = s, s1 = std::min(way.length(), s + l); Wave* v = wave(); Geo g; const V3 a = way.at(s0).p, b = way.at(s1).p; Style o = Style().color(metal).wave(v).heats().out(behind(piece, turned)).rough(0.35); Item* it; s = s1;
+            if (q.part == Part::Tip) it = tip(way, s0, s1, a, b, prev, in, bank, j, nullptr, piece);
             else if (q.part == Part::Muffler || q.part == Part::Resonator || q.part == Part::Cat) {
                 const double e = std::min(0.22, in * 0.8 / l), i0 = std::min(prev, in), i1 = std::min(next, in); g.along(way, s0, s1, in <= prev * 1.05 ? std::vector<P2>{{in, 0}, {in, 1}} : std::vector<P2>{{i0, 0}, {in * 0.92, e * 0.7}, {in, e}, {in, e}, {in, 1 - e}, {in, 1 - e}, {in * 0.92, 1 - e * 0.7}, {i1, 1}}, 26);
                 if (q.part == Part::Cat) for (int c = 0; c < 3; ++c) { const double t = 0.30 + c * 0.18; g.along(way, s0, s1, {{in, t}, {in * 1.05, t}, {in * 1.05, t + 0.05}, {in, t + 0.05}}, 26); }
                 it = put(q.part == Part::Cat ? "cat" : q.part == Part::Muffler ? "muffler" : "resonator", g, o.color(q.part == Part::Cat ? RUST : q.part == Part::Muffler ? mix(metal, {0.75, 0.76, 0.75}, 0.3) : metal).rough(q.part == Part::Muffler ? 0.2 : 0.45));
-                if (q.part == Part::Muffler) { if (!cans.empty() && cans.back().i == i - 1) { Can& c = cans.back(); c.i = i; c.s1 = s1; ++c.n; c.r = std::max(c.r, in); } else cans.push_back({i, s0, s1, 1, in}); }
+                if (q.part == Part::Muffler) { if (!cans.empty() && cans.back().i == i - 1) { Can& c = cans.back(); c.i = i; c.s1 = s1; ++c.n; c.r = std::max(c.r, in); } else cans.push_back({i, s0, s1, 1, in, piece}); }
             } else if (q.part == Part::Chamber) { const double of = i + 1 < n && list[i + 1].part == Part::Chamber ? (in + next) / 2 : next; g.along(way, s0, s1, {{i ? (prev + in) / 2 : r, 0}, {in, 0.5}, {of, 1}}, 28); it = put("chamberpipe", g, o); }
             else if (!ends.empty() && !i) { const double cone = std::min(l * 0.62, B * 0.62); g.merge(way, s0, s0 + cone, ends, r, in).along(way, s0 + cone, s1, {{in, 0}, {in, 1}}, 20); it = put("collector", g, o); }
             else { g.along(way, s0, s1, {{in, 0}, {in, 1}}, 20); it = put("pipe", g, o); }
             m.line.push_back({q, a, b, in, it, v, bank, j});
         }
         // chambers with a narrow neck between them sit in one can, drawn see-through
-        for (const Can& c : cans) if (c.n > 1) { const double R = c.r * 1.10 + B * 0.02; put("can", Geo().along(way, c.s0, c.s1, {{0, 0}, {R * 0.9, 0}, {R, 0.05}, {R, 0.95}, {R * 0.9, 1}, {0, 1}}, 28), Style().shell().out(behind(c.i + first, turned))); }
+        for (const Can& c : cans) if (c.n > 1) { const double R = c.r * 1.10 + B * 0.02; put("can", Geo().along(way, c.s0, c.s1, {{0, 0}, {R * 0.9, 0}, {R, 0.05}, {R, 0.95}, {R * 0.9, 1}, {0, 1}}, 28), Style().shell().out(behind(c.piece, turned))); }
     }
-    Item* tip(const Way& w, double from, double to, V3 a, V3 b, double prev, double in, int bank, int j, const PipeSpec* q) {
-        Item* it = put("tip", Geo().along(w, from, to, {{prev * 0.95, 0}, {in, 0.25}, {in * 1.02, 1}, {in * 1.02, 1}, {in * 0.86, 1}, {in * 0.86, 1}, {in * 0.80, 0.3}, {in * 0.80, 0.3}, {0, 0.3}}, 26), Style().color(metal).heats().out(behind(j, a.z < -1e-6 ? -1 : 1)).rough(0.15));
+    Item* tip(const Way& w, double from, double to, V3 a, V3 b, double prev, double in, int bank, int j, const PipeSpec* q, int piece) {
+        Item* it = put("tip", Geo().along(w, from, to, {{prev * 0.95, 0}, {in, 0.25}, {in * 1.02, 1}, {in * 1.02, 1}, {in * 0.86, 1}, {in * 0.86, 1}, {in * 0.80, 0.3}, {in * 0.80, 0.3}, {0, 0.3}}, 26), Style().color(metal).heats().out(behind(piece, a.z < -1e-6 ? -1 : 1)).rough(0.15));
         flame(b, w.at(to).d, in, bank); if (q) m.line.push_back({*q, a, b, in, it, wave(), bank, j}); return it;
     }
     // Where the two sides meet: a sleeve over an X, a tube between them for an H.

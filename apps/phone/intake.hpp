@@ -26,7 +26,7 @@ public:
         for (auto& c : m.cold) {                                                         // from each compressor, round the end of the engine, to the throttle
             const double x = front ? std::min(P.x - B * 0.34, -(m.length + B * 0.30)) : c.out.x; const V3 a = mad(c.out, c.d, B * 0.26), meet{x, P.y, P.z}, e = mad(c.mouth, X, -B * 0.22);
             g.pipe(front ? std::vector<V3>{c.out, a, {x, a.y, a.z}, meet, P} : std::vector<V3>{c.out, a, meet, P}, B * 0.165, B * 0.30, 16);
-            if (c.room) { put("hose", Geo().pipe({c.mouth, e}, B * 0.34, B, 20), Body::here(), Style().shell()); filter(e, X * -1, Z); }
+            if (c.room) { const V3 from = std::fabs(e.z) > B * 0.5 ? Z * (e.z > 0 ? 1 : -1) : Y; put("hose", Geo().pipe({c.mouth, e}, B * 0.34, B, 20), Body::here(), Style().shell().from(from)); filter(e, X * -1, Z, from); }
         }
         put("charge", g, Body::here(), Style().color(COLD).rough(0.4).wave(m.boost).cold());
     }
@@ -35,7 +35,7 @@ private:
     Body& m; double B; bool open; double r, length, size; V3 out;
 
     Item* put(const char* name, const Geo& g, const M4& at, const Style& o) { Item* it = m.add(name, g.mesh(), at, o, true); it->out = out; it->air = true; return it; }
-    void filter(V3 at, V3 d, V3 x) { put(open ? "filter" : "airbox", open ? cone(size, r) : box(size), facing(at, d, x), Style().color(open ? STEEL : DARK).rough(open ? 0.9 : 0.75)); }
+    void filter(V3 at, V3 d, V3 x, V3 from = {}) { put(open ? "filter" : "airbox", open ? cone(size, r) : box(size), facing(at, d, x), Style().color(open ? STEEL : DARK).rough(open ? 0.9 : 0.75).from(from)); }
     // A round plate for each bore, all on one shaft. at: the middle of the first bore's plate; d: along the bores; x: along the shaft.
     void plate(V3 at, V3 d, V3 x, double in, const std::vector<double>& bores) {
         const double t = B * 0.012, end = *std::max_element(bores.begin(), bores.end()) + in + B * 0.09; Geo g;

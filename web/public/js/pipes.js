@@ -213,25 +213,26 @@ class Pipes {
     const run = (p) => (p.length > 1 ? new Way([...p, mad(p.at(-1), X, B * 1.2)], bend).length - B * 1.2 : 0), all = long.reduce((t, l) => t + l, 0), done = run(points), tail = parts.exit === 1 ? list.findLastIndex((q) => q.part === PART.Pipe) : -1; let left = Math.max(B * 0.3, all - done);
     if (tail > 0) { let s = -done; for (let j = 0; j < tail; j++) s += long[j]; s = Math.max(B * 0.3, s + Math.min(long[tail] * 0.45, B * 0.6)); points.push(mad(points.at(-1), X, s)); left = Math.max(B * 0.4, left - s); }
     points.push(add(points.at(-1), mul(tail > 0 ? norm([0.62, 0, 0.78 * turned]) : X, left)));
-    const way = new Way(points, bend); let s = 0; const cans = [];
+    const way = new Way(points, bend); let s = 0, piece = first - 1; const cans = [];                                 // the chambers of one muffler are one piece
     list.forEach((q, i) => {
-      const j = i + first, l = long[i], r = this.rad(q), prev = i ? this.rad(list[i - 1]) : r, next = i + 1 < list.length ? this.rad(list[i + 1]) : r, s0 = s, s1 = Math.min(way.length, s + l), wave = new Float32Array(8), g = new Geo(), a = way.at(s0), b = way.at(s1), o = { color: metal, wave, hot: [0, 0], out: this.behind(j, turned), rough: 0.35, bank, j }; let it; s = s1;
-      if (q.part === PART.Tip) { it = this.tip(a.p, b.p, prev, r, bank, j, null, way, s0, s1); }
+      if (!i || q.part !== PART.Muffler || list[i - 1].part !== PART.Muffler) piece++;
+      const j = i + first, l = long[i], r = this.rad(q), prev = i ? this.rad(list[i - 1]) : r, next = i + 1 < list.length ? this.rad(list[i + 1]) : r, s0 = s, s1 = Math.min(way.length, s + l), wave = new Float32Array(8), g = new Geo(), a = way.at(s0), b = way.at(s1), o = { color: metal, wave, hot: [0, 0], out: this.behind(piece, turned), rough: 0.35, bank, j }; let it; s = s1;
+      if (q.part === PART.Tip) { it = this.tip(a.p, b.p, prev, r, bank, j, null, way, s0, s1, piece); }
       else if (q.part === PART.Muffler || q.part === PART.Resonator || q.part === PART.Cat) {
         const e = Math.min(0.22, r * 0.8 / l), inn = Math.min(prev, r), out = Math.min(next, r); g.along(way, s0, s1, r <= prev * 1.05 ? [[r, 0], [r, 1]] : [[inn, 0], [r * 0.92, e * 0.7], [r, e], [r, e], [r, 1 - e], [r, 1 - e], [r * 0.92, 1 - e * 0.7], [out, 1]], 26);
         if (q.part === PART.Cat) for (let c = 0; c < 3; c++) { const t = 0.30 + c * 0.18; g.along(way, s0, s1, [[r, t], [r * 1.05, t], [r * 1.05, t + 0.05], [r, t + 0.05]], 26); }
         it = this.put(q.part === PART.Cat ? 'cat' : q.part === PART.Muffler ? 'muffler' : 'resonator', g, { ...o, color: q.part === PART.Cat ? RUST : q.part === PART.Muffler ? mix3(metal, [0.75, 0.76, 0.75], 0.3) : metal, rough: q.part === PART.Muffler ? 0.2 : 0.45 }); it.kind = q.part;
-        if (q.part === PART.Muffler) { const c = cans.at(-1); if (c && c.i === i - 1) { c.i = i; c.s1 = s1; c.n++; c.r = Math.max(c.r, r); } else cans.push({ i, s0, s1, n: 1, r }); }
+        if (q.part === PART.Muffler) { const c = cans.at(-1); if (c && c.i === i - 1) { c.i = i; c.s1 = s1; c.n++; c.r = Math.max(c.r, r); } else cans.push({ i, s0, s1, n: 1, r, piece }); }
       } else if (q.part === PART.Chamber) { const mid = (x, y) => (x + y) / 2, of = list[i + 1]?.part === PART.Chamber ? mid(r, next) : next; g.along(way, s0, s1, [[i ? mid(prev, r) : this.r, 0], [r, 0.5], [of, 1]], 28); it = this.put('chamberpipe', g, o); }
       else if (ends && !i) { const cone = Math.min(l * 0.62, B * 0.62); g.merge(way, s0, s0 + cone, ends, this.r, r).along(way, s0 + cone, s1, [[r, 0], [r, 1]], 20); it = this.put('collector', g, o); }
       else { g.along(way, s0, s1, [[r, 0], [r, 1]], 20); it = this.put('pipe', g, o); }
       m.line.push({ q, a: a.p, b: b.p, r, it, wave, bank, j });
     });
     // chambers with a narrow neck between them sit in one can, drawn see-through
-    for (const c of cans) if (c.n > 1) { const R = c.r * 1.10 + B * 0.02; this.put('can', new Geo().along(way, c.s0, c.s1, [[0, 0], [R * 0.9, 0], [R, 0.05], [R, 0.95], [R * 0.9, 1], [0, 1]], 28), { layer: 'shell', out: this.behind(c.i + first, turned), bank }); }
+    for (const c of cans) if (c.n > 1) { const R = c.r * 1.10 + B * 0.02; this.put('can', new Geo().along(way, c.s0, c.s1, [[0, 0], [R * 0.9, 0], [R, 0.05], [R, 0.95], [R * 0.9, 1], [0, 1]], 28), { layer: 'shell', out: this.behind(c.piece, turned), bank }); }
   }
-  tip(a, b, prev, r, bank, j, q, way = null, s0 = 0, s1 = 0) {
-    const { m } = this, w = way || new Way([a, b], 1), from = way ? s0 : 0, to = way ? s1 : w.length, it = this.put('tip', new Geo().along(w, from, to, [[prev * 0.95, 0], [r, 0.25], [r * 1.02, 1], [r * 1.02, 1], [r * 0.86, 1], [r * 0.86, 1], [r * 0.80, 0.3], [r * 0.80, 0.3], [0, 0.3]], 26), { color: this.metal, wave: null, hot: [0, 0], out: this.behind(j, a[2] < -1e-6 ? -1 : 1), rough: 0.15, bank, j });
+  tip(a, b, prev, r, bank, j, q, way = null, s0 = 0, s1 = 0, piece = j) {
+    const { m } = this, w = way || new Way([a, b], 1), from = way ? s0 : 0, to = way ? s1 : w.length, it = this.put('tip', new Geo().along(w, from, to, [[prev * 0.95, 0], [r, 0.25], [r * 1.02, 1], [r * 1.02, 1], [r * 0.86, 1], [r * 0.86, 1], [r * 0.80, 0.3], [r * 0.80, 0.3], [0, 0.3]], 26), { color: this.metal, wave: null, hot: [0, 0], out: this.behind(piece, a[2] < -1e-6 ? -1 : 1), rough: 0.15, bank, j });
     m.tips.push(this.flame(b, w.at(to).d, r, bank)); if (q) m.line.push({ q, a, b, r, it, wave: new Float32Array(8), bank, j }); return it;
   }
   // Where the two sides meet: a sleeve over an X, a tube between them for an H.

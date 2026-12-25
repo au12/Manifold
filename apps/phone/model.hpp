@@ -287,15 +287,29 @@ private:
         turns(add("flywheel", fly.mesh(), still(), Style().color(IRON).rough(0.35).out({0.35 + (n - 1) * 0.225, 0, 0})), 1);
     }
 
+    // Which choice in Build a part of the exhaust or the intake was made for. Of the pipes, the first belongs to the catalyst, then come the middle and the tail.
+    static int madeFor(const std::string& name, int n, const Parts& p) {
+        const auto is = [&](std::initializer_list<const char*> l) { return std::any_of(l.begin(), l.end(), [&](const char* s) { return name == s; }); };
+        if (is({"turbine", "core", "compressor", "wheel", "throttle", "plate", "charge"})) return 0;
+        if (is({"filter", "airbox", "hose", "scoop"})) return p.intake;
+        return p.metal * 100 + (name == "pipe" ? (n % 3 == 0 ? p.cat : n % 3 == 1 ? p.mid * 10 + p.exit : p.exit) : name == "cat" ? p.cat : is({"resonator", "crossover"}) ? p.mid : is({"muffler", "can", "chamberpipe"}) ? p.muffler : name == "tip" ? p.exit : p.manifold);
+    }
     // How brightly the charge burns, ph degrees after the top, and the spark that lit it.
     static double sparkAt(double ph) { return clamp(1 - std::fabs(ph - 6) / 20); }
     static double flashAt(double ph) { return ph > -8 && ph < 75 ? std::pow(std::sin(clamp((ph + 8) / 83) * PI), 0.7) * (ph < 20 ? 1 : 1 - (ph - 20) / 75) : 0; }
 
 public:
-    // ---- the exhaust, rebuilt every time a part changes ---------------------------------------------------------
+    // ---- the exhaust and the way in, rebuilt every time a part changes ---------------------------------------------
     void exhaust(const std::vector<PipeSpec>& sections, const Parts& parts) {
+        std::map<std::string, double> had; for (auto& it : exhaustItems) had[it->key] = it->fresh; std::map<std::string, int> count; std::vector<Item*> made; const auto last = [](const Item& it) { return std::max(0.0, it.out.x); };
         exhaustItems.clear(); tips.clear(); wheels.clear(); cold.clear(); line.clear(); logs.clear(); waves.clear(); low = engineLow;
-        Pipes(*this, sections, parts).fit(); Intake(*this, parts).fit(); for (auto& it : exhaustItems) it->fresh = 1;
+        Pipes(*this, sections, parts).fit(); Intake(*this, parts).fit();
+        // Only what was not there before drops in: the front ones first, each from its own side. A slider stretches parts, it doesn't make new ones.
+        for (auto& it : exhaustItems) {
+            const int n = count[it->name]++; const V3 o = it->out; it->key = std::string(it->name) + ' ' + std::to_string(n) + ' ' + std::to_string(madeFor(it->name, n, parts));
+            const auto old = had.find(it->key); if (old == had.end()) made.push_back(it.get()); else it->fresh = old->second; if (len(it->from) == 0) it->from = norm(std::hypot(o.y, o.z) > 0.02 ? V3{0, o.y, o.z} : o);
+        }
+        double first = 1e9; for (Item* it : made) first = std::min(first, last(*it)); for (Item* it : made) it->fresh = 1 + 1.6 * (last(*it) - first);
     }
 
     // ---- motion ----------------------------------------------------------------------------------------------------
@@ -306,11 +320,11 @@ public:
         if (s.kind == Kind::Rotary) turnRotors(st); else movePistons(st);
         moveLine(*this, spool, st, dt); moveIntake(*this, spool, st);
 
-        // take it apart, rock it on its mounts, drop new parts in
+        // take it apart from the outside in, drop new parts in the same way, rock it on its mounts
         const float cr0 = static_cast<float>(std::cos(st.rock)), sr = static_cast<float>(std::sin(st.rock) * (S.z != 0 ? S.z : S.x)); const int z = S.z != 0 ? 2 : 0;
         const auto settle = [&](Item& it) {
-            M4& m = it.m; m = it.home; const double f = it.fresh > 0 ? smooth(it.fresh) : 0;
-            m[12] += static_cast<float>(it.out.x * st.explode + f * 0.25); m[13] += static_cast<float>(it.out.y * st.explode - f * 0.30); m[14] += static_cast<float>(it.out.z * st.explode + f * (it.out.z > 0 ? 0.4 : 0.1));
+            const double e = smooth(st.explode * 1.6 - 0.6 * std::max(0.0, 1 - len(it.out))), f = smooth(it.fresh) * 0.45; const V3 o = it.out * e + it.from * f;
+            M4& m = it.m; m = it.home; m[12] += static_cast<float>(o.x); m[13] += static_cast<float>(o.y); m[14] += static_cast<float>(o.z);
             if (sr != 0) for (int c = 0; c < 16; c += 4) { const float a = m[c + 1], b = m[c + z]; m[c + 1] = a * cr0 - b * sr; m[c + z] = a * sr + b * cr0; }
         };
         for (auto& it : items) settle(*it);

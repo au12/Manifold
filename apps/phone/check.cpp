@@ -21,8 +21,8 @@ static int model() {
     for (const EngineSpec& g : garage()) {
         Engine e(g, false); draw::Model m(draw::Look::of(g));
         for (const Parts& p : {Parts(), sport, open, loud}) {
-            e.fit(p); m.crossAt = e.system().crossAfter; m.exhaust(e.system().pipes, p); for (auto& it : m.exhaustItems) it->fresh = 0;
-            std::printf("{\"id\":\"%s\",\"cross\":%d,\"parts\":{\"manifold\":%d,\"mid\":%d,\"exit\":%d,\"metal\":%d,\"intake\":%d},\"pipes\":[", g.id.c_str(), m.crossAt, p.manifold, p.mid, p.exit, p.metal, p.intake); const char* c = ""; for (auto& q : e.system().pipes) { std::printf("%s{\"len\":%.9g,\"dia\":%.9g,\"part\":%d}", c, q.len, q.dia, static_cast<int>(q.part)); c = ","; }
+            e.fit(p); m.crossAt = e.system().crossAfter; m.exhaust(e.system().pipes, p);                             // what is new is still dropping in
+            std::printf("{\"id\":\"%s\",\"cross\":%d,\"parts\":{\"manifold\":%d,\"cat\":%d,\"mid\":%d,\"muffler\":%d,\"exit\":%d,\"metal\":%d,\"intake\":%d},\"pipes\":[", g.id.c_str(), m.crossAt, p.manifold, p.cat, p.mid, p.muffler, p.exit, p.metal, p.intake); const char* c = ""; for (auto& q : e.system().pipes) { std::printf("%s{\"len\":%.9g,\"dia\":%.9g,\"part\":%d}", c, q.len, q.dia, static_cast<int>(q.part)); c = ","; }
             std::printf("],\"at\":["); c = ""; std::map<std::string, std::pair<double, size_t>> named;                                       // named: by part, so that a difference can be found
             double spool = 1.1; for (double deg : {0.0, 37.5, 251.25, 500.5, 1433.25}) {
                 draw::Pose st; st.deg = deg; st.heat = 0.7; st.load = 0.8; st.fuel = 0.9; st.spool = spool += 0.4; st.explode = 0.3; st.rock = 0.02; m.update(st, 0.016); double pos = 0, nor = 0, look = 0, corners = 0;

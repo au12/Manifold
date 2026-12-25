@@ -8,7 +8,7 @@ export function fitIntake(m, parts) {
   const { B, spec: s, mouth, cold } = m; m.plate = m.boost = null; if (!mouth) return;
   const { p, d, turn } = mouth, front = cold.length > 0 && d[0] < 0, open = parts.intake === 1, r = B * (open ? 0.180 : 0.155), long = s.diesel ? 0 : B * 0.36, P = mad(p, d, long), out = front ? [-0.55, 0, 0] : mad(mouth.out, d, 0.35);
   const put = (name, g, at, o) => { const it = m.add(name, m.mesh(g), at, { out, air: true, ...o }); m.exhaustItems.push(it); return it; }, here = frame([0, 0, 0], X, Y, Z), size = B * (m.place.length && m.place.length < 3 ? 0.8 : 1);
-  const filter = (at, d, x) => put(open ? 'filter' : 'airbox', open ? cone(size, r) : box(size), facing(at, d, x), { color: open ? STEEL : DARK, rough: open ? 0.9 : 0.75 });
+  const filter = (at, d, x, from) => put(open ? 'filter' : 'airbox', open ? cone(size, r) : box(size), facing(at, d, x), { color: open ? STEEL : DARK, rough: open ? 0.9 : 0.75, from });
   if (s.blown === 'roots' && open) return scoop(m, p, put);
   if (long) {                                                                  // a diesel has none: its fuel steers it
     const w = r + B * 0.05, e = B * 0.035; put('throttle', new Geo().lathe([[r, 0], [w, 0], [w, 0], [w, e], [w, e], [r * 1.08, e], [r * 1.08, long - e], [w, long - e], [w, long - e], [w, long], [w, long], [r, long]], 24), facing(p, d), { layer: 'shell' });
@@ -22,7 +22,7 @@ export function fitIntake(m, parts) {
   for (const c of cold) {                                                      // from each compressor, round the end of the engine, to the throttle
     const a = mad(c.out, c.d, B * 0.26), x = front ? Math.min(P[0] - B * 0.34, -(m.long + B * 0.30)) : c.out[0], meet = [x, P[1], P[2]], e = mad(c.mouth, X, -B * 0.22);
     g.pipe(front ? [c.out, a, [x, a[1], a[2]], meet, P] : [c.out, a, meet, P], B * 0.165, B * 0.30, 16);
-    if (c.room) { put('hose', new Geo().pipe([c.mouth, e], B * 0.34, B, 20), here, { layer: 'shell' }); filter(e, [-1, 0, 0], Z); }
+    if (c.room) { const from = Math.abs(e[2]) > B * 0.5 ? [0, 0, Math.sign(e[2])] : Y; put('hose', new Geo().pipe([c.mouth, e], B * 0.34, B, 20), here, { layer: 'shell', from }); filter(e, [-1, 0, 0], Z, from); }
   }
   put('charge', g, here, { color: COLD, rough: 0.4, wave: m.boost, cold: true });
 }

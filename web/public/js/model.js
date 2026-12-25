@@ -283,11 +283,15 @@ export class EngineModel {
     this.turns(this.add('flywheel', this.mesh(fly), this.still(), { color: IRON, rough: 0.35, out: [0.35 + (n - 1) * 0.225, 0, 0] }), 1);
   }
 
-  // ---- the exhaust, rebuilt every time a part changes ---------------------------------------------------------
+  // ---- the exhaust and the way in, rebuilt every time a part changes ---------------------------------------------
   exhaust(sections, parts) {
+    const had = new Map(this.exhaustItems.map((it) => [it.key, it.fresh])), count = {}, last = (it) => Math.max(0, it.out[0]);
     for (const it of this.exhaustItems) { it.mesh.free(); this.meshes.splice(this.meshes.indexOf(it.mesh), 1); }
     this.items = this.items.filter((i) => !this.exhaustItems.includes(i)); this.exhaustItems = []; this.tips = []; this.wheels = []; this.cold = []; this.line = []; this.low = this.engineLow;
-    fitPipes(this, sections, parts); fitIntake(this, parts); for (const it of this.exhaustItems) it.fresh = 1;
+    fitPipes(this, sections, parts); fitIntake(this, parts);
+    // Only what was not there before drops in: the front ones first, each from its own side. A slider stretches parts, it doesn't make new ones.
+    for (const it of this.exhaustItems) { const n = count[it.name] = (count[it.name] ?? -1) + 1, [x, y, z] = it.out; it.key = `${it.name} ${n} ${madeFor(it.name, n, parts)}`; it.fresh = had.get(it.key) || 0; it.from ||= norm(Math.hypot(y, z) > 0.02 ? [0, y, z] : [x, y, z]); }
+    const made = this.exhaustItems.filter((it) => !had.has(it.key)), first = Math.min(...made.map(last)); for (const it of made) it.fresh = 1 + 1.6 * (last(it) - first);
   }
 
   // ---- motion ----------------------------------------------------------------------------------------------------
@@ -300,11 +304,11 @@ export class EngineModel {
     if (s.kind === 'rotary') this.turnRotors(st); else this.movePistons(st);
     moveLine(this, st, dt); moveIntake(this, st);
 
-    // take it apart, rock it on its mounts, drop new parts in
-    const cr = Math.cos(st.rock), sr = Math.sin(st.rock) * (S[2] || S[0]), z = S[2] ? 2 : 0, e = st.explode;
+    // take it apart from the outside in, drop new parts in the same way, rock it on its mounts
+    const cr = Math.cos(st.rock), sr = Math.sin(st.rock) * (S[2] || S[0]), z = S[2] ? 2 : 0;
     for (const it of this.items) {
-      const m = it.m, o = it.out; m.set(it.home); m[12] += o[0] * e; m[13] += o[1] * e; m[14] += o[2] * e;
-      if (it.fresh > 0) { const f = smooth(it.fresh); m[12] += f * 0.25; m[13] -= f * 0.30; m[14] += f * (o[2] > 0 ? 0.4 : 0.1); }
+      const m = it.m, o = it.out, e = smooth(st.explode * 1.6 - 0.6 * Math.max(0, 1 - Math.hypot(o[0], o[1], o[2]))); m.set(it.home); m[12] += o[0] * e; m[13] += o[1] * e; m[14] += o[2] * e;
+      if (it.fresh > 0) { const f = smooth(it.fresh) * 0.45, d = it.from; m[12] += d[0] * f; m[13] += d[1] * f; m[14] += d[2] * f; }
       if (sr) for (let c = 0; c < 16; c += 4) { const a = m[c + 1], b = m[c + z]; m[c + 1] = a * cr - b * sr; m[c + z] = a * sr + b * cr; }
     }
   }
@@ -353,6 +357,9 @@ export class EngineModel {
   flicker(k) { const x = Math.sin((Math.floor(this.time * 30) % 977 + k * 57) * 12.9898) * 43758.5453; return x - Math.floor(x); }     // 0..1, a new value thirty times a second
   pop(bank, size) { const n = this.tips.length; for (const t of this.tips) if (t.bank === bank || n === 1 || (n === 2 && Math.random() < 0.5)) { t.life = 1; t.size = Math.max(0.12, size) * 0.42; } }
 }
+// Which choice in Build a part of the exhaust or the intake was made for. Of the pipes, the first belongs to the catalyst, then come the middle and the tail.
+const CHOICE = { cat: 'cat', resonator: 'mid', crossover: 'mid', muffler: 'muffler', can: 'muffler', chamberpipe: 'muffler', tip: 'exit', filter: 'intake', airbox: 'intake', hose: 'intake', scoop: 'intake' }, ALWAYS = new Set(['turbine', 'core', 'compressor', 'wheel', 'throttle', 'plate', 'charge']);
+function madeFor(name, n, p) { return ALWAYS.has(name) ? '' : CHOICE[name] === 'intake' ? p.intake : `${p.metal} ${name === 'pipe' ? [p.cat, p.mid * 10 + p.exit, p.exit][n % 3] : p[CHOICE[name] || 'manifold']}`; }
 // How brightly the charge burns, ph degrees after the top, and the spark that lit it.
 function flashAt(ph) { return ph > -8 && ph < 75 ? Math.pow(Math.sin(clamp((ph + 8) / 83) * Math.PI), 0.7) * (ph < 20 ? 1 : 1 - (ph - 20) / 75) : 0; }
 function sparkAt(ph) { return clamp(1 - Math.abs(ph - 6) / 20); }
