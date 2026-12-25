@@ -51,32 +51,26 @@ fragment float4 BLUR(Flat in [[stage_in]], texture2d<float> t [[texture(0)]], co
 
 //FINAL
 struct Last { float2 px; float ink, ghost, reveal; };
-static float lin(float z){ return .1*60./(60. - z*(60.-.1)); }
-static float edge(texture2d<float> n, depth2d<float> d, float2 p, float2 q, thread float &fill){
-  float4 a = n.sample(smooth_,p,level(0.)), b[4]; float2 k[4]; k[0]=float2(q.x,0.); k[1]=float2(0.,q.y); k[2]=-k[0]; k[3]=-k[1]; float some = a.a, e = 0.;
-  for(int i=0;i<4;i++){ b[i] = n.sample(smooth_,p+k[i],level(0.)); some += b[i].a; }
-  fill = step(.002,a.a); if (some < .002) return 0.;
-  float da = lin(d.sample(exact,p,level(0.)));
-  for(int i=0;i<4;i++){ float db = lin(d.sample(exact,p+k[i],level(0.)));
-    e = max(e, step(.002, abs(a.a-b[i].a)) ); e = max(e, smoothstep(.55,.95, distance(a.rgb,b[i].rgb)*2.) * step(.002,a.a) * .8);
-    e = max(e, smoothstep(.05,.10, abs(da-db)/da*3.) * step(.002,a.a)); }
-  return e; }
-fragment float4 FINAL(Flat in [[stage_in]], constant Last &z [[buffer(0)]], texture2d<float> tC [[texture(0)]], texture2d<float> tN [[texture(1)]], texture2d<float> tE [[texture(2)]], depth2d<float> tD [[texture(3)]],
+#define GET(t,p) t.sample(smooth_,p,level(0.))
+static float near(depth2d<float> d, float2 p){ return 60. - d.sample(exact,p,level(0)) * 59.9; }
+static float edge(texture2d<float> n, depth2d<float> d, float2 p, float2 h, float2 v, thread float &fill, thread float &w){
+  float4 a = GET(n,p), r = GET(n,p+h) - a, t = GET(n,p+v) - a, l = GET(n,p-h) - a, b = GET(n,p-v) - a; fill = step(.002,a.a);
+  if (max(max(abs(r.a),abs(t.a)),max(abs(l.a),abs(b.a))) >= .002) return 1.; if (a.a < .002) return 0.;
+  if (w == 0.) w = near(d,p); float4 z = abs(1. - w / float4(near(d,p+h),near(d,p+v),near(d,p-h),near(d,p-v)));
+  float bend = sqrt(max(max(dot(r.rgb,r.rgb),dot(t.rgb,t.rgb)),max(dot(l.rgb,l.rgb),dot(b.rgb,b.rgb))));
+  return max(smoothstep(.275,.475,bend) * .8, smoothstep(.016667,.033333,max(max(z.x,z.y),max(z.z,z.w)))); }
+fragment float4 FINAL(Flat in [[stage_in]], constant Last &q [[buffer(0)]], texture2d<float> tC [[texture(0)]], texture2d<float> tN [[texture(1)]], texture2d<float> tE [[texture(2)]], depth2d<float> tD [[texture(3)]],
     texture2d<float> sN [[texture(4)]], texture2d<float> sF [[texture(5)]], depth2d<float> sD [[texture(6)]], texture2d<float> b1 [[texture(7)]], texture2d<float> b2 [[texture(8)]]) {
-  float2 uv = in.uv, px = z.px; float ink = z.ink, ghost = z.ghost;
-  float f, g; float e = edge(tN,tD,uv,px,f), s = edge(sN,sD,uv,px,g);
-  float3 em = tE.sample(smooth_,uv,level(0.)).rgb, bl = b1.sample(smooth_,uv,level(0.)).rgb * .55 + b2.sample(smooth_,uv,level(0.)).rgb * .85;
-  float3 c = tC.sample(smooth_,uv,level(0.)).rgb * f, line = float3(.93,.92,.88);
-  float a = f;
-  c = mix(c, line * .92, e * ink); a = max(a, e * ink);
-  c += em;
-  if (s + g > 0.) {
-    float infront = step(lin(sD.sample(exact,uv,level(0.))), lin(tD.sample(exact,uv,level(0.))) + .015), gh = s * infront * ghost; c = mix(c, float3(.74,.80,.82), gh * .55); a = max(a, gh * .5);
-    float3 fl = sF.sample(smooth_,uv,level(0.)).rgb * g * infront * ghost; c += fl; a = max(a, max(fl.r,fl.b)); }
-  c += bl; a = max(a, clamp(max(bl.r,max(bl.g,bl.b)),0.,1.));
-  a = max(a, clamp(max(em.r,max(em.g,em.b)),0.,1.));
+  float2 uv = in.uv, px = q.px; float ink = q.ink, ghost = q.ghost;
+  float2 p = uv, h = float2(px.x,0.), v = float2(0.,px.y);
+  float f, g = 0., s = 0., w = 0., y = 0., e = edge(tN,tD,p,h,v,f,w) * ink, a = max(f,e); float3 c = float3(0.), em = GET(tE,p).rgb, bl = b1.sample(smooth_,uv,level(0.)).rgb * .55 + b2.sample(smooth_,uv,level(0.)).rgb * .85;
+  if (f > 0.) { c = GET(tC,p).rgb; if (w == 0.) w = near(tD,p); y = near(sD,p); }
+  c = mix(c, float3(.8556,.8464,.8096), e) + em;
+  if (f == 0. || 6. / y <= 6. / w + .015) s = edge(sN,sD,p,h,v,g,y) * ghost;
+  c = mix(c, float3(.74,.80,.82), s * .55); a = max(a, s * .5); if (g > 0.) { float3 fl = GET(sF,p).rgb * ghost; c += fl; a = max(a, max(fl.r,fl.b)); }
+  c += bl; a = max(a, max(max(bl.r,max(bl.g,bl.b)), max(em.r,max(em.g,em.b))));
   c = c / (1. + .18*max(c.r,max(c.g,c.b)));
-  return float4(c, clamp(a,0.,1.)) * z.reveal; }
+  return float4(c, min(a,1.)) * q.reveal; }
 
 //INK
 struct Dot { float4 at [[position]]; float4 k; };

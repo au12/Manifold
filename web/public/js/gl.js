@@ -175,33 +175,39 @@ uniform vec2 part; out vec2 uv; void main(){ vec2 p = vec2(float((gl_VertexID<<1
 const BLUR = `#version 300 es
 precision highp float; precision highp sampler2D; in vec2 uv; out vec4 o; uniform sampler2D t; uniform vec2 d;
 void main(){ vec3 c = texture(t,uv).rgb*.227; c += (texture(t,uv+d*1.385).rgb+texture(t,uv-d*1.385).rgb)*.316; c += (texture(t,uv+d*3.231).rgb+texture(t,uv-d*3.231).rgb)*.0703; o = vec4(c,1.); }`;
+// The last pass: puts the pictures together and inks the outlines. A line goes where one part ends and another begins, and within a
+// part at a crease or a step in depth. WHOLE reads whole pixels, for lines no wider than one: half the work without a graphics card.
 const FINAL = `#version 300 es
+#ifdef WHOLE
+#define AT ivec2
+#define GET(t,p) texelFetch(t,p,0)
+#else
+#define AT vec2
+#define GET(t,p) textureLod(t,p,0.)
+#endif
 precision highp float; precision highp sampler2D; in vec2 uv; out vec4 o;
 uniform sampler2D tC, tN, tE, tD, sN, sF, sD, b1, b2; uniform vec2 px; uniform float ink, ghost, reveal;
-float lin(float z){ return .1*60./(60. - z*(60.-.1)); }
-float edge(sampler2D n, sampler2D d, vec2 p, vec2 q, out float fill){
-  vec4 a = textureLod(n,p,0.), b[4]; vec2 k[4]; k[0]=vec2(q.x,0.); k[1]=vec2(0.,q.y); k[2]=-k[0]; k[3]=-k[1]; float some = a.a, e = 0.;
-  for(int i=0;i<4;i++){ b[i] = textureLod(n,p+k[i],0.); some += b[i].a; }
-  fill = step(.002,a.a); if (some < .002) return 0.;
-  float da = lin(textureLod(d,p,0.).r);
-  for(int i=0;i<4;i++){ float db = lin(textureLod(d,p+k[i],0.).r);
-    e = max(e, step(.002, abs(a.a-b[i].a)) ); e = max(e, smoothstep(.55,.95, distance(a.rgb,b[i].rgb)*2.) * step(.002,a.a) * .8);
-    e = max(e, smoothstep(.05,.10, abs(da-db)/da*3.) * step(.002,a.a)); }
-  return e; }
+float near(sampler2D d, AT p){ return 60. - GET(d,p).r * 59.9; }
+float edge(sampler2D n, sampler2D d, AT p, AT h, AT v, out float fill, inout float w){
+  vec4 a = GET(n,p), r = GET(n,p+h) - a, t = GET(n,p+v) - a, l = GET(n,p-h) - a, b = GET(n,p-v) - a; fill = step(.002,a.a);
+  if (max(max(abs(r.a),abs(t.a)),max(abs(l.a),abs(b.a))) >= .002) return 1.; if (a.a < .002) return 0.;
+  if (w == 0.) w = near(d,p); vec4 z = abs(1. - w / vec4(near(d,p+h),near(d,p+v),near(d,p-h),near(d,p-v)));
+  float bend = sqrt(max(max(dot(r.rgb,r.rgb),dot(t.rgb,t.rgb)),max(dot(l.rgb,l.rgb),dot(b.rgb,b.rgb))));
+  return max(smoothstep(.275,.475,bend) * .8, smoothstep(.016667,.033333,max(max(z.x,z.y),max(z.z,z.w)))); }
 void main(){
-  float f, g; float e = edge(tN,tD,uv,px,f), s = edge(sN,sD,uv,px,g);
-  vec3 em = textureLod(tE,uv,0.).rgb, bl = textureLod(b1,uv,0.).rgb * .55 + textureLod(b2,uv,0.).rgb * .85;
-  vec3 c = textureLod(tC,uv,0.).rgb * f, line = vec3(.93,.92,.88);
-  float a = f;
-  c = mix(c, line * .92, e * ink); a = max(a, e * ink);
-  c += em;
-  if (s + g > 0.) {
-    float infront = step(lin(textureLod(sD,uv,0.).r), lin(textureLod(tD,uv,0.).r) + .015), gh = s * infront * ghost; c = mix(c, vec3(.74,.80,.82), gh * .55); a = max(a, gh * .5);
-    vec3 fl = textureLod(sF,uv,0.).rgb * g * infront * ghost; c += fl; a = max(a, max(fl.r,fl.b)); }
-  c += bl; a = max(a, clamp(max(bl.r,max(bl.g,bl.b)),0.,1.));
-  a = max(a, clamp(max(em.r,max(em.g,em.b)),0.,1.));
+#ifdef WHOLE
+  AT p = ivec2(uv * vec2(textureSize(tN,0))), h = ivec2(1,0), v = ivec2(0,1);
+#else
+  AT p = uv, h = vec2(px.x,0.), v = vec2(0.,px.y);
+#endif
+  float f, g = 0., s = 0., w = 0., y = 0., e = edge(tN,tD,p,h,v,f,w) * ink, a = max(f,e); vec3 c = vec3(0.), em = GET(tE,p).rgb, bl = textureLod(b1,uv,0.).rgb * .55 + textureLod(b2,uv,0.).rgb * .85;
+  if (f > 0.) { c = GET(tC,p).rgb; if (w == 0.) w = near(tD,p); y = near(sD,p); }
+  c = mix(c, vec3(.8556,.8464,.8096), e) + em;
+  if (f == 0. || 6. / y <= 6. / w + .015) s = edge(sN,sD,p,h,v,g,y) * ghost;
+  c = mix(c, vec3(.74,.80,.82), s * .55); a = max(a, s * .5); if (g > 0.) { vec3 fl = GET(sF,p).rgb * ghost; c += fl; a = max(a, max(fl.r,fl.b)); }
+  c += bl; a = max(a, max(max(bl.r,max(bl.g,bl.b)), max(em.r,max(em.g,em.b))));
   c = c / (1. + .18*max(c.r,max(c.g,c.b)));
-  o = vec4(c, clamp(a,0.,1.)) * reveal; }`;
+  o = vec4(c, min(a,1.)) * reveal; }`;
 
 export const SHADERS = { VS, FS, SHELL, GLOW, QUAD, BLUR, FINAL };       // the Android app draws with these too, see apps/phone/gles.hpp
 
@@ -225,7 +231,7 @@ export class Renderer {
   }
   make() {
     const gl = this.gl;
-    this.solid = prog(gl, VS, FS); this.shell = prog(gl, VS, SHELL); this.glow = prog(gl, VS, GLOW); this.blur = prog(gl, QUAD, BLUR); this.final = prog(gl, QUAD, FINAL);
+    this.solid = prog(gl, VS, FS); this.shell = prog(gl, VS, SHELL); this.glow = prog(gl, VS, GLOW); this.blur = prog(gl, QUAD, BLUR); this.last = {};
     this.empty = gl.createVertexArray(); this.tex = this.fbs = this.rect = null; this.tw = this.th = this.iw = this.ih = 0;
   }
   mesh(g) {
@@ -236,13 +242,12 @@ export class Renderer {
     const i = gl.createBuffer(); bufs.push(i); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, i); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(g.i), gl.STATIC_DRAW); gl.bindVertexArray(null);
     return { a, n: g.i.length, box, free: () => { bufs.forEach((b) => gl.deleteBuffer(b)); gl.deleteVertexArray(a); } };
   }
-  // The canvas in pixels, and how finely the engine is drawn on it: 1 for every pixel, less on a slow device.
-  size(w, h, q = 1) { this.q = Math.min(1, Math.max(0.25, q)); if (w !== this.w || h !== this.h) { this.w = this.canvas.width = w; this.h = this.canvas.height = h; this.rect = null; } }
+  size(w, h) { if (w !== this.w || h !== this.h) { this.w = this.canvas.width = w; this.h = this.canvas.height = h; this.rect = null; } }
 
   // Where on the canvas the engine is, with room for its glow. Only this part is drawn, so an empty background costs nothing.
   // The place is kept until the engine leaves it or needs far less.
   place(items, vp) {
-    const { w: W, h: H, q } = this, room = 72 / q; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const { w: W, h: H } = this, room = 72; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const it of items) {
       if (it.hide) continue; const b = it.mesh.box, m = it.m; if (b[0] > b[3]) continue;
       for (let c = 0; c < 8; c++) {
@@ -282,22 +287,21 @@ export class Renderer {
   // items: { mesh, m, color, emit?, hot?, wave?, cold?, rough?, layer: 'solid' | 'shell' | 'glow', soft?, hide? }
   // opt: ink and ghost, how strongly outlines and casings show; line, the width of an outline in canvas pixels; light and reveal, 0 to 1;
   //      under(gl) and over(gl) draw on the canvas before and after the engine, colours multiplied by alpha. They may leave any state behind.
-//      With under the canvas starts as floor, without it as glass.
   draw(items, view, opt) {
     if (this.lost) return; const gl = this.gl, { w: W, h: H } = this, reveal = opt.reveal ?? 1, r = reveal > 0.004 ? this.place(items, view.vp) : null;
     if (r) this.engine(items, view, opt, r);
     const onto = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.disable(gl.DEPTH_TEST); gl.disable(gl.SCISSOR_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); };
-    onto(); if (opt.under) gl.clearColor(...FLOOR, 1); else gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); if (opt.under) { opt.under(gl); onto(); }
+    onto(); gl.clearColor(...FLOOR, 1); gl.clear(gl.COLOR_BUFFER_BIT); if (opt.under) { opt.under(gl); onto(); }
     if (r) {
-      gl.viewport(r.x, r.y, r.w, r.h); gl.useProgram(this.final.p); const u = this.final.u, T = this.t, pw = this.iw / this.tw, ph = this.ih / this.th;
+      const whole = opt.line <= 1, { p, u } = this.last[whole] ||= prog(gl, QUAD, whole ? FINAL.replace('\n', '\n#define WHOLE\n') : FINAL), T = this.t; gl.viewport(r.x, r.y, r.w, r.h); gl.useProgram(p);
       [['tC', T.c], ['tN', T.n], ['tE', T.e], ['tD', T.d], ['sN', T.sn], ['sF', T.sf], ['sD', T.sd], ['b1', T.q1], ['b2', T.r1]].forEach(([k, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u[k], i); });
-      gl.uniform2f(u.part, pw, ph); gl.uniform2f(u.px, Math.max(opt.line / r.w, 1 / this.iw) * pw, Math.max(opt.line / r.h, 1 / this.ih) * ph); gl.uniform1f(u.ink, opt.ink); gl.uniform1f(u.ghost, opt.ghost); gl.uniform1f(u.reveal, reveal);
+      gl.uniform2f(u.part, r.w / this.tw, r.h / this.th); if (!whole) gl.uniform2f(u.px, opt.line / this.tw, opt.line / this.th); gl.uniform1f(u.ink, opt.ink); gl.uniform1f(u.ghost, opt.ghost); gl.uniform1f(u.reveal, reveal);
       gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0); if (opt.over) onto();
     }
     opt.over?.(gl); gl.disable(gl.BLEND); gl.bindVertexArray(null);
   }
   engine(items, view, opt, r) {
-    const gl = this.gl, { solid, shell, glow, w: W, h: H, q } = this, iw = up8(r.w * q), ih = up8(r.h * q), light = opt.light ?? 1; this.room(iw, ih);
+    const gl = this.gl, { solid, shell, glow, w: W, h: H } = this, { w: iw, h: ih } = r, light = opt.light ?? 1; this.room(iw, ih);
     // the camera, looking only at the place the engine is in
     const sx = W / r.w, sy = H / r.h, tx = (W - 2 * r.x) / r.w - 1, ty = (H - 2 * r.y) / r.h - 1, vp = this.vp ||= new Float32Array(16); for (let c = 0; c < 16; c += 4) { vp[c] = view.vp[c] * sx + view.vp[c + 3] * tx; vp[c + 1] = view.vp[c + 1] * sy + view.vp[c + 3] * ty; vp[c + 2] = view.vp[c + 2]; vp[c + 3] = view.vp[c + 3]; }
     gl.viewport(0, 0, iw, ih); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true);
