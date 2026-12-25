@@ -78,10 +78,11 @@ struct Body {
     explicit Body(const Look& look) : s(look), pulse(look.cyl.size()), suck(look.cyl.size()), flash(look.cyl.size()) { for (auto& w : pulse) w.fill(0); for (auto& w : suck) w.fill(0); }
 
     Item* add(const char* name, std::shared_ptr<Mesh> mesh, const M4& m, const Style& o = {}, bool pipe = false) { auto it = std::make_unique<Item>(o.it); it->name = name; it->mesh = std::move(mesh); it->home = it->m = m; auto& list = pipe ? exhaustItems : items; list.push_back(std::move(it)); return list.back().get(); }
-    // What shoots out of an opening at p, along d: a flame, or air. shapes: its skins, one in the other. Hidden until it blows, and then l long and w times as wide.
-    Tip plume(const char* name, V3 p, V3 d, const std::vector<std::vector<P2>>& shapes, double r = 0, int bank = 0) {
+    // What shoots out of an opening at p, along d: a flame, or air. of: the part with the opening, which takes it along. shapes: its skins, one in
+    // the other. Hidden until it blows, and then l long and w times as wide.
+    Tip plume(const char* name, const Item* of, V3 p, V3 d, const std::vector<std::vector<P2>>& shapes, double r = 0, int bank = 0) {
         const V3 y = norm(d), x = norm(cross(std::fabs(y.y) > 0.9 ? X : Y, y)), z = cross(x, y); Geo g; for (auto& s : shapes) g.lathe(s, 14);
-        return {add(name, g.mesh(), frame(p, x, y, z), Style().glow(2).hide(), true), p, x, y, z, r, bank};
+        Style o = Style().glow(2).hide().out(of->out); o.it.air = of->air; return {add(name, g.mesh(), frame(p, x, y, z), o, true), p, x, y, z, r, bank};
     }
     static void blow(Tip& t, double l, double w) { t.it->home = frame(t.p, t.x * w, t.y * l, t.z * w); }
     M4 still() const { return frame({}, A, Y, S); }

@@ -209,7 +209,7 @@ private:
     void stubs() {                                                                                                                  // a short pipe for every cylinder, swept back
         for (auto& q : m.port) {
             fly = q.c.ex * 0.42; const V3 d = q.d, a = q.p, b = mad(a, d, B * 0.36), e = b + (X * (B * 0.46) + d * (B * 0.10)); const Way w({a, b, e}, B * 0.30); const double in = r * 1.05; flange(a, d, in);
-            put("stub", Geo().along(w, 0, w.length(), {{in, 0}, {in, 0.6}, {in * 0.92, 1}, {in * 0.92, 1}, {in * 0.80, 1}, {in * 0.80, 1}, {in * 0.80, 0.55}, {0, 0.55}}, 16), Style().color(metal).wave(&m.pulse[q.c.i]).heats().out(q.c.ex * 0.4).header(q.c.i)); flame(e, norm(e - b), in * 0.9, q.c.bank);
+            const Item* it = put("stub", Geo().along(w, 0, w.length(), {{in, 0}, {in, 0.6}, {in * 0.92, 1}, {in * 0.92, 1}, {in * 0.80, 1}, {in * 0.80, 1}, {in * 0.80, 0.55}, {0, 0.55}}, 16), Style().color(metal).wave(&m.pulse[q.c.i]).heats().out(q.c.ex * 0.4).header(q.c.i)); flame(e, norm(e - b), in * 0.9, q.c.bank, it);
         }
     }
 
@@ -259,7 +259,7 @@ private:
     }
     Item* tip(const Way& w, double from, double to, V3 a, V3 b, double prev, double in, int bank, int j, const PipeSpec* q, int piece) {
         Item* it = put("tip", Geo().along(w, from, to, {{prev * 0.95, 0}, {in, 0.25}, {in * 1.02, 1}, {in * 1.02, 1}, {in * 0.86, 1}, {in * 0.86, 1}, {in * 0.80, 0.3}, {in * 0.80, 0.3}, {0, 0.3}}, 26), Style().color(metal).heats().out(behind(piece, a.z < -1e-6 ? -1 : 1)).rough(0.15));
-        flame(b, w.at(to).d, in, bank); if (q) m.line.push_back({*q, a, b, in, it, wave(), bank, j}); return it;
+        flame(b, w.at(to).d, in, bank, it); if (q) m.line.push_back({*q, a, b, in, it, wave(), bank, j}); return it;
     }
     // Where the two sides meet: a sleeve over an X, a tube between them for an H.
     void join(int banks) {
@@ -269,7 +269,7 @@ private:
         else { std::vector<P2> o; const double w = std::fabs(a.b.z), R = in * 1.08; for (int j = 0; j < 28; ++j) { const double t = (j + 0.5) / 28 * TURN; o.push_back({(std::cos(t) > 0 ? w : -w) + std::cos(t) * R, std::sin(t) * R}); } g.put(Geo().extrude(o, -B * 0.15, B * 0.15), frame({mix(a.b.x, b.b.x, 0.5), a.b.y, 0}, Z, Y, X * -1)); }
         put("crossover", g, Style().color(metal).heats().out({0.12 + m.crossAt * 0.10, -0.05, 0}).rough(0.4));
     }
-    void flame(V3 p, V3 d, double in, int bank) { m.tips.push_back(m.plume("flame", p, d, {{{in * 0.8, 0}, {in * 1.15, 0.25}, {in * 0.75, 0.62}, {0.001, 1}}, {{in * 0.5, 0}, {in * 0.7, 0.25}, {in * 0.4, 0.62}, {0.001, 0.7}}}, in, bank)); }
+    void flame(V3 p, V3 d, double in, int bank, const Item* of) { m.tips.push_back(m.plume("flame", of, p, d, {{{in * 0.8, 0}, {in * 1.15, 0.25}, {in * 0.75, 0.62}, {0.001, 1}}, {{in * 0.5, 0}, {in * 0.7, 0.25}, {in * 0.4, 0.62}, {0.001, 0.7}}}, in, bank)); }
 };
 
 // ---- motion: heat and pressure in the pipes, the turbo's wheel, flames ------------------------------------------------

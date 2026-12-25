@@ -189,7 +189,7 @@ class Pipes {
     const { B, m } = this; for (const q of m.port) {
       this.fly = mul(q.c.ex, 0.42);
       const d = q.d, a = q.p, b = mad(a, d, B * 0.36), e = add(b, add(mul(X, B * 0.46), mul(d, B * 0.10))), w = new Way([a, b, e], B * 0.30), r = this.r * 1.05; this.flange(a, d, q.c, r);
-      this.put('stub', new Geo().along(w, 0, w.length, [[r, 0], [r, 0.6], [r * 0.92, 1], [r * 0.92, 1], [r * 0.80, 1], [r * 0.80, 1], [r * 0.80, 0.55], [0, 0.55]], 16), { color: this.metal, wave: m.pulse[q.c.i], hot: [0, 0], out: mul(q.c.ex, 0.4), header: q.c.i, cyl: q.c.i, bank: q.c.bank }); m.tips.push(this.flame(e, norm(sub(e, b)), r * 0.9, q.c.bank));
+      const it = this.put('stub', new Geo().along(w, 0, w.length, [[r, 0], [r, 0.6], [r * 0.92, 1], [r * 0.92, 1], [r * 0.80, 1], [r * 0.80, 1], [r * 0.80, 0.55], [0, 0.55]], 16), { color: this.metal, wave: m.pulse[q.c.i], hot: [0, 0], out: mul(q.c.ex, 0.4), header: q.c.i, cyl: q.c.i, bank: q.c.bank }); m.tips.push(this.flame(e, norm(sub(e, b)), r * 0.9, q.c.bank, it));
     }
   }
 
@@ -233,7 +233,7 @@ class Pipes {
   }
   tip(a, b, prev, r, bank, j, q, way = null, s0 = 0, s1 = 0, piece = j) {
     const { m } = this, w = way || new Way([a, b], 1), from = way ? s0 : 0, to = way ? s1 : w.length, it = this.put('tip', new Geo().along(w, from, to, [[prev * 0.95, 0], [r, 0.25], [r * 1.02, 1], [r * 1.02, 1], [r * 0.86, 1], [r * 0.86, 1], [r * 0.80, 0.3], [r * 0.80, 0.3], [0, 0.3]], 26), { color: this.metal, wave: null, hot: [0, 0], out: this.behind(piece, a[2] < -1e-6 ? -1 : 1), rough: 0.15, bank, j });
-    m.tips.push(this.flame(b, w.at(to).d, r, bank)); if (q) m.line.push({ q, a, b, r, it, wave: new Float32Array(8), bank, j }); return it;
+    m.tips.push(this.flame(b, w.at(to).d, r, bank, it)); if (q) m.line.push({ q, a, b, r, it, wave: new Float32Array(8), bank, j }); return it;
   }
   // Where the two sides meet: a sleeve over an X, a tube between them for an H.
   join(banks) {
@@ -242,12 +242,13 @@ class Pipes {
     else { const o = [], x = mix(a.b[0], b.b[0], 0.5), k = Math.abs(a.b[2]), R = r * 1.08; for (let j = 0; j < 28; j++) { const t = (j + 0.5) / 28 * Math.PI * 2; o.push([(Math.cos(t) > 0 ? k : -k) + Math.cos(t) * R, Math.sin(t) * R]); } g.put(new Geo().extrude(o, -B * 0.15, B * 0.15), frame([x, a.b[1], 0], Z, Y, mul(X, -1))); }
     this.put('crossover', g, { color: this.metal, wave: null, hot: [0, 0], out: [0.12 + m.crossAt * 0.10, -0.05, 0], rough: 0.4 });
   }
-  flame(p, d, r, bank) { return { ...plume(this.m, 'flame', p, d, [[[r * 0.8, 0], [r * 1.15, 0.25], [r * 0.75, 0.62], [0.001, 1]], [[r * 0.5, 0], [r * 0.7, 0.25], [r * 0.4, 0.62], [0.001, 0.7]]]), r, bank, life: 0, size: 0 }; }
+  flame(p, d, r, bank, of) { return { ...plume(this.m, 'flame', of, p, d, [[[r * 0.8, 0], [r * 1.15, 0.25], [r * 0.75, 0.62], [0.001, 1]], [[r * 0.5, 0], [r * 0.7, 0.25], [r * 0.4, 0.62], [0.001, 0.7]]]), r, bank, life: 0, size: 0 }; }
 }
-// What shoots out of an opening at p, along d: a flame, or air. shapes: its skins, one in the other. Hidden until it blows, and then l long and w times as wide.
-export function plume(m, name, p, d, shapes) {
+// What shoots out of an opening at p, along d: a flame, or air. of: the part with the opening, which takes it along. shapes: its skins, one in
+// the other. Hidden until it blows, and then l long and w times as wide.
+export function plume(m, name, of, p, d, shapes) {
   const y = norm(d), x = across(y), z = cross(x, y), g = new Geo(); for (const s of shapes) g.lathe(s, 14);
-  const it = m.add(name, m.mesh(g), frame(p, x, y, z), { layer: 'glow', color: [0, 0, 0], soft: 2, hide: true }); m.exhaustItems.push(it); return { it, p, x, y, z };
+  const it = m.add(name, m.mesh(g), frame(p, x, y, z), { layer: 'glow', color: [0, 0, 0], soft: 2, hide: true, out: of.out, air: of.air }); m.exhaustItems.push(it); return { it, p, x, y, z };
 }
 export function blow(t, l, w) { const h = t.it.home; for (let k = 0; k < 3; k++) { h[k] = t.x[k] * w; h[4 + k] = t.y[k] * l; h[8 + k] = t.z[k] * w; h[12 + k] = t.p[k]; } }
 

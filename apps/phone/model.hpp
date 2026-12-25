@@ -290,9 +290,9 @@ private:
     // Which choice in Build a part of the exhaust or the intake was made for. Of the pipes, the first belongs to the catalyst, then come the middle and the tail.
     static int madeFor(const std::string& name, int n, const Parts& p) {
         const auto is = [&](std::initializer_list<const char*> l) { return std::any_of(l.begin(), l.end(), [&](const char* s) { return name == s; }); };
-        if (is({"turbine", "core", "compressor", "wheel", "throttle", "plate", "charge"})) return 0;
+        if (is({"turbine", "core", "compressor", "wheel", "throttle", "plate", "charge", "blowoff", "breath"})) return 0;
         if (is({"filter", "airbox", "hose", "scoop"})) return p.intake;
-        return p.metal * 100 + (name == "pipe" ? (n % 3 == 0 ? p.cat : n % 3 == 1 ? p.mid * 10 + p.exit : p.exit) : name == "cat" ? p.cat : is({"resonator", "crossover"}) ? p.mid : is({"muffler", "can", "chamberpipe"}) ? p.muffler : name == "tip" ? p.exit : p.manifold);
+        return p.metal * 100 + (name == "pipe" ? (n % 3 == 0 ? p.cat : n % 3 == 1 ? p.mid * 10 + p.exit : p.exit) : name == "cat" ? p.cat : is({"resonator", "crossover"}) ? p.mid : is({"muffler", "can", "chamberpipe"}) ? p.muffler : is({"tip", "flame"}) ? p.exit : p.manifold);
     }
     // How brightly the charge burns, ph degrees after the top, and the spark that lit it.
     static double sparkAt(double ph) { return clamp(1 - std::fabs(ph - 6) / 20); }

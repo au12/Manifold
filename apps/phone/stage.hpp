@@ -124,7 +124,7 @@ public:
         if (!model) return;
         model->pop(bank, size); flare = std::min(1.0, flare + 0.35 + size * 0.3); if (calm) return;
         for (auto& t : model->tips) if (t.life >= 1 && sparks.size() < 160) for (int k = 0; k < 3 + static_cast<int>(size * 5); ++k) {
-            const double a = chance() * TURN, r = std::sqrt(chance()) * 0.5, s = 1.2 + chance() * 2.6 * (0.6 + size); const V3 d = norm(t.y + t.x * (std::cos(a) * r) + t.z * (std::sin(a) * r)); sparks.push_back({t.p, d * s, 0.35 + chance() * 0.5, 0.72 + chance() * 0.28});
+            const double a = chance() * TURN, r = std::sqrt(chance()) * 0.5, s = 1.2 + chance() * 2.6 * (0.6 + size); const V3 d = norm(t.y + t.x * (std::cos(a) * r) + t.z * (std::sin(a) * r)); sparks.push_back({V3{t.it->m[12], t.it->m[13], t.it->m[14]}, d * s, 0.35 + chance() * 0.5, 0.72 + chance() * 0.28});
         }
     }
 

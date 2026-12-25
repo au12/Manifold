@@ -31,8 +31,8 @@ export function fitIntake(m, parts) {
 function blowoff(m, put, at, d, to) {
   const { B } = m, a = B * 0.075, b = B * 0.15, y0 = B * 0.15, y1 = B * 0.22, y2 = B * 0.50, y3 = B * 0.54, h0 = B * 0.10, h1 = B * 0.27, h2 = B * 0.42, c = mad(at, d, B * 0.36), g = new Geo();
   g.put(new Geo().lathe([[a, y0], [a, y1], [a, y1], [b, y1], [b, y1], [b, y2], [b, y2], [a, y3], [a, y3], [0, y3]], 20), facing(at, d));
-  g.put(new Geo().lathe([[a, h0], [a, h1], [b, h2], [b, h2], [b * 0.86, h2], [b * 0.86, h2], [a * 0.8, h1], [0, h1]], 20), facing(c, to)); put('blowoff', g, frame([0, 0, 0], X, Y, Z), { color: ALLOY, rough: 0.25 });
-  const t = plume(m, 'breath', mad(c, to, B * 0.40), to, [[[b * 0.7, 0], [b, 0.2], [b * 1.7, 0.6], [b * 2.3, 1]], [[b * 0.4, 0], [b * 0.6, 0.2], [b, 0.55], [b * 1.3, 0.8]]]); t.it.air = true; m.breath.push(t);
+  g.put(new Geo().lathe([[a, h0], [a, h1], [b, h2], [b, h2], [b * 0.86, h2], [b * 0.86, h2], [a * 0.8, h1], [0, h1]], 20), facing(c, to)); const it = put('blowoff', g, frame([0, 0, 0], X, Y, Z), { color: ALLOY, rough: 0.25 });
+  m.breath.push(plume(m, 'breath', it, mad(c, to, B * 0.40), to, [[[b * 0.7, 0], [b, 0.2], [b * 1.7, 0.6], [b * 2.3, 1]], [[b * 0.4, 0], [b * 0.6, 0.2], [b, 0.55], [b * 1.3, 0.8]]]));
 }
 // A round plate for each bore, all on one shaft. at: the middle of the first bore's plate; d: along the bores; x: along the shaft.
 function plate(m, put, at, d, x, r, bores) {

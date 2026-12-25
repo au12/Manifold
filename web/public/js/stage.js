@@ -61,9 +61,9 @@ export class Stage {
   }
   pop(bank, size) {
     if (!this.model) return; this.model.pop(bank, size); this.flare = Math.min(1, this.flare + 0.35 + size * 0.3); if (this.calm) return;
-    for (const t of this.model.tips) if (t.life >= 1 && this.sparks.length < 160) for (let k = 0; k < 3 + Math.floor(size * 5); k++) {
+    for (const t of this.model.tips) if (t.life >= 1 && this.sparks.length < 160) for (let k = 0, m = t.it.m; k < 3 + Math.floor(size * 5); k++) {
       const a = Math.random() * TURN, r = Math.sqrt(Math.random()) * 0.5, s = 1.2 + Math.random() * 2.6 * (0.6 + size), c = Math.cos(a) * r, q = Math.sin(a) * r, d = norm([t.y[0] + t.x[0] * c + t.z[0] * q, t.y[1] + t.x[1] * c + t.z[1] * q, t.y[2] + t.x[2] * c + t.z[2] * q]);
-      this.sparks.push({ x: t.p[0], y: t.p[1], z: t.p[2], u: d[0] * s, v: d[1] * s, w: d[2] * s, life: 0.35 + Math.random() * 0.5, heat: 0.72 + Math.random() * 0.28 });
+      this.sparks.push({ x: m[12], y: m[13], z: m[14], u: d[0] * s, v: d[1] * s, w: d[2] * s, life: 0.35 + Math.random() * 0.5, heat: 0.72 + Math.random() * 0.28 });
     }
   }
   // The page tells the size and the free space; nothing here ever asks the browser for it.

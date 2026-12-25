@@ -78,6 +78,11 @@ function look(i, list = Object.entries(choices(engines[i])), spoil = null) {
         }
       }
     }
+    // taken apart, flames and air still come out of a pipe
+    stand(m, 7, 1); for (const t of [...m.tips, ...m.breath]) {
+      let near = Infinity; for (const it of m.exhaustItems) if (it.layer === 'solid') { const { p } = it.mesh.g, M = it.m; for (let k = 0; k < p.length; k += 3) near = Math.min(near, Math.hypot(...[0, 1, 2].map((r) => M[r] * p[k] + M[4 + r] * p[k + 1] + M[8 + r] * p[k + 2] + M[12 + r] - t.it.m[12 + r]))); }
+      if (near > B * 0.5) note(t.it, 'its pipe, which it has left', near / B, t.it.m.slice(12, 15), 'taken apart');
+    }
     for (const [key, { d, at }] of worst) found.push(`${engines[i].id}, ${name}: ${key}: ${d.toFixed(3)} bores, at ${[...at].map((x) => (x / B).toFixed(2)).join(' ')}`);
   }
   return found;
