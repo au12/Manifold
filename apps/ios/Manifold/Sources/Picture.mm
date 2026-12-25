@@ -21,19 +21,20 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
     // The pictures: t the parts that stand still, s the casings, q and r the smeared light, k what turns at one moment, and m all its moments added up.
     id<MTLTexture> tC, tN, tE, tD, sN, sF, sD, q0, q1, r0, r1, kC, kN, kE, kD, mC, mE, mI; draw::Place spot; std::unordered_map<int, Loaded> meshes; id<MTLBuffer> flat[3][2]; int turn; draw::Still still;
     std::array<int, 6> summed;                                                      // the place the moments of the last picture were added up for
-    std::atomic<bool> ready; NSString *wrong; draw::Rhythm rhythm;
+    std::atomic<bool> ready; NSString *wrong; draw::Rhythm rhythm; std::shared_ptr<std::atomic<long>> gone; NSString *lost;
 }
 
 - (nullable instancetype)initWithApp:(mf *)a {
     if (!(self = [super init])) return nil;
     app = a; _device = MTLCreateSystemDefaultDevice(); if (!_device) return nil;
-    queue = [_device newCommandQueue]; free = dispatch_semaphore_create(3); wrong = @""; ready = false;
+    queue = [_device newCommandQueue]; free = dispatch_semaphore_create(3); wrong = lost = @""; ready = false; gone = std::make_shared<std::atomic<long>>(0);
     MTLDepthStencilDescriptor *d = [MTLDepthStencilDescriptor new]; d.depthCompareFunction = MTLCompareFunctionLess; d.depthWriteEnabled = YES; writes = [_device newDepthStencilStateWithDescriptor:d]; d.depthWriteEnabled = NO; reads = [_device newDepthStencilStateWithDescriptor:d]; d.depthCompareFunction = MTLCompareFunctionAlways; d.depthWriteEnabled = YES; copies = [_device newDepthStencilStateWithDescriptor:d];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ [self compile]; });
     return self;
 }
 - (NSString *)name { return _device.name; }
 - (NSString *)trouble { return wrong; }
+- (NSString *)lost { return lost; }
 - (BOOL)drawing { return ready; }
 
 - (void)compile {
@@ -126,14 +127,17 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
     memcpy(to.contents, p.v.data(), n); [e setRenderPipelineState:ink]; [e setVertexBuffer:to offset:0 atIndex:0]; [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:p.v.size()];
 }
 
-- (void)drawIn:(CAMetalLayer *)layer at:(double)moment {
-    if (!rhythm.beat(moment)) return;
-    bool heavy; const double dt = std::min(rhythm.since(heavy), 0.1);
+- (void)drawIn:(CAMetalLayer *)layer at:(double)moment for:(double)shows {
+    if (!rhythm.beat(moment, shows)) return;
+    const struct Held { draw::Rhythm &r; double from; ~Held() { r.held(CACurrentMediaTime() - from); } } held{rhythm, CACurrentMediaTime()};
+    bool heavy; const double dt = std::min(rhythm.since(heavy), 0.1); const long code = gone->exchange(0);
+    if (heavy || code) { std::lock_guard<std::recursive_timed_mutex> l(app->m); while (app->stage.lighter() && code) {} }
+    if (code) { lost = [NSString stringWithFormat:@"error %ld", code]; queue = [_device newCommandQueue]; summed = {}; }        // it takes nothing more from the same queue
     if (!ready || app->stage.covered || layer.drawableSize.width < 8 || layer.drawableSize.height < 8) { std::lock_guard<std::recursive_timed_mutex> l(app->m); app->tick(dt); return; }
     if (dispatch_semaphore_wait(free, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC))) return;
     id<CAMetalDrawable> out = [layer nextDrawable]; if (!out) { dispatch_semaphore_signal(free); return; }
     id<MTLCommandBuffer> b = [queue commandBuffer]; turn = (turn + 1) % 3;
-    { std::lock_guard<std::recursive_timed_mutex> l(app->m); if (heavy) app->stage.lighter(); app->tick(dt); still.take(app->stage); }        // drawn from a copy, so that no button waits for the picture
+    { std::lock_guard<std::recursive_timed_mutex> l(app->m); app->tick(dt); still.take(app->stage); }        // drawn from a copy, so that no button waits for the picture
     {
         const draw::Still &s = still; const int W = int(out.texture.width), H = int(out.texture.height);
         const bool shows = s.shows && spot.find(s.reach(), W, H, std::min(1.0, s.scale() * s.W / W)), many = s.moments > 1; if (shows) [self engine:s into:b]; else summed = {};
@@ -146,7 +150,7 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
         [self paint:s.over slot:1 on:e]; [e endEncoding];
         for (auto it = meshes.begin(); it != meshes.end();) it = it->second.of.expired() ? meshes.erase(it) : std::next(it);
     }
-    dispatch_semaphore_t f = free; [b addCompletedHandler:^(id<MTLCommandBuffer>) { dispatch_semaphore_signal(f); }]; [b presentDrawable:out]; [b commit];
+    dispatch_semaphore_t f = free; const auto g = gone; [b addCompletedHandler:^(id<MTLCommandBuffer> done) { if (done.error && done.error.code != MTLCommandBufferErrorNotPermitted) *g = done.error.code; dispatch_semaphore_signal(f); }]; [b presentDrawable:out]; [b commit];
 }
 - (void)finish { for (int i = 0; i < 3; ++i) dispatch_semaphore_wait(free, DISPATCH_TIME_FOREVER); for (int i = 0; i < 3; ++i) dispatch_semaphore_signal(free); }
 @end

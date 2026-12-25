@@ -63,19 +63,24 @@ static int model() {
     return 0;
 }
 
-// A minute on a phone with this display, where a picture takes so many seconds to draw: how many are shown in the last ten seconds, and how
-// many of those a start late. Being told to make it lighter helps by a tenth.
-static std::pair<int, int> minute(double hz, double needs) {
-    draw::Rhythm r; double free = 0, from = -1, last = 0; int shown = 0, late = 0; std::vector<double> steps;
-    for (int k = 1; k < 60 * hz; ++k) {
-        const double at = k / hz; if (from >= 0 && free < at) { bool heavy; const double dt = r.since(heavy); if (heavy) needs *= 0.9; free = std::max(free, from) + needs; from = -1; if (at > 50) { ++shown; steps.push_back(dt); } }
-        last = at; if (r.beat(at)) from = at;
+// A minute on a phone with this display, where a picture takes so many seconds to draw: how many are shown in the last ten seconds, how many
+// of those a start late, and when it was first told to make them lighter. That helps by a tenth. An iPhone's clock waits for the drawing, and
+// the drawing while three pictures are on their way.
+struct Minute { int shown = 0, late = 0; double told = 60; };
+static Minute minute(double hz, double needs, bool iphone) {
+    draw::Rhythm r; Minute m; std::vector<double> steps; std::array<double, 3> ends{}; double from = -1; int k = 0;
+    const auto draws = [&](double at) { bool heavy; const double dt = r.since(heavy); if (heavy) { needs *= 0.9; m.told = std::min(m.told, at); } if (at > 50) steps.push_back(dt); };
+    for (double at = 1 / hz; at < 60;) {
+        if (iphone) {
+            double now = at; if (r.beat(at, 1 / hz)) { draws(at); now = std::max(at + 0.002, ends[k % 3]); ends[k % 3] = std::max(now, ends[(k + 2) % 3]) + needs; ++k; r.held(now - at); }
+            at += std::ceil((now - at) * hz + 1e-6) / hz;
+        } else { if (from >= 0 && ends[0] < at) { draws(at); ends[0] = std::max(ends[0], from) + needs; from = -1; } if (r.beat(at)) from = at; at += 1 / hz; }
     }
-    if (!steps.empty()) { auto s = steps; std::sort(s.begin(), s.end()); for (double d : steps) late += d > s[s.size() / 2] * 1.4; } OK(last > 59, "a minute"); return {shown, late};
+    m.shown = static_cast<int>(steps.size()); auto s = steps; std::sort(s.begin(), s.end()); for (double d : steps) m.late += d > s[s.size() / 2] * 1.4; return m;
 }
 static void rhythm() {
-    for (const auto& [hz, needs, least, most] : {std::tuple{120.0, 0.004, 1190, 1205}, std::tuple{120.0, 0.010, 590, 605}, std::tuple{60.0, 0.010, 590, 605}, std::tuple{60.0, 0.024, 560, 605}, std::tuple{90.0, 0.014, 850, 905}, std::tuple{144.0, 0.009, 710, 725}}) {
-        const auto [shown, late] = minute(hz, needs); OK(shown >= least && shown <= most && late * 20 <= shown, "%g Hz, %g ms: %d in ten seconds, %d late", hz, needs * 1000, shown, late);
+    for (const bool iphone : {false, true}) for (const auto& [hz, needs, least, most, told] : {std::tuple{120.0, 0.004, 1190, 1205, 60.0}, std::tuple{120.0, 0.010, 590, 605, 60.0}, std::tuple{60.0, 0.010, 590, 605, 60.0}, std::tuple{60.0, 0.024, 560, 605, 1.7}, std::tuple{90.0, 0.014, 850, 905, 1.7}, std::tuple{144.0, 0.009, 710, 725, 60.0}, std::tuple{60.0, 0.15, 590, 605, 0.6}, std::tuple{60.0, 0.3, 590, 605, 1.1}}) {
+        const Minute m = minute(hz, needs, iphone); OK(m.shown >= least && m.shown <= most && m.late * 20 <= m.shown && m.told <= told, "%s, %g Hz, %g ms: %d in ten seconds, %d late, told after %g s", iphone ? "iPhone" : "Android", hz, needs * 1000, m.shown, m.late, m.told);
     }
 }
 

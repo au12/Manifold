@@ -94,6 +94,8 @@ schemes:
         ManifoldTests: [test]
     test:
       targets: [ManifoldTests]
+      # The app itself runs behind its tests. It draws little there, or a rented Mac, without a graphics chip, does nothing else.
+      commandLineArguments: { "-gentle YES": true, "-detail 2": true }
   Tour:
     build:
       targets:

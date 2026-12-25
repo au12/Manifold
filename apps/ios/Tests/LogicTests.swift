@@ -103,7 +103,7 @@ import XCTest
         let w = 768, h = 1280, sheet = Sheet(); sheet.device = p.device; sheet.pixelFormat = .bgra8Unorm; sheet.framebufferOnly = false; sheet.drawableSize = CGSize(width: w, height: h)
         let c = try XCTUnwrap(m.garage["vw-cc"]); mf_set(m.core, Int32(MF_DETAIL), 1); m.choose(c, start: 2); m.fit(try XCTUnwrap(c.presets.first { $0.name == "Race" })); mf_layout(m.core, Double(w) / 2, Double(h) / 2, 2, 0, 0, Double(w) / 2, Double(h) / 2); m.press(0, 1)
         for (view, name) in ["engine", "exhaust", "apart"].enumerated() {
-            m.look(Int32(view)); run(m, 2.5); let from = Date(); p.draw(in: sheet, at: CACurrentMediaTime()); p.finish(); let took = Date().timeIntervalSince(from), px = try pixels(try XCTUnwrap(sheet.last, name).texture)
+            m.look(Int32(view)); run(m, 2.5); let from = Date(); p.draw(in: sheet, at: CACurrentMediaTime(), for: 1 / 60); p.finish(); let took = Date().timeIntervalSince(from), px = try pixels(try XCTUnwrap(sheet.last, name).texture)
             // Above the rev counter there is nothing but the engine: how much of that isn't the floor, and how much glows.
             var some = 0, hot = 0, all = 0
             for y in h * 12 / 100..<h * 42 / 100 { for x in w * 15 / 100..<w * 80 / 100 { let i = (y * w + x) * 4, b = Int(px[i]), g = Int(px[i + 1]), r = Int(px[i + 2]); all += 1; if abs(r - 15) > 12 || abs(g - 19) > 12 || abs(b - 21) > 12 { some += 1 }; if r > 200, b < 120 { hot += 1 } } }

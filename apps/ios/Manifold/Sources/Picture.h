@@ -13,8 +13,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property(readonly) NSString *trouble;
 /// The shaders are ready, so the engine shows.
 @property(readonly) BOOL drawing;
-/// The display starts a new picture at this moment, in seconds. Moves the engine on to it and draws it. Call from one thread only.
-- (void)drawIn:(CAMetalLayer *)layer at:(double)moment;
+/// What the graphics chip said when it last gave a picture up, or empty. It does that with one that takes seconds.
+@property(readonly) NSString *lost;
+/// The display starts a new picture at this moment and shows it for so long, in seconds. Moves the engine on to it and draws it. Call from one thread only.
+- (void)drawIn:(CAMetalLayer *)layer at:(double)moment for:(double)shows;
 /// Waits until everything asked for so far has been drawn.
 - (void)finish;
 @end

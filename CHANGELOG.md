@@ -28,7 +28,7 @@
 
 - **The instruments run evenly.** The firing order, the pressure loop and the glow in the exhaust move with the engine in the picture, no longer by the clock. The same goes for the phone apps.
 - **The engine turns evenly.** Phones draw it to the display's own clock, up to 120 pictures a second. The slowest step of drawing it takes a third to a fifth of the time it did, on every device.
-- **Slow computers keep up.** When too many pictures come late, the whole picture gets a little coarser instead of stuttering. Without a graphics card that is about 28 pictures a second instead of 11.
+- **Slow computers keep up.** When too many pictures come late, the whole picture gets a little coarser instead of stuttering. Without a graphics card that is about 28 pictures a second instead of 11. Phones do the same, within a second or two.
 
 ### Fixed
 

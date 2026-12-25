@@ -118,7 +118,7 @@ public:
     void pinch(double k) { settling = false; turnBy.zoom = clamp(turnBy.zoom / std::max(0.2, k), 0.38, 1.7); }
     void tilt(double x, double y) { lean = {x, y}; }
     // Too many pictures come late (rhythm.hpp): draw fewer pixels. A level that turned out too much is not tried again for a while, and then for longer.
-    void lighter() { if (fixed || covered || level + 1 == static_cast<int>(LEVELS.size())) return; ceiling = level++; quality = LEVELS[level]; held = hold; hold = std::min(600.0, hold * 2); frames = slowOnes = 0; time = 0; }
+    bool lighter() { if (fixed || covered || level + 1 == static_cast<int>(LEVELS.size())) return false; ceiling = level++; quality = LEVELS[level]; held = hold; hold = std::min(600.0, hold * 2); frames = slowOnes = 0; time = 0; return true; }
     void pop(int bank, double size) {
         if (!model) return;
         model->pop(bank, size); flare = std::min(1.0, flare + 0.35 + size * 0.3); if (calm) return;
