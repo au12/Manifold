@@ -65,7 +65,7 @@ struct EngineSpec {
     double popFrom = 0.25;                       // none below this share of redline
     double brap = 0;                             // charges lit very late during a quick shift: 1 is about four
     bool   carburettor = false;                  // keeps feeding fuel when you lift
-    bool   sparkCut = false;                     // the limiter and the traction control cut the spark, not the fuel, so fuel reaches the exhaust
+    bool   sparkCut = false;                     // the limiter cuts the spark, not the fuel, so fuel reaches the exhaust
     bool   antiLag = false;                      // keeps the turbo lit off the throttle, loudly
     double launch = 0.42;                        // launch control, share of the way from idle to redline
     bool   water = false;                        // water and methanol sprayed into the charge: colder, so denser and slower to knock
@@ -289,7 +289,7 @@ public:
         t.cranking = ignition && !t.running;                                                           // an engine that turns and does neither is running down
         t.shifting = shifting; t.clutchSlip = gear > 0 && !shifting && !locked && pedal > 0.03 && ignition;
         t.cam2 = camMix > 0.5; t.valve = valveOpen; t.egt = 120 + 830 * heat;
-        t.slip = slip; t.g = accel / 9.81; t.traction = tcCut > 0.08; t.launch = launchHold; t.automatic = automatic; t.tcOn = tcOn;
+        t.slip = slip; t.g = accel / 9.81; t.traction = allow < 0.92 * pedal; t.launch = launchHold; t.automatic = automatic; t.tcOn = tcOn;
         return t;
     }
     double rpm() const { return omega * 60 / (2 * PI); }
@@ -432,8 +432,9 @@ private:
     // car
     const double kBump = lpCoef(8, SR / 64), roughness = 0.0035 * std::sqrt(3 * (2 - kBump) / kBump);
     double bump = 0, uneven = 0;                 // the road under the driven wheels
-    double vel = 0, accel = 0, wheel = 0, slip = 0, tyreF = 0, finalDrive = 1, tcCut = 0, tcHeld = 0, showT = 0;
+    double vel = 0, accel = 0, wheel = 0, slip = 0, tyreF = 0, finalDrive = 1, showT = 0;
     bool   tcOn = true;
+    double allow = 1, trim = 1, perBar = 0, mapLP = PATM, inLP = PATM, airLP = 0, fuelLP = 0, meet = 0, calmT = 0, rubs = 0;           // see stability()
     double bovGust = 1, bovPhase = 0, bovT = 0, bovAmp = 0, lastThr = 0, vent = 0;
     double motor = 0, phTurbo = 0, phBlower = 0, phGear = 0, phStart = 0, phProp = 0;
     OnePole bovLp, bovHp, propLp, propHp, whLp, roadLp, windLp, windHp, scrubLp;
@@ -595,6 +596,7 @@ private:
     // Temperatures, valves and cams move slowly: 1,500 times a second is plenty.
     void slowThings() {
         const double dt = 64 * DT, r = rpm() / std::max(1.0, spec.redline);
+        if (spec.gears) stability(dt);
         // No road is flat. A tyre gives a little over every bump and rolls as if it were smaller for a moment, so in gear
         // the revs are never quite still.
         bump += kBump * (rng.bi() - bump); uneven = roughness * bump * std::min(1.0, vel / 10);
@@ -743,13 +745,35 @@ private:
         } else if (automatic) automaticShifts();
         bite = travel(bite, biteTo, close, open);
 
-        // Traction control: closes the throttle a little and drops the odd spark.
-        if (tcOn && gear > 0 && !launchHold && pedal > 0.03) {
-            const double over = slip - 0.17;                                            // aim for the peak of the tyre's grip
-            tcHeld = clampd(tcHeld + over * DT * (over > 0 ? 9 : 14), 0, 0.8);
-            tcCut = clampd(tcHeld + 0.6 * over, 0, 0.9) * (tcHeld > 0 ? 1 : 0);
-        } else tcHeld = tcCut = 0;
-        want *= 1 - 0.8 * tcCut;
+        want = std::min(want, allow);
+    }
+    // ESC: the throttle opens only as far as the tyres can take, however hard the pedal is pushed. It knows from the drive
+    // so far how much torque a bar in the manifold makes and how much air the engine swallows, so it can work out how far
+    // to open instead of waiting for the wheels to spin. Where all of the engine's torque finds grip it does nothing.
+    double reach() const { return 0.93 * spec.mass * 9.81 * spec.grip / (0.90 * ratio(gear)); }        // crank torque that takes the tyres near their peak
+    void stability(double dt) {
+        const double none = 0.2 * PATM, up = PATM + boost;                                 // below 0.2 bar the pistons only pump
+        mapLP += (pPlenum - mapLP) * dt * 14; fuelLP += (thr - fuelLP) * dt * 14;
+        airLP += (throttleFlow - airLP) * dt * 30; inLP += (pPlenum - inLP) * dt * 30;
+        const double most = 1.4 * spec.hp * 7127 / spec.redline, rated = most / ((0.8 + stock.boostBar) * PATM), worth = spec.diesel ? mapLP * fuelLP : mapLP - none;
+        if (perBar == 0) perBar = rated;
+        calmT = spark && !limiting && fuelCut < 0.01 && !shifting && worth > 0.35 * PATM && torqueLP > 0 && std::fabs(pPlenum - mapLP) < 0.12 * up ? calmT + dt : 0;
+        if (calmT > 0.15) perBar = clampd(perBar + ((torqueLP + rubs) / worth - perBar) * dt * 4, 0.5 * rated, 1.5 * rated);
+        if (!tcOn || gear == 0 || pedal < 0.03) trim = 1;
+        if (!tcOn || gear == 0 || shifting || launchHold || pedal < 0.03) { allow = 1; return; }
+        // What the tyres can take, what the crank needs to gain speed with them, and enough to hold the revs where the clutch wants them.
+        const double wheels = wheel * ratio(gear), aim = locked ? wheels : std::max(wheels, 1.2 * meet);
+        const double ask = std::max(0.2 * reach(), trim * (reach() + (locked ? spec.inertia * ratio(gear) * std::max(0.0, accel) : 0)) + spec.inertia * (aim - omega) / 0.15), need = (ask + rubs) / perBar;
+        double to = 1;
+        if (spec.diesel) to = need / up;
+        else if (const double x = (need + none) / up; x < 1) {
+            const double f = x < 0.53 ? 1 : std::sqrt(std::max(0.01, 1 - (x - 0.53) * (x - 0.53) / (0.47 * 0.47)));                  // the slower the closer the pressures are
+            to = std::pow(std::max(1e-5, airLP / inLP * (need + none) / (0.0404 / 17.6 * Athr * up * f)), 1 / 1.7);
+        }
+        to = clampd(to, 0.02, 1); allow += (to - allow) * dt * (to >= allow ? 22 : locked ? 80 : 12);                   // off quickly, back on gently. While the clutch slips it guards the tyres, so there is no hurry
+        // What the tyres do counts once the engine does what it was told.
+        const double used = tyreF / (spec.mass * 9.81 * spec.grip), told = std::max(0.0, 1 - std::fabs(torqueLP - ask) / (0.2 * ask));
+        if (allow < pedal && locked) trim = clampd(trim + dt * told * std::min(8 * (0.91 - used), 30 * (0.13 - slip)), 0.7, 1.4);
     }
     void automaticShifts() {
         lately = std::max(pedal, lately + (pedal - lately) * DT * 1.2);                        // lift off and it holds the gear for a while
@@ -887,7 +911,7 @@ private:
         const double keen = spec.crackle * line.pops * (overT < spec.popWindow ? 1 : std::exp(-3 * (overT - spec.popWindow))) * popSpeed();
         const double firings = std::max(1.0, omega * (180 / PI) / cycle * static_cast<double>(cyls.size()));       // a second
         const bool sparky = stock.sparkCut || spec.carburettor || spec.crackle > 0.6;                             // unburnt fuel gets out
-        bool fire = spark && !(rng.uni() < (dil - 0.62) * 0.9) && !(rng.uni() < tcCut * 0.5);
+        bool fire = spark && !(rng.uni() < (dil - 0.62) * 0.9);
 
         if (fire && limitCut > 0 && !spec.softLimit) { limitSum += limitCut; if (limitSum >= 1) { limitSum -= 1; fire = false; } }
         if (fire && fuelCut > 0) {
@@ -1263,6 +1287,7 @@ private:
         double drag = fmep * vol / strokes;
         if (spec.blown == Blown::Roots) drag += 0.10 * boost * vol / strokes * 4;
         T -= omega > 0.5 ? drag : drag * omega * 2;
+        rubs = drag;
 
         if (starter > 0) {
             const double cranking = 27.0;                                   // rad/s, about 260 rpm
@@ -1295,11 +1320,12 @@ private:
         if (locked && !shifting && (wg < idleW * 0.90 || (pedal < 0.03 && wg < idleW * 1.12))) locked = false;
         if (!locked) {                                                    // pulling away: hold the revs up and let it slip
             const double lift = std::pow(pedal, 1.3);
-            const double bitePoint = idleW * 1.42 * (1 - lift) + (idleW + 0.42 * (redW - idleW)) * lift;
-            engage *= launchHold ? 0 : smooth01((omega - 0.82 * bitePoint) / (0.55 * bitePoint));
+            meet = idleW * 1.42 * (1 - lift) + (idleW + 0.42 * (redW - idleW)) * lift;
+            engage *= launchHold ? 0 : smooth01((omega - 0.82 * meet) / (0.55 * meet));
             if (std::fabs(d) < 0.012 * redW && wg > idleW * 1.15 && bite > 0.9 && clutchPedal < 0.1) locked = true;
         }
-        const double cap = peakTorque * 2.3 * engage * std::sqrt(engage);
+        double cap = peakTorque * 2.3 * engage * std::sqrt(engage);
+        if (tcOn) cap = std::min(cap, reach() * clampd(1.15 - 4 * std::max(0.0, slip - 0.12), 0.3, 1.15));       // and the clutch lets go before the tyres do
         if (cap < 1e-6) { twist = shaftT = 0; return 0; }
         const double wn = 2 * PI * (3.6 + 0.9 * gear), K = spec.inertia * wn * wn, C = 2 * 0.24 * spec.inertia * wn;
         twist += d * DT;

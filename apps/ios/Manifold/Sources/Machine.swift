@@ -31,6 +31,8 @@ enum Panel { case none, build, listen, slow }
     private(set) var gear = 0
     private(set) var speed = 0
     private(set) var over = false
+    /// The light on the ESC button.
+    private(set) var escLit = false
     private(set) var on = false
     private(set) var lever = 0
     private(set) var demo = false
@@ -69,7 +71,7 @@ enum Panel { case none, build, listen, slow }
     func frame(at: Double = CACurrentMediaTime()) {
         mf_state(core, at, &now, Int32(MF_STATE)); frames += 1; beat += 1; func set<V: Equatable>(_ k: ReferenceWritableKeyPath<Machine, V>, _ v: V) { if self[keyPath: k] != v { self[keyPath: k] = v } }
         let runs = self[MF_ON] > 0.5; if runs != on { on = runs; Trace.log("engine", runs ? "running" : "off") }
-        set(\.rpm, Int((self[MF_RPM] / 10).rounded()) * 10); set(\.speed, Int(self[MF_SPEED].rounded())); set(\.over, flag(2) || self[MF_RPM] > self[MF_REDLINE] * 0.985); set(\.lever, Int(self[MF_LEVER_NOW])); set(\.demo, self[MF_DEMO_NOW] > 0.5); set(\.mic, Int(self[MF_MIC_NOW])); set(\.tapeSeconds, Int(self[MF_RECORDING]))
+        set(\.rpm, Int((self[MF_RPM] / 10).rounded()) * 10); set(\.speed, Int(self[MF_SPEED].rounded())); set(\.over, flag(2) || self[MF_RPM] > self[MF_REDLINE] * 0.985); set(\.escLit, self[MF_ESC_LIT] > 0.5); set(\.lever, Int(self[MF_LEVER_NOW])); set(\.demo, self[MF_DEMO_NOW] > 0.5); set(\.mic, Int(self[MF_MIC_NOW])); set(\.tapeSeconds, Int(self[MF_RECORDING]))
         let d = Int(self[MF_DYNO]); if d != dynoRuns { dynoRuns = d; measured() }
         if frames % 6 == 0 { set(\.hint, text(MF_HINT)); set(\.note, text(MF_NOTE)); set(\.peak, Int(self[MF_PEAK].rounded())); set(\.numbers, sixNumbers()) }
         let feel = page != .tour, p = Int(self[MF_POPS]), fast = Int(self[MF_TOO_FAST]), g = Int(self[MF_GEAR]); if feel, pops >= 0, p > pops { buzz.pop(p - pops) }; pops = p
@@ -103,6 +105,8 @@ enum Panel { case none, build, listen, slow }
     var byItself: Bool { demo || mic == 3 }
     func setLever(_ v: Int) { guard v != lever || byItself else { return }; buzz.click(); mf_set(core, Int32(MF_LEVER), Double(v)); lever = v }
     func shift(_ d: Int32) { buzz.click(); mf_shift(core, d) }
+    /// ESC eases the throttle so that the tyres don't spin. It is on until you want them to.
+    func setEsc(_ v: Bool) { buzz.click(); setting { $0.traction = v }; say(v ? "ESC on: the tyres keep their grip" : "ESC off: flat out, the tyres can spin") }
     /// How far down a foot is: the gas is 0, the brake 1.
     func press(_ foot: Int, _ v: Double) { if v > 0, feet[foot] == 0 { buzz.tick() }; feet[foot] = v; let any = feet[0] > 0 || feet[1] > 0; if buzz.touching != any { buzz.touching = any }; mf_pedals(core, feet[0], feet[1]) }
     func lift() { press(0, 0); press(1, 0) }

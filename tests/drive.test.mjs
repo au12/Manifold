@@ -1,13 +1,26 @@
 // Does it drive like the car it is named after? The limits are makers' and magazines' figures, and recordings of real engines.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AUTOMATIC, GAS, S, TUNES, engines, start } from './car.mjs';
+import { AUTOMATIC, ESC, FLAG, GAS, S, TUNES, engines, start } from './car.mjs';
 
 test('road cars reach 100 km/h about when the real ones do', () => {
   const real = { 'vw-cc': 7.6, 'golf-gti': 6.4, 'honda-s2000': 6.2, 'ferrari-458': 3.4, 'corvette-c6': 4.3 }, got = {};
   for (const id in real) { const c = start(id); c.set(AUTOMATIC, 1); c.set(GAS, 1); got[id] = Number(c.until((s) => s[S.kmh] >= 100, 25).toFixed(1)); }
   console.log(`# 0 to 100 km/h: ${JSON.stringify(got)}`);
   for (const id in real) assert.ok(Math.abs(got[id] / real[id] - 1) < 0.17, `${id}: ${got[id]} s, the real one ${real[id]}`);
+});
+test('ESC keeps strong cars from spinning their wheels and costs hardly any time', () => {
+  const pull = (id, esc) => { const c = start(id); let slip = 0, eased = 0, n = 0; if (esc !== undefined) c.set(ESC, esc); c.set(AUTOMATIC, 1); c.set(GAS, 1); const t = c.until((s) => { slip = Math.max(slip, s[S.slip]); eased += (s[S.flags] & FLAG.traction) > 0; n++; return s[S.kmh] >= 100; }, 12); return { t: Number(t.toFixed(2)), slip: Number(slip.toFixed(2)), eased: eased / n }; }, got = {};
+  for (const id of ['hellcat', 'ferrari-812', 'panigale-v4', 'f1-v10']) {
+    const on = pull(id), off = pull(id, 0); got[id] = [on.t, off.t, on.slip, off.slip];
+    assert.ok(on.slip < 0.18 && on.eased > 0.2, `${id}, on as it comes: ${JSON.stringify(on)}`); assert.ok(off.slip > 0.5 && !off.eased, `${id}, off: ${JSON.stringify(off)}`); assert.ok(on.t < off.t * 1.05, `${id}: ${on.t} s, without ${off.t}`);
+  }
+  console.log(`# to 100 km/h with ESC and without, and the most the tyres slip: ${JSON.stringify(got)}`); assert.equal(pull('vw-cc').eased, 0, 'a CC has grip to spare');
+});
+test('ESC eases the throttle, it does not stutter: nothing jumps and no charge is dropped', () => {
+  const c = start('hellcat'); c.set(AUTOMATIC, 1); c.set(GAS, 1); c.until((s) => s[S.gear] === 1 && s[S.kmh] > 15, 5); let was = c.snap()[S.throttle], jump = 0, eased = 0, seen = c.snap()[S.events], dropped = 0;
+  for (let k = 0; k < 40; k++) { c.hear(0.02); const s = c.snap(); jump = Math.max(jump, Math.abs(s[S.throttle] - was)); was = s[S.throttle]; eased += (s[S.flags] & FLAG.traction) > 0; for (let j = 0; j < Math.min(32, s[S.events] - seen); j++) if (s[S.event + j * 3 + 2] === 2) dropped++; seen = s[S.events]; if (s[S.gear] !== 1) break; }
+  assert.ok(eased > 30 && jump < 0.12 && dropped === 0, `eased in ${eased} of 40 readings, largest step ${jump.toFixed(2)}, ${dropped} charges dropped`);
 });
 test('in neutral a family car takes its time to rev, a racing engine does not', () => {
   const up = (id) => { const c = start(id); c.set(GAS, 1); return c.until((s) => s[S.rpm] > c.e.redline * 0.95, 6, 0.005); }, t = Object.fromEntries(['golf-gti', 'vw-cc', 'mx5-na', 'honda-s2000', 'mclaren-f1', 'f1-v10'].map((id) => [id, Number(up(id).toFixed(2))]));

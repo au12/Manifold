@@ -111,6 +111,13 @@ static int app() {
     for (int k = MF_TRACE; k <= MF_EMBLEM_LIVE; ++k) for (int e = 0; e < (k == MF_EMBLEM ? mf_count() : 1); ++e) { const float* v; const int n = mf_ink(a, k, e, 300, 90, &v); OK(n > 0, "drawing %d", k); for (int i = 0; i < n;) { OK(std::isfinite(v[i]), "number"); const int op = static_cast<int>(v[i]); OK(op >= 1 && op <= 4, "order %d in %d", op, k); if (op < 1 || op > 4) break; i += op < 3 ? 7 + 2 * static_cast<int>(v[i + 6]) : op == 3 ? 9 : 10 + static_cast<int>(v[i + 9]); OK(i <= n, "length of %d", k); } }
     mf_pedals(a, 0, 0); run(2); mf_set(a, MF_LEVER, 1); mf_pedals(a, 1, 0); run(6); OK(s[MF_GEAR] >= 2 && s[MF_SPEED] > 60, "automatic: gear %g at %g", s[MF_GEAR], s[MF_SPEED]); mf_set(a, MF_LEVER, 0); mf_pedals(a, 0, 1); run(8); OK(s[MF_GEAR] == 0 && s[MF_SPEED] < 3, "neutral: gear %g at %g", s[MF_GEAR], s[MF_SPEED]);
     mf_pedals(a, 0, 0); mf_set(a, MF_LEVER, 2); run(1); OK(s[MF_GEAR] == 1, "manual starts in first: %g", s[MF_GEAR]); mf_set(a, MF_LEVER, 0); run(1);
+    // ESC is on from the start, and its light flickers while it holds the throttle back. Without it the tyres spin.
+    const auto pull = [&](bool esc) {
+        const int car = id("hellcat"); mf_set(a, MF_TRACTION, esc); mf_stock(a, car, b); mf_choose(a, car, b, 2); run(1); mf_set(a, MF_LEVER, 1); mf_pedals(a, 1, 0); float slip = 0; int blinks = 0; bool was = false, told = false;
+        for (int k = 0; k < 200; ++k) { run(1 / 60.0); const bool lit = s[MF_ESC_LIT] > 0.5f; blinks += lit && !was; was = lit; slip = std::max(slip, s[MF_SLIP]); told |= !std::strcmp(mf_text(a, MF_HINT, 0), esc ? "ESC is easing the throttle" : "Wheelspin"); }
+        OK(told, "the hint never spoke of it, ESC %d", esc); OK(esc ? slip < 0.2f && blinks >= 3 : slip > 0.4f && !blinks, "ESC %d: slip %g, %d blinks", esc, slip, blinks); mf_pedals(a, 0, 0); mf_set(a, MF_LEVER, 0);
+    };
+    pull(true); pull(false); mf_set(a, MF_TRACTION, 1); mf_stock(a, cc, b); mf_choose(a, cc, b, 2); run(1);
     mf_set(a, MF_PACE, 0.02); run(1); OK(std::string(mf_text(a, MF_HINT, 0)).find("The glow in the pipes") == 0, "%s", mf_text(a, MF_HINT, 0)); mf_set(a, MF_PACE, 1);
     mf_set(a, MF_DEMO, 1); run(9); OK(s[MF_DEMO_NOW] == 1, "demo"); mf_pedals(a, 0.5, 0); run(0.2); OK(s[MF_DEMO_NOW] == 0, "a pedal ends the demo"); mf_pedals(a, 0, 0);
     mf_set(a, MF_DEMO, 1); run(1); mf_set(a, MF_LEVER, s[MF_LEVER_NOW]); run(0.2); OK(s[MF_DEMO_NOW] == 0, "the lever ends the demo, also where it already stands"); mf_set(a, MF_MIC, 3); run(1); mf_set(a, MF_LEVER, 1); run(0.2); OK(s[MF_MIC_NOW] == 0 && s[MF_LEVER_NOW] == 1, "the lever takes over at the roadside"); mf_set(a, MF_LEVER, 0); run(0.2);

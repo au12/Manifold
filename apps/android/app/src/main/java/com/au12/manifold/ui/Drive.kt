@@ -38,9 +38,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -52,11 +55,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.au12.manifold.Core
 import com.au12.manifold.Machine
@@ -156,11 +162,25 @@ fun Modifier.turnable(): Modifier = pointerInput(Unit) {
         }
     }
 }
-/** One pedal, with a paddle above it when you change gear yourself. */
+/** One pedal. Above it a paddle when you change gear yourself, and above the gas the ESC button. */
 @Composable private fun Foot(m: Machine, gas: Boolean, modifier: Modifier) = Column(modifier, Arrangement.spacedBy(8.dp)) {
-    if (m.lever == 2) Press({ m.shift(if (gas) 1 else -1) }, Modifier.fillMaxWidth().height(52.dp).semantics { contentDescription = if (gas) "Shift up" else "Shift down" }) { Text(if (gas) "+" else "\u2212", style = T.number(30)) }
+    val own = m.lever == 2; val esc = gas && m.car.gears > 0
+    if (own || esc) Row(Modifier.fillMaxWidth().height(if (own) 52.dp else 44.dp), Arrangement.spacedBy(8.dp)) {
+        if (own) Press({ m.shift(if (gas) 1 else -1) }, Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = if (gas) "Shift up" else "Shift down" }) { Text(if (gas) "+" else "\u2212", style = T.number(30)) }
+        if (esc) Esc(m, own, Modifier.weight(1f).fillMaxHeight())
+    }
     Pedal(if (gas) "Gas" else "Brake", if (gas) 7 else 5, Modifier.fillMaxWidth().weight(1f), glow = { m.beat; if (gas) m[S.THROTTLE] * (if (m.on) 1f else 0f) * (0.45f + 0.55f * m[S.HEAT]) else m[S.BRAKE] * (m[S.SPEED] / 160f).coerceIn(0f, 0.75f) }) { v -> press(m, gas, v) }
 }
+/** ESC eases the throttle so that the tyres don't spin. Its light flickers while it does, as in a car. */
+@Composable private fun Esc(m: Machine, narrow: Boolean, modifier: Modifier) {
+    val on = m.settings.let { m.store.traction }; val lit by remember { derivedStateOf { m.beat; m[S.ESC_LIT] > 0.5f } }; val ink = if (lit) C.floor else if (on) C.chalk else C.quiet; val name = if (on) "ESC on" else "ESC off"
+    Press({ m.esc(!on) }, modifier.semantics { contentDescription = "ESC"; toggleableState = ToggleableState(on) }, lit, dim = !on) {
+        if (narrow) Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(EscSign, null, Modifier.size(21.dp), ink); Text(name, style = T.label, color = ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) }
+        else { Icon(EscSign, null, Modifier.size(22.dp), ink); Spacer(Modifier.width(7.dp)); Text(name, style = T.button.copy(fontSize = 14.sp), color = ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) }
+    }
+}
+/** A car that leaves wavy tracks, as on the button in a real one. The same drawing as in ui.js. */
+private val EscSign = ImageVector.Builder("ESC", 24.dp, 24.dp, 24f, 24f).addPath(addPathNodes("M4.5 12.4v-3l1.9-4.6C6.8 3.7 7.5 3.2 8.5 3.2h7c1 0 1.7.5 2.1 1.6l1.9 4.6v3a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1zM5.2 8.2h13.6M8 10.8h.01M16 10.8h.01M9 16.4c-2.9 1.5 1.7 2.8-1.2 4.6M17.4 16.4c-2.9 1.5 1.7 2.8-1.2 4.6"), stroke = SolidColor(C.chalk), strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round).build()
 private val feet = FloatArray(2)
 private fun press(m: Machine, gas: Boolean, v: Float) { val i = if (gas) 0 else 1; if (v > 0 && feet[i] == 0f) m.buzz.tick(); feet[i] = v; m.buzz.touching = feet[0] > 0 || feet[1] > 0; m.pedals(feet[0].toDouble(), feet[1].toDouble()) }
 

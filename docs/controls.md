@@ -6,6 +6,7 @@ The browser, Windows and Mac have the same screen, and the [phone apps](phones.m
 
 - **Pedals,** in the bottom corners. Hold one and slide up to press harder. Settings, Driving swaps them.
 - **N, D, M.** N revs freely, D shifts by itself, and M leaves the shifting to you, with − and + by the pedals.
+- **ESC,** above the gas, keeps the tyres from spinning. It is on until you switch it off. [How it does that](how-it-works.md#grip)
 - **Build** changes the exhaust and the engine. [More](exhaust-and-tune.md)
 - **Outside** is where you listen from: behind the car, in the engine bay, in the cabin or by the road, in a tunnel or not. The volume is there too.
 - **Slow** stretches time, up to 200 times. It starts at 10, or at 50 when the engine revs.
@@ -26,10 +27,11 @@ The browser, Windows and Mac have the same screen, and the [phone apps](phones.m
 | `N` | Neutral | `M` | Where you listen from |
 | `Enter` | Start or stop | `T` | Tunnel |
 | `A` | Demo drive | `R` | Record to WAV |
-| `G` | Automatic or manual | `Esc` | Close |
+| `G` | Automatic or manual | `F` | ESC on or off |
+| | | `Esc` | Close |
 
 - **Launch control:** in first gear, hold the brake and the gas, then let go of the brake.
-- **Gamepad:** right trigger gas, left trigger brake, bumpers shift, X clutch, A start, Y slow motion.
+- **Gamepad:** right trigger gas, left trigger brake, bumpers shift, X clutch, A start, B ESC, Y slow motion.
 - **How the sound is made:** right and left turn the page, hold `W` on the last one to rev, `Esc` leaves.
 - **Quiz:** `1` to `6` answer, hold `W` to rev.
 - **Mac menu:** All Engines ⌘K, next and previous ⌘] ⌘[, Build ⌘E, Guess the Engine ⌘G, Record ⌘R.

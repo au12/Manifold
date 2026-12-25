@@ -20,7 +20,7 @@ export class Deck {
     this.trace = new Trace($('#c-trace')); this.pv = new Pressure($('#c-pv')); this.fft = new Spectrum($('#c-fft')); this.strip = new Strip($('#c-strip'), $('#parts'), (k) => app.garage.show(k));
     this.note = {}; for (const k of ['trace', 'pv', 'fft', 'strip']) this.note[k] = el('span', { class: 'aside', 'data-n': k });
     this.n = { hint: $('#hint'), rpm: $('#rpm b'), gear: $('#gear b'), speed: $('#speed b'), unit: $('#speed i'), start: $('#start'), word: $('#start b'), ring: $('#ring'), red: $('#redline'), nums: $('#nums'), inst: $('#inst'), about: $('#about'), presets: $('#presets') }; this.presets = rail(this.n.presets);
-    this.gas = new Pedal($('#gas'), 7, (v) => app.press('gas', v)); this.brake = new Pedal($('#brake'), 5, (v) => app.press('brake', v)); this.shown = { rpm: 0, ring: -1 }; this.t = { slow: 0, num: 0 };
+    this.gas = new Pedal($('#gas'), 7, (v) => app.press('gas', v)); this.brake = new Pedal($('#brake'), 5, (v) => app.press('brake', v)); this.esc = new Esc($('#esc'), () => app.setEsc(!settings.traction)); this.shown = { rpm: 0, ring: -1 }; this.t = { slow: 0, num: 0 };
     const tool = (id, ic, name) => { const b = $(id); b.innerHTML = icon[ic]; b.append(el('span', {}, name)); return b.lastChild; };
     this.words = { garage: tool('#b-garage', 'wrench', 'Build'), view: tool('#b-view', 'engine', 'Engine'), mic: tool('#b-mic', 'mic', 'Outside'), pace: tool('#b-pace', 'slow', 'Slow'), demo: tool('#b-demo', 'wheel', 'Demo'), record: tool('#b-record', 'record', 'Record') };
     $('#prev').innerHTML = icon.left; $('#next').innerHTML = icon.right; $('#b-settings').innerHTML = icon.cog; $('#tab-quiz').insertAdjacentHTML('afterbegin', icon.ear); $('#car').after(el('i', { class: 'chev', html: icon.down }));
@@ -53,7 +53,7 @@ export class Deck {
     const a = this.app, e = a.engine, n = diff(e, a.build).n, W = this.words, press = (id, on) => flag($(id), 'aria-pressed', !!on); write(W.garage, n ? `Build \u00b7 ${n}` : 'Build'); press('#b-garage', a.garage.open);
     const v = VIEWS.findIndex(([k]) => k === a.stage.view); if (this.v !== v) { this.v = v; $('#b-view svg').outerHTML = icon[VIEWS[v][0]]; write(W.view, ['Engine', 'Exhaust', 'Apart'][v]); press('#b-view', v); this.views.set(a.stage.view); }
     write(W.mic, MICS[settings.mic][0]); press('#b-mic', settings.mic || settings.tunnel || this.card === 'listen'); write(W.pace, speed(a.pace)); press('#b-pace', a.pace < 1); press('#b-demo', a.demo);
-    const own = a.demo || settings.mic === 3; document.body.dataset.lever = e.gears ? a.lever : 'none'; this.lever.set(own ? null : a.lever); write(this.says, own ? 'Drives by itself' : LEVER[a.lever]); write(this.n.unit, settings.units === 'mph' ? 'mph' : 'km/h'); document.body.classList.toggle('lefty', !!settings.lefty);
+    const own = a.demo || settings.mic === 3; document.body.dataset.lever = e.gears ? a.lever : 'none'; this.lever.set(own ? null : a.lever); write(this.says, own ? 'Drives by itself' : LEVER[a.lever]); write(this.n.unit, settings.units === 'mph' ? 'mph' : 'km/h'); document.body.classList.toggle('lefty', !!settings.lefty); this.esc.set(settings.traction);
   }
 
   // ---- where you listen from, and how fast time goes. They open where the dials are ---------------------------------------------
@@ -74,7 +74,7 @@ export class Deck {
   // ---- every frame ------------------------------------------------------------------------------------------------------------------
   frame(dt, t, s) {
     const a = this.app, e = a.engine, st = a.stage, mph = settings.units === 'mph', f = s ? s[S.flags] : 0, on = a.on, I = this.in; if (!s) return;
-    this.gas.draw(dt, Math.max(a.ped.gas, s[S.pedal]), on ? s[S.throttle] * (0.45 + 0.55 * st.heat) : 0); this.brake.draw(dt, Math.max(a.ped.brake, s[S.brake]), s[S.brake] * clamp(s[S.kmh] / 160, 0, 0.75));
+    this.gas.draw(dt, Math.max(a.ped.gas, s[S.pedal]), on ? s[S.throttle] * (0.45 + 0.55 * st.heat) : 0); this.brake.draw(dt, Math.max(a.ped.brake, s[S.brake]), s[S.brake] * clamp(s[S.kmh] / 160, 0, 0.75)); this.esc.light(t, on && f & FLAG.traction, st.calm);
     const u = on || s[S.rpm] > 20 ? clamp(st.rpm / (st.top || niceTop(e.redline))) * 100 : 0; if (Math.abs(u - this.shown.ring) > 0.25 || (!u && this.shown.ring)) { this.shown.ring = u; this.n.ring.setAttribute('stroke-dasharray', `${u.toFixed(1)} 100`); }
     this.trace.run(e, s, st.turned, st.load); if (I.trace.on) this.trace.draw(st.turned); if (I.pv.on) this.peak = this.pv.draw(e, s, st.turned) || this.peak; if (I.strip.on) this.strip.draw(e, s, st.heat, st.load, st.deg, a.pace); if (I.fft.on) this.hz = this.fft.draw(a.sound, e, s[S.rpm] * a.pace, dt);
     if (t - this.t.slow > 66) {
@@ -91,7 +91,7 @@ export class Deck {
   say(s, f, on, e) {
     const a = this.app, st = a.stage, r = s[S.rpm], by = settings.mic === 3, key = this.keys ??= matchMedia('(pointer: fine)').matches; let h = '';
     if (by) { const d = s[S.distance], c = (s[S.doppler] - 1) * 100; this.road.firstChild.style.transform = `translateX(${clamp((s[S.carX] + 220) / 440) * 100}%)`; h = `${s[S.carX] < 0 ? 'Coming' : 'Going'}: ${settings.units === 'mph' ? `${fmt(d * 3.281)} ft` : `${fmt(d)} m`} away, pitch ${c >= 0 ? '+' : '\u2212'}${Math.abs(c).toFixed(1)}%`; }
-    else if (!on) h = f & FLAG.cranking ? 'Turning it over' : r > 20 ? 'Running down' : 'Press Start to turn it over'; else if (f & FLAG.launch) h = 'Launch control. Let go of the brake'; else if (Math.abs(s[S.slip]) > 0.3 && s[S.kmh] > 1) h = s[S.slip] > 0 ? 'Wheelspin' : 'Wheels locking'; else if (f & FLAG.traction) h = 'Traction control';
+    else if (!on) h = f & FLAG.cranking ? 'Turning it over' : r > 20 ? 'Running down' : 'Press Start to turn it over'; else if (f & FLAG.launch) h = 'Launch control. Let go of the brake'; else if (Math.abs(s[S.slip]) > 0.3 && s[S.kmh] > 1) h = s[S.slip] > 0 ? 'Wheelspin' : 'Wheels locking'; else if (f & FLAG.traction) h = 'ESC is easing the throttle';
     else if (a.pace < 0.999) h = `${PLACES[this.fit] ? `${a.pace > 0.45 ? 'Half speed' : `${fmt(1 / a.pace)} times slower than real`}. ` : ''}The glow in the pipes is the pressure in them`; else if (!a.revved && !a.demo) h = a.lever === 0 || !e.gears ? (key ? 'Hold W, or press the gas pedal, to rev it' : 'Hold the gas. Higher up is harder') : key ? 'Hold W, or press the gas pedal, to drive' : 'Hold the gas to drive. Higher up is harder';
     else if (f & FLAG.cam2 && e.camRpm) h = 'High-lift cam'; else if (!a.toldD && a.lever === 0 && e.gears && !a.demo && r < 2500) h = 'Pick D and it drives itself: you only need the pedals'; else if (st.strobe > 1.6 && st.view !== 'exhaust') h = `Drawn ${st.strobe < 10 ? st.strobe.toFixed(1) : Math.round(st.strobe)} times slower so you can follow it`;
     flag(this.n.hint, 'data-road', by); write(this.hintText, h);
@@ -102,6 +102,13 @@ export class Deck {
 export function volume(app) {
   const i = el('input', { type: 'range', min: 0, max: 1.2, step: 0.02, 'aria-label': 'Volume' }); i.sync = () => { i.value = settings.volume; i.style.setProperty('--v', `${settings.volume / 1.2 * 100}%`); }; i.sync();
   i.addEventListener('input', () => { settings.volume = +i.value; i.sync(); saveSettings(); app.applySettings(); }); return i;
+}
+
+// The ESC button on top of the gas. While it holds the throttle back its light flickers, as in a car, and a short step in still shows for a moment.
+class Esc {
+  constructor(b, on) { this.b = b; this.word = el('span'); b.innerHTML = icon.esc; b.append(this.word); b.onclick = on; this.from = this.seen = -1e9; }
+  set(on) { this.on = !!on; if (!on) { this.seen = -1e9; this.light(0); } flag(this.b, 'aria-pressed', this.on); write(this.word, on ? 'ESC on' : 'ESC off'); }
+  light(t, busy, calm) { if (busy && this.on) { if (t - this.seen > 350) this.from = t; this.seen = t; } const lit = t - this.seen < 350 && (calm || (t - this.from) % 220 < 120); if (lit !== this.lit) { this.lit = lit; this.b.classList.toggle('lit', lit); } }
 }
 
 // A drilled metal pedal. Hold it, and slide up to press harder. It leans away as it goes down, and the glow in the holes is the heat you are making.

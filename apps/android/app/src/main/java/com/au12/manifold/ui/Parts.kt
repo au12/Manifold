@@ -109,9 +109,9 @@ class Pen(private val font: Typeface?) {
 val Round = RoundedCornerShape(16.dp); val Small = RoundedCornerShape(12.dp)
 fun Modifier.plate(on: Boolean = false, shape: RoundedCornerShape = Small) = clip(shape).background(if (on) C.chalk else C.iron2).border(1.dp, if (on) C.chalk else C.line, shape)
 
-@Composable fun Press(onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false, enabled: Boolean = true, shape: RoundedCornerShape = Small, content: @Composable RowScope.() -> Unit) {
+@Composable fun Press(onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false, enabled: Boolean = true, dim: Boolean = false, shape: RoundedCornerShape = Small, content: @Composable RowScope.() -> Unit) {
     val i = remember { MutableInteractionSource() }; val down by i.collectIsPressedAsState()
-    Row(modifier.clip(shape).background(if (on) C.chalk else if (down) C.iron3 else C.iron2).border(1.dp, if (on) C.chalk else if (down) C.line2 else C.line, shape).clickable(i, null, enabled, role = Role.Button, onClick = onClick), Arrangement.Center, Alignment.CenterVertically, content)
+    Row(modifier.clip(shape).background(if (on) C.chalk else if (down) C.iron3 else if (dim) C.floor else C.iron2).border(1.dp, if (on) C.chalk else if (down) C.line2 else C.line, shape).clickable(i, null, enabled, role = Role.Button, onClick = onClick), Arrangement.Center, Alignment.CenterVertically, content)
 }
 @Composable fun Plain(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false, icon: ImageVector? = null) = Press(onClick, modifier.heightIn(min = 48.dp), on) {
     Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) { if (icon != null) { Icon(icon, null, Modifier.size(20.dp), if (on) C.floor else C.chalk); Spacer(Modifier.width(8.dp)) }; Text(text, style = T.button, color = if (on) C.floor else C.chalk, maxLines = 1, overflow = TextOverflow.Ellipsis) }

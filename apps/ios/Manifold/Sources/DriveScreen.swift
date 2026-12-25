@@ -69,12 +69,31 @@ private struct TallControls: View { let m: Machine, wide: Bool, short: Bool, sha
             }.frame(height: short ? 148 : 190)
         }.padding(.horizontal, 12).padding(.bottom, 8) }
 }
-/// One pedal, with a paddle above it when you change gear yourself.
+/// One pedal. Above it a paddle when you change gear yourself, and above the gas the ESC button.
 private struct Foot: View { let m: Machine, gas: Bool
-    var body: some View { VStack(spacing: 8) {
-        if m.lever == 2 { Button { m.shift(gas ? 1 : -1) } label: { Text(gas ? "+" : "\u{2212}").number(30).frame(maxWidth: .infinity).frame(height: 52) }.buttonStyle(PressStyle()).accessibilityLabel(gas ? "Shift up" : "Shift down") }
+    var body: some View { let own = m.lever == 2, esc = gas && m.car.gears > 0; VStack(spacing: 8) {
+        if own || esc { HStack(spacing: 8) {
+            if own { Button { m.shift(gas ? 1 : -1) } label: { Text(gas ? "+" : "\u{2212}").number(30).frame(maxWidth: .infinity).frame(height: 52) }.buttonStyle(PressStyle()).accessibilityLabel(gas ? "Shift up" : "Shift down") }
+            if esc { Esc(m: m, narrow: own) }
+        } }
         Pedal(name: gas ? "Gas" : "Brake", holes: gas ? 7 : 5, glow: { gas ? Double(m[MF_THROTTLE] * m[MF_ON] * (0.45 + 0.55 * m[MF_HEAT])) : Double(m[MF_BRAKE] * min(0.75, max(0, m[MF_SPEED] / 160))) }) { m.press(gas ? 0 : 1, $0) }
     } }
+}
+/// ESC eases the throttle so that the tyres don't spin. Its light flickers while it does, as in a car.
+private struct Esc: View { let m: Machine, narrow: Bool
+    var body: some View { let _ = m.settings; let on = m.store.traction, lit = m.escLit, ink = lit ? C.floor : on ? C.chalk : C.quiet, name = on ? "ESC on" : "ESC off"
+        Button { m.setEsc(!on) } label: { Group {
+            if narrow { VStack(spacing: 0) { EscSign(color: ink, side: 21); Text(name).label(ink) } } else { HStack(spacing: 7) { EscSign(color: ink, side: 22); Text(name).modifier(Face(name: "Barlow-SemiBold", size: 14, color: ink, fixed: true)) } }
+        }.lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity).frame(height: narrow ? 52 : 44) }.buttonStyle(PressStyle(on: lit, dim: !on)).accessibilityLabel("ESC").accessibilityValue(on ? "On" : "Off") }
+}
+/// A car that leaves wavy tracks, as on the button in a real one. The same drawing as in ui.js, on a square of 24.
+private struct EscSign: View { let color: Color, side: CGFloat
+    var body: some View { Canvas { g, s in let k = s.width / 24; func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * k, y: y * k) }; var p = Path()
+        p.move(to: at(4.5, 12.4)); p.addLine(to: at(4.5, 9.4)); p.addLine(to: at(6.4, 4.8)); p.addCurve(to: at(8.5, 3.2), control1: at(6.8, 3.7), control2: at(7.5, 3.2)); p.addLine(to: at(15.5, 3.2)); p.addCurve(to: at(17.6, 4.8), control1: at(16.5, 3.2), control2: at(17.2, 3.7)); p.addLine(to: at(19.5, 9.4)); p.addLine(to: at(19.5, 12.4))
+        p.addQuadCurve(to: at(18.5, 13.4), control: at(19.5, 13.4)); p.addLine(to: at(5.5, 13.4)); p.addQuadCurve(to: at(4.5, 12.4), control: at(4.5, 13.4)); p.closeSubpath()
+        for (a, b) in [(at(5.2, 8.2), at(18.8, 8.2)), (at(8, 10.8), at(8.01, 10.8)), (at(16, 10.8), at(16.01, 10.8))] { p.move(to: a); p.addLine(to: b) }
+        for x: CGFloat in [9, 17.4] { p.move(to: at(x, 16.4)); p.addCurve(to: at(x - 1.2, 21), control1: at(x - 2.9, 17.9), control2: at(x + 1.7, 19.2)) }
+        g.stroke(p, with: .color(color), style: StrokeStyle(lineWidth: 1.8 * k, lineCap: .round, lineJoin: .round)) }.frame(width: side, height: side) }
 }
 private struct Lever: View { let m: Machine
     var body: some View { if m.car.gears > 0 { VStack(spacing: 5) { Segments(options: [(0, "N"), (1, "D"), (2, "M")], chosen: m.byItself ? -1 : m.lever, height: 48) { m.setLever($0) }; Text(m.byItself ? "Drives by itself" : ["Neutral, revs freely", "Shifts by itself", "You shift"][min(2, max(0, m.lever))]).label().lineLimit(1).minimumScaleFactor(0.7) } } }

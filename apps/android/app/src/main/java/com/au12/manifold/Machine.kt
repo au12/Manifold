@@ -79,6 +79,8 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
     fun lever(v: Int) { if (v == lever && !byItself) return; buzz.click(); Core.set(Core.LEVER, v.toDouble()); lever = v }
     fun shift(d: Int) { buzz.click(); Core.shift(d) }
     fun pedals(gas: Double, brake: Double) = Core.pedals(gas, brake)
+    /** ESC eases the throttle so that the tyres don't spin. It is on until you want them to. */
+    fun esc(v: Boolean) { buzz.click(); setting { traction = v }; say(if (v) "ESC on: the tyres keep their grip" else "ESC off: flat out, the tyres can spin") }
     fun demo(v: Boolean) { buzz.click(); awake = true; Core.set(Core.DEMO, if (v) 1.0 else 0.0) }
 
     // ---- what you see and hear ---------------------------------------------------------------------------------

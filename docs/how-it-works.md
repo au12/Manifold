@@ -48,12 +48,21 @@ The exhaust, the intake, the machinery and the road are four separate signals, m
 
 A level control like a recorder's halves the steps in loudness: idle stays audible and flat out still hits harder. It is too slow to follow single pulses, and it turns down before a peak arrives, so nothing is cut off.
 
+## Grip
+
+Tyres hold only so much. Flat out in first gear, a Hellcat makes half as much torque again as its rear tyres can take.
+
+**ESC** is on from the start. It works out how much torque the driven wheels can put down in this gear and opens the throttle that far, however hard you push the pedal. From there it eases the throttle on as the car gains speed, and the clutch bites no harder than the tyres can hold. So a Hellcat pulls away on half throttle and has it wide open in second, and you hear that. Where the tyres can take everything, as on a CC, it does nothing.
+
+The light on the button flickers while it holds the throttle back. Switch ESC off and all of it goes to the tyres.
+
 ## Checked by measuring
 
 - Each engine starts, idles within 12% of its target and reaches its redline.
 - The strongest notes match the firing order. A Subaru's stock headers add notes at 1.5 and 2.5 times crank speed, and those are the rumble. With equal-length ones only 2 and 4 are left, as in a plain four.
 - A freer exhaust is louder. At the tailpipe a sport cat-back adds about 10 dB on the CC, 4 on a Corvette and 2 on a Ferrari 458, which is loud from the factory. A race can adds 21, 8 and 5, and a straight pipe 34, 23 and 15.
 - With the pedal down in automatic, the CC, Golf GTI, S2000, 458 and Corvette reach 100 km/h within 10% of the real cars' times. A GTI needs 1 second from idle to the redline in neutral and 3.5 to fall back, a Formula 1 V10 takes 0.3 to get there. Launch control, which is brake and gas together, gives the times in magazines.
+- Flat out from a standstill, 32 of the 57 cars, bikes and trucks would spin their wheels. With ESC none does. A superbike gets to 100 km/h 6% sooner for it, and no car more than 3% later.
 - Every engine makes its rated power. The gas pushes harder or softer by one factor per engine to get there, about 1.2 for a typical one.
 - Overtones and the noise between them were compared with recordings of a real Ferrari 458, a BMW M1 Procar and a four-cylinder BAC Mono at the same speed. The recordings are only measured against and are not in the app.
 - Flat out in the middle of its revs, a stock four-cylinder has a quarter to half of its sound below 400 Hz, weighted as an ear hears it, and near the redline the middle of the sound lies between 650 and 850 Hz. More below is a drone, more above is a hiss.

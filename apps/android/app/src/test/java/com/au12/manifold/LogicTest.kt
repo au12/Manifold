@@ -27,6 +27,15 @@ class LogicTest {
         m.choose(m.garage["vw-cc"]!!, 0); run(0.3); assertFalse(m.on); m.start(); run(2.5); assertTrue(m.on); assertTrue(m[S.RPM] in 500f..1600f)
         m.pedals(1.0, 0.0); run(1.0); assertTrue("${m[S.RPM]}", m[S.RPM] > 3000); m.pedals(0.0, 0.0); run(0.5); m.lever(1); m.pedals(0.8, 0.0); run(5.0); assertTrue(m[S.SPEED] > 15); assertTrue(m[S.GEAR] >= 1); m.pedals(0.0, 0.0); m.ignition(); run(1.0); assertFalse(m.on)
     }
+    /** It is on from the start, and the light on its button shows when it steps in. */
+    @Test fun `ESC keeps the tyres from spinning`() {
+        assertTrue(m.store.traction)
+        for (esc in listOf(true, false)) {
+            if (!esc) m.esc(false); m.choose(m.garage["hellcat"]!!, 2); run(1.0); m.lever(1); m.pedals(1.0, 0.0); var slip = 0f; var lit = false
+            repeat(40) { run(0.05); slip = maxOf(slip, m[S.SLIP]); lit = lit || m[S.ESC_LIT] > 0.5f }; m.pedals(0.0, 0.0); m.lever(0)
+            assertEquals(esc, m.store.traction); assertEquals(esc, lit); assertTrue("ESC $esc: slip $slip", if (esc) slip < 0.2f else slip > 0.4f)
+        }
+    }
     @Test fun `a build is kept, only as far as it differs`() {
         val c = m.garage["vw-cc"]!!; m.choose(c, 0); val k = c.presets.first { it.name == "Straight pipe" }; m.fit(k); assertTrue(k.fits(m.build)); assertEquals(k.set.count { (i, v) -> v != c.stock[i] }, c.changes(m.store.build(c))); assertEquals(setOf("vw-cc"), m.store.builds())
         m.reset(); assertTrue(m.store.builds().isEmpty()); m.choose(m.garage["ferrari-458"] ?: m.garage.cars[3], 0); assertEquals(0, m.car.changes(m.build))

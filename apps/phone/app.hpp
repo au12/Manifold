@@ -133,7 +133,10 @@ struct mf {
         }
         put(MF_HEAT, stage.heat); put(MF_GLOW, stage.glow); put(MF_STROBE, stage.strobe); put(MF_FPS, stage.fps); put(MF_QUALITY, stage.quality); put(MF_POPS, pops); put(MF_TOO_FAST, tooFast); put(MF_RECORDING, tape.seconds()); put(MF_REDLINE, shown[P_REDLINE]); put(MF_TOP, stage.top);
         put(MF_LEVER_NOW, lever); put(MF_DEMO_NOW, demo); put(MF_MIC_NOW, mic); put(MF_ON, running); put(MF_HUM, !have ? 0 : running ? 0.25 + 0.75 * stage.load : s[S::rpm] > 20 ? 0.45 : 0); put(MF_PEAK, peak); put(MF_LEVEL, level.load()); put(MF_DYNO, dyno.runs()); put(MF_DEG, stage.deg);
+        const int f = have ? static_cast<int>(s[S::flags]) : 0; put(MF_ESC_LIT, esc.lit(at, f & draw::flag::tc, running && f & draw::flag::traction, stage.calm));
     }
+    // The light on the ESC button flickers while it holds the throttle back, as in a car. A short step in still shows for a moment. The same as in deck.js.
+    struct { double from = -1e9, seen = -1e9; bool lit(double t, bool on, bool busy, bool calm) { if (!on) seen = -1e9; else if (busy) { if (t - seen > 0.35) from = t; seen = t; } return t - seen < 0.35 && (calm || std::fmod(t - from, 0.22) < 0.12); } } esc;
 
     // ---- drawings and words -------------------------------------------------------------------------------------
     void ink(draw::Sheet& x, int what, int which) {
@@ -237,7 +240,7 @@ private:
         if (!running) return f & draw::flag::cranking ? "Turning it over" : s[S::rpm] > 20 ? "Running down" : "";
         if (f & draw::flag::launch) return "Launch control. Let go of the brake";
         if (std::fabs(s[S::slip]) > 0.3 && s[S::kmh] > 1) return s[S::slip] > 0 ? "Wheelspin" : "Wheels locking";
-        if (f & draw::flag::traction) return "Traction control";
+        if (f & draw::flag::traction) return "ESC is easing the throttle";
         if (pace < 0.999) return std::string("The glow in the pipes is the pressure in them");
         if (!revved && !demo) return "Hold the gas. Higher up is harder";
         if (f & draw::flag::cam2 && e.camRpm > 0) return "High-lift cam";

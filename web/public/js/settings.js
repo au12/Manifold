@@ -43,8 +43,8 @@ export function openSettings(app) {
       card(choose('Detail', 'detail', [['auto', 'Automatic'], ['high', 'Always high'], ['low', 'Low, saves battery']]), flip('Calm picture', 'No shaking, no sparks and no flashes at the edges.', 'shake', true), flip('Keep the screen on', 'While an engine runs.', 'awake')));
   }
   function driving() {
-    page('Driving', says('Hold a pedal and slide up to press harder. N revs freely, D shifts by itself, and M leaves the shifting to you.'),
-      card(choose('Units', 'units', [['mph', 'Miles, lb-ft, psi'], ['kmh', 'Kilometres, Nm, bar']]), choose('Gas pedal', 'lefty', [[false, 'On the right'], [true, 'On the left']]), flip('Traction control', 'Cuts the power when the tyres let go. Off, first gear spins them.', 'traction')));
+    page('Driving', says('Hold a pedal and slide up to press harder. N revs freely, D shifts by itself, and M leaves the shifting to you. ESC, on top of the gas, eases the throttle so that the tyres don\'t spin.'),
+      card(choose('Units', 'units', [['mph', 'Miles, lb-ft, psi'], ['kmh', 'Kilometres, Nm, bar']]), choose('Gas pedal', 'lefty', [[false, 'On the right'], [true, 'On the left']])));
   }
   function builds() {
     const ids = built(), list = app.engines.filter((e) => ids.includes(e.id)); if (!list.length) return page('Your builds', says('What you change on an engine is kept with that engine, on this device.'), state('', 'Every engine is stock', 'Press Build under the engine to change its exhaust, its tune or its cam.'));
@@ -59,8 +59,8 @@ export function openSettings(app) {
   }
   function keys() {
     const K = (t, ...k) => el('div', {}, el('span', {}, t), el('span', {}, ...k.map((q) => el('kbd', {}, q)))), part = (name, ...rows) => el('section', { class: 'group' }, el('h3', {}, name), el('div', { class: 'rows facts' }, ...rows));
-    page('Keys and gamepad', part('Driving', K('Gas', 'W', '\u2191'), K('Brake', 'S', '\u2193'), K('Shift up, shift down', 'E', 'Q'), K('Clutch', 'Space'), K('Neutral', 'N'), K('Automatic or manual', 'G'), K('Start or stop the engine', 'Enter'), K('Let it drive by itself', 'A')), part('Looking and listening', K('Engine, exhaust, taken apart', '1', '2', '3'), K('Slow motion', 'P'), K('Where you listen from', 'M'), K('Tunnel', 'T'), K('Record', 'R')), part('Engines', K('Choose an engine', 'C'), K('Previous, next', '[', ']'), K('Build: exhaust and engine', 'X'), K('Close', 'Esc')),
-      part('Gamepad', K('Gas, brake', 'RT', 'LT'), K('Shift up, shift down', 'RB', 'LB'), K('Clutch', 'X'), K('Slow motion', 'Y'), K('Start or stop', 'A')), el('h3', {}, 'Launch control'), says('In first gear, hold the brake and the gas together, then let go of the brake.'), el('h3', {}, 'With the mouse or a finger'), says('Drag the engine to turn it, scroll or pinch to come closer, and double-click to go back. Hold a pedal and slide up to press harder.'));
+    page('Keys and gamepad', part('Driving', K('Gas', 'W', '\u2191'), K('Brake', 'S', '\u2193'), K('Shift up, shift down', 'E', 'Q'), K('Clutch', 'Space'), K('Neutral', 'N'), K('Automatic or manual', 'G'), K('ESC on or off', 'F'), K('Start or stop the engine', 'Enter'), K('Let it drive by itself', 'A')), part('Looking and listening', K('Engine, exhaust, taken apart', '1', '2', '3'), K('Slow motion', 'P'), K('Where you listen from', 'M'), K('Tunnel', 'T'), K('Record', 'R')), part('Engines', K('Choose an engine', 'C'), K('Previous, next', '[', ']'), K('Build: exhaust and engine', 'X'), K('Close', 'Esc')),
+      part('Gamepad', K('Gas, brake', 'RT', 'LT'), K('Shift up, shift down', 'RB', 'LB'), K('Clutch', 'X'), K('Slow motion', 'Y'), K('ESC on or off', 'B'), K('Start or stop', 'A')), el('h3', {}, 'Launch control'), says('In first gear, hold the brake and the gas together, then let go of the brake.'), el('h3', {}, 'With the mouse or a finger'), says('Drag the engine to turn it, scroll or pinch to come closer, and double-click to go back. Hold a pedal and slide up to press harder.'));
   }
   function help() {
     const list = el('div', { class: 'found' }), run = async () => { list.replaceChildren(says('Checking.')); const c = await checkup(app); list.replaceChildren(card(...c.map(([n, s, t]) => el('div', { class: 'set plainrow' }, dot(s), el('span', {}, el('b', {}, n), el('small', {}, t)))))); };

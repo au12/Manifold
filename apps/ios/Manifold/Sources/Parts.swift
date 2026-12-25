@@ -34,10 +34,10 @@ struct Mark: View { let side: CGFloat
 }
 
 // MARK: plates and buttons
-struct Plate: ViewModifier { var on = false, down = false, radius: CGFloat = 12
-    func body(content: Content) -> some View { content.background(on ? C.chalk : down ? C.iron3 : C.iron2, in: RoundedRectangle(cornerRadius: radius)).overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(on ? C.chalk : down ? C.line2 : C.line, lineWidth: 1)).contentShape(RoundedRectangle(cornerRadius: radius)) }
+struct Plate: ViewModifier { var on = false, down = false, dim = false, radius: CGFloat = 12
+    func body(content: Content) -> some View { content.background(on ? C.chalk : down ? C.iron3 : dim ? C.floor : C.iron2, in: RoundedRectangle(cornerRadius: radius)).overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(on ? C.chalk : down ? C.line2 : C.line, lineWidth: 1)).contentShape(RoundedRectangle(cornerRadius: radius)) }
 }
-struct PressStyle: ButtonStyle { var on = false, radius: CGFloat = 12; func makeBody(configuration c: Configuration) -> some View { c.label.modifier(Plate(on: on, down: c.isPressed, radius: radius)) } }
+struct PressStyle: ButtonStyle { var on = false, dim = false, radius: CGFloat = 12; func makeBody(configuration c: Configuration) -> some View { c.label.modifier(Plate(on: on, down: c.isPressed, dim: dim, radius: radius)) } }
 struct Quiet: ButtonStyle { func makeBody(configuration c: Configuration) -> some View { c.label.contentShape(Rectangle()).opacity(c.isPressed ? 0.6 : 1) } }
 
 struct Plain: View { let text: String; var on = false, icon: String? = nil, height: CGFloat = 48; let go: () -> Void

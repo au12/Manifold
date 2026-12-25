@@ -85,9 +85,8 @@ const val REPO = "https://github.com/au12/Manifold"
         SwitchRow("Calm picture", "No shaking, no sparks and no flashes at the edges.", s.calm) { v -> m.setting { calm = v } } }
 }
 @Composable private fun ColumnScope.Driving(m: Machine) { val s = m.store
-    Says("Hold a pedal and slide up to press harder. N revs freely, D drives and shifts by itself, and M leaves the shifting to you.")
-    Card { Picker("Units", listOf("Kilometres, Nm, bar", "Miles, lb-ft, psi"), if (s.mph) 1 else 0) { v -> m.setting { mph = v == 1 }; m.say("Saved") }; Rule(); Picker("Gas pedal", listOf("On the right", "On the left"), if (s.lefty) 1 else 0) { v -> m.setting { lefty = v == 1 }; m.say("Saved") }; Rule()
-        SwitchRow("Traction control", "Cuts the power when the tyres let go. Off, the big ones just spin.", s.traction) { v -> m.setting { traction = v } } }
+    Says("Hold a pedal and slide up to press harder. N revs freely, D drives and shifts by itself, and M leaves the shifting to you. ESC, above the gas, eases the throttle so that the tyres don't spin.")
+    Card { Picker("Units", listOf("Kilometres, Nm, bar", "Miles, lb-ft, psi"), if (s.mph) 1 else 0) { v -> m.setting { mph = v == 1 }; m.say("Saved") }; Rule(); Picker("Gas pedal", listOf("On the right", "On the left"), if (s.lefty) 1 else 0) { v -> m.setting { lefty = v == 1 }; m.say("Saved") } }
 }
 @Composable private fun ColumnScope.Builds(m: Machine) { val n = m.store.builds()
     Says("What you change on an engine is kept with that engine, on this phone.")

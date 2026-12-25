@@ -48,9 +48,8 @@ private struct PicturePage: View { let m: Machine
 }
 private struct DrivingPage: View { let m: Machine
     var body: some View { let s = m.store
-        Text("Hold a pedal and slide up to press harder. N revs freely, D drives and shifts by itself, and M leaves the shifting to you.").words()
-        Card { Picker_(title: "Units", options: ["Kilometres, Nm, bar", "Miles, lb-ft, psi"], chosen: s.mph ? 1 : 0) { v in m.setting { $0.mph = v == 1 }; m.say("Saved") }; Rule(); Picker_(title: "Gas pedal", options: ["On the right", "On the left"], chosen: s.lefty ? 1 : 0) { v in m.setting { $0.lefty = v == 1 }; m.say("Saved") }; Rule()
-            SwitchRow(title: "Traction control", text: "Cuts the power when the tyres let go. Off, the big ones just spin.", on: s.traction) { v in m.setting { $0.traction = v } } }
+        Text("Hold a pedal and slide up to press harder. N revs freely, D drives and shifts by itself, and M leaves the shifting to you. ESC, above the gas, eases the throttle so that the tyres don't spin.").words()
+        Card { Picker_(title: "Units", options: ["Kilometres, Nm, bar", "Miles, lb-ft, psi"], chosen: s.mph ? 1 : 0) { v in m.setting { $0.mph = v == 1 }; m.say("Saved") }; Rule(); Picker_(title: "Gas pedal", options: ["On the right", "On the left"], chosen: s.lefty ? 1 : 0) { v in m.setting { $0.lefty = v == 1 }; m.say("Saved") } }
     }
 }
 private struct BuildsPage: View { let m: Machine
