@@ -34,13 +34,13 @@ export function presetsFor(e) {
 }
 export const sameParts = (a, b) => Object.keys(EXHAUST).every((k) => a[k] === b[k]);
 
-export const TUNES = (e) => [
+export const TUNES = (e) => (e.flap ? [['Stock', 'As nature mapped it.', {}], ...e.kits.map((k) => [k.name, k.text, k.tune, k.parts])] : [
   ['Stock', 'As the maker mapped it.', {}],
   ['Street', e.blown === 'none' ? 'A few more revs and a little life on the overrun.' : 'More boost and a little life on the overrun.', { crackle: Math.max(e.tune.crackle, 0.3), popWindow: Math.max(e.tune.popWindow, 1.2), boost: e.tune.boost * 1.15, redline: e.tune.redline * 1.02 }],
   ['Pops and bangs', 'Fuel left on after you lift, lit as late as possible.', { crackle: 1, popLoud: 1.3, popWindow: 3, popFrom: 0.2, brap: Math.max(e.tune.brap, 0.8) }],
   ['Race', 'Everything on: bigger cam, light flywheel' + (e.blown === 'turbo' ? ', anti-lag.' : '.'), { crackle: 0.5, popLoud: 1.1, popWindow: 2, lope: 0.45, flywheel: 0.6, redline: e.tune.redline * 1.06, boost: e.tune.boost * 1.4, antiLag: e.blown === 'turbo' ? 1 : 0, brap: 0.7, launch: 0.55 }],
   ...e.kits.map((k) => [k.name, k.text, k.tune, k.parts]),
-];
+]);
 
 // ---- the garage as lists of rows, for the web and, through tools/build-phone.mjs, for the phone apps ---------------------------
 // A row changes one number of the build. kind: pick (cards), seg (a few words side by side), slide, flip (a switch).
@@ -59,13 +59,18 @@ export function exhaustRows(e) {
     out.push(section(OPTIONS[key].title, [clean({ kind: 'pick', id: PARTS[key], label: OPTIONS[key].title, options: options.map((o) => ({ v: o.value, name: o.name, text: o.text })) })], clean({ point: POINT[key].reduce((n, p) => n | 1 << p, 0), hide: ['cat', 'mid', 'muffler'].includes(key) ? OPEN : null })));
   }
   if (e.exhaust.valve) out.push(section('Exhaust valve', [{ kind: 'seg', id: PARTS.valve, label: 'Exhaust valve', hint: 'A flap in the muffler. Automatic opens it with the revs.', options: [{ v: 0, name: 'Automatic' }, { v: 1, name: 'Open' }, { v: 2, name: 'Closed' }] }], { point: 1 << PART.Muffler, hide: [...OPEN, [PARTS.muffler, [2, 3]]] }));
+  if (e.flap) return [section('Sizes', [{ kind: 'slide', id: PARTS.tip, label: 'Neck diameter', hint: 'A wide one is lower and more relaxed about it.', min: 0.6, max: 1.6, step: 0.05 }], { point: 1 << PART.Tip })];
   out.push(section('Material', [{ kind: 'seg', id: PARTS.metal, label: 'Material', hint: 'The walls ring too. Thin titanium adds a metallic edge.', options: [{ v: 0, name: 'Stainless' }, { v: 1, name: 'Titanium' }, { v: 2, name: 'Mild steel' }] }], { point: 0 }));
   out.push(section('Sizes', [!e.exhaust.fixed && { kind: 'slide', id: PARTS.pipe, label: 'Pipe diameter', hint: 'Wider flows better and sounds deeper.', min: 0.7, max: 1.5, step: 0.05 }, { kind: 'slide', id: PARTS.tip, label: 'Tip diameter', hint: 'A wide tip lets more treble out.', min: 0.6, max: 1.6, step: 0.05 }], { point: 1 << PART.Tip | 1 << PART.Pipe }));
   return out;
 }
 export function tuneRows(e) {
   const S = (...a) => slide(e, ...a), out = [], T = TUNE;
-  if (!e.diesel) {
+  if (e.flap) {                                                        // it needs no pops, and uses their numbers for its own: see retune() in engine.hpp
+    out.push(section('Gas', [S('popLoud', 'Lunch', 'How much there is to work with.'), S('popSharp', 'Tension', 'Tight ones squeak. Loose ones flap.'), S('brap', 'Moisture', 'Best left low.')]));
+    out.push(section('Manners', [flip(T.water, 'In the bathtub', 'It leaves as bubbles. Nobody is fooled.'), flip(T.whistle, 'Silent but deadly', 'Too slack to flap. The gas is all still there.')]));
+    out.push(section('Limiter', [S('launch', 'Launch rpm', 'Hold brake and gas in first gear. It holds everything in until you let go of the brake.'), flip(T.softLimit, 'Soft rev limiter', 'Closes the throttle instead of cutting the spark. Quieter, no stutter.')]));
+  } else if (!e.diesel) {
     out.push(section('Pops and burble', [flip(T.crackle, 'Pops when you lift', 'Unburnt fuel lighting up in the hot exhaust.', Math.max(0.5, e.tune.crackle)), ...[S('crackle', 'How many', 'A catalyst swallows some of these. Take it out for more.'), S('popLoud', 'How loud'), S('popSharp', 'Character', 'From a round thud to a dry crack.'), S('popWindow', 'How long after you lift'), S('popFrom', 'Only above')].map((r) => ({ ...r, hide: NOPOPS }))]));
     out.push(section(e.gears ? 'Shifts and limiter' : 'Limiter', [e.gears && S('brap', 'Brap between gears', 'On quick shifts the charge is lit so late that it burns in the exhaust.'), e.gears && S('launch', 'Launch rpm', 'Hold brake and gas in first gear. It bounces off this until you let go of the brake.'), flip(T.fuelCut, 'Cut fuel when coasting', 'What road cars do. Off, it keeps burbling all the way down.'), flip(T.softLimit, 'Soft rev limiter', 'Closes the throttle instead of cutting the spark. Quieter, no stutter.')]));
   }
@@ -80,6 +85,9 @@ export function tuneRows(e) {
 const KEYS = { ...Object.fromEntries(Object.entries(PARTS).map(([k, id]) => [id, ['parts', k]])), ...Object.fromEntries(Object.entries(TUNE).map(([k, id]) => [id, ['tune', k]])) };     // where a row's number is kept
 const pct = (v) => (v < 0.005 ? 'Off' : `${Math.round(v * 100)}%`), rpm = (v) => `${fmt(Math.round(v / 10) * 10)} rpm`, times = (v) => `${v.toFixed(2)}x`, bar = (v) => `${v.toFixed(2)} bar, ${(v * 14.5).toFixed(0)} psi`, wide = (v) => (Math.abs(v - 1) < 0.01 ? 'Factory' : `${v > 1 ? '+' : '\u2212'}${Math.abs(Math.round((v - 1) * 100))}%`);
 const SAYS = { popSharp: (v) => (v < 0.75 ? 'Thud' : v < 1.35 ? 'Natural' : 'Crack'), popWindow: (v) => `${v.toFixed(1)} s`, popFrom: (v, T) => rpm(v * T.redline), launch: (v, T) => rpm(T.idle + v * (T.redline - T.idle)), boost: bar, spool: (v) => (v < 0.55 ? 'Small, quick' : v < 1.1 ? 'Medium' : 'Big, laggy'), redline: rpm, idle: rpm, lope: (v) => (v < 0.02 ? 'Factory' : v < 0.4 ? 'Hot' : v < 0.75 ? 'Race' : 'Barely idles'), flywheel: times, finalDrive: times, pipe: wide, tip: wide };
+
+// The fart engine's own words for three of them.
+const LUNCH = { popLoud: (v) => (v < 0.6 ? 'Salad' : v < 1.3 ? 'Sandwich' : v < 2 ? 'Beans' : 'Buffet'), popSharp: (v) => (v < 0.75 ? 'Relaxed' : v < 1.35 ? 'Normal' : 'Clenched'), brap: (v) => (v < 0.2 ? 'Dry' : v < 0.6 ? 'Damp' : 'Regrettable') };
 
 export class Garage {
   constructor(app) { this.app = app; this.box = $('#drawer'); this.tab = 'exhaust'; this.id = 0; }
@@ -119,7 +127,7 @@ export class Garage {
     if (r.kind === 'pick') { n = choice({ label: r.label, value: this.value(r.id), options: r.options.map((o) => ({ value: o.v, name: o.name, text: o.text })), on: put }); this.sync.push(() => r.options.forEach((o, i) => n.children[i].setAttribute('aria-checked', String(o.v === this.value(r.id))))); return n; }
     if (r.kind === 'seg') { const g = segs(r.options.map((o) => [o.v, o.name]), this.value(r.id), put, r.label); this.sync.push(() => g.set(this.value(r.id))); return el('div', { class: 'line2' }, r.label !== s.title && el('b', {}, r.label), g, r.hint && el('small', {}, r.hint)); }
     if (r.kind === 'flip') { n = toggle({ label: r.label, hint: r.hint, value: this.value(r.id) > 0, on: (v) => put(v ? r.on : 0) }); this.sync.push(() => n.setAttribute('aria-checked', String(this.value(r.id) > 0))); return n; }
-    n = slider({ label: r.label, hint: r.hint, min: r.min, max: r.max, step: r.step, value: this.value(r.id), base: stock, show: (v) => (SAYS[k] || pct)(v, a.build.tune), on: (v) => (set === 'parts' ? this.later(() => put(v)) : put(v)) }); this.sync.push(() => n.sync(this.value(r.id))); return n;
+    n = slider({ label: r.label, hint: r.hint, min: r.min, max: r.max, step: r.step, value: this.value(r.id), base: stock, show: (v) => ((a.engine.flap && LUNCH[k]) || SAYS[k] || pct)(v, a.build.tune), on: (v) => (set === 'parts' ? this.later(() => put(v)) : put(v)) }); this.sync.push(() => n.sync(this.value(r.id))); return n;
   }
   later(f) { clearTimeout(this.t); this.t = setTimeout(f, 60); }         // every new pipe size is a new set of pipes: not for each pixel the mouse moves
   reset() { const a = this.app, was = a.build; a.build = stockBuild(a.engine); this.picked = null; this.changed('all'); this.draw(); toast('Back to stock', ['Undo', () => { a.build = was; this.changed('all'); this.draw(); }]); }

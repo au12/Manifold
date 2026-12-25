@@ -101,6 +101,7 @@ public:
         }
         for (int i = 0; i < nc; ++i) for (int k = 0; k < 4; ++k) put(596 + i * 4 + k, e.intakeWave(i, (k + 0.5) / 4) * 1e-5);
         put(644, e.ventNow()); put(645, e.sparkNow());
+        put(646, e.bagNow()); put(647, e.lipsNow()); for (int k = 0; k < 32; ++k) put(648 + k, e.lipsAt(k));      // the fart engine's cushion
         for (int i = 0; i < nc; ++i) { const auto g = e.cylGas(i); for (int k = 0; k < Engine::GAS; ++k) put(700 + i * 7 + k, g[k]); put(706 + i * 7, e.cylSpark(i)); }
         for (int k = 0; k < Engine::NOTES; ++k) for (int j = 0; j < Engine::GAS; ++j) snap[784 + k * Engine::GAS + j] = e.notes[k][j];
     }

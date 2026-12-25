@@ -160,6 +160,9 @@ public:
         spec.popSharp = t.popSharp; spec.popWindow = t.popWindow; spec.popFrom = t.popFrom; spec.brap = t.brap; spec.launch = t.launch;
         spec.antiLag = t.antiLag && stock.blown == Blown::Turbo; spec.softLimit = t.softLimit; fuelCutOn = t.fuelCut;
         spec.bov = static_cast<Valve>(t.bov); spec.water = t.water && stock.blown != Blown::None && !stock.diesel;
+        if (stock.flap) {                                                  // what the fart engine has instead of pops and a blower
+            lunch = t.popLoud; tight = std::pow(std::max(0.2, t.popSharp), 1.5); moist = clampd(t.brap, 0, 1); silent = t.whistle > 0.5; spec.water = t.water;
+        }
         const double l = t.lope;
         spec.evo = stock.evo - 8 * l; spec.evc = stock.evc + 18 * l; spec.ivo = stock.ivo - 18 * l; spec.ivc = stock.ivc + 14 * l;
         spec.burnVar = stock.burnVar + 0.06 * l;
@@ -177,6 +180,10 @@ public:
         const double hunts = spec.bov == Valve::Hunting ? 1 - (0.13 + 0.22 * smooth01(t / 0.35)) * (0.5 - 0.5 * std::cos(2 * PI * bovPhase)) : 1;
         return bovAmp * hunts * std::exp(-std::max(0.0, t - choked) * 8.5 / std::pow(bovGust, 0.7)) * (1 - std::exp(-t * 220));
     }
+    // The cushion of the fart engine: how full it is, 0..1, how far its lips are open, and the same 32 times over the last 1/64 of a second, oldest first.
+    double bagNow() const { return spec.flap ? clampd(0.6 * tank * std::min(1.0, 0.4 + 0.6 * lunch) + 0.4 * stored / HOLD, 0, 1) : 0; }
+    double lipsNow() const { return spec.flap ? parted() : 0; }
+    double lipsAt(int k) const { return lips[(steps / LIP + k) & 31]; }
     std::array<double, 4> levels() const { return {{gEx, gIn, gMech, gPower}}; }
     // Held at one speed, flat out. Returns torque in Nm; loud is the exhaust's level in dB.
     double dyno(double atRpm, double& loud) {
@@ -444,6 +451,11 @@ private:
 
     // loose flap
     double push = 0, gut = 0, tank = 1, flapX = -1, flapV = 0, flowWas = 0, leak = 0, grip = 1;
+    double lunch = 1, tight = 1, moist = 0; bool silent = false;      // see retune()
+    double stored = 0, hold01 = 0, spent = 0, stuck = 0, tone = 1, glide = 1, quiet = 1, pip = 1, pipIn = 1.2, sorry = 0, second = 0, squeak = 0, kick = 0, late = 0;
+    double grumble = 0, grumbleIn = 0.6, slugIn = 0, bubbled = 0, nextBubble = 0; int turns = 0; bool wasOn = false, cranked = false; double topWas = 0;
+    struct Bubble { double c = 1, s = 0, a = 0, f = 0, up = 0, dies = 0, top = 0; } bubble[8]; int newest = 0;
+    float  lips[32]{};
     OnePole sway, soft, wet;
     Biquad cheeks;
 
@@ -1254,26 +1266,100 @@ private:
     }
 
     // ---- a loose flap ---------------------------------------------------------------------
-    // Gas pressure pushes the flap open, the pressure drops, the flap slaps shut, and again.
-    // Nothing times it: the pitch comes from its tension, which is never steady.
+    // Gas pressure pushes the lips of a rubber cushion open, the pressure drops, they slap shut, and again. Nothing times it: the
+    // pitch comes from how tightly they are stretched, which is never steady, and from how much gas is left. A wet lip sticks, so
+    // the last of the gas gets out in ever slower flutters. The brake is the muscle: it holds the lips shut while the gas piles up.
+    static constexpr double HOLD = 2.6;          // the most it can hold in
+    static constexpr int    LIP = 47;            // steps between two notes for the picture
+    double parted() const { return clampd(flapX / 0.25, 0, 1); }
+    // A bubble rings at a note that goes with its size (Minnaert), dies away and, as it rises, climbs a little.
+    void blowBubble(double radius, double loud) {
+        Bubble& q = bubble[newest++ & 7]; q = Bubble(); q.f = 3.26 / radius; q.dies = 0.13 / radius + 0.0072 * std::pow(radius, -1.5); q.up = q.dies * q.f; q.top = 2.5 * q.f; q.a = loud;
+    }
+    double bubbles() {
+        double y = 0;
+        for (Bubble& q : bubble) if (q.a > 1e-5) {
+            const double w = 2 * PI * q.f * DT; q.c -= w * q.s; q.s += w * q.c; q.f = std::min(q.top, q.f + q.up * DT); q.a -= q.a * q.dies * DT; y += q.a * q.s;
+        }
+        return y;
+    }
     double flapSound() {
-        const double n = clampd(rpm() / spec.redline, 0, 1);
-        tank += DT * (thr > 0.05 ? (0.25 - tank) / 3.0 : (1 - tank) / 1.2);               // a long one runs out of pressure
-        if (leak > 0) leak -= DT; else if (thr < 0.05 && rng.uni() < DT * 0.35) leak = 0.05 + 0.15 * rng.uni();
-        const double to = std::sqrt(thr) * (1.3 + 1.7 * tank) * (spark ? 1 : 0.3) + (leak > 0 ? 1.25 : 0);
-        push += (to - push) * DT / (to > push ? 0.02 : 0.25);
+        const double n = clampd(rpm() / spec.redline, 0, 1); const bool on = ignition && starter <= 0 && catchT <= 0, gas = thr > 0.03 && on;
+        // How much there is. A long one runs out, sputters, and finds a second wind.
+        if (second > 0) { second -= DT; tank += DT * (1 - tank) / 0.25; }
+        else {
+            tank += DT * (gas ? (0.04 - tank) / (2.4 * std::sqrt(std::max(0.1, lunch))) : (1 - tank) / 1.2);
+            if (gas && tank < 0.12 && rng.uni() < DT * 0.7) second = 0.5;
+        }
+        spent += DT * (gas ? (1 - spent) / 1.4 : -spent / 1.6);                             // a quick tap ends at once, a long one trails off
+        // Held in, the gas has nowhere to go. Let go, and it all leaves: the longer it was held, the longer that takes.
+        hold01 += (clampd(brake * 1.6, 0, 1) - hold01) * DT * (brake * 1.6 > hold01 ? 25 : 60);
+        const bool held = hold01 > 0.5;
+        if (held && on) stored += DT * (0.65 + 0.9 * thr) * std::sqrt(std::max(0.1, lunch)) * (1 - stored / HOLD);
+        else if (stored > 0) {
+            const double was = stored; stored -= DT * (0.25 + 0.55 * stored);
+            if (stored <= 0) { stored = 0; if (sorry <= 0 && spent < 0.9) sorry = 0.5 + 0.5 * rng.uni(); }        // and a small one after
+            if (was > 0.6) spent = std::max(spent, std::min(1.0, was / HOLD));
+        }
+        // While the starter strains, a compression now and then gets past the lips. Then the engine catches, there is a pause, and it means it.
+        if (thetaDeg < topWas) { ++turns; if (starter > 0 && turns % 3 == 1) kick = 1.7 + 0.5 * rng.uni(); } topWas = thetaDeg; kick -= kick * DT / 0.045;
+        if (starter > 0) cranked = true; else if (cranked && on) { cranked = false; late = 0.40; }
+        if (late > 0 && (late -= DT) <= 0) stored = std::max(stored, 1.1);
+        if (wasOn && !ignition) sorry = 0.35;
+        wasOn = ignition;
+        // Left alone it waits, and then doesn't.
+        if (leak > 0) leak -= DT;
+        else if (sorry > 0) { if ((sorry -= DT) <= 0) { leak = 0.10 + 0.08 * rng.uni(); pip = 1.9; } }
+        else if (on && !gas && !held && stored <= 0 && (pipIn -= DT) <= 0) {
+            const bool again = rng.uni() < 0.3; pipIn = again ? 0.12 + 0.12 * rng.uni() : 1.3 + 4.5 * rng.uni() * rng.uni() + 0.8 * rng.uni();
+            leak = 0.05 + 0.16 * rng.uni() * (again ? 0.6 : 1.4); pip = std::exp(0.75 * rng.bi() + 0.25);
+        }
+        const double to = (gas ? 1.15 + std::sqrt(thr) * (0.15 + 1.75 * tank) * std::sqrt(std::max(0.1, lunch)) : 0) * (spark || !gas ? 1 : 0.55) + (stored > 0 && !held ? (gas ? 0.3 : 1.25) + 1.4 * stored : 0);
+        push += (to - push) * DT / (to > push ? 0.02 : 0.05 + 1.7 * spent * std::min(1.5, lunch));
+        double P = push + kick + (leak > 0 ? 1.9 : 0);
 
-        const double tune = (50 + 45 * n) * (0.45 + 0.35 * std::min(push, 3.0)) * std::exp(30 * sway.lp(rng.bi()));      // Hz
-        const double w = 2 * PI * tune, open = 0.1 * std::tanh(25 * std::max(0.0, flapX)), flow = open * std::sqrt(gut);
-        gut = std::max(0.0, gut + DT * (90 * (push - gut) - 3500 * flow));
-        const bool shut = flapX < 0;
-        flapV += DT * (w * w * (gut - grip - flapX * (shut ? 4 : 1)) - w * (shut ? 1.6 : 0.25) * flapV);
-        flapX += DT * flapV;
-        if (!shut && flapX < 0) grip = 1 + 0.22 * rng.uni() * (rng.uni() < 0.12 * (1.6 - tank) ? 2 : 1);                  // sticks a little differently each time
+        // Shut tight, but at the limit of what it can hold something thin gets through.
+        double shutBy = hold01 * 9, strain = 1;
+        if (held) {
+            P = 1.2 + stored;
+            if (squeak > 0) { squeak -= DT; shutBy = 0; strain = 3.2 + 1.2 * stored; P = 1.75; } else if (stored > 0.6 && rng.uni() < DT * 1.6 * stored) squeak = 0.07 + 0.22 * rng.uni();
+        } else squeak = 0;
 
-        const double jet = flow * (1 + 0.10 * wet.lp(rng.bi()));                           // the air is turbulent
-        const double y = soft.lp((jet - flowWas) * SR / 2000); flowWas = jet;
-        return y + 0.7 * cheeks.run(y);
+        // Every one has a note of its own, and slides to another.
+        if (flapX > 0) { if (quiet > 0.12) { tone = std::exp(0.32 * rng.bi()); glide = tone * std::exp(0.55 * rng.bi()); } quiet = 0; } else quiet += DT;
+        tone += (glide - tone) * DT / 0.7; if (rng.uni() < DT * 0.5) glide = std::exp(0.45 * rng.bi());
+        const double stretch = tight * strain * tone * (leak > 0 && !gas ? pip : 1) * std::pow(parts.tip, -1.6) * (spec.water ? 0.6 : 1);
+        const double tune = stretch * (50 + 45 * n) * (0.45 + 0.35 * std::min(P, 3.0)) * std::exp(30 * sway.lp(rng.bi()));      // Hz
+        const double w = 2 * PI * std::min(tune, 1500.0), seep = std::pow(clampd(P - 1, 0.02, 1), 1.5), refill = 60 - 46 * moist, fast = std::min(stretch, 12.0);
+        const double open = silent ? 0.035 * smooth01(P - 0.6) * (1 - hold01) : 0.1 * std::tanh(25 * std::max(0.0, flapX)), flow = open * std::sqrt(gut);
+        gut = std::max(0.0, gut + DT * fast * (refill * seep * (P - gut) - 3500 * flow));
+        if (silent) { flapX = open; flapV = 0; }                                             // too slack to slap: it only seeps
+        else {
+            const bool shut = flapX < 0;
+            if (shut && gut > grip + shutBy + stuck) stuck = 0;
+            flapV += DT * (w * w * (gut - grip - shutBy - stuck - flapX * (shut ? 4 : 1)) - w * (shut ? 1.6 : 0.25) * flapV);
+            flapX += DT * flapV;
+            if (!shut && flapX < 0) {                                                        // sticks a little differently each time
+                grip = 1 + 0.22 * rng.uni() * (rng.uni() < 0.12 * (1.6 - tank) ? 2 : 1); stuck = (0.10 + 0.25 * moist) * (0.6 + 0.8 * rng.uni());
+            }
+        }
+        if (steps % LIP == 0) lips[(steps / LIP - 1) & 31] = static_cast<float>(parted());
+
+        const double air = wet.lp(rng.bi()), jet = flow * (1 + (silent ? 1.2 : 0.10) * air);  // the air is turbulent
+        double y = soft.lp((jet - flowWas) * SR / 2000); flowWas = jet;
+        y += 0.7 * cheeks.run(y);
+        if (silent) y *= 0.05;
+        if (spec.water) {                                                                    // in the bath the gas leaves as bubbles, and little else gets out
+            bubbled += DT * flow;
+            if (bubbled > nextBubble) { bubbled = 0; const double radius = 0.007 * std::exp(0.7 * rng.bi()); nextBubble = 4e-4 * std::pow(radius / 0.008, 2) * (0.6 + 0.8 * rng.uni()); blowBubble(radius, 0.10 * std::pow(radius / 0.008, 0.7)); }
+            y *= 0.15;
+        }
+        // A stomach: slugs of gas squeezed through a wet tube, in bouts, while nothing better is going on.
+        if (on && !muteExtras && !gas && stored <= 0 && leak <= 0) {
+            if ((grumbleIn -= DT) <= 0) { grumbleIn = 1.2 + 2.6 * rng.uni(); grumble = 0.35 + 0.9 * rng.uni(); }
+            if (grumble > 0) { grumble -= DT; if ((slugIn -= DT) <= 0) { slugIn = 0.02 + 0.09 * rng.uni(); blowBubble(0.015 * std::exp(0.4 * rng.bi() + 0.3 * std::sin(5 * grumble)), 0.006 * (0.4 + rng.uni())); } }
+        }
+        return y + bubbles();
     }
 
     // ---- crankshaft, clutch, gearbox, car -----------------------------------------------

@@ -238,6 +238,7 @@ private:
         namespace S = draw::snap; if (!have) return ""; const float* s = last.v.data(); const int f = static_cast<int>(s[S::flags]); const EngineSpec& e = garage()[engine];
         if (mic == 3) { const double d = s[S::distance], c = (s[S::doppler] - 1) * 100; return std::string(s[S::carX] < 0 ? "Coming" : "Going") + ": " + (mph ? commas(d * 3.281) + " ft" : commas(d) + " m") + " away, pitch " + (c >= 0 ? "+" : "\xE2\x88\x92") + fixed(std::fabs(c), 1) + "%"; }
         if (!running) return f & draw::flag::cranking ? "Turning it over" : s[S::rpm] > 20 ? "Running down" : "";
+        if (e.flap && s[S::brake] > 0.3) return "Holding it in. Let go of the brake";
         if (f & draw::flag::launch) return "Launch control. Let go of the brake";
         if (std::fabs(s[S::slip]) > 0.3 && s[S::kmh] > 1) return s[S::slip] > 0 ? "Wheelspin" : "Wheels locking";
         if (f & draw::flag::traction) return "ESC is easing the throttle";
@@ -249,6 +250,9 @@ private:
     }
     std::string say(int k, double v) const {
         const auto pct = [&] { return v < 0.005 ? std::string("Off") : commas(v * 100) + "%"; }; const auto rpm = [](double r) { return commas(std::round(r / 10) * 10) + " rpm"; };
+        if (garage()[engine].flap) switch (k) {                              // the fart engine's own words
+            case P_POPLOUD: return v < 0.6 ? "Salad" : v < 1.3 ? "Sandwich" : v < 2 ? "Beans" : "Buffet"; case P_POPSHARP: return v < 0.75 ? "Relaxed" : v < 1.35 ? "Normal" : "Clenched"; case P_BRAP: return v < 0.2 ? "Dry" : v < 0.6 ? "Damp" : "Regrettable"; default: break;
+        }
         switch (k) {
             case P_PIPE: case P_TIP: return std::fabs(v - 1) < 0.004 ? "Factory" : (v > 1 ? "+" : "") + commas((v - 1) * 100) + "%";
             case P_IDLE: case P_REDLINE: return rpm(v); case P_BOOST: return fixed(v, 2) + " bar, " + commas(v * 14.5) + " psi"; case P_SPOOL: return v < 0.55 ? "Small, quick" : v < 1.1 ? "Medium" : "Big, laggy";

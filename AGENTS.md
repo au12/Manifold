@@ -39,6 +39,7 @@ A fork of [Meenic/firing-order](https://github.com/Meenic/firing-order). It foll
 - **Port 18436** is the start of a small-block V8's firing order, 1-8-4-3-6.
 - **Bundle ID** `com.au12.manifold`, on every platform. Mac is Swift with a web view, Windows is Tauri. Both hold the same `dist/` and have `--self-test`, which CI runs on the installed app.
 - **The icon** is an exhaust header that reads as a lower-case m, chosen by Adam from three. `icon.svg` is the only drawing; `npm run icons` makes the rest from it.
+- **The fart engine** is a joke told with a straight face, as Adam asked: a whoopee cushion (`cushion.js`, `cushion.hpp`) moved only by the simulation (`flapSound()`), no pictures of bodies, no green clouds. Its gas pedal lets go and its brake holds in. It has no use for pops or a blower, so four of their numbers mean something else on it: `popLoud` is lunch, `popSharp` tension, `brap` moisture and `whistle` 1 is silent. `retune()` says so, `garage.js` and `say()` in `app.hpp` have the words. Its pauses matter as much as its sound.
 - **Car names** say what was modelled. No logos, badges or maker artwork.
 
 ## Working on it

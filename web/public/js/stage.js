@@ -91,7 +91,7 @@ export class Stage {
     this.load = mix(this.load, on ? Math.max(0.08, clamp((snap[S.map] - 0.25) / (0.8 + this.boost))) : 0, k); this.heat = mix(this.heat, snap ? clamp(snap[S.heat] * 0.95 + (on ? 0.06 : 0)) : 0, ease(dt, 1.6));
     const torque = snap ? clamp(snap[S.nm] / (spec.litres * 100 * (1 + this.boost)), -1, 1.4) : 0;
     for (let left = Math.min(dt, 0.1); left > 0; left -= 0.008) {             // small steps, or a slow frame would throw the engine off its mounts
-      const h = Math.min(left, 0.008); this.rockV += ((torque * 0.045 - this.rock) * 180 - this.rockV * 14) * h + (on ? (Math.random() - 0.5) * 0.11 * (1 - clamp(rpm / 3000)) : 0); this.rock = clamp(this.rock + this.rockV * h, -0.12, 0.12);
+      const h = Math.min(left, 0.008); this.rockV += ((torque * 0.045 - this.rock) * 180 - this.rockV * 14) * h + (on ? (Math.random() - 0.5) * 0.11 * (1 - clamp(rpm / 3000)) : 0) + (spec.flap && snap ? (Math.random() - 0.5) * 0.35 * snap[S.lips] : 0); this.rock = clamp(this.rock + this.rockV * h, -0.12, 0.12);
     }
     if (this.calm) this.rock = this.rockV = 0;
     // The light over the engine comes up as it catches, and flickers with every compression while the starter turns it.

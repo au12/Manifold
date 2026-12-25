@@ -25,12 +25,13 @@ public:
             e.setThrottle(gas); e.setBrake(0);
             return;
         }
-        if (s.flap) {                                                            // gas, seconds
-            static const double act[][2] = {{0, 1.6}, {0.7, 0.25}, {0, 1.1}, {1, 1.3}, {0, 1.4}, {0.45, 0.6}, {0, 0.35}, {0.5, 0.12}, {0, 0.16},
-                                            {0.5, 0.12}, {0, 0.16}, {0.6, 0.2}, {0, 1.6}, {1, 3.6}, {0, 1.0}, {0.4, 0.9}, {0, 1.5}};
+        if (s.flap) {                                                            // a short recital: gas, brake, seconds
+            static const double act[][3] = {{0, 0, 2.6}, {0.6, 0, 0.16}, {0, 0, 1.5}, {0.15, 0, 0.9}, {0, 0, 1.3}, {1, 0, 1.4}, {0, 0, 2.2},
+                                            {0.5, 0, 0.12}, {0, 0, 0.30}, {0.5, 0, 0.07}, {0, 0, 0.10}, {0.5, 0, 0.07}, {0, 0, 0.12}, {0.6, 0, 0.12}, {0, 0, 0.26}, {0.5, 0, 0.12}, {0, 0, 0.62}, {0.8, 0, 0.12}, {0, 0, 0.26}, {1, 0, 0.25}, {0, 0, 2.0},
+                                            {0, 1, 1.6}, {0.7, 1, 2.6}, {0, 0, 5.5}, {1, 0, 6.5}, {0, 0, 4.5}};      // in the middle, a well-known rhythm; then holding it in
             const int steps = static_cast<int>(sizeof act / sizeof act[0]);
-            if (tp > act[phase % steps][1]) next();
-            e.setThrottle(act[phase % steps][0]); e.setBrake(0);
+            if (tp > act[phase % steps][2]) next();
+            e.setThrottle(act[phase % steps][0]); e.setBrake(act[phase % steps][1]);
             return;
         }
         const bool canShift = !tm.shifting && tp > 0.35;

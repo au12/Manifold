@@ -23,7 +23,7 @@ const model = check('model'), stand = check('stand'), turn = check('turn'), app 
 const madeUp = (S, crank, cyc) => {
   const s = new Float32Array(1324), u = (k) => k * 0.6180339887 % 1, gas = (at, k) => s.set([0.2 + 6 * u(k), 300 + 2200 * u(k + 1), u(k + 2), u(k + 3), 1.2 * u(k + 4) - 0.1, 1.5 * u(k + 5) - 0.1], at);
   s[S.rpm] = 900; s[S.cycle] = cyc; s[S.crank] = crank; s[S.spark] = 700; for (let k = 0; k < 96; k++) { s[S.header + k] = u(k * 3) - 0.3; s[S.pipe + k] = u(k * 5) - 0.4; }
-  for (let i = 0; i < 12; i++) { gas(S.gas + i * 7, i * 11); s[S.gas + i * 7 + 6] = i % 3 ? 2.4 * u(i) : -1; } for (let p = 0; p < 90; p++) gas(S.notes + p * 6, p * 13 + 5);
+  for (let k = 0; k < 34; k++) s[S.bag + k] = u(k * 7 + 2); for (let i = 0; i < 12; i++) { gas(S.gas + i * 7, i * 11); s[S.gas + i * 7 + 6] = i % 3 ? 2.4 * u(i) : -1; } for (let p = 0; p < 90; p++) gas(S.notes + p * 6, p * 13 + 5);
   return s;
 };
 test('every engine is drawn as on the web, corner for corner, and its gas number for number', async () => {

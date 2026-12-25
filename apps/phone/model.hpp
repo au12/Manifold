@@ -294,14 +294,14 @@ private:
         const auto is = [&](std::initializer_list<const char*> l) { return std::any_of(l.begin(), l.end(), [&](const char* s) { return name == s; }); };
         if (is({"turbine", "core", "compressor", "wheel", "throttle", "plate", "charge", "blowoff", "breath"})) return 0;
         if (is({"filter", "airbox", "hose", "scoop"})) return p.intake;
-        return p.metal * 100 + (name == "pipe" ? (n % 3 == 0 ? p.cat : n % 3 == 1 ? p.mid * 10 + p.exit : p.exit) : name == "cat" ? p.cat : is({"resonator", "crossover"}) ? p.mid : is({"muffler", "can", "chamberpipe"}) ? p.muffler : is({"tip", "flame"}) ? p.exit : p.manifold);
+        return p.metal * 100 + (name == "pipe" ? (n % 3 == 0 ? p.cat : n % 3 == 1 ? p.mid * 10 + p.exit : p.exit) : name == "cat" ? p.cat : is({"resonator", "crossover"}) ? p.mid : is({"muffler", "can", "chamberpipe"}) ? p.muffler : is({"tip", "flame", "bag", "neck", "lip", "puff"}) ? p.exit : p.manifold);
     }
 
 public:
     // ---- the exhaust and the way in, rebuilt every time a part changes ---------------------------------------------
     void exhaust(const std::vector<PipeSpec>& sections, const Parts& parts) {
         std::map<size_t, double> had; for (auto& it : exhaustItems) had[it->key] = it->fresh; std::map<std::string, int> count; std::vector<Item*> made; const auto last = [](const Item& it) { return std::max(0.0, it.out.x); };
-        exhaustItems.clear(); tips.clear(); wheels.clear(); cold.clear(); line.clear(); logs.clear(); waves.clear(); low = engineLow;
+        exhaustItems.clear(); tips.clear(); wheels.clear(); cold.clear(); line.clear(); logs.clear(); waves.clear(); cushion = {}; low = engineLow;
         Pipes(*this, sections, parts).fit(); Intake(*this, parts).fit();
         // Only what was not there before drops in: the front ones first, each from its own side. A slider stretches parts, it doesn't make new ones.
         for (auto& it : exhaustItems) {
@@ -324,7 +324,7 @@ public:
         const double back = went * (1 - at[k]), now = deg - back, turn = run - back * RAD;
         for (auto& t : turning) { const double a = turn * t.rate, c = std::cos(a), q = std::sin(a); M4& m = t.it->home; set(m, 1, {S.x * q, c, S.z * q}); set(m, 2, {S.x * c, -q, S.z * c}); set(m, 3, t.at); }
         if (s.kind == Kind::Rotary) turnRotors(now); else { movePistons(now); moveValves(*this, now); }
-        turnWheels(*this, 1 - at[k]); each([&](Item& it) { if (it.quick) stand(it); });
+        turnWheels(*this, 1 - at[k]); flapLips(*this, st, 1 - at[k]); each([&](Item& it) { if (it.quick) stand(it); });
     }
     void pop(int bank, double size) { for (auto& t : tips) if (t.bank == bank || tips.size() == 1 || (tips.size() == 2 && flicker(100 + t.bank) < 0.5)) { t.life = 1; t.size = std::max(0.12, size) * 0.42; } }
 
