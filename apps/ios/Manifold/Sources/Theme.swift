@@ -16,8 +16,8 @@ struct Face: ViewModifier { let name: String, size: CGFloat, color: Color, fixed
 }
 extension View {
     func title() -> some View { modifier(Face(name: "Barlow-SemiBold", size: 26, color: C.chalk, fixed: false)) }
-    func head() -> some View { modifier(Face(name: "Barlow-SemiBold", size: 19, color: C.chalk, fixed: false)) }
-    func strong() -> some View { modifier(Face(name: "Barlow-SemiBold", size: 16, color: C.chalk, fixed: false)) }
+    func head(_ c: Color = C.chalk) -> some View { modifier(Face(name: "Barlow-SemiBold", size: 19, color: c, fixed: false)) }
+    func strong(_ c: Color = C.chalk) -> some View { modifier(Face(name: "Barlow-SemiBold", size: 16, color: c, fixed: false)) }
     func item(_ c: Color = C.chalk) -> some View { modifier(Face(name: "Barlow-Medium", size: 16, color: c, fixed: false)) }
     func words(_ c: Color = C.soft) -> some View { modifier(Face(name: "Barlow-Regular", size: 15, color: c, fixed: false)) }
     func small(_ c: Color = C.quiet) -> some View { modifier(Face(name: "Barlow-Regular", size: 13.5, color: c, fixed: false)) }

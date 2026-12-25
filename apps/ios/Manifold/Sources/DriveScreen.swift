@@ -1,0 +1,136 @@
+import SwiftUI
+
+struct DriveScreen: View { let m: Machine, stage: Stage, share: ([Any]) -> Void
+    var body: some View { GeometryReader { g in
+        let flat = g.size.height < 500, beside = flat || g.size.width >= 1000, wide = !flat && g.size.width >= 700, short = g.size.height < 660
+        ZStack(alignment: .top) {
+            Header(m: m).below(stage)
+            if !m.awake { Starter(m: m, flat: flat).above(stage).frame(maxHeight: .infinity, alignment: .bottom) }
+            else if m.panel == .build {
+                if beside { BuildPanel(m: m).frame(width: flat ? 400 : 460).beside(stage).frame(maxWidth: .infinity, alignment: .trailing).transition(.move(edge: .trailing).combined(with: .opacity)) }
+                else { BuildPanel(m: m).frame(height: g.size.height * 0.64).above(stage).frame(maxHeight: .infinity, alignment: .bottom).transition(.move(edge: .bottom).combined(with: .opacity)) }
+            } else if flat { FlatControls(m: m, stage: stage, share: share).frame(height: g.size.height * 0.80).frame(maxHeight: .infinity, alignment: .bottom).transition(.move(edge: .bottom).combined(with: .opacity)) }
+            else { TallControls(m: m, stage: stage, wide: wide, short: short, share: share).frame(maxHeight: .infinity, alignment: .bottom).transition(.move(edge: .bottom).combined(with: .opacity)) }
+        }.animation(.spring(duration: 0.38, bounce: 0.12), value: m.panel == .build).animation(.spring(duration: 0.5, bounce: 0.15), value: m.awake)
+    } }
+}
+
+private struct Header: View { let m: Machine
+    var body: some View { HStack(spacing: 8) {
+        Button { m.buzz.click(); m.page = .garage } label: { HStack(spacing: 12) { Mark(side: 34)
+            VStack(alignment: .leading, spacing: 0) { HStack(spacing: 5) { Text(m.car.short).head().lineLimit(1); Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(C.quiet) }; Text([m.car.code, m.car.layout].filter { !$0.isEmpty }.joined(separator: " · ")).small().lineLimit(1) } }.padding(6) }
+            .buttonStyle(Quiet()).accessibilityLabel("\(m.car.name). Choose an engine")
+        Spacer(minLength: 4); IconPress(icon: "ear", name: "Guess the engine") { m.openQuiz() }; IconPress(icon: "gearshape", name: "Settings") { m.buzz.click(); m.page = .settings }
+    }.padding(.horizontal, 12).padding(.vertical, 6) }
+}
+
+/// Before anything runs there is one button. The engine behind it is cold and dark until it is pressed.
+private struct Starter: View { let m: Machine, flat: Bool
+    var body: some View { VStack(spacing: 22) { StartButton(m: m, side: flat ? 104 : 148)
+        if !flat { Text("\(m.garage.cars.count) engines, simulated from the crankshaft out. No recordings: you hear gas leaving cylinders.").words().multilineTextAlignment(.center).frame(maxWidth: 320) } }.padding(.bottom, flat ? 10 : 30) }
+}
+struct StartButton: View { let m: Machine, side: CGFloat
+    var body: some View { let big = side > 90, name = m.on ? "Stop" : "Start"
+        Button { m.ignition() } label: { ZStack {
+            Circle().fill(C.iron2); TimelineView(.animation(minimumInterval: 1 / 30)) { t in Canvas { g, s in _ = t.date; let w = big ? 4.0 : 2.5, box = CGRect(origin: .zero, size: s).insetBy(dx: w, dy: w); g.stroke(Path(ellipseIn: box), with: .color(C.line2), lineWidth: w)
+                let f = Double(m[MF_RPM] / max(1, m[MF_TOP])); if m[MF_RPM] > 20 { var p = Path(); p.addArc(center: CGPoint(x: s.width / 2, y: s.height / 2), radius: box.width / 2, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * min(1, f)), clockwise: false); g.stroke(p, with: .color(C.chalk), style: StrokeStyle(lineWidth: w, lineCap: .round)) } } }
+            VStack(spacing: 0) { if big { Text("ENGINE").label() }; Text(name.uppercased()).number(big ? 34 : 17) } }.frame(width: side, height: side) }.buttonStyle(Quiet()).accessibilityLabel("\(name) the engine") }
+}
+
+// MARK: the controls on an upright phone, and on a tablet
+private struct TallControls: View { let m: Machine, stage: Stage, wide: Bool, short: Bool, share: ([Any]) -> Void
+    var body: some View { let _ = m.settings; let lefty = m.store.lefty, foot: CGFloat = wide ? 132 : 104
+        VStack(spacing: 0) {
+            Hint(m: m); PanelOr(m: m) { if wide { WideInstruments(m: m) } else { Cluster(m: m, height: short ? 88 : 104) } }
+            Tools(m: m, share: share).frame(maxWidth: 560).padding(.top, 8).padding(.bottom, 10)
+            HStack(alignment: .bottom, spacing: 12) {
+                Foot(m: m, gas: lefty).frame(width: foot)
+                VStack { Lever(m: m).frame(maxWidth: 260); Spacer(minLength: 0); StartButton(m: m, side: short ? 72 : 88); Spacer(minLength: 0); Text(m.on ? "\(commas(Double(m.car.redline))) redline" : "Ignition off").label().lineLimit(1) }.frame(maxWidth: .infinity)
+                Foot(m: m, gas: !lefty).frame(width: foot)
+            }.frame(height: short ? 148 : 190)
+        }.above(stage).padding(.horizontal, 12).padding(.bottom, 8) }
+}
+/// One pedal, with a paddle above it when you change gear yourself.
+private struct Foot: View { let m: Machine, gas: Bool
+    var body: some View { VStack(spacing: 8) {
+        if m.lever == 2 { Button { m.shift(gas ? 1 : -1) } label: { Text(gas ? "+" : "\u{2212}").number(30).frame(maxWidth: .infinity).frame(height: 52) }.buttonStyle(PressStyle()).accessibilityLabel(gas ? "Shift up" : "Shift down") }
+        Pedal(name: gas ? "Gas" : "Brake", holes: gas ? 7 : 5, glow: { gas ? Double(m[MF_THROTTLE] * m[MF_ON] * (0.45 + 0.55 * m[MF_HEAT])) : Double(m[MF_BRAKE] * min(0.75, max(0, m[MF_SPEED] / 160))) }) { m.press(gas ? 0 : 1, $0) }
+    } }
+}
+private struct Lever: View { let m: Machine
+    var body: some View { if m.car.gears > 0 { VStack(spacing: 5) { Segments(options: [(0, "N"), (1, "D"), (2, "M")], chosen: m.lever, height: 48) { m.setLever($0) }; Text(["Neutral: free revving", "Drives and shifts by itself", "You shift"][min(2, max(0, m.lever))]).label().lineLimit(1).minimumScaleFactor(0.7) } } }
+}
+private struct Hint: View { let m: Machine; var body: some View { Text(m.hint.isEmpty ? " " : m.hint).small(C.soft).multilineTextAlignment(.center).lineLimit(2).frame(maxWidth: 520, minHeight: 24).padding(.bottom, 4) } }
+
+private struct Tools: View { let m: Machine, share: ([Any]) -> Void
+    var body: some View { let n = m.car.changes(m.build); HStack(spacing: 6) {
+        Tool(icon: "wrench.and.screwdriver", name: n > 0 ? "Build · \(n)" : "Build", on: m.panel == .build, says: "Exhaust and engine") { m.open(.build) }
+        Tool(icon: ["cube.transparent", "smoke", "square.split.1x2"][m.view], name: ["Engine", "Exhaust", "Apart"][m.view], on: m.view != 0, says: "View: \(["engine", "exhaust", "taken apart"][m.view])") { m.turnView() }
+        Tool(icon: "mic", name: Machine.mics[m.mic].name, on: m.panel == .listen || m.mic != 0 || m.tunnel, says: "Where you listen from") { m.open(.listen) }
+        Tool(icon: "slowmo", name: m.pace < 1 ? speedName(m.pace) : "Slow", on: m.panel == .slow || m.pace < 1, says: "Slow motion") { m.open(.slow) }
+        Tool(icon: "steeringwheel", name: "Demo", on: m.demo, says: "Let it drive by itself") { m.setDemo(!m.demo) }
+        Tool(icon: m.recording ? "stop.circle" : "record.circle", name: m.recording ? String(format: "%d:%02d", m.tapeSeconds / 60, m.tapeSeconds % 60) : "Record", on: m.recording, says: m.recording ? "Stop recording and share it" : "Record the sound") { if let u = m.record() { share([u]) } }
+    } }
+}
+func speedName(_ p: Double) -> String { p > 0.45 ? "Half" : "1/\(Int((1 / p).rounded()))" }
+private struct Tool: View { let icon: String, name: String, on: Bool, says: String; let go: () -> Void
+    var body: some View { Button(action: go) { VStack(spacing: 4) { Image(systemName: icon).font(.system(size: 19, weight: .regular)).foregroundStyle(on ? C.floor : C.chalk).frame(height: 23); Text(name).label(on ? C.floor : C.soft).lineLimit(1).minimumScaleFactor(0.7) }.padding(.horizontal, 2).frame(maxWidth: .infinity).frame(height: 58) }.buttonStyle(PressStyle(on: on)).accessibilityLabel(says) }
+}
+
+// MARK: the instruments
+private struct PanelOr<Inside: View>: View { let m: Machine; @ViewBuilder let inside: Inside; var body: some View { switch m.panel { case .listen: ListenPanel(m: m); case .slow: SlowPanel(m: m); default: inside } } }
+
+private struct Cluster: View { let m: Machine, height: CGFloat; @State private var page: Int? = 0
+    var body: some View { VStack(spacing: 6) {
+        ScrollView(.horizontal, showsIndicators: false) { LazyHStack(spacing: 0) { ForEach(0..<5, id: \.self) { p in Group { switch p {
+            case 0: Dials(m: m)
+            case 1: Numbers(m: m)
+            case 2: Named(m.car.order.isEmpty ? "Every firing" : "Firing order \(m.car.order)") { Instrument(m, MF_TRACE) }
+            case 3: Named(m.note.isEmpty ? "What you hear, low notes left" : m.note) { Instrument(m, MF_SPECTRUM, every: 1 / 20) }
+            default: Named("Cylinder 1, \(m.peak) bar at the peak") { Instrument(m, MF_PRESSURE) } } }.padding(.horizontal, 6).containerRelativeFrame(.horizontal).frame(height: height) } }.scrollTargetLayout() }
+            .scrollTargetBehavior(.paging).scrollPosition(id: $page).frame(height: height)
+        HStack(spacing: 6) { ForEach(0..<5, id: \.self) { Circle().fill($0 == page ?? 0 ? C.chalk : C.line2).frame(width: 6, height: 6) } }.accessibilityHidden(true)
+    }.frame(maxWidth: 520) }
+}
+private struct Named<Inside: View>: View { let title: String, inside: Inside; init(_ t: String, @ViewBuilder _ i: () -> Inside) { title = t; inside = i() }; var body: some View { VStack(alignment: .leading, spacing: 4) { Text(title).small(C.soft).lineLimit(1); inside } } }
+private struct Dials: View { let m: Machine
+    var body: some View { let _ = m.settings; HStack(alignment: .lastTextBaseline, spacing: 0) { dial(m.car.gears == 0 ? "–" : m.gear == 0 ? "N" : "\(m.gear)", "gear", 44).frame(maxWidth: .infinity); dial(commas(Double(m.rpm)), "rpm", 68, m.over ? C.hot : C.chalk).frame(width: 178); dial("\(m.speed)", m.store.mph ? "mph" : "km/h", 44).frame(maxWidth: .infinity) }.frame(maxHeight: .infinity) }
+    private func dial(_ v: String, _ unit: String, _ size: CGFloat, _ c: Color = C.chalk) -> some View { VStack(spacing: -2) { Text(v).number(size, c).fixedSize(); Text(unit).label() }.accessibilityElement(children: .combine) }
+}
+private struct Numbers: View { let m: Machine
+    var body: some View { VStack(spacing: 6) { ForEach([0, 3], id: \.self) { r in HStack(spacing: 0) { ForEach(r..<r + 3, id: \.self) { i in VStack(spacing: -1) { Text(m.numbers[i]).number(23).minimumScaleFactor(0.7); Text(m.numberNames[i]).label() }.frame(maxWidth: .infinity) } } } }.frame(maxHeight: .infinity) }
+}
+private struct WideInstruments: View { let m: Machine
+    var body: some View { HStack(spacing: 22) {
+        Named(m.car.order.isEmpty ? "Every firing" : "Firing order \(m.car.order)") { Instrument(m, MF_TRACE) }
+        VStack(spacing: 4) { Dials(m: m).frame(height: 80); Numbers(m: m).frame(height: 84) }.frame(width: 340)
+        Named(m.note.isEmpty ? "What you hear, low notes left" : m.note) { Instrument(m, MF_SPECTRUM, every: 1 / 20) }
+    }.frame(height: 170) }
+}
+
+// MARK: a phone on its side: the pedals at the corners, everything else between them
+private struct FlatControls: View { let m: Machine, stage: Stage, share: ([Any]) -> Void
+    var body: some View { let _ = m.settings; let lefty = m.store.lefty
+        HStack(alignment: .bottom, spacing: 12) {
+            VStack(spacing: 8) { Spacer(minLength: 0); Lever(m: m); Foot(m: m, gas: lefty).frame(maxHeight: 200) }.frame(width: 112)
+            VStack(spacing: 6) { Hint(m: m); PanelOr(m: m) { Cluster(m: m, height: 80) }; Tools(m: m, share: share).frame(maxWidth: 480) }.above(stage).frame(maxWidth: .infinity)
+            VStack(spacing: 8) { Spacer(minLength: 0); StartButton(m: m, side: 64); Foot(m: m, gas: !lefty).frame(maxHeight: 200) }.frame(width: 112)
+        }.padding(.horizontal, 10).padding(.bottom, 6) }
+}
+
+// MARK: where you listen from, and how fast time goes
+private struct ListenPanel: View { let m: Machine
+    var body: some View { let _ = m.settings; Card { VStack(alignment: .leading, spacing: 9) {
+        Segments(options: Machine.mics.enumerated().map { ($0.offset, $0.element.name) }, chosen: m.mic) { m.setMic($0) }
+        Text(Machine.mics[m.mic].text).small(C.soft).lineLimit(2)
+        HStack(spacing: 10) { Image(systemName: "speaker.wave.2").foregroundStyle(C.quiet); Slide(value: m.store.volume, name: "Volume") { v in m.setting { $0.volume = v } }; Text("Tunnel").item(); Flip(name: "Tunnel", on: m.tunnel) { m.setTunnel($0) } }
+    }.padding(12) }.frame(maxWidth: 520) }
+}
+private struct SlowPanel: View { let m: Machine
+    var body: some View { let least = Machine.detents.last!; Card { VStack(alignment: .leading, spacing: 2) {
+        HStack { Text(m.pace >= 1 ? "Real time" : m.pace > 0.45 ? "Half speed" : "\(commas(1 / m.pace)) times slower").strong(); Spacer(); if m.pace < 1 { Button { m.setPace(1) } label: { Text("Back to real time").small(C.chalk).padding(6) }.buttonStyle(Quiet()) } }
+        Slide(value: log(m.pace) / log(least), name: "Slow motion") { m.setPace(pow(least, $0)) }
+        GeometryReader { g in ForEach(Machine.detents, id: \.self) { d in Button { m.setPace(d) } label: { Text(d == 1 ? "Real" : speedName(d)).label(abs(m.pace - d) < 1e-6 ? C.chalk : C.quiet) }.buttonStyle(Quiet()).position(x: 11 + log(d) / log(least) * (g.size.width - 22), y: 9) } }.frame(height: 18)
+        Text("Nothing is faked: the sound, flames and pressure are the same simulation, stretched.").small().padding(.top, 4)
+    }.padding(.horizontal, 14).padding(.vertical, 10) }.frame(maxWidth: 520) }
+}

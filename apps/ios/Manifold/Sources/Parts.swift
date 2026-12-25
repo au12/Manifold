@@ -39,7 +39,7 @@ struct PressStyle: ButtonStyle { var on = false, radius: CGFloat = 12; func make
 struct Quiet: ButtonStyle { func makeBody(configuration c: Configuration) -> some View { c.label.contentShape(Rectangle()).opacity(c.isPressed ? 0.6 : 1) } }
 
 struct Plain: View { let text: String; var on = false, icon: String? = nil, height: CGFloat = 48; let go: () -> Void
-    var body: some View { Button(action: go) { HStack(spacing: 8) { if let icon { Image(systemName: icon).font(.system(size: 17, weight: .medium)) }; Text(text).lineLimit(1).minimumScaleFactor(0.8) }.strong().foregroundStyle(on ? C.floor : C.chalk).environment(\.colorScheme, .dark).padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: height) }.buttonStyle(PressStyle(on: on)) }
+    var body: some View { Button(action: go) { HStack(spacing: 8) { if let icon { Image(systemName: icon).font(.system(size: 17, weight: .medium)) }; Text(text).lineLimit(1).minimumScaleFactor(0.8) }.strong(on ? C.floor : C.chalk).padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: height) }.buttonStyle(PressStyle(on: on)) }
 }
 struct IconPress: View { let icon: String, name: String; var on = false; let go: () -> Void
     var body: some View { Button(action: go) { Image(systemName: icon).font(.system(size: 19, weight: .medium)).foregroundStyle(on ? C.floor : C.chalk).frame(width: 48, height: 48) }.buttonStyle(PressStyle(on: on)).accessibilityLabel(name) }
