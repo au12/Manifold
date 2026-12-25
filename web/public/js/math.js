@@ -11,6 +11,11 @@ export const mix3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[
 export const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
 export const smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
 export const RAD = Math.PI / 180;
+// The outline round a cloud of [x, y] points, counter-clockwise.
+export function hull(points) {
+  const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = (l) => { const o = []; for (const q of l) { while (o.length > 1 && (o.at(-1)[0] - o.at(-2)[0]) * (q[1] - o.at(-2)[1]) - (o.at(-1)[1] - o.at(-2)[1]) * (q[0] - o.at(-2)[0]) <= 1e-12) o.pop(); o.push(q); } o.pop(); return o; };
+  return [...half(p), ...half(p.reverse())];
+}
 
 // A matrix from three axes and an origin, column by column.
 export function frame(o, x, y, z, m = new Float32Array(16)) {
@@ -26,5 +31,7 @@ export const apply = (m, p) => { const w = m[3] * p[0] + m[7] * p[1] + m[11] * p
 // What hot iron looks like: 0 black, 0.35 dull red, 0.6 orange, 0.8 yellow, 1 white.
 const HEAT = [[0, 0, 0], [0.16, 0.02, 0.01], [0.52, 0.09, 0.03], [0.86, 0.24, 0.06], [1, 0.48, 0.13], [1, 0.74, 0.34], [1, 0.95, 0.82]];
 export function heat(t) { t = clamp(t) * 6; const i = Math.min(5, Math.floor(t)); return mix3(HEAT[i], HEAT[i + 1], t - i); }
+// The same times k, into a colour that is already there.
+export function heatInto(c, t, k) { t = clamp(t) * 6; const i = Math.min(5, Math.floor(t)), a = HEAT[i], b = HEAT[i + 1]; for (let j = 0; j < 3; j++) c[j] = (a[j] + (b[j] - a[j]) * (t - i)) * k; }
 export const css = (c, a = 1) => `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${a})`;
 export const heatCss = (t, a) => css(heat(t), a);

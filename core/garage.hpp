@@ -11,6 +11,7 @@ static std::vector<double> even(int n, double cycle = 720) { return std::vector<
 static int sideOf(const EngineSpec& s, int num, int n) {
     if (s.layout != Layout::V && s.layout != Layout::Flat) return 0;
     if (s.numbering == Numbering::Along) return 0;
+    if (s.numbering == Numbering::Corners) return (num - 1) % 3 ? 1 : 0;
     return s.numbering == Numbering::Alternate ? (num - 1) % 2 : (num > n / 2 ? 1 : 0);
 }
 [[maybe_unused]] static int slotOf(const EngineSpec& s, int num, int n) {
@@ -446,7 +447,7 @@ static std::vector<EngineSpec> makeEngines() {
     add("panigale-v4", "Bikes", "Ducati Panigale V4", "Ducati Panigale V4", "Desmosedici Stradale", "2018-today", "1.1 L V4, twin-pulse",
         "Pairs of cylinders fire 90 degrees apart, like a twin with an echo. Then it revs to 14,500.", [](EngineSpec& s) {
         s.hp = 214;
-        vee(s, 90, Numbering::Split); fires(s, {1, 3, 4, 2}, {0.52, 0.55, 0.50, 0.57}, {90, 200, 90, 340}, true);
+        vee(s, 90, Numbering::Corners); fires(s, {1, 3, 4, 2}, {0.52, 0.55, 0.50, 0.57}, {90, 200, 90, 340}, true);
         s.litres = 1.103; s.boreStroke = 1.512; s.compression = 14; s.idle = 1350; s.redline = 14500; s.inertia = 0.021; s.breath = 1.3; cams(s, 116, 388, 332, 606); s.rodRatio = 2.0; s.friction = 1.4;
         s.headerDia = 0.038; s.line.fixed = true; s.exhaust = {{0.45, 0.054, 13000, 0.985, 0, Part::Collector}, {0.30, 0.085, 3400, 0.91, 0.22, Part::Muffler}, {0.08, 0.052, 13000, 0.99, 0, Part::Tip}};
         s.steep = 1.3; s.crackle = 0.65; s.runnerLen = 0.14; s.plenum = 2; s.ductLen = 0.3; s.inLevel = 0.5; s.mechLevel = 0.24; car(s, 275, 300, 6, 0.05, 1.0); s.spread = 2.6; s.squeal = 0.7; s.block = {{1300, 2700, 4800}}; s.pedalTime = 0.13;
@@ -561,5 +562,11 @@ static std::vector<EngineSpec> makeEngines() {
         s.headerDia = 0.040; s.line.fixed = true; s.exhaust = {{0.10, 0.034, 2600, 0.90, 0, Part::Pipe}, {0.05, 0.045, 2600, 0.90, 0, Part::Tip}};
         s.crackle = 0.4; s.runnerLen = 0.12; s.plenum = 0.6; s.ductLen = 0.25; s.inLevel = 0; s.mechLevel = 0; car(s, 80, 40, 3, 0.15, 0.70); s.spread = 3.4; s.squeal = 0; s.pedalTime = 0.10;
     });
+    // What the drawing needs besides: how many valves, what works them, and which engines are cooled by air.
+    const auto each = [&](std::initializer_list<const char*> ids, auto set) { for (const char* id : ids) for (EngineSpec& s : list) if (s.id == id) set(s); };
+    each({"golf-tdi", "golf-vr6", "corvette-c6", "hellcat", "mustang-69", "gasser-55", "nascar", "dodge-viper", "porsche-993", "vw-beetle", "john-deere-b", "model-t", "wright-cyclone"}, [](EngineSpec& s) { s.valves = 2; });
+    each({"corvette-c6", "hellcat", "mustang-69", "gasser-55", "nascar", "dodge-viper", "vw-beetle", "harley", "cummins", "john-deere-b", "wright-cyclone"}, [](EngineSpec& s) { s.train = Valvetrain::Pushrods; });
+    each({"model-t"}, [](EngineSpec& s) { s.train = Valvetrain::SideValves; });
+    each({"porsche-993", "vw-beetle", "harley", "chainsaw", "wright-cyclone"}, [](EngineSpec& s) { s.finned = true; });
     return list;
 }

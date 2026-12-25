@@ -1,382 +1,343 @@
-// Builds a working drawing of any engine from the same numbers the simulation uses, and moves it.
+// Builds a working drawing of any engine from the same numbers the simulation uses, and moves it. valves.js adds the valves, pipes.js the exhaust.
 // Lengths are metres times a scale that makes a motorcycle and a truck engine fill the same stage.
-import { Geo, curve } from './gl.js';
-import { RAD, add, sub, mul, mad, dot, cross, norm, mix, mix3, clamp, smooth, frame, len, heat } from './math.js';
-
-const STEEL = [0.46, 0.49, 0.50], ALLOY = [0.62, 0.64, 0.63], DARK = [0.20, 0.22, 0.235], IRON = [0.30, 0.31, 0.32], BRASS = [0.66, 0.56, 0.38], COLD = [0.30, 0.37, 0.41], TITAN = [0.50, 0.49, 0.53], RUST = [0.40, 0.33, 0.29];
-const PART = { Pipe: 0, Collector: 1, Turbo: 2, Cat: 3, Resonator: 4, Muffler: 5, Tip: 6, Chamber: 7 };
+// Nothing goes through anything else: tests/clearance.test.mjs turns every engine over with every exhaust, and looks.
+import { Geo } from './gl.js';
+import { RAD, add, clamp, cross, dot, frame, heatInto, hull, mad, mix, mul, norm, smooth } from './math.js';
+import { ALLOY, COLD, DARK, IRON, PART, STEEL, X, Y, Z, fitPipes, moveLine, rod } from './pipes.js';
+import { fitValves, moveValves } from './valves.js';
 export { PART };
-const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1];
 
-// One unit cylinder along +y, used for everything round and straight.
-const rod = (g, a, b, r, seg = 16) => { const d = sub(b, a), l = len(d), y = norm(d), x = norm(cross(Math.abs(y[1]) > 0.9 ? X : Y, y)), z = cross(x, y); const m = frame(a, mul(x, r), mul(y, l), mul(z, r)); return g.put(new Geo().lathe([[0, 0], [1, 0], [1, 0], [1, 1], [1, 1], [0, 1]], seg), m); };
+const angle = (a) => Math.abs(((a + 540) % 360 + 360) % 360 - 180);                    // between two directions, 0..180
+// Something round about the crank's axis, turned from [radius, place along x] pairs. What turns with the crank is drawn along x.
+const drum = (g, x, dir, profile, seg) => g.put(new Geo().lathe(profile, seg), frame([x, 0, 0], Y, mul(X, dir), Z));
 
 export class EngineModel {
   constructor(renderer, spec) {
-    this.r = renderer; this.spec = spec; this.items = []; this.meshes = []; this.anim = []; this.exhaustItems = []; this.tips = [];
+    this.r = renderer; this.spec = spec; this.items = []; this.meshes = []; this.exhaustItems = []; this.tips = []; this.wheels = []; this.line = [];
+    this.turning = []; this.pistons = []; this.gas = []; this.valves = []; this.wankel = []; this.port = []; this.place = [];
     this.pulse = spec.cyl.map(() => new Float32Array(8)); this.suck = spec.cyl.map(() => new Float32Array(8)); this.flash = spec.cyl.map(() => 0);
-    this.build();
+    this.cycle = spec.kind === 'two-stroke' ? 360 : spec.kind === 'rotary' ? 1080 : 720; this.run = this.time = this.spin = 0;
+    if (spec.kind === 'rotary') this.rotary(); else this.build();
+    this.engineLow = this.low;
   }
   free() { this.meshes.forEach((m) => m.free()); this.meshes = []; }
   mesh(g) { const m = this.r.mesh(g); this.meshes.push(m); return m; }
-  // where: which way a part flies in the exploded view, and how far.
-  add(mesh, m, o = {}) {
-    const it = { mesh, home: m, m: new Float32Array(m), color: STEEL, layer: 'solid', out: [0, 0, 0], ...o }; this.items.push(it); return it;
+  // name: what it is. out: which way it flies in the exploded view, and how far.
+  add(name, mesh, m, o = {}) {
+    const it = { name, mesh, home: m, m: new Float32Array(m), color: STEEL, layer: 'solid', out: [0, 0, 0], ...o }; this.items.push(it); return it;
   }
+  still() { return frame([0, 0, 0], this.A, Y, this.S); }
+  // A part that turns with the crank, rate times as fast, about a line along it through at.
+  turns(it, rate, at = [0, 0, 0]) { this.turning.push({ it, rate, at }); return it; }
+  // A point beside cylinder c: up the bore, out of its exhaust side, x along the crank.
+  by(c, up, out, x = 0) { return add(c.o, add(mul(this.A, x), add(mul(c.u, up), mul(c.ex, out)))); }
 
   build() {
-    const s = this.spec, n = s.cyl.length;
-    if (s.kind === 'rotary') return this.rotary();
-    const bore = s.bore, stroke = s.stroke, pitch = bore * (s.layout === 'v' && s.bankAngle < 30 ? 0.62 : 1.2), slots = Math.max(...s.cyl.map((c) => c.slot)) + 1;
-    const L = s.rod, r0 = stroke / 2, deck = r0 + L + bore * 0.28, headH = bore * 0.62, tall = deck + headH;
-    const two = s.kind === 'two-stroke', radial = s.layout === 'radial', vr = s.layout === 'v' && s.bankAngle < 30;
-    const width = s.layout === 'flat' || radial ? tall * 2 : s.layout === 'v' ? tall * 1.5 : bore * 2.6;
-    const high = radial ? tall * 1.72 : s.layout === 'flat' ? bore * 3 : tall * 1.05 + stroke;
-    const k = this.k = Math.min(1.62 / Math.max(slots * pitch * 1.25, width * 0.86, bore * 2.2), 1.30 / high);
-    const B = this.B = bore * k, P = pitch * k, R = r0 * k, LL = L * k, D = deck * k, H = headH * k; this.D = D; this.H = H;
-    const span = this.span = slots * P, x0 = -span / 2 + P / 2;
-    this.low = radial || s.layout === 'flat' ? -Math.max(D + H, 0) * (radial ? 1 : 0.35) : -R * 2.1;
+    const s = this.spec, n = s.cyl.length, vee = s.layout === 'v', vr = vee && s.bankAngle < 30, flat = s.layout === 'flat', radial = s.layout === 'radial', two = s.kind === 'two-stroke', bike = s.family === 'Bikes';
+    const slots = Math.max(...s.cyl.map((c) => c.slot)) + 1, half = vee || flat ? s.bankAngle / 2 : 0, L = s.rod, r0 = s.stroke / 2, bore = s.bore, pitch = bore * (vr ? 1.6 : 1.2), deck = r0 + L + bore * 0.28, tall = deck + bore * 0.62;
+
+    // ---- how it lies ----------------------------------------------------------------
+    // Two rods share a crankpin when both pistons reach the top as the firing order says: that decides which bank is on which side.
+    const gap = (sign) => Math.max(0, ...s.cyl.map((c) => { const d = !c.side && s.cyl.find((q) => q.slot === c.slot && q.side); return d ? angle(-2 * half * sign - c.fire + d.fire) : 0; }));
+    const near = (side) => Math.min(...s.cyl.filter((c) => c.side === side).map((c) => c.header));
+    const flip = flat ? s.blown === 'turbo' && near(0) < near(1) : vee && !vr && gap(-1) < gap(1) - 1;       // a flat engine shows the side its turbo is on
+    // A car carries its crank lengthwise. A motorcycle carries it across, cylinder 1 in front, and a single is best seen along its crank too.
+    const across = this.across = bike || n === 1, S = this.S = !across ? Z : bike && (!vee || flip) ? [-1, 0, 0] : X, A = this.A = cross(Y, S);
+    const lean = across && n === 2 && half >= 40 ? 35 : 0;                                                   // an L-twin: one cylinder lies forward, the other stands
+    const below = flat && s.train === 1, top = deck + bore * 1.06, under = below ? r0 + bore * 0.81 : (r0 + bore * 0.323) * 1.18, tilt = (vr ? 0 : half) * RAD, high = radial ? tall * 1.72 : flat ? bore * 3 : top * Math.cos(tilt) + bore * 0.57 * Math.sin(tilt) + under;
+    const width = flat || radial ? tall * 2 : vee ? tall * 1.5 : bore * 2.6, k = this.k = Math.min(1.62 / Math.max(slots * pitch * 1.25, width * 0.86, bore * 2.2), 1.30 / high);
+    const B = this.B = bore * k, P = this.P = pitch * k, R = this.R = r0 * k, LL = this.LL = L * k, D = this.D = deck * k, cr = this.cr = R + B * 0.323, span = this.span = slots * P;
+    this.two = two; this.vr = vr; this.flat = flat; this.vee = vee && !vr; this.radial = radial; this.half = half; this.lean = lean;
+    this.under = under * k; this.low = radial ? -(D + B * 1.06) : -this.under;                                 // under: how far the crankcase reaches down
+    this.face = B * (vr ? 1.14 : two ? (s.finned ? 0.67 : 0.575) : s.train === 2 ? 1.07 : 0.56);                    // face: how far out the exhaust side of the head is
 
     // ---- each cylinder's place ---------------------------------------------------
-    const place = s.cyl.map((c, i) => {
-      let a = 0;
-      if (radial) a = (c.num - 1) * 360 / n; else if (s.layout === 'v') a = c.side ? s.bankAngle / 2 : -s.bankAngle / 2; else if (s.layout === 'flat') a = c.side ? 90 : -90;
-      const sn = Math.sin(a * RAD), cs = Math.cos(a * RAD), u = [0, cs, sn], w = [0, -sn, cs];           // u: up the bore, w: across it
-      const exSide = s.layout === 'inline' || c.side || radial ? 1 : -1;
-      const x = x0 + c.slot * P + (s.layout === 'v' || s.layout === 'flat' ? (c.side ? 1 : -1) * B * (vr ? 0.25 : 0.10) : 0);
-      return { i, x, a, u, w, ex: mul(w, vr ? 1 : exSide), o: [x, 0, 0], fire: c.fire, pin: a - c.fire, side: c.side };
+    // u: up the bore, w: across it, ex: its exhaust side, axis: where the crank passes it. off: how far the bore passes beside the crank's middle.
+    this.place = s.cyl.map((c, i) => {
+      const sign = (c.side ? 1 : -1) * (flip ? -1 : 1), a = radial ? (c.num - 1) * 360 / n : vee || flat ? sign * half + lean : 0, off = vr ? sign * B * 0.154 : 0;
+      const u = add(mul(Y, Math.cos(a * RAD)), mul(S, Math.sin(a * RAD))), w = cross(A, u), x = -span / 2 + P * (c.slot + 0.5) + (vr ? sign * P * 0.25 : vee || flat ? sign * B * 0.15 : 0), axis = mul(A, x);
+      return { i, x, a, u, w, ex: mul(w, this.vee || flat ? sign : 1), axis, o: mad(axis, w, off), off, fire: c.fire, pin: a + Math.asin(off / (R + LL)) / RAD - c.fire, bank: c.bank, slot: c.slot, sign };
     });
-    this.place = place;
+    this.long = radial ? B * 0.6 : Math.max(...this.place.map((c) => Math.abs(c.x))) + B * 0.545;           // half the length of the block
+    this.xEnd = span / 2 + B * (radial ? 0.45 : 0.3); this.nose = this.across && this.vee && s.train === 1 ? this.long + B * 0.50 : this.xEnd;      // where the flywheel sits, and the pulley at the other end
+    this.cam = this.camAt(s.train);
+    this.crankshaft();
+    if (radial) this.star(); else this.rods();
+    this.casings();
+    if (!two) fitValves(this);
+    this.sparks();
+    this.ends();
+    if (radial) this.breathers(); else if (!s.flap) this.inlet();
+    if (s.blown === 'roots' && !s.propeller) this.blower();
+    this.port = this.place.map((c) => ({ p: vr ? add(c.axis, add(mul(Y, D + B * 0.217), mul(S, this.face))) : this.by(c, D + B * (two ? -0.34 : s.train === 2 ? -0.26 : 0.217), this.face, s.train === 2 ? B * 0.235 : 0), d: vr ? S : c.ex, c }));
+  }
 
-    // ---- crankshaft ---------------------------------------------------------------
-    const crank = new Geo(), jr = B * 0.17, xEnd = span / 2 + P * 0.25;
-    rod(crank, [-xEnd, 0, 0], [xEnd + P * 0.15, 0, 0], jr, 20);
-    const done = new Set();
-    for (const c of place) {
-      const key = radial ? 0 : c.i; if (done.has(key)) continue; done.add(key);
-      const t = c.pin * RAD, d = [0, Math.cos(t), Math.sin(t)], e = cross(X, d), half = (radial ? B * 0.34 : B * (s.layout === 'inline' ? 0.24 : 0.12));
-      rod(crank, add(c.o, add(mul(d, R), [-half, 0, 0])), add(c.o, add(mul(d, R), [half, 0, 0])), jr * 0.86, 18);
-      for (const q of [-1, 1]) {
-        const web = new Geo(), th = B * 0.07, pts = [];
-        for (let j = 0; j < 22; j++) { const g = j / 22 * Math.PI * 2, y = Math.cos(g), z = Math.sin(g); const heavy = y < -0.1; pts.push([z * (heavy ? R * 0.92 + jr * 0.9 : jr * 1.28), y > 0 ? y * (R + jr * 1.25) : y * (R * 0.75 + jr * 1.3)]); }
-        web.extrude(pts, -th, th);
-        crank.put(web, frame(add(c.o, [q * (half + th), 0, 0]), mul(e, 1), d, X));
+  // Where a camshaft in the block turns: in the valley of a V, under a boxer, beside a row of cylinders, round the crank of a star.
+  camAt(train) {
+    const { B, S, cr, radial, vee, flat, across } = this, far = cr + B * 0.25, side = train === 2 ? 1 : -1; if (!train) return null;
+    return radial ? [0, 0, 0] : vee && across ? mul(Y, B * 0.45) : vee ? mul(Y, far) : flat ? mul(Y, -far) : add(mul(S, side * B * 0.80), mul(Y, Math.sqrt(Math.max(B * B * 0.1, far * far - B * B * 0.64))));
+  }
+
+  // ---- the crank: a pin for every rod, or one for two where their angles meet, and a web on either side ------------
+  crankshaft() {
+    const { B, R, LL, cr, place, vr, radial, xEnd, nose, A } = this, pairs = this.vee || this.flat, g = new Geo(), jr = B * 0.17, pr = B * 0.146, back = this.across ? (A[2] > 0 ? -1 : 1) : this.flat && this.spec.rear ? -1 : 1, ends = back > 0 ? [-nose, xEnd] : [-xEnd, nose];
+    const w0 = B * (radial ? 0.27 : pairs ? 0.25 : vr ? 0.11 : 0.12), th = B * (vr ? 0.12 : 0.13), rw = Math.min(R + B * 0.19, LL - R - B * 0.24, cr - B * 0.07), journals = [ends[0] - B * 0.12], cheek = []; this.back = back;                       // back: the flywheel's end, away from you
+    for (let j = 0; j <= 8; j++) { const a = (0.5 - j / 8) * Math.PI; cheek.push([Math.sin(a) * pr * 1.3, R + Math.cos(a) * pr * 1.3]); }
+    cheek.push([-jr * 1.3, 0]); for (let j = 0; j <= 10; j++) { const a = (200 + j * 14) * RAD; cheek.push([Math.cos(a) * rw, Math.sin(a) * rw]); } cheek.push([jr * 1.3, 0]);
+    const at = (x, deg) => [x, Math.cos(deg * RAD) * R, Math.sin(deg * RAD) * R], web = (x, deg) => { const d = norm(at(0, deg)); g.put(new Geo().extrude(cheek, -th / 2, th / 2, true, [0, 0]), frame([x, 0, 0], cross(X, d), d, X)); };
+    const throws = []; for (const c of radial ? [place[0]] : place) { const t = pairs && throws.find((q) => q[0].slot === c.slot); if (t) t.push(c); else throws.push([c]); }
+    for (const t of throws) t.sort((a, b) => a.x - b.x); throws.sort((a, b) => a[0].x - b[0].x);
+    for (const [a, b] of throws) {
+      const x = b ? (a.x + b.x) / 2 : a.x, last = b || a, split = b && angle(a.pin - b.pin) > 1, more = w0 + B * 0.02;
+      rod(g, at(x - more, a.pin), at(split ? x : x + more, a.pin), pr, 18);
+      if (split) {                                                                  // two pins, and a thin web between them
+        rod(g, at(x, b.pin), at(x + more, b.pin), pr, 18);
+        const p = at(x, a.pin), q = at(x, b.pin), h = Math.atan2(q[1] - p[1], q[2] - p[2]), pts = []; for (let j = 0; j < 18; j++) { const e = j < 9 ? q : p, r = h - Math.PI / 2 + (j < 9 ? j : j - 1) / 8 * Math.PI; pts.push([e[2] + Math.cos(r) * pr * 1.25, e[1] + Math.sin(r) * pr * 1.25]); }
+        g.put(new Geo().extrude(pts, -B * 0.05, B * 0.05), frame([x, 0, 0], Z, Y, X));
       }
+      web(x - w0 - th / 2, a.pin); web(x + w0 + th / 2, last.pin); journals.push(x - w0 - th * 0.9, x + w0 + th * 0.9);
     }
-    this.crank = this.add(this.mesh(crank), frame([0, 0, 0], X, Y, Z), { color: STEEL, rough: 0.25, out: [0, -0.55, 0] });
+    journals.push(ends[1] + B * 0.12); for (let j = 0; j < journals.length; j += 2) if (journals[j + 1] > journals[j]) rod(g, [journals[j], 0, 0], [journals[j + 1], 0, 0], jr, 20);
+    this.turns(this.add('crank', this.mesh(g), this.still(), { rough: 0.25, out: [0, -0.55, 0] }), 1);
+  }
 
-    // ---- pistons and rods ------------------------------------------------------------
-    const pr = B * 0.485, ph = B * 0.42;
-    const piston = this.mesh(new Geo().lathe([[0, 0], [pr * 0.8, 0], [pr, -B * 0.02], [pr, -B * 0.08], [pr * 0.965, -B * 0.08], [pr * 0.965, -B * 0.11], [pr, -B * 0.11], [pr, -B * 0.16], [pr * 0.965, -B * 0.16], [pr * 0.965, -B * 0.19], [pr, -B * 0.19], [pr, -ph], [pr * 0.86, -ph]], 30));
-    const conrod = new Geo().box(0, LL * 0.5, 0, B * 0.12, LL * 0.8, B * 0.16);
-    const eye = (y, r, w) => conrod.put(new Geo().lathe([[r * 0.55, -w], [r, -w], [r, -w], [r, w], [r, w], [r * 0.55, w]], 20), frame([0, y, 0], [0, 0, 1], X, Y));
-    eye(0, jr * 1.4, B * 0.08); eye(LL, B * 0.15, B * 0.08);
-    const rodMesh = this.mesh(conrod);
-    this.pistons = place.map((c) => ({
-      c, piston: this.add(piston, frame(c.o, X, c.u, c.w), { color: ALLOY, rough: 0.35, out: mul(c.u, 0.18), emit: [0, 0, 0] }),
-      rod: this.add(rodMesh, frame(c.o, X, c.u, c.w), { color: IRON, out: mul(c.u, 0.02) }),
-    }));
-    this.geom = { R, LL, crown: 0 };
+  // ---- pistons and rods ------------------------------------------------------------
+  pistonMesh() {
+    const { B } = this, r = B * 0.485, h = B * (this.radial ? 0.27 : 0.42), bowl = this.spec.diesel ? [[0, -B * 0.04], [r * 0.40, -B * 0.09], [r * 0.58, 0]] : [[0, 0]];
+    return this.mesh(new Geo().lathe([...bowl, [r * 0.95, 0], [r, -B * 0.02], [r, -B * 0.08], [r * 0.965, -B * 0.08], [r * 0.965, -B * 0.11], [r, -B * 0.11], [r, -B * 0.16], [r * 0.965, -B * 0.16], [r * 0.965, -B * 0.19], [r, -B * 0.19], [r, -h], [r * 0.86, -h]], 28));
+  }
+  // A rod of length l up from the origin: an eye of radius r there and a small one with the piston's pin at the top. from: where its shank starts.
+  shank(g, l, r, wide, from) {
+    const { B } = this, eye = (y, a, b) => g.put(new Geo().lathe([[a, -wide], [b, -wide], [b, -wide], [b, wide], [b, wide], [a, wide], [a, wide], [a, -wide]], 20), frame([0, y, 0], Z, X, Y)), to = l - B * 0.12, z0 = Math.min(r * 0.55, B * 0.12), z1 = B * 0.07;
+    if (r) eye(0, r * 0.64, r); eye(l, B * 0.085, B * 0.15); rod(g, [-B * 0.36, l, 0], [B * 0.36, l, 0], B * 0.08, 14);
+    g.put(new Geo().extrude([[z0, from], [z1, to], [-z1, to], [-z0, from]], -B * 0.03, B * 0.03), frame([0, 0, 0], Z, Y, X));
+    const long = Math.hypot(to - from, z0 - z1); for (const q of [-1, 1]) g.put(new Geo().box(0, 0, 0, B * 0.13, long, B * 0.03), frame([0, (from + to) / 2, q * (z0 + z1) / 2], X, [0, (to - from) / long, q * (z1 - z0) / long], [0, -q * (z1 - z0) / long, (to - from) / long]));
+    return g;
+  }
+  rods() {
+    const { B, A, LL } = this, piston = this.pistonMesh(), g = this.shank(new Geo(), LL, B * 0.235, B * 0.075, B * 0.18);
+    for (const q of [-1, 1]) g.box(0, 0, q * B * 0.205, B * 0.10, B * 0.20, B * 0.06);              // the bolts that hold the cap on
+    const mesh = this.mesh(g); for (const c of this.place) this.piston(c, piston, mesh, LL, 0, A);
+  }
+  piston(c, piston, mesh, long, hang, A) {
+    this.pistons.push({ c, long, hang, piston: this.add('piston', piston, frame(c.o, A, c.u, c.w), { cyl: c.i, color: ALLOY, rough: 0.35, out: mul(c.u, 0.18), emit: [0, 0, 0] }), rod: this.add('rod', mesh, frame(c.o, A, c.u, c.w), { cyl: c.i, color: IRON, out: mul(c.u, this.radial ? 0 : 0.02) }) });
+  }
+  // A star of cylinders has one crankpin: a master rod sits on it, and the others hang on pins around its big end.
+  star() {
+    const { B, A, LL, place } = this, piston = this.pistonMesh(), hang = B * 0.36, n = place.length, g = this.shank(new Geo(), LL, 0, B * 0.055, B * 0.22), rim = hang + B * 0.115, link = this.mesh(this.shank(new Geo(), LL - hang, B * 0.105, B * 0.055, B * 0.08));
+    for (const q of [-1, 1]) g.put(new Geo().lathe([[B * 0.23, 0], [B * 0.23, B * 0.065], [B * 0.23, B * 0.065], [rim, B * 0.065], [rim, B * 0.065], [rim, B * 0.10], [rim, B * 0.10], [B * 0.155, B * 0.10], [B * 0.155, B * 0.10], [B * 0.155, 0], [B * 0.23, 0]], 36), frame([0, 0, 0], Z, mul(X, q), Y));
+    for (let j = 1; j < n; j++) { const a = j * Math.PI * 2 / n, p = [0, Math.cos(a) * hang, Math.sin(a) * hang]; rod(g, add(p, [-B * 0.12, 0, 0]), add(p, [B * 0.12, 0, 0]), B * 0.055, 10); }
+    const master = this.mesh(g), first = place.reduce((a, c) => (c.a < a.a ? c : a)); this.piston(first, piston, master, LL, 0, A); for (const c of place) if (c !== first) this.piston(c, piston, link, LL - hang, hang, A);
+  }
 
-    // ---- casings, drawn as ghosts --------------------------------------------------------
-    const liner = this.mesh(new Geo().lathe([[B * 0.52, R * 0.9 + LL - R - ph * 0.6], [B * 0.52, D]], 32));
-    for (const c of place) this.add(liner, frame(c.o, X, c.u, c.w), { layer: 'shell', out: mul(c.u, 0.36) });
-    const fins = s.id.includes('993') || s.id.includes('beetle') || radial || s.id === 'harley';
-    if (fins) { const f = new Geo(), y0 = R * 0.4 + LL - R, y1 = D + H * 0.7; for (let j = 0; j < 11; j++) { const y = mix(y0 + B * 0.1, y1, j / 10); f.lathe([[B * 0.53, y], [B * 0.66, y], [B * 0.66, y], [B * 0.66, y + B * 0.018], [B * 0.66, y + B * 0.018], [B * 0.53, y + B * 0.018]], 30); } const fm = this.mesh(f); for (const c of place) this.add(fm, frame(c.o, X, c.u, c.w), { layer: 'shell', out: mul(c.u, 0.36) }); }
-    const heads = [];
-    if (radial) for (const c of place) heads.push({ c, l: B * 1.05, x: c.x }); else for (const side of new Set(place.map((c) => c.side))) { const c = place.find((q) => q.side === side); const xs = place.filter((q) => q.side === side).map((q) => q.x); heads.push({ c, l: Math.max(...xs) - Math.min(...xs) + P * 0.98, x: (Math.max(...xs) + Math.min(...xs)) / 2 }); }
-    if (vr) heads.splice(1);
-    for (const h of heads) {
-      const f = vr ? { u: Y, w: Z } : h.c, wide = vr ? B * 2.0 : B * 1.12;
-      this.add(this.mesh(new Geo().box(0, D + H * 0.42, 0, h.l, H * 0.84, wide)), frame([h.x, 0, 0], X, f.u, f.w), { layer: 'shell', out: mul(f.u, 0.62) });
-      if (!two) this.add(this.mesh(new Geo().extrude([[-wide * 0.46, 0], [wide * 0.46, 0], [wide * 0.40, H * 0.42], [wide * 0.2, H * 0.52], [-wide * 0.2, H * 0.52], [-wide * 0.40, H * 0.42]], -h.l * 0.49, h.l * 0.49)), frame(add([h.x, 0, 0], mul(f.u, D + H * 0.86)), f.w, f.u, X), { layer: 'shell', out: mul(f.u, 1.05) });
-      if (!radial && !fins) this.add(this.mesh(new Geo().box(0, (D + R * 0.6) / 2, 0, h.l, D - R * 0.6, wide * 1.02)), frame([h.x, 0, 0], X, f.u, f.w), { layer: 'shell', out: mul(f.u, 0.3) });
+  // ---- casings, drawn as ghosts --------------------------------------------------------
+  casings() {
+    const { B, A, S, R, LL, D, cr, place, vr, vee, flat, radial, two, across, half, long: l, under } = this, { finned, train } = this.spec, rods = train === 1, side = train === 2, end = rods && (radial || (vee && across));
+    const hw = B * (vr ? 1.08 : 0.571), sn = Math.sin(half * RAD), cs = Math.cos(half * RAD), n = place.length, slab = frame([0, 0, 0], S, Y, mul(A, -1)), meet = radial ? Math.tan(Math.PI / n) : vee ? sn / cs : 0;
+    const shell = (name, g, m, out, o) => this.add(name, this.mesh(g), m, { layer: 'shell', out, ...o }), block = (p, mid) => shell('block', new Geo().extrude(p, -l, l, true, mid), slab, [0, flat ? 0 : 0.3, 0]), both = (p) => [...p, ...p.map(([x, y]) => [-x, y]).reverse()];
+    const foot = Math.max(LL - R - B * 0.05, meet && B * 0.54 / meet, flat ? cr * 1.02 : 0), liner = this.mesh(new Geo().lathe([[B * 0.52, foot], [B * 0.52, D]], 32));
+    for (const c of place) this.add('liner', liner, frame(c.o, A, c.u, c.w), { layer: 'shell', cyl: c.i, out: mul(c.u, 0.36) });
+    if (finned) {
+      const g = new Geo(), y0 = flat ? cr * 1.36 : meet ? Math.max(foot, B * 0.68 / meet) : foot + B * 0.05, y1 = D - B * 0.05, k = Math.round(clamp((y1 - y0) / (B * 0.11), 6, 11));
+      for (let j = 0; j < k; j++) { const y = mix(y0, y1, j / (k - 1)); g.lathe([[B * 0.53, y], [B * 0.66, y], [B * 0.66, y], [B * 0.66, y + B * 0.018], [B * 0.66, y + B * 0.018], [B * 0.53, y + B * 0.018]], 30); }
+      const m = this.mesh(g); for (const c of place) this.add('fins', m, frame(c.o, A, c.u, c.w), { layer: 'shell', cyl: c.i, out: mul(c.u, 0.36) });
     }
-    const cr = R + jr * 1.9;
-    if (radial) this.add(this.mesh(new Geo().lathe([[0, -B * 0.6], [cr * 1.05, -B * 0.6], [cr * 1.15, 0], [cr * 1.05, B * 0.6], [0, B * 0.6]], 36)), frame([0, 0, 0], Y, X, Z), { layer: 'shell' });
-    else this.add(this.mesh(new Geo().extrude([[-cr * 1.05, cr * 0.7], [-cr * 1.12, -cr * 0.1], [-cr * 0.86, -cr * 1.18], [cr * 0.86, -cr * 1.18], [cr * 1.12, -cr * 0.1], [cr * 1.05, cr * 0.7]].reverse(), -span * 0.5, span * 0.5, true)), frame([0, 0, 0], Z, Y, mul(X, -1)), { layer: 'shell', out: [0, -0.9, 0] });
-
-    // ---- valves, cams, plugs ------------------------------------------------------------------
-    if (!two) {
-      const vl = H * 0.95, valve = this.mesh(new Geo().lathe([[0, 0], [B * 0.20, 0], [B * 0.20, 0], [B * 0.19, B * 0.03], [B * 0.035, B * 0.12], [B * 0.03, vl], [B * 0.03, vl], [B * 0.07, vl], [B * 0.07, vl + B * 0.04], [0, vl + B * 0.04]], 18));
-      const spring = new Geo(); { const pts = []; for (let j = 0; j <= 36; j++) { const a = j / 36 * Math.PI * 2 * 4.5; pts.push([Math.cos(a) * B * 0.085, vl * (0.52 + 0.44 * j / 36), Math.sin(a) * B * 0.085]); } spring.tube(pts, B * 0.012, 5, 90); }
-      const springMesh = n <= 8 ? this.mesh(spring) : null;
-      const lobe = new Geo(), pts = [], cb = B * 0.10, cw = B * 0.075;
-      for (let j = 0; j < 30; j++) { const a = j / 30 * Math.PI * 2, q = Math.cos(a), rr = cb + (q > 0 ? Math.pow(q, 5) * B * 0.10 : 0); pts.push([Math.sin(a) * rr, Math.cos(a) * rr]); }
-      lobe.extrude(pts, -cw, cw); const lobeMesh = this.mesh(lobe);
-      this.valves = [];
-      for (const c of place) for (const e of [0, 1]) {                                         // 0 intake, 1 exhaust
-        const across = mul(c.ex, e ? 1 : -1), tilt = 0.20, up = norm(mad(c.u, across, tilt)), z = norm(cross(X, up)), seat = add(c.o, add(mul(c.u, D), mul(across, B * 0.23)));
-        const v = this.add(valve, frame(seat, X, up, z), { color: e ? RUST : COLD, rough: 0.3, out: mul(c.u, 0.75) });
-        const sp = springMesh && this.add(springMesh, frame(seat, X, up, z), { color: STEEL, out: mul(c.u, 0.75) });
-        const top = mad(seat, up, vl + B * 0.04 + cb);
-        const cam = this.add(lobeMesh, frame(top, Y, Z, X), { color: BRASS, rough: 0.3, out: mul(c.u, 0.95) });
-        this.valves.push({ c, e, v, sp, cam, seat, up, z, top });
-      }
-      const shafts = new Set();
-      for (const v of this.valves) {
-        const key = radial ? null : `${v.c.side}${v.e}`; if (!key || shafts.has(key)) continue; shafts.add(key);
-        const same = this.valves.filter((q) => q.c.side === v.c.side && q.e === v.e).map((q) => q.top[0]), g = new Geo();
-        const a = [Math.min(...same) - P * 0.4, v.top[1], v.top[2]], b = [Math.max(...same) + P * 0.4, v.top[1], v.top[2]]; rod(g, a, b, B * 0.05, 12);
-        this.add(this.mesh(g), frame([0, 0, 0], X, Y, Z), { color: STEEL, rough: 0.3, out: mul(v.c.u, 0.95) });
-      }
+    // heads and covers, one to a bank
+    const banks = this.banks = []; for (const c of place) { const b = !radial && banks.find((q) => vr || q.sign === c.sign); if (b) b.list.push(c); else banks.push({ sign: c.sign, list: [c], u: vr ? Y : c.u, w: vr ? S : c.w }); }
+    for (const b of banks) {
+      const xs = b.list.map((c) => c.x), lo = Math.min(...xs), hi = Math.max(...xs), len = radial ? B * 1.05 : hi - lo + B * (vr ? 0.98 : 1.17), at = mul(A, (lo + hi) / 2), wide = B * (vr ? 2.24 : side ? 1.63 : 1.12), cw = wide / 2 + B * (vr ? 0.12 : 0.04), top = two || side ? 0.36 : 0.52, cyl = radial ? b.list[0].i : undefined;
+      shell('head', new Geo().box(0, D + B * top / 2, side ? B * 0.255 : 0, len, B * top, wide), frame(at, A, b.u, b.w), mul(b.u, 0.62), { cyl });
+      const z = len * 0.49, z0 = end && !radial ? (lo + hi) / 2 - l - B * 0.44 : -z, z1 = radial && end ? B * 0.90 : z;                        // a star's rocker boxes reach forward to the pushrods, a motorcycle's towards you
+      if (!two && !side) shell('cover', new Geo().extrude([[-cw, 0], [cw, 0], [cw, B * 0.36], [cw - B * 0.21, B * 0.53], [-cw + B * 0.21, B * 0.53], [-cw, B * 0.36]], z0, z1), frame(mad(at, b.u, D + B * 0.53), b.w, b.u, mul(A, -1)), mul(b.u, 1.05), { cyl });
     }
-    const plug = this.mesh(new Geo().lathe([[0, 0], [B * 0.05, 0], [B * 0.05, B * 0.12], [B * 0.10, B * 0.14], [B * 0.10, B * 0.30], [B * 0.07, B * 0.32], [B * 0.07, B * 0.56], [B * 0.12, B * 0.58], [B * 0.12, B * 0.70], [0, B * 0.70]], 14));
-    const spark = this.mesh(new Geo().lathe([[0, -1], [0.55, -0.8], [0.95, -0.3], [1, 0], [0.95, 0.3], [0.55, 0.8], [0, 1]], 16));
-    this.gas = place.map((c) => {
-      const p = this.add(plug, frame(add(c.o, mul(c.u, D + H * (two ? 0.05 : 0.22))), X, c.u, c.w), { color: s.diesel ? STEEL : ALLOY, out: mul(c.u, 0.85), emit: [0, 0, 0] });
-      const g = this.add(spark, frame(c.o, X, c.u, c.w), { layer: 'glow', color: [0, 0, 0], out: mul(c.u, 0.36), soft: 1 });
-      return { c, plug: p, glow: g };
-    });
+    // the block, and the crankcase under it
+    if (radial) {
+      const pts = []; for (let j = 0; j < n; j++) { const a = (0.25 - (j + 0.5) / n) * Math.PI * 2, r = foot / Math.cos(Math.PI / n); pts.push([Math.cos(a) * r, Math.sin(a) * r]); } shell('case', new Geo().extrude(pts.reverse(), -l, l), slab, [0, 0, 0]);
+      shell('case', drum(new Geo(), -l, -1, [[B * 1.24, 0], [B * 1.24, B * 0.32], [B * 0.44, B * 0.58], [B * 0.24, B * 0.58]], 36), this.still(), [-0.25, 0, 0]); return;
+    }
+    if (flat) {
+      const z = finned ? cr * 1.34 : D - B * 0.01, y = finned ? B * 0.45 : hw, in_ = finned ? [] : [[cr * 1.05, hw]];
+      block(both([[cr * 0.86, -under], ...in_.map(([a, b]) => [a, -b]), [z, -y], [z, y], ...in_, [cr * 0.8, cr * 1.02]]), [0, 0]); return;
+    }
+    if (across && vee) {                                                       // a round crankcase; finned barrels stand on two faces of it
+      const pts = []; for (let j = 0; j < 20; j++) { const a = (j + 0.5) / 20 * Math.PI * 2; pts.push([Math.cos(a) * cr * 1.13, Math.max(-cr * 1.12, Math.sin(a) * cr * 1.13)]); }
+      if (finned) for (const c of place) for (const q of [-1, 1]) { const p = mad(mul(c.u, foot + B * 0.04), c.w, q * B * 0.60); pts.push([dot(p, S), p[1]]); } shell('case', new Geo().extrude(finned ? hull(pts) : pts, -l, l), slab, [0, 0, 0]);
+      if (end) { const o = []; for (let j = 0; j < 24; j++) { const a = j / 12 * Math.PI; o.push([Math.cos(a) * B * 0.27, Math.sin(a) * B * 0.27], [Math.cos(a) * B * 0.38, B * 0.45 + Math.sin(a) * B * 0.38]); } shell('case', new Geo().extrude(hull(o), -l - B * 0.44, -l), slab, mul(A, 0.4)); }          // the cams' own chest
+      if (!finned) for (const b of banks) { const x = b.list.map((c) => c.x), lo = Math.min(...x), hi = Math.max(...x); shell('block', new Geo().box(0, (D + cr * 0.95) / 2, 0, hi - lo + B * 1.17, D - cr * 0.95, hw * 2), frame(mul(A, (lo + hi) / 2), A, b.u, b.w), mul(b.u, 0.3)); } return;
+    }
+    if (vee) {
+      const wide = Math.max(cr * 1.1, hw / cs), y = Math.max(0, (wide - hw * cs) / sn * cs - hw * sn), p = (s, e) => [s * sn + e * cs, s * cs - e * sn], floor = cr + B * 0.55, inner = rods ? [[(floor - hw * sn) / cs * sn - hw * cs, floor]] : [[0.0001, hw / sn]];       // the valley, with a floor over the camshaft
+      block(both([[wide, 0], [wide, y], p(D, hw), p(D, -hw), ...inner]), [0, hw / sn * 0.4]); this.sump(slab, wide, l, shell); return;
+    }
+    const sk = Math.max(cr * 1.1, hw), plain = finned ? [[sk, 0], [sk, cr * 0.35], [B * 0.6, foot + B * 0.03]] : sk > hw ? [[sk, 0], [sk, cr * 0.35], [hw, cr * 1.05], [hw, D]] : [[sk, 0], [hw, D]], c = this.cam ? this.cam[1] : 0;
+    const right = side ? [[sk, 0], [this.face, Math.max(B * 0.1, c - B * 0.24)], [this.face, D]] : plain, left = rods ? [[sk, 0], [Math.max(sk, B * 1.04), Math.max(B * 0.1, c - B * 0.24)], [B * 1.04, c + B * 0.14], [B * 0.86, c + B * 0.42], [B * 0.60, D - B * 0.10], [hw, D]] : plain;
+    block([...right, ...left.map(([x, y]) => [-x, y]).reverse()], [0, cr]); this.sump(slab, sk, l, shell);
+  }
+  sump(slab, w, l, shell) { const { cr } = this; shell('case', new Geo().extrude([[-w, 0], [-w, -cr * 0.35], [-cr * 0.8, -cr * 1.18], [cr * 0.8, -cr * 1.18], [w, -cr * 0.35], [w, 0]], -l, l), slab, [0, -0.9, 0]); }
 
-    // ---- flywheel, pulley, propeller ----------------------------------------------------------------
-    const fr = Math.max(R * 2.1, B * 0.9) * (radial || s.propeller ? 0.6 : 1), teeth = new Geo().lathe([[jr, 0], [fr * 0.96, 0], [fr * 0.96, 0], [fr, B * 0.03], [fr, B * 0.12], [fr * 0.96, B * 0.15], [fr * 0.96, B * 0.15], [jr, B * 0.15]], 48);
-    for (let j = 0; j < 6; j++) { const a = j / 6 * Math.PI * 2; teeth.put(new Geo().lathe([[0, 0], [fr * 0.13, 0], [fr * 0.13, 0], [fr * 0.13, B * 0.03], [fr * 0.13, B * 0.03], [0, B * 0.03]], 14), frame([Math.cos(a) * fr * 0.62, B * 0.15, Math.sin(a) * fr * 0.62], X, Y, Z)); }
-    this.fly = this.add(this.mesh(teeth), frame([xEnd, 0, 0], Y, X, Z), { color: IRON, rough: 0.35, out: [0.35, 0, 0] }); this.fly.at = [xEnd, 0, 0];
+  sparks() {
+    const { B, A, D, two, row, to, spec: s } = this, plug = this.mesh(new Geo().lathe([[0, 0], [B * 0.05, 0], [B * 0.05, B * 0.12], [B * 0.09, B * 0.14], [B * 0.09, B * 0.30], [B * 0.06, B * 0.32], [B * 0.06, B * 0.54], [B * 0.10, B * 0.56], [B * 0.10, B * 0.68], [0, B * 0.68]], 14)), ball = this.ball();
+    for (const c of this.place) {
+      const beside = row && s.train !== 2, u = beside ? norm(mad(c.u, c.ex, -to * 0.25)) : c.u, at = this.by(c, D + B * (two ? 0.03 : s.train === 2 ? 0.05 : 0.10), beside ? -to * B * 0.18 : s.train === 2 ? B * 0.40 : 0, s.valves === 2 && !row ? B * 0.14 : 0);                 // beside a row of valves, or between two rows
+      this.gas.push({ c, plug: this.add('plug', plug, frame(at, A, u, cross(A, u)), { cyl: c.i, color: s.diesel ? STEEL : ALLOY, out: mul(c.u, 0.85), emit: [0, 0, 0] }), glow: this.add('glow', ball, frame(c.o, A, c.u, c.w), { layer: 'glow', color: [0, 0, 0], out: mul(c.u, 0.36), soft: 1 }) });
+    }
+  }
+  ball() { return this.mesh(new Geo().lathe([[0, -1], [0.55, -0.8], [0.95, -0.3], [1, 0], [0.95, 0.3], [0.55, 0.8], [0, 1]], 16)); }
+
+  // ---- flywheel, pulley, propeller ----------------------------------------------------------------
+  ends() {
+    const { B, A, D, cr, xEnd, nose, across, radial, back: to, spec: s } = this, jr = B * 0.17, fr = cr * 1.15, e = B * 0.03;
     if (s.propeller) {
-      const pg = new Geo(), len0 = Math.min(1.9, (D + H) * 1.25), nb = s.blades;
-      pg.lathe([[0, -B * 0.9], [B * 0.16, -B * 0.74], [B * 0.30, -B * 0.4], [B * 0.34, 0], [B * 0.34, 0], [0, 0]], 28);
+      const pg = new Geo(), long = Math.min(1.9, (D + B * 0.62) * 1.25), nb = s.blades, ahead = B * (radial ? 0.75 : 0.35);
+      pg.lathe([[0, -B * 0.9], [B * 0.16, -B * 0.74], [B * 0.30, -B * 0.4], [B * 0.34, 0], [B * 0.34, 0], [B * 0.12, 0], [B * 0.12, 0], [B * 0.12, ahead - B * 0.1]], 28);
       for (let j = 0; j < nb; j++) {
-        const a = j / nb * Math.PI * 2, d = [Math.cos(a), 0, Math.sin(a)], t = cross(Y, d), g = new Geo(), N = 12;
-        for (let q = 0; q <= N; q++) { const f = q / N, w = B * (0.12 + 0.30 * Math.sin(Math.PI * Math.min(1, f * 0.8 + 0.15))) * (f > 0.92 ? 0.6 : 1), tw = mix(0.95, 0.35, f), cx = mul(d, B * 0.25 + f * len0), e = add(mul(t, Math.cos(tw) * w), [0, Math.sin(tw) * w, 0]), nn = norm(cross(d, e)); g.vert(sub(cx, e), nn, f); g.vert(add(cx, e), nn, f); }
-        for (let q = 0; q < N; q++) { const b = q * 2; g.i.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); }
-        pg.put(g, frame([0, 0, 0], X, Y, Z));
+        const a = j / nb * Math.PI * 2, d = [Math.cos(a), 0, Math.sin(a)], t = cross(Y, d), blade = new Geo(), N = 12;
+        for (let q = 0; q <= N; q++) { const f = q / N, w = B * (0.12 + 0.30 * Math.sin(Math.PI * Math.min(1, f * 0.8 + 0.15))) * (f > 0.92 ? 0.6 : 1), tw = mix(0.95, 0.35, f), m = add(mul(d, B * 0.25 + f * long), [0, -B * 0.3, 0]), w2 = add(mul(t, Math.cos(tw) * w), [0, Math.sin(tw) * w, 0]), nn = norm(cross(d, w2)); blade.vert(mad(m, w2, -1), nn, f); blade.vert(add(m, w2), nn, f); }
+        for (let q = 0; q < N; q++) { const b = q * 2; blade.i.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); }
+        pg.put(blade, frame([0, 0, 0], X, Y, Z));
       }
-      const at = [-xEnd - B * 0.35, 0, 0]; this.prop = this.add(this.mesh(pg), frame(at, Y, X, Z), { color: DARK, rough: 0.5, out: [-0.5, 0, 0] }); this.prop.at = at;
-    } else {
-      const q = B * 0.42; this.pulley = this.add(this.mesh(new Geo().lathe([[0, 0], [q, 0], [q, 0], [q * 0.85, B * 0.05], [q, B * 0.10], [q, B * 0.10], [0, B * 0.10]], 30).box(q * 0.5, -B * 0.012, 0, q * 0.7, B * 0.02, B * 0.05)), frame([-xEnd - B * 0.1, 0, 0], Y, X, Z), { color: IRON, out: [-0.3, 0, 0] }); this.pulley.at = [-xEnd - B * 0.12, 0, 0];
+      const o = new Geo().put(pg, frame([-xEnd - ahead, 0, 0], Y, X, Z)); this.turns(this.add('prop', this.mesh(o), this.still(), { color: DARK, rough: 0.5, out: [-0.5, 0, 0] }), s.propGear);
+      return this.impeller(radial ? this.long + B * 0.03 : xEnd - B * 0.10);
     }
-
-    this.inlet(place, { B, D, H, P, span, vr, radial, two });
-    if (s.blown === 'roots') this.blower(B, D, H, span);
-    this.port = place.map((c) => ({ p: add(c.o, add(mul(c.u, D + H * (two ? -0.55 : 0.35)), mul(c.ex, B * 0.50))), d: norm(mad(c.ex, c.u, two ? -0.2 : 0.15)), c }));
+    const g = new Geo(); drum(g, xEnd * to, to, [[jr, 0], [fr * 0.96, 0], [fr * 0.96, 0], [fr, e], [fr, e * 4], [fr * 0.96, e * 5], [fr * 0.96, e * 5], [fr * 0.80, e * 5], [fr * 0.78, e * 3.6], [fr * 0.46, e * 3.6], [fr * 0.44, e * 5], [jr, e * 5]], 48);
+    for (let j = 0; j < 6; j++) { const a = j / 6 * Math.PI * 2; g.put(new Geo().lathe([[0, 0], [fr * 0.07, 0], [fr * 0.07, 0], [fr * 0.07, e], [fr * 0.07, e], [0, e]], 10), frame([to * (xEnd + e * 5), Math.cos(a) * fr * 0.33, Math.sin(a) * fr * 0.33], Y, mul(X, to), Z)); }
+    this.turns(this.add('flywheel', this.mesh(g), this.still(), { color: IRON, rough: 0.35, out: mul(A, 0.35 * to) }), 1);
+    const q = B * (across ? 0.26 : 0.42), p = new Geo(); drum(p, -to * nose, -to, [[0, 0], [q, 0], [q, 0], [q * 0.88, B * 0.05], [q, B * 0.10], [q, B * 0.10], [q * 0.7, B * 0.10], [q * 0.66, B * 0.07], [0, B * 0.07]], 30);
+    p.box(-to * (nose + B * 0.09), q * 0.42, 0, B * 0.04, q * 0.5, B * 0.045); this.turns(this.add('pulley', this.mesh(p), this.still(), { color: IRON, out: mul(A, (nose > xEnd ? -0.6 : -0.3) * to) }), 1);
+  }
+  // An aircraft engine's blower: a wheel in a drum behind the crankcase. Gears spin the real one seven times faster than this.
+  impeller(x) {
+    const { B, cr } = this, r = this.drum = cr * 1.2, g = new Geo(); this.drumX = x;
+    this.add('drum', this.mesh(drum(new Geo(), x, 1, [[0, 0], [r, 0], [r, 0], [r * 1.04, B * 0.1], [r * 1.04, B * 0.5], [r * 0.9, B * 0.6], [r * 0.9, B * 0.6], [r * 0.42, B * 0.6], [r * 0.38, B * 0.9]], 36)), this.still(), { layer: 'shell', out: [0.4, 0, 0] });
+    drum(g, x + B * 0.14, 1, [[0, 0], [r * 0.80, 0], [r * 0.80, 0], [r * 0.80, B * 0.03], [r * 0.34, B * 0.12], [r * 0.20, B * 0.38], [0, B * 0.42]], 32);
+    for (let j = 0; j < 12; j++) { const a = j / 12 * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), n = [0, -q, c]; g.put(new Geo().extrude([[r * 0.24, B * 0.10], [r * 0.79, B * 0.02], [r * 0.79, B * 0.12], [r * 0.34, B * 0.40], [r * 0.22, B * 0.38]], -B * 0.012, B * 0.012), frame([x + B * 0.14, 0, 0], [0, c, q], X, mul(n, -1))); }
+    this.turns(this.add('impeller', this.mesh(g), this.still(), { color: ALLOY, rough: 0.25, out: [0.4, 0, 0] }), 1);
   }
 
-  // ---- intake: a plenum and a runner to each port, on the cool side --------------------------------
-  inlet(place, { B, D, H, P, span, vr, radial, two }) {
-    if (radial || this.spec.flap) return;
-    const groups = new Map(); const flat = this.spec.layout === 'flat';
-    for (const c of place) { const key = this.spec.layout === 'v' && !vr ? 0 : c.side; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(c); }
-    this.runners = [];
-    for (const list of (flat ? [place] : groups.values())) {
-      const c = list[0], v = this.spec.layout === 'v' && !vr, port = (q) => add(q.o, add(mul(q.u, D + H * (two ? -0.75 : 0.35)), mul(q.ex, -B * 0.50)));
-      const centre = v ? [0, (D + H) * 0.92, 0] : flat ? [0, D * 0.62 + B * 0.45, 0] : add(mul(c.u, D * 0.95 + H * 0.3), mul(c.ex, -B * 1.55));
-      const g = new Geo(), l = Math.max(span * 0.94, B * 1.1), rr = B * (list.length === 1 ? 0.26 : 0.34);
-      g.lathe([[0, -l / 2], [rr * 0.75, -l / 2], [rr, -l / 2 + rr * 0.4], [rr, l / 2 - rr * 0.4], [rr * 0.75, l / 2], [0, l / 2]], 24);
-      if (this.spec.blown !== 'roots') this.add(this.mesh(g), frame(centre, Y, X, Z), { color: DARK, rough: 0.7, out: v || flat ? [0, 0.9, 0] : mul(c.ex, -0.6) });
-      for (const q of list) {
-        const a = port(q), out = mad(a, norm(mad(mul(q.ex, -1), q.u, v || flat ? 0.9 : 0.25)), B * 0.4), e = [q.x, centre[1], centre[2]], dd = norm(sub(e, out)), end = mad(e, dd, -rr * 0.6);
-        const it = this.add(this.mesh(new Geo().tube([end, mix3(end, out, 0.55), out, a], B * 0.13, 12, 22)), frame([0, 0, 0], X, Y, Z), { color: COLD, rough: 0.5, wave: this.suck[q.i], cold: true, out: v || flat ? [0, 0.8, 0] : mul(q.ex, -0.45) });
-        this.runners.push(it);
+  // ---- intake: a plenum, and a runner to each port on the cool side --------------------------------
+  inlet() {
+    const { B, A, S, D, span, place, vee, vr, flat, two, half, lean, spec: s } = this, n = place.length, flow = B * 0.13, rr = B * (n < 3 ? 0.27 : 0.33), roots = s.blown === 'roots' && !s.propeller, long = Math.max(span * 0.94, B * 1.1), M = add(mul(Y, Math.cos(lean * RAD)), mul(S, Math.sin(lean * RAD))), N = cross(A, M), hi = D + B * (two ? -0.46 : 0.217), face = B * (vr ? 1.14 : two ? (s.finned ? 0.67 : 0.575) : 0.56);
+    const h = (D + B * 0.217) * Math.cos(half * RAD) + B * 0.56 * Math.sin(half * RAD) + B * 0.62, cool = -face - B * 1.06, side = s.train === 2;
+    const middle = vee ? mul(M, roots ? this.blowerAt() - B * 0.32 : h) : flat ? mul(Y, B * 1.62) : side ? add(mul(Y, D + B * 0.34), mul(S, this.face + B * 0.62)) : add(mul(Y, D + B * (two ? 0.1 : 0.5)), mul(S, cool));
+    this.plenum = middle; if (!roots) this.add('plenum', this.mesh(new Geo().lathe([[0, -long / 2], [rr * 0.75, -long / 2], [rr, -long / 2 + rr * 0.4], [rr, long / 2 - rr * 0.4], [rr * 0.75, long / 2], [0, long / 2]], 24)), frame(middle, Y, A, S), { color: DARK, rough: 0.7, out: vee || flat ? mul(M, 0.9) : side ? mul(S, 0.7) : mul(S, -0.6) });
+    if (s.propeller) this.add('trunk', this.mesh(new Geo().pipe([[this.drumX + B * 0.30, this.drum, 0], [this.drumX + B * 0.30, h, 0], [long / 2 - rr * 0.1, h, 0]], B * 0.22, B * 0.4, 16)), frame([0, 0, 0], X, Y, Z), { color: DARK, rough: 0.7, out: mul(M, 0.9) });
+    for (const c of place) {
+      const at = add(c.axis, middle); let way;
+      if (side) { const p = this.by(c, D - B * 0.26, this.face, -B * 0.235); way = [p, mad(p, S, B * 0.22), add(p, [0, B * 0.42, B * 0.40]), add(p, [0, B * 0.55, B * 0.46])]; }
+      else {
+        const P0 = vr ? add(c.axis, add(mul(Y, hi), mul(S, -face))) : this.by(c, hi, -face), out = vr ? mul(S, -1) : mul(c.ex, -1);
+        way = roots ? [P0, mad(P0, out, B * 0.27), mad(mad(at, N, c.sign * B * 0.34), M, -B * 0.35), mad(mad(at, N, c.sign * B * 0.34), M, -B * 0.05)]
+          : vee ? [P0, mad(P0, out, B * 0.27), mad(mad(at, N, c.sign * rr * 0.62), M, -rr * 0.75), mad(at, N, c.sign * rr * 0.3)] : flat ? [P0, mad(P0, out, B * 0.62), mad(at, N, c.sign * (hi - B * 0.8)), mad(at, N, c.sign * rr * 0.7)] : [P0, mad(P0, out, B * 0.40), mad(at, S, rr + B * 0.22), mad(at, S, rr * 0.7)];
       }
+      this.add('runner', this.mesh(new Geo().pipe(way, flow, B * 0.3, 12)), frame([0, 0, 0], X, Y, Z), { cyl: c.i, color: COLD, rough: 0.5, wave: this.suck[c.i], cold: true, out: vee || flat ? mul(M, 0.8) : side ? mul(S, 0.5) : mul(S, -0.45) });
     }
   }
+  breathers() {                                                                // a star breathes from the drum behind it, one pipe to each head
+    const { B, D } = this, x = this.drumX + B * 0.30, r = this.drum * 1.02;
+    for (const c of this.place) this.add('runner', this.mesh(new Geo().pipe([this.by(c, D + B * 0.217, -this.face), this.by(c, D + B * 0.217, -B * 0.86), this.by(c, D + B * 0.05, -B * 0.86, B * 0.75), this.by(c, r + B * 0.3, -B * 0.42, x), this.by(c, r, -B * 0.32, x)], B * 0.11, B * 0.25, 12)), frame([0, 0, 0], X, Y, Z), { cyl: c.i, color: COLD, rough: 0.5, wave: this.suck[c.i], cold: true, out: add(mul(c.u, 0.5), [0.3, 0, 0]) });
+  }
 
-  blower(B, D, H, span) {
-    const l = span * 0.86, r = B * 0.36, y = (D + H) * 0.94, lob = (w) => { const p = []; for (let j = 0; j < 48; j++) { const a = j / 48 * Math.PI * 2, q = r * (0.72 + 0.28 * Math.cos(3 * a)); p.push([Math.cos(a) * q, Math.sin(a) * q]); } return p; };
-    const g = new Geo(); for (let j = 0; j < 8; j++) { const a = j * 0.13, t = new Geo().extrude(lob(), -l / 2 + j * l / 8, -l / 2 + (j + 1) * l / 8, j === 0 || j === 7); g.put(t, frame([0, 0, 0], [Math.cos(a), Math.sin(a), 0], [-Math.sin(a), Math.cos(a), 0], Z)); }
-    const m = this.mesh(g); this.rotors = [-1, 1].map((q) => { const it = this.add(m, frame([0, y, q * r * 0.82], Z, Y, X), { color: ALLOY, rough: 0.25, out: [0, 0.9, 0] }); it.at = [0, y, q * r * 0.82]; it.dir = q; return it; });
-    const pts = []; for (let j = 0; j < 40; j++) { const a = j / 40 * Math.PI * 2; pts.push([Math.cos(a) * r * 2.0, Math.sin(a) * r * 1.22]); }
-    this.add(this.mesh(new Geo().extrude(pts, -l / 2, l / 2)), frame([0, y, 0], Z, Y, mul(X, -1)), { layer: 'shell', out: [0, 1.0, 0] });
+  // Two rotors that roll on one another without touching, as in the real thing: tips and hollows are cut by the same small circle.
+  blowerAt() { return (this.D + this.B * 0.62) * 0.94; }
+  blower() {
+    const { B, span, xEnd, back } = this, l = span * 0.86, a = B * 0.27, y = this.blowerAt(), rate = 2.15, small = a / 6, lob = [], shell = [], rc = B * 0.40;
+    for (let j = 0; j < 60; j++) { const t = j / 60 * Math.PI * 2, tip = Math.floor(j / 10) % 2 === 0, k = tip ? 7 : 5, R = tip ? a + small : a - small, f = tip ? -1 : 1, g = B * 0.006; const x = R * Math.cos(t) + f * small * Math.cos(k * t), z = R * Math.sin(t) - small * Math.sin(k * t), q = Math.hypot(x, z), m = (q - g) / q; lob.push([x * m, z * m]); }
+    for (const q of [-1, 1]) { const g = new Geo(); for (let j = 0; j < 8; j++) { const b = q * j * 0.13 + (q > 0 ? Math.PI / 3 : 0); g.put(new Geo().extrude(lob, -l / 2 + j * l / 8, -l / 2 + (j + 1) * l / 8, j === 0 || j === 7), frame([0, 0, 0], [0, Math.sin(b), Math.cos(b)], [0, Math.cos(b), -Math.sin(b)], X)); } this.turns(this.add('lobe', this.mesh(g), this.still(), { color: ALLOY, rough: 0.25, out: [0, 0.9, 0] }), rate * q, [0, y, q * a]); }
+    for (let j = 0; j < 32; j++) { const t = (j + 0.5) / 32 * Math.PI * 2; shell.push([(Math.cos(t) > 0 ? a : -a) + Math.cos(t) * rc, Math.sin(t) * rc]); }
+    this.add('blower', this.mesh(new Geo().extrude(shell, -l / 2 - B * 0.04, l / 2 + B * 0.04)), frame([0, y, 0], Z, Y, mul(X, -1)), { layer: 'shell', out: [0, 0.9, 0] });
+    // driven by a belt from the crank
+    const r0 = B * 0.40, r1 = r0 / rate, x0 = -back * (xEnd + B * 0.05), p = new Geo(), way = Math.atan2(y, a), part = Math.acos((r0 - r1) / Math.hypot(a, y)), belt = (e) => { const o = []; for (let j = 0; j <= 20; j++) { const t = way + part + (Math.PI - part) * j / 10; o.push([Math.cos(t) * (r0 + e), Math.sin(t) * (r0 + e)]); } for (let j = 0; j <= 10; j++) { const t = way - part + part * j / 5; o.push([a + Math.cos(t) * (r1 + e), y + Math.sin(t) * (r1 + e)]); } return o; };
+    drum(p, x0 - B * 0.06, 1, [[0, 0], [r1, 0], [r1, 0], [r1, B * 0.12], [r1, B * 0.12], [0, B * 0.12]], 22); rod(p, [x0, 0, 0], [-l / 2, 0, 0], B * 0.05, 12); this.turns(this.add('snout', this.mesh(p), this.still(), { color: IRON, out: [0, 0.9, 0] }), rate, [0, y, a]);
+    this.add('belt', this.mesh(new Geo().band(belt(B * 0.035), belt(B * 0.005), -B * 0.045, B * 0.045)), frame([x0, 0, 0], Z, Y, mul(X, -1)), { color: DARK, rough: 0.8, out: [-0.5 * back, 0.2, 0] });
   }
 
   // ---- rotary: housings, rotors, eccentric shaft ----------------------------------------------------------
   rotary() {
-    const s = this.spec, n = s.cyl.length / 3, e = 0.10, Rr = e * 7.0, wide = Rr * 0.62, gap = wide * 1.32, k = this.k = 9, span = this.span = n * gap;
-    this.B = Rr * 0.62; this.D = Rr; this.H = 0; this.low = -Rr * 1.25; const x0 = -span / 2 + gap / 2;
-    const scale = Math.min(0.80, 1.9 / span), S = (v) => v * scale; this.rotScale = scale;
-    const house = []; for (let j = 0; j < 72; j++) { const t = j / 72 * Math.PI * 2; house.push([S(Rr * 1.03 * Math.sin(t) + e * Math.sin(3 * t)), S(Rr * 1.03 * Math.cos(t) + e * Math.cos(3 * t))]); }
-    const outer = house.map(([a, b]) => [a * 1.13, b * 1.10]);
-    const tri = []; for (let f = 0; f < 3; f++) for (let j = 0; j < 24; j++) { const a0 = f * 120 * RAD, u = j / 24, p = [Math.cos(a0), Math.sin(a0)], q = [Math.cos(a0 + 120 * RAD), Math.sin(a0 + 120 * RAD)], m = mix(p[0], q[0], u), o = mix(p[1], q[1], u), bulge = Math.sin(u * Math.PI) * 0.235 - 0.05 * Math.exp(-(((u - 0.5) / 0.17) ** 4)), d = [Math.cos(a0 + 60 * RAD), Math.sin(a0 + 60 * RAD)]; tri.push([S(Rr * 0.985 * (m + d[0] * bulge)), S(Rr * 0.985 * (o + d[1] * bulge))]); }
-    const hm = this.mesh(new Geo().extrude(house, S(-wide / 2), S(wide / 2), false)), om = this.mesh(new Geo().extrude(outer, S(-wide / 2), S(wide / 2), true));
-    const rg = new Geo().extrude(tri, S(-wide * 0.46), S(wide * 0.46)); rg.lathe([], 3);
-    const ring = new Geo().lathe([[S(Rr * 0.30), -1], [S(Rr * 0.36), -1], [S(Rr * 0.36), 1], [S(Rr * 0.30), 1]], 40);
-    rg.put(ring, frame([0, 0, 0], X, mul(Z, S(wide * 0.50)), Y)); const rm = this.mesh(rg);
-    const spark = this.mesh(new Geo().lathe([[0, -1], [0.55, -0.8], [0.95, -0.3], [1, 0], [0.95, 0.3], [0.55, 0.8], [0, 1]], 16));
-    const shaft = new Geo(); rod(shaft, [S(-span / 2 - gap * 0.2), 0, 0], [S(span / 2 + gap * 0.25), 0, 0], S(Rr * 0.13), 20);
-    this.wankel = []; this.gas = []; this.port = []; this.pistons = []; this.place = [];
+    const s = this.spec, n = s.cyl.length / 3, e = 0.10, Rr = e * 7.0, wide = Rr * 0.62, gap = wide * 1.32, scale = Math.min(0.80, 1.9 / (n * gap)), V = (v) => v * scale, span = this.span = V(n * gap), x0 = -span / 2 + V(gap / 2);
+    this.k = 9; this.B = V(Rr * 0.62); this.D = V(Rr); this.H = 0; this.low = -V(Rr * 1.29); this.A = X; this.S = Z; this.rotScale = scale; this.long = span / 2;
+    const house = []; for (let j = 0; j < 72; j++) { const t = j / 72 * Math.PI * 2; house.push([V(Rr * 1.03 * Math.sin(t) + e * Math.sin(3 * t)), V(Rr * 1.03 * Math.cos(t) + e * Math.cos(3 * t))]); }
+    const outer = house.map(([a, b]) => [a * 1.13, b * 1.10]), bulge = outer.reduce((q, p) => (p[0] > q[0] + 1e-9 && p[1] > 0 ? p : q), [0, 0]), flank = []; this.face = bulge[0];        // bulge: where the housing reaches out furthest, and the ports are
+    for (let f = 0; f < 3; f++) for (let j = 0; j < 24; j++) { const a0 = f * 120 * RAD, u = j / 24, p = [Math.cos(a0), Math.sin(a0)], q = [Math.cos(a0 + 120 * RAD), Math.sin(a0 + 120 * RAD)], m = mix(p[0], q[0], u), o = mix(p[1], q[1], u), rise = Math.sin(u * Math.PI) * 0.235 - 0.05 * Math.exp(-(((u - 0.5) / 0.17) ** 4)), d = [Math.cos(a0 + 60 * RAD), Math.sin(a0 + 60 * RAD)]; flank.push([V(Rr * 0.985 * (m + d[0] * rise)), V(Rr * 0.985 * (o + d[1] * rise))]); }
+    const hm = this.mesh(new Geo().extrude(house, V(-wide / 2), V(wide / 2), false)), om = this.mesh(new Geo().extrude(outer, V(-wide / 2), V(wide / 2), true)), rg = new Geo().extrude(flank, V(-wide * 0.46), V(wide * 0.46));
+    rg.put(new Geo().lathe([[V(Rr * 0.30), -1], [V(Rr * 0.36), -1], [V(Rr * 0.36), 1], [V(Rr * 0.30), 1]], 40), frame([0, 0, 0], X, mul(Z, V(wide * 0.50)), Y));
+    const rm = this.mesh(rg), ball = this.ball(), shaft = new Geo(), xEnd = this.xEnd = span / 2 + V(gap * 0.18); rod(shaft, [-span / 2 - V(gap * 0.2), 0, 0], [xEnd + V(gap * 0.1), 0, 0], V(Rr * 0.13), 20);
     for (let r = 0; r < n; r++) {
-      const x = S(x0 + r * gap), phase = s.cyl.find((c) => c.num === r + 1).fire % 360, out = [(r - (n - 1) / 2) * 0.45, 0, 0];
-      this.add(hm, frame([x, 0, 0], Z, Y, X), { layer: 'shell', out }); this.add(om, frame([x, 0, 0], Z, Y, X), { layer: 'shell', out });
-      const it = this.add(rm, frame([x, 0, 0], Z, Y, X), { color: STEEL, rough: 0.3, out: [out[0] * 1.0, 0, 0], emit: [0, 0, 0] });
-      const al = (270 - phase) * RAD; const c = [x, S(e) * Math.cos(al), S(e) * Math.sin(al)]; rod(shaft, add(c, [S(-wide * 0.42), 0, 0]), add(c, [S(wide * 0.42), 0, 0]), S(Rr * 0.26), 26);
-      const glow = this.add(spark, frame([x, 0, S(-Rr * 0.72)], X, Y, Z), { layer: 'glow', color: [0, 0, 0], out, soft: 1 });
-      this.wankel.push({ x, phase, it, glow, r });
-      for (let f = 0; f < 1; f++) this.port.push({ p: [x, S(-Rr * 0.52), S(Rr * 0.80)], d: norm([0, -0.25, 1]), c: { i: r, ex: [0, 0, 1], u: Y, o: [x, 0, 0], side: 0 } });
-      const a = [x, S(Rr * 0.52), S(Rr * 0.80)];
-      this.add(this.mesh(new Geo().tube([[x, S(Rr * 1.28), S(Rr * 1.45)], [x, S(Rr * 0.95), S(Rr * 1.32)], a], S(Rr * 0.11), 12, 20)), frame([0, 0, 0], X, Y, Z), { color: COLD, wave: this.suck[r], cold: true, out: [0, 0.5, 0.2] });
+      const x = x0 + V(r * gap), phase = s.cyl.find((c) => c.num === r + 1).fire % 360, out = [(r - (n - 1) / 2) * 0.45, 0, 0];
+      this.add('chamber', hm, frame([x, 0, 0], Z, Y, X), { layer: 'shell', cyl: r, out }); this.add('housing', om, frame([x, 0, 0], Z, Y, X), { layer: 'shell', cyl: r, out });
+      const it = this.add('rotor', rm, frame([x, 0, 0], Z, Y, X), { cyl: r, rough: 0.3, out, emit: [0, 0, 0] });
+      const al = (270 - phase) * RAD, c = [x, V(e) * Math.cos(al), V(e) * Math.sin(al)]; rod(shaft, add(c, [V(-wide * 0.42), 0, 0]), add(c, [V(wide * 0.42), 0, 0]), V(Rr * 0.26), 26);
+      this.wankel.push({ x, phase, it, glow: this.add('glow', ball, frame([x, 0, V(-Rr * 0.72)], X, Y, Z), { layer: 'glow', color: [0, 0, 0], out, soft: 1 }), r });
+      this.port.push({ p: [x, -bulge[1], bulge[0]], d: Z, c: { i: r, x, ex: Z, u: Y, bank: 0, sign: 1 } });
+      this.add('runner', this.mesh(new Geo().pipe([[x, bulge[1], bulge[0]], [x, bulge[1], V(Rr * 1.42)], [x, V(Rr * 0.95), V(Rr * 1.55)], [x, V(Rr * 1.30), V(Rr * 1.55)]], V(Rr * 0.11), V(Rr * 0.24), 12)), frame([0, 0, 0], X, Y, Z), { cyl: r, color: COLD, wave: this.suck[r], cold: true, out: [0, 0.5, 0.2] });
     }
-    this.add(this.mesh(new Geo().lathe([[0, S(-span * 0.45)], [S(Rr * 0.22), S(-span * 0.45)], [S(Rr * 0.22), S(span * 0.45)], [0, S(span * 0.45)]], 24)), frame([0, S(Rr * 1.40), S(Rr * 1.58)], Y, X, Z), { color: DARK, out: [0, 0.6, 0.2] });
-    this.crank = this.add(this.mesh(shaft), frame([0, 0, 0], X, Y, Z), { color: STEEL, rough: 0.2, out: [0, 0, 0] });
-    const fr = S(Rr * 0.95); const at = [S(span / 2 + gap * 0.18), 0, 0];
-    this.fly = this.add(this.mesh(new Geo().lathe([[0, 0], [fr, 0], [fr, 0], [fr, S(0.10)], [fr, S(0.10)], [0, S(0.10)]], 44)), frame(at, Y, X, Z), { color: IRON, out: [0.35, 0, 0] }); this.fly.at = at;
-    this.B *= scale; this.D *= scale; this.low *= scale; this.span *= scale;
+    const pl = V(Rr * 0.22), long = span * 0.45; this.add('plenum', this.mesh(new Geo().lathe([[0, -long], [pl * 0.75, -long], [pl, -long + pl * 0.4], [pl, long - pl * 0.4], [pl * 0.75, long], [0, long]], 24)), frame([0, V(Rr * 1.42), V(Rr * 1.55)], Y, X, Z), { color: DARK, rough: 0.7, out: [0, 0.6, 0.2] });
+    this.turns(this.add('crank', this.mesh(shaft), this.still(), { rough: 0.2 }), 1);
+    const fr = V(Rr * 0.95), fly = new Geo(); drum(fly, xEnd, 1, [[0, 0], [fr, 0], [fr, 0], [fr, V(0.10)], [fr, V(0.10)], [fr * 0.8, V(0.10)], [fr * 0.78, V(0.07)], [fr * 0.4, V(0.07)], [fr * 0.38, V(0.10)], [0, V(0.10)]], 44); this.cr = fr / 1.15;
+    this.turns(this.add('flywheel', this.mesh(fly), this.still(), { color: IRON, rough: 0.35, out: [0.35 + (n - 1) * 0.225, 0, 0] }), 1);
   }
 
   // ---- the exhaust, rebuilt every time a part changes ---------------------------------------------------------
   exhaust(sections, parts) {
     for (const it of this.exhaustItems) { it.mesh.free(); this.meshes.splice(this.meshes.indexOf(it.mesh), 1); }
-    this.items = this.items.filter((i) => !this.exhaustItems.includes(i)); this.exhaustItems = []; this.tips = []; this.wheels = []; this.line = [];
-    const s = this.spec, B = this.B, first = this.items.length, metal = [ALLOY, TITAN, RUST][parts.metal] || ALLOY;
-    const put = (g, o) => { const it = this.add(this.mesh(g), frame([0, 0, 0], X, Y, Z), o); this.exhaustItems.push(it); return it; };
-    const radial = s.layout === 'radial', stacks = new Set(s.cyl.map((c) => c.bank)).size > 2;
-    const span = this.span;
-    if (stacks) {                                                                   // a stub for every cylinder
-      for (const q of this.port) { const a = q.p, b = mad(a, q.d, B * 0.35), e = add(b, [B * 0.42, B * 0.02, q.d[2] * B * 0.12]); const it = put(new Geo().tube([a, b, e], (t) => B * mix(0.15, 0.13, t), 12, 18), { color: metal, wave: this.pulse[q.c.i], hot: [0, 0], out: mul(q.c.ex, 0.4) }); it.header = q.c.i; this.tips.push(this.flame(e, [0.9, 0.05, q.d[2] * 0.35], B * 0.13, q.c.i)); }
-      return;
-    }
-    const dualSides = [...new Set(this.port.map((q) => (s.kind === 'rotary' ? 0 : s.cyl[q.c.i].bank)))];
-    const drop = radial ? 0 : s.layout === 'flat' ? this.low - B * 0.15 : Math.max(this.low + B * 0.15, -B * 1.3);
-    const maxSide = Math.max(...this.port.map((q) => Math.abs(q.p[2])));
-    for (const bank of dualSides) {
-      const mine = this.port.filter((q) => (s.kind === 'rotary' ? 0 : s.cyl[q.c.i].bank) === bank), many = dualSides.length > 1, sgn = many ? (mine[0].c.side ? 1 : -1) : 1;
-      const reach = parts.manifold === 2 ? 1.35 : parts.manifold === 1 ? 1.12 : 1;
-      const xs = mine.map((q) => q.p[0]), xm = Math.max(...xs), zc = radial ? 0 : sgn * (maxSide + B * (many ? 0.55 : 0.85)) * (s.layout === 'flat' ? 0.55 : 1);
-      const cx = Math.min(radial ? span * 0.5 + B * 0.9 : xm + B * (mine.length === 1 ? 0.9 : 0.55) * reach, span / 2 + B * 1.1 * reach);
-      const P0 = radial ? [cx, -(this.D + this.H) * 0.72, 0] : [cx, drop, zc];
-      mine.forEach((q, j) => {
-        const a = q.p, d = q.d, fan = (j - (mine.length - 1) / 2) * B * 0.17, h = s.cyl[q.c.i]?.header ?? 0.4;
-        let pts;
-        if (radial) { const w = q.c.u, ring = add(mul(w, (this.D + this.H * 0.4)), [B * 0.85, 0, 0]); pts = [a, mad(a, [1, 0, 0], B * 0.4), ring]; }
-        else {
-          const out = mad(a, d, B * 0.42), loop = parts.manifold === 1 ? (1 - j / Math.max(1, mine.length - 1)) * 0 + (j / Math.max(1, mine.length - 1)) * B * 0.55 : Math.max(0, h - 0.7) * B * 0.7;
-          const down = [mix(a[0], cx, 0.30), mix(a[1], drop, 0.42) - loop * 0.2, mix(out[2], zc, 0.7) + sgn * (B * 0.10 + loop)];
-          const near = [cx - B * 0.55 * reach, drop + B * 0.16 + Math.abs(fan) * 0.4, zc + fan * 0.8];
-          pts = [a, out, down, near, [cx, drop + (j % 2 ? 1 : -1) * B * 0.05, zc + Math.sign(fan) * B * 0.05]];
-        }
-        const it = put(new Geo().tube(pts, () => B * (parts.manifold ? 0.145 : 0.135), 14, 44), { color: metal, rough: parts.manifold ? 0.25 : 0.55, wave: this.pulse[q.c.i], hot: [0, 0], out: mul(q.c.ex, 0.42) }); it.header = q.c.i;
-        put(new Geo().put(new Geo().lathe([[0, 0], [B * 0.20, 0], [B * 0.20, 0], [B * 0.20, B * 0.06], [B * 0.20, B * 0.06], [0, B * 0.06]], 18), (() => { const x = norm(cross(Math.abs(d[1]) > 0.9 ? X : Y, d)); return frame(mad(a, d, -B * 0.03), x, d, cross(x, d)); })()), { color: STEEL, out: mul(q.c.ex, 0.36) });
-      });
-      if (radial) { const pts = []; const rr = this.D + this.H * 0.4; for (let j = 0; j <= 24; j++) { const a = (180 + 12 + j / 24 * 336) * RAD; pts.push([B * 0.85, Math.cos(a) * rr, Math.sin(a) * rr]); } put(new Geo().tube(pts, B * 0.16, 12, 80), { color: metal, hot: [0, 0] }); }
-      this.run(put, sections, P0, zc, sgn, bank === dualSides[0] ? 0 : 1, metal, parts);
-    }
-    // X- or H-pipe between the two sides
-    const n = this.line.length / 2;
-    if (dualSides.length === 2 && this.crossAt >= 0 && this.line[this.crossAt]) {
-      const a = this.line[this.crossAt].b, b = this.line[this.crossAt + n]?.b; if (b) put(new Geo().tube([a, [a[0] + B * 0.12, a[1], a[2] * 0.4], [b[0] + B * 0.12, b[1], b[2] * 0.4], b], B * 0.12, 12, 30), { color: metal, out: [0.3, -0.1, 0] });
-    }
-    for (const it of this.items.slice(first)) it.fresh = 1;
-  }
-
-  run(put, sections, p, zc, sgn, bankNo, metal, parts) {
-    const B = this.B, unit = this.k * 0.5 * (this.spec.kind === 'rotary' ? 0.52 : 1) * 0.92;
-    const weigh = (q) => (q.part === PART.Turbo ? 0.42 : 0.10 + 0.72 * Math.pow(q.len, 0.62)), sum = sections.reduce((t, q) => t + weigh(q), 0), total = clamp(sum * 0.52, 0.35, Math.max(0.6, Math.min(1.62, 2.12 - p[0])));
-    let at = p; const chamber = sections.some((q) => q.part === PART.Chamber);
-    const main = sections.find((q) => q.part === PART.Pipe || q.part === PART.Collector) || sections[0];
-    // A truck's pipe and a scooter's are drawn at sizes that suit the picture; sections keep their proportions.
-    const base = clamp(main.dia * unit, B * 0.15, B * 0.24) / main.dia, rad = (q) => clamp(q.dia * base, B * 0.07, B * 0.72);
-    sections.forEach((q, j) => {
-      const l = weigh(q) / sum * total, dir = [1, 0, 0], b = mad(at, dir, l), r = rad(q), prev = j ? rad(sections[j - 1]) : r, next = j + 1 < sections.length ? rad(sections[j + 1]) : r;
-      const M = frame(at, Y, X, Z), wave = new Float32Array(8), o = { color: metal, wave, hot: [0, 0], out: [0.12 + j * 0.10, -0.05, sgn * 0.30], rough: 0.35 };
-      let g = new Geo(), it;
-      if (q.part === PART.Turbo) {
-        this.turbo(put, at, l, B, sgn, j, metal);
-      } else if (q.part === PART.Tip) {
-        g.lathe([[prev * 0.95, 0], [r, l * 0.25], [r * 1.02, l], [r * 1.02, l], [r * 0.86, l], [r * 0.86, l], [r * 0.80, l * 0.3], [r * 0.80, l * 0.3], [0, l * 0.3]], 28);
-        it = put(new Geo().put(g, M), { ...o, rough: 0.15, wave: null }); this.tips.push(this.flame(b, [1, 0, 0], r, bankNo));
-      } else if (q.part === PART.Muffler || q.part === PART.Resonator || q.part === PART.Cat) {
-        const e = Math.min(l * 0.22, r * 0.8), mr = q.part === PART.Muffler && r < prev ? r : r;
-        g.lathe(mr <= prev * 1.05 ? [[mr, 0], [mr, l]] : [[Math.min(prev, r), 0], [r * 0.92, e * 0.7], [r, e], [r, e], [r, l - e], [r, l - e], [r * 0.92, l - e * 0.7], [Math.min(next, r), l]], 30);
-        if (q.part === PART.Cat) for (let c = 0; c < 3; c++) g.put(new Geo().lathe([[r * 1.0, 0], [r * 1.05, 0], [r * 1.05, l * 0.05], [r * 1.0, l * 0.05]], 28), frame([0, l * (0.3 + c * 0.18), 0], X, Y, Z));
-        it = put(new Geo().put(g, M), { ...o, color: q.part === PART.Cat ? RUST : q.part === PART.Muffler ? mix3(metal, [0.75, 0.76, 0.75], 0.3) : metal, rough: q.part === PART.Muffler ? 0.2 : 0.45 }); it.kind = q.part;
-      } else if (chamber && q.part === PART.Chamber) {
-        const mid = (a, c) => (a + c) / 2, nr = j + 1 < sections.length ? next : r; g.lathe([[j ? mid(prev, r) : r, 0], [r, l * 0.5], [mid(r, nr), l]], 30); it = put(new Geo().put(g, M), o);
-      } else { g.lathe([[r, 0], [r, l]], 22); it = put(new Geo().put(g, M), o); }
-      this.line.push({ q, a: at, b, r, it, wave, bank: bankNo, j }); at = b;
-    });
-  }
-
-  turbo(put, at, l, B, sgn, j, metal) {
-    const r = B * 0.62, c = add(at, [l * 0.5, r * 0.45, 0]), scroll = (sx) => { const g = new Geo(), pts = []; for (let i = 0; i <= 26; i++) { const a = -Math.PI / 2 + i / 26 * Math.PI * 1.9; pts.push([Math.cos(a) * r * 0.80, Math.sin(a) * r * 0.80, 0]); } g.tube(pts, (t) => r * mix(0.13, 0.30, t), 14, 60); g.tube([pts[26], add(pts[26], [-Math.sin(Math.PI * 1.4) * r * 0.5, Math.cos(Math.PI * 1.4) * r * 0.5, 0]), add(pts[26], [-Math.sin(Math.PI * 1.4) * r * 1.0, Math.cos(Math.PI * 1.4) * r * 0.9, 0])], r * 0.28, 14, 12); return g; };
-    const hot = put(new Geo().put(scroll(), frame(add(c, [0, 0, -sgn * B * 0.30]), X, Y, Z)), { color: RUST, rough: 0.7, hot: [0, 0], out: [0.1, 0, sgn * 0.35] }); hot.turbine = true;
-    put(new Geo().put(scroll(), frame(add(c, [0, 0, sgn * B * 0.34]), mul(X, -1), Y, mul(Z, -1))), { color: ALLOY, rough: 0.25, out: [0.1, 0, sgn * 0.75] });
-    const g = new Geo().lathe([[0, -B * 0.28], [r * 0.12, -B * 0.26], [r * 0.16, 0], [r * 0.5, B * 0.16], [r * 0.5, B * 0.18], [0, B * 0.18]], 24);
-    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, d = [Math.cos(a), 0, Math.sin(a)], t = cross(Y, d); g.put(new Geo().box(r * 0.32, -B * 0.02, 0, r * 0.36, B * 0.30, B * 0.018), frame([0, 0, 0], norm(add(d, mul(t, 0.25))), Y, norm(sub(t, mul(d, 0.25))))); }
-    const w = put(g, { color: STEEL, rough: 0.2, out: [0.1, 0, sgn * 0.95] }); w.at = add(c, [0, 0, sgn * B * 0.44]); w.sgn = sgn; this.wheels.push(w);
-    put(rod(new Geo(), add(c, [0, 0, -sgn * B * 0.3]), add(c, [0, 0, sgn * B * 0.4]), B * 0.10, 14), { color: IRON, out: [0.1, 0, sgn * 0.5] });
-  }
-
-  flame(p, d, r, bank) {
-    d = norm(d); const y = d, x = norm(cross(Math.abs(y[1]) > 0.9 ? X : Y, y)), z = cross(x, y), g = new Geo();
-    for (let j = 0; j <= 1; j++) g.lathe([[r * (0.8 - j * 0.3), 0], [r * (1.15 - j * 0.45), 0.25], [r * (0.75 - j * 0.35), 0.62], [0.001, 1 - j * 0.3]], 14);
-    const it = this.add(this.mesh(g), frame(p, x, y, z), { layer: 'glow', color: [0, 0, 0], soft: 2, hide: true }); this.exhaustItems.push(it);
-    return { it, p, x, y, z, r, bank, life: 0, size: 0 };
+    this.items = this.items.filter((i) => !this.exhaustItems.includes(i)); this.exhaustItems = []; this.tips = []; this.wheels = []; this.line = []; this.low = this.engineLow;
+    fitPipes(this, sections, parts); for (const it of this.exhaustItems) it.fresh = 1;
   }
 
   // ---- motion ----------------------------------------------------------------------------------------------------
-  // st: deg (crank), heat 0..1 of the headers, load 0..1, fuel 0..1, late 0..1, spool angle, explode, rock, pops[]
+  // st: deg (crank), heat 0..1 of the headers, load 0..1, fuel 0..1, late 0..1, spool angle, explode, rock
   update(st, dt) {
-    const s = this.spec, cyc = s.kind === 'two-stroke' ? 360 : s.kind === 'rotary' ? 1080 : 720, e = st.explode, deg = st.deg;
-    const flashOf = (ph) => (ph > -8 && ph < 75 ? Math.pow(Math.sin(clamp((ph + 8) / 83) * Math.PI), 0.7) * (ph < 20 ? 1 : 1 - (ph - 20) / 75) : 0);
-    const turn = (it, a, at) => { const c = Math.cos(a), q = Math.sin(a); frame(at || it.at, [0, c, q], X, [0, -q, c], it.home); };
-    const th = deg * RAD;
-    for (const it of [this.fly, this.pulley]) if (it) turn(it, th);
-    if (this.prop) turn(this.prop, th * s.propGear);
-    if (this.crank) { const c = Math.cos(th), q = Math.sin(th); frame([0, 0, 0], X, [0, c, q], [0, -q, c], this.crank.home); }
-    if (this.rotors) for (const it of this.rotors) { const a = th * 2.15 * it.dir, c = Math.cos(a), q = Math.sin(a); frame(it.at, [0, q, c], [0, c, -q], X, it.home); }
-    const phase = (fire) => { let a = (deg - fire) % cyc; if (a < 0) a += cyc; return a; };
+    const s = this.spec, cyc = this.cycle, { A, S, B } = this;
+    // How far the crank turned since the last picture, so that everything geared to it turns on evenly.
+    const by = this.deg === undefined ? st.deg : st.deg - this.deg - Math.round((st.deg - this.deg) / cyc) * cyc; this.deg = st.deg; this.run += by * RAD; this.time += dt;
+    for (const t of this.turning) { const m = t.it.home, a = this.run * t.rate, c = Math.cos(a), q = Math.sin(a); m[4] = S[0] * q; m[5] = c; m[6] = S[2] * q; m[8] = S[0] * c; m[9] = -q; m[10] = S[2] * c; m[12] = t.at[0]; m[13] = t.at[1]; m[14] = t.at[2]; }
+    if (s.kind === 'rotary') this.turnRotors(st); else this.movePistons(st);
+    moveLine(this, st, dt);
 
-    if (s.kind === 'rotary') {
-      const S = this.rotScale, ecc = 0.10 * S;
-      for (const w of this.wankel) {
-        const a = (270 + deg - w.phase) * RAD, spin = (90 + (deg - w.phase) / 3) * RAD, c = [w.x, ecc * Math.cos(a), ecc * Math.sin(a)], q = Math.cos(spin), n = Math.sin(spin);
-        frame(c, [0, q, n], [0, -n, q], X, w.it.home); frame(c, [0, q, n], [0, n, -q].map((v) => -v), [1, 0, 0], w.it.home);
-        let f = 0, ex = 0; for (let k = 0; k < 3; k++) { const p = phase(w.phase + k * 360) * 2 / 3, ph = p > 360 ? p - 720 : p; f = Math.max(f, flashOf(ph)); if (p > s.evo && p < s.evc) ex = Math.max(ex, 1); this.shape(this.pulse[w.r], p, s.evo, s.evc, st, k > 0); }
-        f *= st.fuel * (0.35 + 0.65 * st.load); this.flash[w.r] = f; const r = 0.27 * S; frame([w.x, 0, -0.60 * S], mul(X, 0.18 * S), mul(Y, r * (1.0 + f * 0.4)), mul(Z, 0.09 * S * (1 + f)), w.glow.home); w.glow.color = mul(heat(0.55 + 0.45 * f), f * 1.1);
-      }
-    } else {
-      const { R, LL } = this.geom, B = this.B;
-      for (const p of this.pistons) {
-        const c = p.c, a = phase(c.fire), t = a * RAD, d = R * Math.cos(t) + Math.sqrt(LL * LL - R * R * Math.sin(t) ** 2), pinA = (c.pin + deg) * RAD, pin = add(c.o, [0, R * Math.cos(pinA), R * Math.sin(pinA)]), wrist = mad(c.o, c.u, d);
-        const y = norm(sub(wrist, pin)); frame(pin, X, y, cross(X, y), p.rod.home); frame(mad(wrist, c.u, B * 0.24), X, c.u, c.w, p.piston.home);
-        const ph = cyc === 360 ? (a > 180 ? a - 360 : a) : a > 360 ? a - 720 : a, live = st.glow ? st.glow[c.i] : null;
-        const f = (live !== null ? live : flashOf(ph) * st.fuel) * (0.30 + 0.70 * st.load); this.flash[c.i] = f;
-        const g = this.gas[c.i], crown = d + B * 0.24, roof = this.D, h = Math.max(B * 0.05, roof - crown);
-        frame(mad(c.o, c.u, crown + h / 2), mul(X, B * 0.44), mul(c.u, h * 0.62 + B * 0.02), mul(c.w, B * 0.44), g.glow.home); g.glow.color = mul(heat(0.50 + 0.48 * f), f * 0.95); g.glow.hide = f < 0.01;
-        p.piston.emit = mul(heat(0.45 + 0.4 * f), f * 0.55); g.plug.emit = !s.diesel && ph > -14 && ph < 26 && st.fuel > 0.05 ? [0.55, 0.66, 0.85] : [0, 0, 0];
-        this.shape(this.pulse[c.i], a, cyc === 360 ? s.evo : s.evo, cyc === 360 ? 360 - s.evo : s.evc, st);
-        const sp = this.suck[c.i], io = cyc === 360 ? 200 : s.ivo - 10, ic = cyc === 360 ? 330 : s.ivc + 30, u = (a - io) / (ic - io); for (let k = 0; k < 8; k++) { const q = u * 1.7 - 0.3 - k / 8; sp[k] = u > 0 && u < 1 ? Math.exp(-q * q * 22) * (0.25 + 0.75 * st.load) : 0; }
-      }
-      if (this.valves) for (const v of this.valves) {
-        const a = phase(v.c.fire), o = v.e ? s.evo : s.ivo, c = v.e ? s.evc : s.ivc, u = (a - o) / (c - o), lift = u > 0 && u < 1 ? Math.sin(Math.PI * u) ** 2 * this.B * 0.16 : 0;
-        frame(mad(v.seat, v.up, -lift), X, v.up, v.z, v.v.home); if (v.sp) frame(mad(v.seat, v.up, -lift * 0.5), X, mul(v.up, 1), v.z, v.sp.home);
-        const mid = (o + c) / 2, q = (a - mid) / 2 * RAD, dir = mul(v.up, -1), cs = Math.cos(q), sn = Math.sin(q), y = add(mul(dir, cs), mul(v.z, sn)), x = cross(y, X); frame(v.top, x, y, X, v.cam.home);
-      }
-    }
-    for (const w of this.wheels || []) { const c = Math.cos(st.spool), q = Math.sin(st.spool); frame(w.at, [c, q, 0], [0, 0, -w.sgn], [-q, c, 0], w.home); }
-
-    // heat and pressure in the pipes
-    const H = st.heat;
-    for (const it of this.exhaustItems) {
-      if (it.header !== undefined) it.hot = [H * 0.78, H * 0.62]; else if (it.turbine) it.hot = [H * 0.70, H * 0.70]; else if (it.hot && !it.line) it.hot = [H * 0.35, H * 0.35];
-      if (it.fresh > 0) it.fresh = Math.max(0, it.fresh - dt * 2.2);
-    }
-    this.line?.forEach((l, i) => {
-      const f = l.j / Math.max(1, this.line.length / (l.bank || this.line.at(-1).bank ? 2 : 1)); if (l.it) { const base = l.q.part === PART.Cat ? 0.66 : 0.55 - f * 0.55; l.it.hot = [H * Math.max(0, base), H * Math.max(0, base - 0.06)]; }
-      if (st.pipe) { const o = (l.bank * 12 + l.j) * 4; for (let k = 0; k < 8; k++) l.wave[k] = st.pipe[o + (k >> 1)] * 3.4; }
-      else for (let k = 0; k < 8; k++) l.wave[k] = this.follow(l, k, st);
-    });
-    for (const t of this.tips) {
-      t.life = Math.max(0, t.life - dt * 9); const p = t.life; t.it.hide = p <= 0; if (p > 0) { const l = t.size * (0.45 + 0.55 * p) * (0.85 + 0.3 * Math.random()), w = 0.7 + 0.5 * p; frame(t.p, mul(t.x, w), mul(t.y, l), mul(t.z, w), t.it.home); t.it.color = mul(heat(0.45 + 0.5 * p), 0.9 * p); }
-    }
     // take it apart, rock it on its mounts, drop new parts in
-    const cr = Math.cos(st.rock), sr = Math.sin(st.rock);
+    const cr = Math.cos(st.rock), sr = Math.sin(st.rock) * (S[2] || S[0]), z = S[2] ? 2 : 0, e = st.explode;
     for (const it of this.items) {
-      const h = it.home, m = it.m; m.set(h); const f = it.fresh ? smooth(it.fresh) : 0;
-      m[12] += it.out[0] * e + f * 0.25; m[13] += it.out[1] * e - f * 0.30; m[14] += it.out[2] * e + f * (it.out[2] > 0 ? 0.4 : 0.1);
-      if (st.rock) for (let c = 0; c < 4; c++) { const y = m[c * 4 + 1], z = m[c * 4 + 2]; m[c * 4 + 1] = y * cr - z * sr; m[c * 4 + 2] = y * sr + z * cr; }
+      const m = it.m, o = it.out; m.set(it.home); m[12] += o[0] * e; m[13] += o[1] * e; m[14] += o[2] * e;
+      if (it.fresh > 0) { const f = smooth(it.fresh); m[12] += f * 0.25; m[13] -= f * 0.30; m[14] += f * (o[2] > 0 ? 0.4 : 0.1); }
+      if (sr) for (let c = 0; c < 16; c += 4) { const a = m[c + 1], b = m[c + z]; m[c + 1] = a * cr - b * sr; m[c + z] = a * sr + b * cr; }
+    }
+  }
+  phase(deg, fire) { const a = (deg - fire) % this.cycle; return a < 0 ? a + this.cycle : a; }
+
+  movePistons(st) {
+    const s = this.spec, two = this.cycle === 360, { A, R, B, D } = this; let lead = 0;                              // lead: how far a star's master rod leans
+    for (const p of this.pistons) {
+      const { c } = p, a = this.phase(st.deg, c.fire), t = (c.pin + st.deg - c.a) * RAD; let pu = R * Math.cos(t), pw = R * Math.sin(t);
+      if (p.hang) { pu += p.hang * Math.cos(lead); pw += p.hang * Math.sin(lead); }
+      const x = c.off - pw, d = pu + Math.sqrt(p.long * p.long - x * x), up = (d - pu) / p.long, to = x / p.long, { u, w, axis: o } = c; if (!p.hang) lead = Math.atan2(to, up);
+      let m = p.rod.home; m[4] = u[0] * up + w[0] * to; m[5] = u[1] * up + w[1] * to; m[6] = u[2] * up + w[2] * to; m[8] = w[0] * up - u[0] * to; m[9] = w[1] * up - u[1] * to; m[10] = w[2] * up - u[2] * to;
+      m[12] = o[0] + u[0] * pu + w[0] * pw; m[13] = o[1] + u[1] * pu + w[1] * pw; m[14] = o[2] + u[2] * pu + w[2] * pw;
+      const crown = d + B * 0.24, b = c.o; m = p.piston.home; m[12] = b[0] + u[0] * crown; m[13] = b[1] + u[1] * crown; m[14] = b[2] + u[2] * crown;
+
+      const ph = a > this.cycle / 2 ? a - this.cycle : a, f = (st.glow ? st.glow[c.i] : flashAt(ph) * st.fuel) * (0.30 + 0.70 * st.load), g = this.gas[c.i], h = Math.max(B * 0.05, D - crown), r = B * 0.44, tall = h * 0.62 + B * 0.02, mid = crown + h / 2; this.flash[c.i] = f;
+      m = g.glow.home; m[0] = A[0] * r; m[1] = A[1] * r; m[2] = A[2] * r; m[4] = u[0] * tall; m[5] = u[1] * tall; m[6] = u[2] * tall; m[8] = w[0] * r; m[9] = w[1] * r; m[10] = w[2] * r; m[12] = b[0] + u[0] * mid; m[13] = b[1] + u[1] * mid; m[14] = b[2] + u[2] * mid;
+      heatInto(g.glow.color, 0.50 + 0.48 * f, f * 0.95); g.glow.hide = f < 0.01; heatInto(p.piston.emit, 0.45 + 0.4 * f, f * 0.55);
+      const lit = !s.diesel && st.fuel > 0.05 ? clamp(1 - Math.abs(ph - 6) / 20) : 0, e = g.plug.emit; e[0] = 0.55 * lit; e[1] = 0.66 * lit; e[2] = 0.85 * lit;
+      this.shape(this.pulse[c.i], a, s.evo, two ? 360 - s.evo : s.evc, st);
+      const sp = this.suck[c.i], io = two ? 200 : s.ivo - 10, ic = two ? 330 : s.ivc + 30, k = (a - io) / (ic - io); for (let j = 0; j < 8; j++) { const q = k * 1.7 - 0.3 - j / 8; sp[j] = k > 0 && k < 1 ? Math.exp(-q * q * 22) * (0.25 + 0.75 * st.load) : 0; }
+    }
+    moveValves(this, st);
+  }
+  turnRotors(st) {
+    const s = this.spec, k = this.rotScale, ecc = 0.10 * k;
+    for (const w of this.wankel) {
+      const a = (270 + st.deg - w.phase) * RAD, spin = (90 + (st.deg - w.phase) / 3) * RAD, q = Math.cos(spin), n = Math.sin(spin); let m = w.it.home; m[0] = 0; m[1] = q; m[2] = n; m[4] = 0; m[5] = n; m[6] = -q; m[8] = 1; m[9] = m[10] = 0; m[12] = w.x; m[13] = ecc * Math.cos(a); m[14] = ecc * Math.sin(a);
+      let f = 0; for (let j = 0; j < 3; j++) { const p = this.phase(st.deg, w.phase + j * 360) * 2 / 3; f = Math.max(f, flashAt(p > 360 ? p - 720 : p)); this.shape(this.pulse[w.r], p, s.evo, s.evc, st, j > 0); }
+      f *= st.fuel * (0.35 + 0.65 * st.load); this.flash[w.r] = f; m = w.glow.home; m[0] = 0.18 * k; m[5] = 0.27 * k * (1 + f * 0.4); m[10] = 0.09 * k * (1 + f); m[12] = w.x; m[13] = 0; m[14] = -0.60 * k; heatInto(w.glow.color, 0.55 + 0.45 * f, f * 1.1); w.glow.hide = f < 0.01;
+      const io = s.ivo - 10, ic = s.ivc + 30, sp = this.suck[w.r]; for (let j = 0; j < 8; j++) { let y = 0; for (let t = 0; t < 3; t++) { const u = (this.phase(st.deg, w.phase + t * 360) * 2 / 3 - io) / (ic - io), r = u * 1.7 - 0.3 - j / 8; if (u > 0 && u < 1) y = Math.max(y, Math.exp(-r * r * 22) * (0.25 + 0.75 * st.load)); } sp[j] = y; }
     }
   }
   // A pulse leaving the port and running down its header, timed from the exhaust valve.
   shape(w, a, o, c, st, more) {
     const u = (a - o) / (c - o) * 1.25; if (!more) w.fill(0); if (u < 0 || u > 1.5) return;
-    for (let k = 0; k < 8; k++) { const q = u * 1.25 - 0.1 - k / 8; w[k] = Math.max(w[k], Math.exp(-q * q * 26) * (0.18 + 0.95 * st.load) * Math.max(st.fuel, 0.15) + (q > 0 && q < 0.8 ? st.late * 0.5 * Math.random() : 0)); }
+    for (let k = 0; k < 8; k++) { const q = u * 1.25 - 0.1 - k / 8; w[k] = Math.max(w[k], Math.exp(-q * q * 26) * (0.18 + 0.95 * st.load) * Math.max(st.fuel, 0.15) + (q > 0 && q < 0.8 ? st.late * 0.5 * this.flicker(k) : 0)); }
   }
-  // Further down, the pulses of one bank follow one another.
-  follow(l, k, st) {
-    let y = 0; const s = this.spec, cyc = s.kind === 'two-stroke' ? 360 : s.kind === 'rotary' ? 1080 : 720, f = (l.j + (k + 0.5) / 8) * 0.55 / Math.max(3, this.line.length);
-    for (const c of s.cyl) { if (s.kind !== 'rotary' && this.line.at(-1).bank && (c.side ? 1 : 0) !== l.bank && !l.q.joined) continue; let a = ((st.deg - c.fire) % cyc + cyc) % cyc / cyc - s.evo / 720 - 0.20 - f; a -= Math.floor(a); if (a > 0.5) a -= 1; y += Math.exp(-a * a * 900); }
-    return y * (0.10 + 0.60 * st.load) * Math.max(st.fuel, 0.1) * (1 - l.j * 0.06);
-  }
-  pop(bank, size) { for (const t of this.tips) if (t.bank === bank || this.tips.length === 1 || (this.tips.length === 2 && Math.random() < 0.5)) { t.life = 1; t.size = Math.max(0.12, size) * 0.42; } }
+  flicker(k) { const x = Math.sin((Math.floor(this.time * 30) % 977 + k * 57) * 12.9898) * 43758.5453; return x - Math.floor(x); }     // 0..1, a new value thirty times a second
+  pop(bank, size) { const n = this.tips.length; for (const t of this.tips) if (t.bank === bank || n === 1 || (n === 2 && Math.random() < 0.5)) { t.life = 1; t.size = Math.max(0.12, size) * 0.42; } }
 }
+// How brightly the charge burns, ph degrees after the top.
+function flashAt(ph) { return ph > -8 && ph < 75 ? Math.pow(Math.sin(clamp((ph + 8) / 83) * Math.PI), 0.7) * (ph < 20 ? 1 : 1 - (ph - 20) / 75) : 0; }

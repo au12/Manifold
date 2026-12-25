@@ -40,7 +40,7 @@ EXPORT(fo_json) const char* fo_json(int i) {
     str("id", s.id); str("name", s.car); str("short", s.name); str("code", s.code); str("years", s.years); str("blurb", s.blurb); str("note", s.note); str("family", s.family);
     const char* kinds[] = {"four-stroke", "two-stroke", "rotary"}; const char* lay[] = {"inline", "v", "flat", "radial", "rotary"}; const char* blow[] = {"none", "turbo", "roots"};
     str("kind", kinds[static_cast<int>(s.kind)]); str("layout", lay[static_cast<int>(s.layout)]); str("blown", blow[static_cast<int>(s.blown)]);
-    num("diesel", s.diesel); num("flap", s.flap); num("bankAngle", s.bankAngle); num("rear", s.rearEngine); num("litres", s.litres); num("hp", s.hp); num("idle", s.idle); num("redline", s.redline);
+    num("diesel", s.diesel); num("flap", s.flap); num("bankAngle", s.bankAngle); num("rear", s.rearEngine); num("valves", s.valves); num("train", static_cast<int>(s.train)); num("finned", s.finned); num("litres", s.litres); num("hp", s.hp); num("idle", s.idle); num("redline", s.redline);
     const double shown = s.kind == Kind::Rotary ? s.litres * 1e-3 / (n / 3.0) : s.litres * 1e-3 / n, bore = std::cbrt(4 * shown * s.boreStroke / PI);
     num("bore", bore); num("stroke", bore / s.boreStroke); num("rod", bore / s.boreStroke * s.rodRatio); num("compression", s.compression);
     num("evo", s.evo); num("evc", s.evc); num("ivo", s.ivo); num("ivc", s.ivc); num("camRpm", s.camRpm); num("gears", s.propeller ? 0 : s.gears); num("mass", s.mass); num("vmax", s.vmax); num("propeller", s.propeller); num("blades", s.propBlades); num("propGear", s.propGear);

@@ -1,6 +1,6 @@
 // A small renderer for one kind of picture: a cutaway drawn in ink, lit from inside.
 // Solid parts, ghosted casings and glowing gas are drawn separately, then inked and combined.
-import { add, cross, norm, sub, mul, times, len, mad } from './math.js';
+import { add, clamp, cross, dot, len, mad, mix, mix3, mul, norm, smooth, sub, times } from './math.js';
 
 // ---- shapes ---------------------------------------------------------------------
 export class Geo {
@@ -31,9 +31,9 @@ export class Geo {
     }
     return this;
   }
-  // A flat outline (counter-clockwise [x, y] points) pushed along z.
-  extrude(pts, z0, z1, caps = true) {
-    const n = pts.length, c = pts.reduce((a, p) => [a[0] + p[0] / n, a[1] + p[1] / n], [0, 0]);
+  // A flat outline (counter-clockwise [x, y] points) pushed along z. mid: a point that sees every corner, for the ends of a bent outline.
+  extrude(pts, z0, z1, caps = true, mid = null) {
+    const n = pts.length, c = mid || pts.reduce((a, p) => [a[0] + p[0] / n, a[1] + p[1] / n], [0, 0]);
     for (let k = 0; k < n; k++) {
       const a = pts[k], b = pts[(k + 1) % n], m = norm([b[1] - a[1], a[0] - b[0], 0]), q = this.count;
       this.vert([a[0], a[1], z0], m); this.vert([b[0], b[1], z0], m); this.vert([b[0], b[1], z1], m); this.vert([a[0], a[1], z1], m);
@@ -42,6 +42,15 @@ export class Geo {
     if (caps) for (const [z, d] of [[z0, -1], [z1, 1]]) {
       const q = this.vert([c[0], c[1], z], [0, 0, d]); for (const p of pts) this.vert([p[0], p[1], z], [0, 0, d]);
       for (let k = 0; k < n; k++) this.i.push(q, q + 1 + k, q + 1 + (k + 1) % n);
+    }
+    return this;
+  }
+  // A flat band between two outlines of as many corners, from z0 to z1.
+  band(outer, inner, z0, z1) {
+    const n = outer.length, quad = (a, b, c, d, m) => { const q = this.vert(a, m); this.vert(b, m); this.vert(c, m); this.vert(d, m); this.i.push(q, q + 1, q + 2, q, q + 2, q + 3); };
+    for (let k = 0; k < n; k++) {
+      const j = (k + 1) % n, [a, b] = outer[k], [c, d] = outer[j], [e, f] = inner[k], [g, h] = inner[j], m = norm([d - b, a - c, 0]);
+      quad([a, b, z0], [c, d, z0], [c, d, z1], [a, b, z1], m); quad([e, f, z0], [g, h, z0], [g, h, z1], [e, f, z1], mul(m, -1)); quad([a, b, z0], [c, d, z0], [g, h, z0], [e, f, z0], [0, 0, -1]); quad([a, b, z1], [c, d, z1], [g, h, z1], [e, f, z1], [0, 0, 1]);
     }
     return this;
   }
@@ -58,6 +67,33 @@ export class Geo {
     for (let k = 0; k < steps; k++) for (let s = 0; s < seg; s++) { const q = b + k * (seg + 1) + s; this.i.push(q, q + 1, q + seg + 1, q + seg + 1, q + 1, q + seg + 2); }
     return this;
   }
+  // Turned like a lathe, but about a way through space: profile is [radius, place] pairs, place running 0..1 from s0 to s1.
+  along(way, s0, s1, profile, seg = 18) {
+    for (let k = 0; k + 1 < profile.length; k++) {
+      const [r0, t0] = profile[k], [r1, t1] = profile[k + 1], a = mix(s0, s1, t0), b = mix(s0, s1, t1), l = Math.hypot(r1 - r0, b - a); if (l < 1e-9) continue;
+      const nr = (b - a) / l, nd = (r0 - r1) / l, rings = way.between(a, b), first = this.count;
+      for (let j = 0; j < rings.length; j++) {
+        const { p, d, x, y, s } = rings[j], f = Math.abs(b - a) < 1e-9 ? j : (s - a) / (b - a), r = mix(r0, r1, f), u = mix(t0, t1, f);
+        for (let q = 0; q <= seg; q++) { const h = q / seg * Math.PI * 2, n = add(mul(x, Math.cos(h)), mul(y, Math.sin(h))); this.vert(mad(p, n, r), add(mul(n, nr), mul(d, nd)), u); }
+      }
+      for (let j = 0; j + 1 < rings.length; j++) for (let q = 0; q < seg; q++) { const c = first + j * (seg + 1) + q; this.i.push(c, c + 1, c + seg + 1, c + seg + 1, c + 1, c + seg + 2); }
+    }
+    return this;
+  }
+  // A pipe bent the way a real one is: straight pieces joined by round bends.
+  pipe(points, r, bend, seg = 14) { const w = new Way(points, bend); return this.along(w, 0, w.length, [[r, 0], [r, 1]], seg); }
+  // Pipes becoming one, from s0 to s1 along a way: a skin around the ends of all of them that closes in to radius r.
+  merge(way, s0, s1, ends, small, r, seg = 24) {
+    const o = way.at(s0), at = ends.map((e) => [dot(sub(e, o.p), o.x), dot(sub(e, o.p), o.y)]), first = this.count, N = 7, L = s1 - s0, edge = [];
+    for (let q = 0; q <= seg; q++) { const h = q / seg * Math.PI * 2, c = Math.cos(h), t = Math.sin(h); let best = at[0], far = -1e9; for (const e of at) { const f = e[0] * c + e[1] * t; if (f > far + 1e-9) { far = f; best = e; } } edge.push([best[0] + c * small, best[1] + t * small, c, t, far + small - r]); }
+    for (let j = 0; j <= N; j++) {
+      const f = j / N, { p, d, x, y } = way.at(s0 + L * f), k = smooth(f), slope = 6 * f * (1 - f) / L;
+      for (const [a, b, c, t, in_] of edge) { const n = add(mul(x, c), mul(y, t)); this.vert(add(p, add(mul(x, mix(a, c * r, k)), mul(y, mix(b, t * r, k)))), norm(mad(n, d, in_ * slope)), f); }
+    }
+    for (let j = 0; j < N; j++) for (let q = 0; q < seg; q++) { const c = first + j * (seg + 1) + q; this.i.push(c, c + 1, c + seg + 1, c + seg + 1, c + 1, c + seg + 2); }
+    const mid = this.vert(o.p, mul(o.d, -1), 0), rim = this.count; for (const [a, b] of edge) this.vert(add(o.p, add(mul(o.x, a), mul(o.y, b))), mul(o.d, -1), 0); for (let q = 0; q < seg; q++) this.i.push(mid, rim + q, rim + q + 1);
+    return this;
+  }
   // Another shape, moved into place.
   put(g, m) {
     const b = this.count;
@@ -69,6 +105,29 @@ export class Geo {
     for (const i of g.i) this.i.push(b + i);
     return this;
   }
+}
+// A way through space: straight between its corners, round at them. The bend is smaller where the pieces are too short for it.
+// Each place has a point p, the direction d, two axes across it (x, y) that never twist, and the length s so far.
+export class Way {
+  constructor(points, bend, up = null) {
+    const n = points.length, to = (p, d) => {
+      const q = this.list.at(-1); if (q && len(sub(p, q.p)) < 1e-7) return;
+      if (!up) up = Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]; const x = norm(cross(up, d)), y = cross(d, x); up = y; this.list.push({ p, d, x, y, s: q ? q.s + len(sub(p, q.p)) : 0 });
+    };
+    this.list = []; to(points[0], norm(sub(points[1], points[0])));
+    for (let k = 1; k < n; k++) {
+      const a = sub(points[k], points[k - 1]), la = len(a), d0 = mul(a, 1 / la); if (k === n - 1) { to(points[k], d0); break; }
+      const b = sub(points[k + 1], points[k]), lb = len(b), d1 = mul(b, 1 / lb), c = clamp(dot(d0, d1), -1, 1), turn = Math.acos(c); if (turn < 0.01) { to(points[k], d0); continue; }
+      const half = Math.tan(turn / 2), r = Math.min(bend, Math.min(la * (k === 1 ? 0.96 : 0.5), lb * (k === n - 2 ? 0.96 : 0.5)) / half), side = norm(mad(d1, d0, -c)), from = mad(points[k], d0, -r * half), m = Math.max(2, Math.ceil(turn / 0.22));
+      for (let j = 0; j <= m; j++) { const t = turn * j / m, q = Math.sin(t), e = Math.cos(t); to(add(from, add(mul(d0, r * q), mul(side, r * (1 - e)))), add(mul(d0, e), mul(side, q))); }
+    }
+  }
+  get length() { return this.list.at(-1).s; }
+  at(s) {
+    const l = this.list; let k = 0; while (k < l.length - 2 && l[k + 1].s <= s) k++; const a = l[k], b = l[k + 1], t = (s - a.s) / (b.s - a.s), on = clamp(t);
+    return { p: mad(a.p, sub(b.p, a.p), t), d: norm(mix3(a.d, b.d, on)), x: norm(mix3(a.x, b.x, on)), y: norm(mix3(a.y, b.y, on)), s };
+  }
+  between(a, b) { const lo = Math.min(a, b), hi = Math.max(a, b), l = [this.at(lo), ...this.list.filter((q) => q.s > lo + 1e-6 && q.s < hi - 1e-6), this.at(hi)]; return a <= b ? l : l.reverse(); }
 }
 export function curve(p) {                                       // Catmull-Rom through the points
   const n = p.length - 1;

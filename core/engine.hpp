@@ -8,7 +8,8 @@ enum class Kind  { FourStroke, TwoStroke, Rotary };
 enum class Blown { None, Turbo, Roots };
 enum class Valve { None, BlowOff, Flutter, Hunting };   // Hunting: a blow-off that ripples slightly as it closes
 enum class Layout { Inline, V, Flat, Radial, Rotary };
-enum class Numbering { Along, Split, Alternate };   // front to back; one bank then the other; side to side
+enum class Valvetrain { Overhead, Pushrods, SideValves };   // cams over the valves; one in the block, with pushrods; one in the block, under the valves
+enum class Numbering { Along, Split, Alternate, Corners };   // front to back; one bank then the other; side to side; a V4 from corner to corner
 
 struct CylSpec  { double fireDeg; int bank; double headerLen; int header; }; // header -1 = its own
 
@@ -24,6 +25,9 @@ struct EngineSpec {
     std::vector<int> order;                      // cylinder numbers in firing order, as the maker counts them
     Numbering numbering = Numbering::Split;
     bool   rearEngine = false;
+    int    valves = 4;                           // per cylinder; this and the next two are for the drawing
+    Valvetrain train = Valvetrain::Overhead;
+    bool   finned = false;                       // cooled by air
     Kind   kind = Kind::FourStroke;
     bool   diesel = false;
     bool   pumpInjector = false;                 // the camshaft drives the injectors, so they knock
