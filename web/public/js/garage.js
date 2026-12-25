@@ -6,12 +6,12 @@ import { Sheet, Strip } from './panels.js';
 import { $, choice, el, fmt, held, icon, revBar, segs, slider, toast, toggle } from './ui.js';
 
 const { intake: _, ...EXHAUST } = STOCK;             // a ready-made exhaust leaves the intake alone
-const O = (value, name, text) => ({ value, name, text });
+const O = (value, name, text, word = name) => ({ value, name, text, word });      // word: a short name, to go under the part in the strip
 export const OPTIONS = {
-  manifold: { title: 'Headers', options: [O(0, 'Factory manifold', 'Pipes as the maker cast or bent them.'), O(1, 'Equal-length', 'Every pulse travels the same distance. Cleaner and higher; it removes a boxer\'s rumble.'), O(2, 'Long-tube', 'Two thirds longer. Deeper, with a stronger pull low down.')] },
-  cat: { title: 'Downpipe and catalyst', options: [O(0, 'Factory catalyst', 'Thousands of hair-thin channels. Eats treble and swallows pops.'), O(1, 'High-flow cat', 'A coarser core: sharper and freer, still filtered.'), O(2, 'Catless', 'An empty pipe. Raw, loud, and every pop gets out. For track use.')] },
-  mid: { title: 'Middle section', options: [O(0, 'Factory middle', 'As it left the factory.'), O(1, 'Resonator delete', 'Takes out the chamber that hides the drone.'), O(2, 'X-pipe', 'Joins both banks: smoother, higher, more exotic.'), O(3, 'H-pipe', 'A small bridge between banks: keeps the V8 thump.')] },
-  muffler: { title: 'Muffler', options: [O(0, 'Factory muffler', 'Chambers that bounce sound back on itself.'), O(1, 'Sport cat-back', 'One packed chamber. Louder, still civil.'), O(2, 'Race muffler', 'Straight through with thin packing.'), O(3, 'No muffler', 'Just pipe.')] },
+  manifold: { title: 'Headers', options: [O(0, 'Factory manifold', 'Pipes as the maker cast or bent them.', 'Headers'), O(1, 'Equal-length', 'Every pulse travels the same distance. Cleaner and higher; it removes a boxer\'s rumble.'), O(2, 'Long-tube', 'Two thirds longer. Deeper, with a stronger pull low down.')] },
+  cat: { title: 'Downpipe and catalyst', options: [O(0, 'Factory catalyst', 'Thousands of hair-thin channels. Eats treble and swallows pops.', 'Catalyst'), O(1, 'High-flow cat', 'A coarser core: sharper and freer, still filtered.', 'High-flow'), O(2, 'Catless', 'An empty pipe. Raw, loud, and every pop gets out. For track use.')] },
+  mid: { title: 'Middle section', options: [O(0, 'Factory middle', 'As it left the factory.', 'Resonator'), O(1, 'Resonator delete', 'Takes out the chamber that hides the drone.', 'No resonator'), O(2, 'X-pipe', 'Joins both banks: smoother, higher, more exotic.'), O(3, 'H-pipe', 'A small bridge between banks: keeps the V8 thump.')] },
+  muffler: { title: 'Muffler', options: [O(0, 'Factory muffler', 'Chambers that bounce sound back on itself.', 'Muffler'), O(1, 'Sport cat-back', 'One packed chamber. Louder, still civil.', 'Cat-back'), O(2, 'Race muffler', 'Straight through with thin packing.'), O(3, 'No muffler', 'Just pipe.')] },
   exit: { title: 'Where it ends', options: [O(0, 'Rear exit', 'Behind the car.'), O(1, 'Side exit', 'Ahead of the rear wheel: a shorter pipe, a harder note.'), O(2, 'Open headers', 'Nothing after the collector. Drag strip only.')] },
 };
 export const has = (e) => ({ manifold: e.layout !== 'radial' && new Set(e.cyl.map((c) => c.bank)).size <= 2 && (e.cyl.length > 1), cat: !!e.exhaust.cats, mid: !e.exhaust.fixed, muffler: !!e.exhaust.muffler, exit: !e.exhaust.fixed });
@@ -19,11 +19,11 @@ export const breathes = (e) => e.kind === 'four-stroke' && !e.diesel && !!e.exha
 const banks = (e) => new Set(e.cyl.map((c) => c.bank)).size;
 export function optionsFor(e, key) {
   return OPTIONS[key].options.filter((o) => { if (key === 'mid') return o.value === 1 ? e.exhaust.resonator : o.value >= 2 ? banks(e) === 2 : true; if (key === 'manifold') return o.value !== 2 || (e.blown === 'none' && e.kind !== 'two-stroke'); return true; })
-    .map((o) => (key === 'muffler' && e.family === 'Bikes' ? { ...o, name: ['Factory can', 'Sport can', 'Race can', 'No can'][o.value] } : o));
+    .map((o) => { if (key === 'muffler' && e.family === 'Bikes') { const name = ['Factory can', 'Sport can', 'Race can', 'No can'][o.value]; return { ...o, name, word: o.value ? name : o.word }; } return key === 'mid' && !o.value && !e.exhaust.resonator ? { ...o, word: 'Middle' } : o; });
 }
 export function groupsFor(e, parts) {
   const h = has(e), P = { cat: [PART.Cat], mid: [PART.Resonator], muffler: [PART.Muffler], exit: [PART.Tip], manifold: [] }, open = parts.exit === 2, out = [];
-  for (const key of ['manifold', 'cat', 'mid', 'muffler', 'exit']) { if (!h[key] || (open && (key === 'cat' || key === 'mid' || key === 'muffler')) || optionsFor(e, key).length < 2) continue; const o = optionsFor(e, key).find((q) => q.value === parts[key]) || optionsFor(e, key)[0]; out.push({ key, parts: P[key], title: OPTIONS[key].title, now: o.name, changed: parts[key] !== 0 }); }
+  for (const key of ['manifold', 'cat', 'mid', 'muffler', 'exit']) { if (!h[key] || (open && (key === 'cat' || key === 'mid' || key === 'muffler')) || optionsFor(e, key).length < 2) continue; const o = optionsFor(e, key).find((q) => q.value === parts[key]) || optionsFor(e, key)[0]; out.push({ key, parts: P[key], title: OPTIONS[key].title, now: o.name, word: o.word, changed: parts[key] !== 0 }); }
   return out;
 }
 export function presetsFor(e) {

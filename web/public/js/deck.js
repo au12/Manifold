@@ -2,7 +2,7 @@
 import { S, FLAG } from './audio.js';
 import { Trace, Pressure, Spectrum, Strip, noteOf } from './panels.js';
 import { settings, saveSettings, diff } from './state.js';
-import { $, Board, el, flag, fmt, icon, segs, toggle, toast, write } from './ui.js';
+import { $, Board, el, flag, fmt, icon, rail, segs, toggle, toast, write } from './ui.js';
 import { clamp, heatCss, mix } from './math.js';
 import { niceTop } from './stage.js';
 
@@ -19,7 +19,7 @@ export class Deck {
     this.app = app; const box = $('#instruments').content.cloneNode(true); this.in = Object.fromEntries([...box.children].map((n) => [n.dataset.i, n])); $('#inst').append(box); for (const k in this.in) this.in[k].on = true;
     this.trace = new Trace($('#c-trace')); this.pv = new Pressure($('#c-pv')); this.fft = new Spectrum($('#c-fft')); this.strip = new Strip($('#c-strip'), $('#parts'), (k) => app.garage.show(k));
     this.note = {}; for (const k of ['trace', 'pv', 'fft', 'strip']) this.note[k] = el('span', { class: 'aside' });
-    this.n = { hint: $('#hint'), rpm: $('#rpm b'), gear: $('#gear b'), speed: $('#speed b'), unit: $('#speed i'), start: $('#start'), word: $('#start b'), ring: $('#ring'), red: $('#redline'), nums: $('#nums'), inst: $('#inst'), about: $('#about'), presets: $('#presets') };
+    this.n = { hint: $('#hint'), rpm: $('#rpm b'), gear: $('#gear b'), speed: $('#speed b'), unit: $('#speed i'), start: $('#start'), word: $('#start b'), ring: $('#ring'), red: $('#redline'), nums: $('#nums'), inst: $('#inst'), about: $('#about'), presets: $('#presets') }; this.presets = rail(this.n.presets);
     this.gas = new Pedal($('#gas'), 7, (v) => app.press('gas', v)); this.brake = new Pedal($('#brake'), 5, (v) => app.press('brake', v)); this.shown = { rpm: 0, ring: -1 }; this.t = { slow: 0, num: 0 };
     const tool = (id, ic, name) => { const b = $(id); b.innerHTML = icon[ic]; b.append(el('span', {}, name)); return b.lastChild; };
     this.words = { garage: tool('#b-garage', 'wrench', 'Build'), view: tool('#b-view', 'engine', 'Engine'), mic: tool('#b-mic', 'mic', 'Outside'), pace: tool('#b-pace', 'slow', 'Slow'), demo: tool('#b-demo', 'wheel', 'Demo'), record: tool('#b-record', 'record', 'Record') };
