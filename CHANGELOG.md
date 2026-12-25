@@ -9,6 +9,9 @@
 - **Revs and speed like the real car.** Real gear ratios, weights, drag, tyres and turbo lag. A Golf GTI needs 1.1 seconds from idle to the redline in neutral instead of 0.5, and 6.7 seconds to 100 km/h.
 - **Pops only where they belong.** Most stock cars don't pop when you lift. A few do because the real ones do, such as the RS3 and the C63. The Street, Race and Pops and bangs maps add them back, in that order.
 - **You stand behind the car.** The microphone outside hears the pipes first and the engine from further away. The level control no longer pumps, so a pull swells and idle is quiet.
+- **Nothing goes through anything else.** On some engines the header pipes ran straight through the cylinders. The pipes, crank, valve gear and intake of all 61 engines are laid out anew, the way they run on a real one, with every exhaust you can fit. A test checks every pair of parts, turning and taken apart.
+- **Turbo engines have a blow-off valve in the picture.** Lift off under boost and it opens and puffs, as long and as hard as you hear it.
+- **The factory muffler shows its inside:** a perforated pipe through the packing. Catalysts have their real size.
 - **Engine power is real power.** The K04 Extreme makes about 435 hp in the simulation as well as on the dyno sheet.
 - **The chainsaw** has no gears and no speed any more. The brake pedal is the wood.
 - **Taking over from the demo or the roadside** keeps the car in gear when the lever is in D or M. It used to drop into neutral at speed.
@@ -16,6 +19,7 @@
 ### Faster
 
 - **The instruments run evenly.** The stroke chart, the pressure loop and the glow in the exhaust move with the engine in the picture, no longer by the clock. At idle the chart's steps differed by 44% from one picture to the next; now it is 1%. The same goes for the phone apps.
+- **The engine turns evenly.** Phones draw it to the display's own clock, up to 120 pictures a second. The slowest step of drawing it takes a third to a fifth of the time it did, on every device.
 - **Slow computers keep up.** When too many pictures come late, the whole picture gets a little coarser instead of stuttering. Without a graphics card that is about 28 pictures a second instead of 11.
 
 ### Fixed
@@ -24,6 +28,7 @@
 - **The start button** changes once when the engine catches. It used to flicker between Start and Stop.
 - **The numbers in Build agree.** A slider shows the value in use, and the extra horsepower is the difference between the two numbers you see.
 - **The chainsaw and the aircraft engines** no longer show a gear and a speed.
+- **Flames at the tailpipe** can be seen from every side. Seen from behind the car they almost vanished.
 
 ## v2.3.0 — 2026-12-24
 

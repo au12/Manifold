@@ -168,8 +168,8 @@ const SHELL = `#version 300 es
 precision highp float; precision highp sampler2D; in vec3 vn, vw; in float vu; layout(location=0) out vec4 oN; layout(location=1) out vec4 oF; uniform vec3 eye; uniform float id;
 void main(){ vec3 V = normalize(eye - vw), n = normalize(vn); float f = 1. - abs(dot(n,V)); if (dot(n,V) < 0.) n = -n; oN = vec4(n*.5+.5, id); oF = vec4(vec3(.55,.66,.70) * (.035 + .16*f*f), 1.); }`;
 const GLOW = `#version 300 es
-precision highp float; precision highp sampler2D; in vec3 vn, vw; in float vu; layout(location=0) out vec4 o; uniform vec3 color, eye; uniform float soft;
-void main(){ vec3 V = normalize(eye - vw); float f = abs(dot(normalize(vn),V)); o = vec4(color * mix(1., pow(f,1.6), soft) * (soft > 1.5 ? (1.-clamp(vu,0.,1.)) : 1.), 1.); }`;
+precision highp float; precision highp sampler2D; in vec3 vn, vw; in float vu; layout(location=0) out vec4 o; uniform mat4 model; uniform vec3 color, eye; uniform float soft;
+void main(){ vec3 V = normalize(eye - vw); float f = abs(dot(normalize(vn),V)); if (soft > 1.5) f = min(1., f / max(.2, length(cross(normalize(model[1].xyz), V)))); o = vec4(color * mix(1., pow(f,1.6), soft) * (soft > 1.5 ? (1.-clamp(vu,0.,1.)) : 1.), 1.); }`;
 const QUAD = `#version 300 es
 uniform vec2 part; out vec2 uv; void main(){ vec2 p = vec2(float((gl_VertexID<<1)&2), float(gl_VertexID&2)); uv = p * part; gl_Position = vec4(p*2.-1.,0.,1.); }`;
 const BLUR = `#version 300 es

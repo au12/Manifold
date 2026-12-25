@@ -81,7 +81,7 @@ struct Body {
     // What shoots out of an opening at p, along d: a flame, or air. of: the part with the opening, which takes it along. shapes: its skins, one in
     // the other. Hidden until it blows, and then l long and w times as wide.
     Tip plume(const char* name, const Item* of, V3 p, V3 d, const std::vector<std::vector<P2>>& shapes, double r = 0, int bank = 0) {
-        const V3 y = norm(d), x = norm(cross(std::fabs(y.y) > 0.9 ? X : Y, y)), z = cross(x, y); Geo g; for (auto& s : shapes) g.lathe(s, 14);
+        const V3 y = norm(d), x = norm(cross(std::fabs(y.y) > 0.9 ? X : Y, y)), z = cross(x, y); Geo g; for (auto& s : shapes) g.lathe(s, 22);
         Style o = Style().glow(2).hide().out(of->out); o.it.air = of->air; return {add(name, g.mesh(), frame(p, x, y, z), o, true), p, x, y, z, r, bank};
     }
     static void blow(Tip& t, double l, double w) { t.it->home = frame(t.p, t.x * w, t.y * l, t.z * w); }

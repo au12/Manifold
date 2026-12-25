@@ -39,7 +39,7 @@ fragment Two SHELL(Mid in [[stage_in]], constant Eye &q [[buffer(1)]], constant 
 
 //GLOW
 fragment float4 GLOW(Mid in [[stage_in]], constant Eye &q [[buffer(1)]], constant Part &d [[buffer(2)]]) {
-  float soft = d.how.z; float3 V = normalize(q.eye.xyz - in.vw); float f = abs(dot(normalize(in.vn),V)); return float4(d.color.xyz * mix(1., pow(f,1.6), soft) * (soft > 1.5 ? (1.-clamp(in.vu,0.,1.)) : 1.), 1.); }
+  float soft = d.how.z; float3 V = normalize(q.eye.xyz - in.vw); float f = abs(dot(normalize(in.vn),V)); if (soft > 1.5) f = min(1., f / max(.2, length(cross(normalize(d.model[1].xyz), V)))); return float4(d.color.xyz * mix(1., pow(f,1.6), soft) * (soft > 1.5 ? (1.-clamp(in.vu,0.,1.)) : 1.), 1.); }
 
 //QUAD
 struct Flat { float4 at [[position]]; float2 uv; };
