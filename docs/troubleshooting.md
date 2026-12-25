@@ -3,9 +3,9 @@
 Open Settings, Help and support, **Check everything**. It looks at the sound, the simulation, the picture and offline use, and says what to do.
 
 - **No sound:** check the device's volume and the browser tab's mute. Tap Start again: browsers pause sound when a page has been in the background.
-- **Crackling:** the device cannot keep up. Set Detail to Save battery, close other apps, or pick an engine with fewer cylinders. The check shows how much of its time the simulation uses.
+- **Crackling:** the device cannot keep up. Close other apps, or pick an engine with fewer cylinders. The check shows how much of its time the simulation uses.
 - **Pedals feel late:** the page is on http, or you are on Bluetooth headphones, which add up to a quarter of a second.
-- **Jerky picture:** it lowers its detail by itself. Set Detail to Save battery to keep it low.
+- **Jerky picture:** within a few seconds it lowers its detail by itself, as far as it needs to run evenly. Settings, Picture can keep it low.
 - **No engine drawn:** WebGL 2 is off. Turn on hardware acceleration in the browser. Everything else still works.
 
 ## Reports

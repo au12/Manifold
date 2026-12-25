@@ -1,6 +1,6 @@
 # Exhaust and tune
 
-Open it with **Exhaust and tune**, **X**, or by clicking a part in the drawing of the exhaust. Your build is saved for each engine on this device. **Copy link** shares it.
+Open it with **Build**, **X**, or by clicking a part in the drawing of the exhaust. One tab holds the exhaust, the other the engine and its tune. Your build is saved for each engine on this device, and the link button copies a link that shares it.
 
 ![Exhaust and tune](screenshots/desktop-exhaust.jpg)
 
@@ -39,4 +39,4 @@ Each change is measured in the background: nine speeds, flat out, against stock.
 - **Air:** on road cars, a cold air intake, which lets the intake be heard; with forced induction, also water-methanol injection, which cools the charge.
 - **Engine:** redline, idle, cam, flywheel, final drive.
 
-Double-click a slider to put it back to stock. **Hold to hear stock** swaps the whole car for as long as you hold it.
+Sliders catch for a moment at the stock value; a double-click goes straight there. **Hold for stock** swaps the whole car for as long as you hold it, and the arrow at the top puts everything back.

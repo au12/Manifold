@@ -3,7 +3,7 @@
 | Folder | What is in it |
 |---|---|
 | `core/` | The simulation, header-only C++17: `dsp`, `exhaust`, `engine`, `garage` (the engines), `studio` (microphones), `driver` (the demo). `host.hpp` holds the numbers every app and the simulation agree on, and `bridge.cpp` is the WebAssembly interface. |
-| `web/public/` | The app: plain JavaScript modules, no framework. `worklet.js` runs the simulation. `model.js` builds the engine from its numbers, with `valves.js` for the valve gear, `pipes.js` for the exhaust and `intake.js` for the way in, `stage.js` moves it and `gl.js` renders. |
+| `web/public/` | The app: plain JavaScript modules, no framework. `worklet.js` runs the simulation. `model.js` builds the engine from its numbers, with `valves.js` for the valve gear, `pipes.js` for the exhaust and `intake.js` for the way in, `stage.js` moves it and `gl.js` renders. `deck.js` is the cockpit: pedals, lever, tools and instruments, whose charts are in `panels.js`. `garage.js` holds what can be changed on an engine, `paint.js` draws the rev counter, and `rhythm.js` decides which pictures to draw so that they come evenly. |
 | `server/` | A small Go server for the built files. |
 | `apps/mac`, `apps/windows` | Windows around the same app. |
 | `apps/phone` | What both phone apps share, in C++: the engine's drawing, the camera, the instruments, the quiz, and `manifold.h`, the one interface to all of it. |
@@ -32,7 +32,7 @@ cd server && go test ./...
 cd apps/mac && swift test     # also on Linux
 ```
 
-`npm run test:ui` drives the real app in Chrome: every engine, the garage, the quiz, a phone, offline, and plain http. `npm run shots` retakes the web app's screenshots, and `npm run icons` redraws every icon from `icon.svg`.
+`npm run test:ui` drives the real app in Chrome: every engine, every key, button and setting, the quiz, 14 window sizes where nothing may overlap, a phone, offline, and plain http. It also measures how evenly the stroke chart runs. `node tests/ui.mjs http://localhost:18436 stroke chart` runs only the steps with those words in their name, against a server you started. `npm run shots` retakes the web app's screenshots, and `npm run icons` redraws every icon from `icon.svg`.
 
 ## The desktop apps
 
@@ -42,7 +42,7 @@ cd apps/mac && swift test     # also on Linux
 
 ## The phone apps
 
-`npm run build && npm run phone` writes `build/phone`: the engine list, the parts and maps, and the shaders, all taken from `core/` and `web/`. Both apps are built from it, so nothing about an engine is typed in Kotlin or Swift. `npm test` then checks that the C++ draws all 61 engines the way the web app does, corner by corner, and that the quiz of the day is the same.
+`npm run build && npm run phone` writes `build/phone`: the engine list, the parts and maps, and the shaders, all taken from `core/` and `web/`. Both apps are built from it, so nothing about an engine is typed in Kotlin or Swift. `npm test` then checks that the C++ draws all 61 engines the way the web app does, corner by corner, and the stroke chart mark for mark, that the camera stands in the same place with every engine and its rev counter in full view, and that the quiz of the day is the same.
 
 - **Android:** open `apps/android` in Android Studio, or run `./gradlew :app:assembleDebug` there. It needs NDK 29 and CMake 3.31.
 - **Android's screens on a computer:** build the shared library for it, then run the tests. They tap through every screen at five sizes, with the engine drawn by the app's own renderer. Add `-Pshots=/some/folder` to keep the pictures.

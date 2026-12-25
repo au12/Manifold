@@ -18,6 +18,7 @@
 |---|---|
 | ![Exhaust parts with pressure waves in slow motion](docs/screenshots/desktop-exhaust.jpg) | ![Pops and burble settings](docs/screenshots/desktop-tune.jpg) |
 | ![The engine taken apart](docs/screenshots/desktop-apart.jpg) | ![Guess the engine](docs/screenshots/desktop-quiz.jpg) |
+| ![Choosing from 61 engines](docs/screenshots/desktop-engines.jpg) | ![Settings](docs/screenshots/desktop-settings.jpg) |
 
 | | | | |
 |---|---|---|---|
@@ -60,7 +61,9 @@ There is a [docker-compose.yml](docker-compose.yml) too. The container keeps no 
 
 ## Drive
 
-Hold **W** to rev, **E** and **Q** to shift, **S** to brake, **Enter** to start and stop. **C** lists the engines, **X** opens the exhaust and tune, **P** is slow motion. Phones get pedals: hold one and slide up to press harder. Gamepads work. [All the controls](docs/controls.md)
+Hold the gas pedal and slide up to press harder. The lever goes from N, which revs freely, to D, which shifts by itself, to M, where you do. **Build** changes the exhaust and the engine.
+
+With a keyboard, **W** is the gas, **S** the brake, **E** and **Q** shift, **Enter** starts and stops, **C** lists the engines and **P** is slow motion. Gamepads work too. [All the controls](docs/controls.md)
 
 ## Honest limits
 

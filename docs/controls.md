@@ -1,21 +1,34 @@
 # Controls
 
+## On the screen
+
+The browser, Windows and Mac have the same screen, and the [phone apps](phones.md#driving) nearly the same one.
+
+- **Pedals,** in the bottom corners. Hold one and slide up to press harder. Settings, Driving swaps them.
+- **N, D, M.** N revs freely, D shifts by itself, and M leaves the shifting to you, with − and + by the pedals.
+- **Build** changes the exhaust and the engine. [More](exhaust-and-tune.md)
+- **Outside** is where you listen from: behind the car, in the engine bay, in the cabin or by the road, in a tunnel or not. The volume is there too.
+- **Slow** stretches time, up to 200 times.
+- **Demo** drives by itself, and **Record** makes a WAV file.
+- **Instruments** stand between the pedals. Click a name above one to see another in its place. On a phone, swipe them.
+- **The engine:** drag to turn it, scroll or pinch to zoom, double-click to reset. The three views are above it.
+- **Guess the engine** is the ear at the top.
+
+## Keys
+
 | Key | Action | Key | Action |
 |---|---|---|---|
-| `W` / up | Throttle | `C` | All engines |
+| `W` / up | Gas | `C` | All engines |
 | `S` / down | Brake | `[` `]` | Previous, next engine |
-| `E` / right | Shift up | `X` | Exhaust and tune |
+| `E` / right | Shift up | `X` | Build |
 | `Q` / left | Shift down | `1` `2` `3` | Engine, exhaust, taken apart |
 | `Space` | Clutch | `P` | Slow motion: off, 10x, 50x |
-| `N` | Neutral | `M` | Microphone |
+| `N` | Neutral | `M` | Where you listen from |
 | `Enter` | Start or stop | `T` | Tunnel |
 | `A` | Demo drive | `R` | Record to WAV |
-| `G` | Automatic gearbox | `Esc` | Close |
+| `G` | Automatic or manual | `Esc` | Close |
 
-- **Launch control:** in first gear, hold the brake and the throttle, then let go of the brake.
-- **On-screen pedals** go by where you press: higher is harder.
-- **Phone apps:** hold a pedal and slide up to press harder. [More](phones.md#driving)
-- **Gamepad:** right trigger throttle, left trigger brake, bumpers shift, X clutch, A start, Y slow motion.
-- **The picture:** drag to turn, scroll or pinch to zoom, double-click to reset.
+- **Launch control:** in first gear, hold the brake and the gas, then let go of the brake.
+- **Gamepad:** right trigger gas, left trigger brake, bumpers shift, X clutch, A start, Y slow motion.
 - **Quiz:** `1` to `6` answer, hold `W` to rev.
-- **Mac menu:** All Engines ⌘K, next and previous ⌘] ⌘[, Exhaust and Tune ⌘E, Guess the Engine ⌘G, Record ⌘R.
+- **Mac menu:** All Engines ⌘K, next and previous ⌘] ⌘[, Build ⌘E, Guess the Engine ⌘G, Record ⌘R.
