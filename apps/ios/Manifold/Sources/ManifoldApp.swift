@@ -53,8 +53,9 @@ struct Root: View { let m: Machine; @State private var parcel: Parcel?; @State p
 }
 extension View {
     /// The engine stays above this, below it, or to the left of it.
-    func above(_ s: Stage) -> some View { edge { s.bottom = $0.minY; s.right = 0 } }
-    func below(_ s: Stage) -> some View { edge { s.top = $0.maxY } }
-    func beside(_ s: Stage) -> some View { edge { s.right = $0.minX; s.bottom = 0 } }
-    private func edge(_ f: @escaping (CGRect) -> Void) -> some View { background(GeometryReader { g in Color.clear.onChange(of: g.frame(in: .named("whole")), initial: true) { _, r in f(r) } }) }
+    func above(_ s: Stage) -> some View { whereabouts { s.bottom = $0.minY; s.right = 0 } }
+    func below(_ s: Stage) -> some View { whereabouts { s.top = $0.maxY } }
+    func beside(_ s: Stage) -> some View { whereabouts { s.right = $0.minX; s.bottom = 0 } }
+    /// Says where this is, on the whole screen or inside something that moves, now and whenever it changes.
+    func whereabouts(in space: String = "whole", _ f: @escaping (CGRect) -> Void) -> some View { background(GeometryReader { g in Color.clear.onChange(of: g.frame(in: .named(space)), initial: true) { _, r in f(r) } }) }
 }
