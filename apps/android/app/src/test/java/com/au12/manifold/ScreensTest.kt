@@ -60,7 +60,7 @@ class ScreensTest {
     private fun shot(name: String) {
         val to = System.getProperty("shots").orEmpty(); if (to.isEmpty()) return; val w = root.width; val h = root.height
         engine = Bitmap.createBitmap(Bench.picture(w, h), w, h, Bitmap.Config.ARGB_8888).asImageBitmap(); turn()
-        rule.runOnUiThread { val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); root.draw(Canvas(b)); File(to).mkdirs(); File(to, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        rule.runOnUiThread { val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); root.draw(Canvas(b)); File(to).mkdirs(); val album = name.startsWith("app-"); File(to, if (album) "$name.jpg" else "$name.png").outputStream().use { b.compress(if (album) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG, 86, it) } }
     }
 
     private fun everything(size: String) {
@@ -73,6 +73,15 @@ class ScreensTest {
         tap("Settings"); for (page in listOf("Sound", "Picture", "Driving", "Your builds", "Help and support", "Activity", "About")) { if (page == "Sound") shot("$size-14-settings"); press(page); go(); shot("$size-15-${page.lowercase().replace(' ', '-')}"); tap("Settings") }
         tap("Back to the engine"); assertEquals(Page.DRIVE, m.page)
     }
+    /** The pictures in the README. Retaken with npm run shots:phone. */
+    private fun car(id: String, lever: Int, gas: Double, seconds: Double) { rule.runOnUiThread { m.choose(m.garage[id]!!); m.mic(0); m.lever(lever); m.pedals(gas, 0.0) }; go(seconds) }
+    @Test @Config(qualifiers = "w393dp-h852dp-port-xhdpi") fun album() {
+        open(); tap("Start the engine"); car("ferrari-458", 1, 1.0, 9.0); shot("app-drive")
+        car("mazda-787b", 0, 1.0, 3.0); rule.runOnUiThread { m.pedals(0.0, 0.0) }; go(0.35); shot("app-rotary")
+        car("bmw-m3-e46".takeIf { m.garage[it] != null } ?: "vw-cc", 0, 0.0, 2.0); rule.runOnUiThread { m.open(Panel.BUILD); m.fit(m.car.presets.first { it.name == "Straight pipe" }) }; go(3.0); rule.runOnUiThread { m.pedals(1.0, 0.0) }; go(2.0); shot("app-build"); rule.runOnUiThread { m.pedals(0.0, 0.0); m.reset(); m.open(Panel.BUILD) }
+        car("wright-cyclone", 0, 0.8, 4.0); shot("app-radial"); rule.runOnUiThread { m.pedals(0.0, 0.0); m.page = Page.GARAGE }; go(); shot("app-garage")
+    }
+    @Test @Config(qualifiers = "w800dp-h360dp-land-xhdpi") fun albumSideways() { open(); tap("Start the engine"); car("ford-mustang-gt".takeIf { m.garage[it] != null } ?: "ferrari-458", 1, 1.0, 7.0); shot("app-sideways") }
     @Test @Config(qualifiers = "w393dp-h852dp-port-xhdpi") fun phone() = everything("phone")
     @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi") fun small() = everything("small")
     @Test @Config(qualifiers = "w800dp-h360dp-land-xhdpi") fun sideways() = everything("sideways")

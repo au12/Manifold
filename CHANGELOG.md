@@ -1,5 +1,19 @@
 # Changelog
 
+## v2.3.0 — 2026-12-24
+
+Manifold for Android, iPhone and iPad: native apps with the whole simulation inside. They need no server and no connection.
+
+### Added
+
+- **An Android app.** `Manifold-2.3.0.apk` below, for Android 12 or later, on phones and tablets. It asks for no internet permission, because it never uses the internet.
+- **An iPhone and iPad app,** for iOS 17 or later. It isn't in the App Store: testers get it through TestFlight, and `Manifold-2.3.0-unsigned.ipa` below is there to sign yourself.
+- **A layout made for thumbs.** The engine fills the screen, and the pedals sit where your thumbs are: hold one and slide up to press harder. The gas pedal's holes glow with the heat of the exhaust. On its side, the phone puts a pedal at each corner; a tablet puts the instruments between them.
+- **One gear lever: N, D, M.** N revs freely, D drives and shifts by itself, and M gives you a paddle above each pedal.
+- **An engine you can feel.** It ticks at idle, kicks on each pop and shakes at the limiter, on phones that can. The engine also turns a little as you tilt your hand.
+- **All of the rest:** 61 engines with favourites and search, every exhaust part and tune, the dyno, slow motion, five instruments to swipe through, the microphones and the tunnel, the demo drive, recording to a WAV file you can share, and Guess the engine with the same five a day as the web app.
+- **Check everything, reports and debug mode** in both apps, as in the web app.
+
 ## v2.2.0 — 2026-12-24
 
 A real car's build for the Volkswagen CC, and two new things to bolt on: a cold air intake and water-methanol injection.

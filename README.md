@@ -11,6 +11,7 @@
 - **A tune to change.** Pops and burble: how many, how loud, how sharp, for how long. The brap between dual-clutch shifts. Anti-lag, launch control, boost, blow-off valves, cams, redline. [Every setting](docs/exhaust-and-tune.md#the-tune).
 - **An engine you can see into.** Pistons, valves, cams and turbos move in step with the simulation, headers glow with the heat, and you can turn it, take it apart, or slow time down by 50 and watch the pressure waves run through the pipes.
 - **Guess the engine.** You hear one, you pick from six. Easy, hard, endless, and five a day that are the same for everyone.
+- **In your pocket.** Native apps for Android, iPhone and iPad that never need a connection, with pedals under your thumbs and an engine you can feel. [The phone apps](docs/phones.md).
 - **Places to listen.** Behind it, in the engine bay, in the cabin, by the side of the road with real Doppler shift, or in a tunnel. Record any of it to a WAV file.
 
 | | |
@@ -20,7 +21,9 @@
 
 | | | | |
 |---|---|---|---|
-| ![Driving on a phone](docs/screenshots/mobile-drive.jpg) | ![Changing the exhaust on a phone](docs/screenshots/mobile-exhaust.jpg) | ![The quiz on a phone](docs/screenshots/mobile-quiz.jpg) | ![A radial aircraft engine](docs/screenshots/mobile-radial.jpg) |
+| ![The phone app: a Ferrari 458 flat out in fourth](docs/screenshots/app-drive.jpg) | ![The phone app: a straight pipe on a BMW M3](docs/screenshots/app-build.jpg) | ![The phone app: a four-rotor Mazda popping on the overrun](docs/screenshots/app-rotary.jpg) | ![The phone app: a radial aircraft engine](docs/screenshots/app-radial.jpg) |
+
+![The phone app on its side](docs/screenshots/app-sideways.jpg)
 
 ## Get it
 
@@ -28,7 +31,9 @@
 |---|---|
 | **Windows** | [Manifold-Setup.exe](https://github.com/au12/Manifold/releases/latest/download/Manifold-Setup.exe). Windows 10 or 11. It is not signed: if Windows says it protected your PC, choose More info, then Run anyway. |
 | **Mac** | [Manifold.pkg](https://github.com/au12/Manifold/releases/latest/download/Manifold.pkg), or `curl -fsSL https://raw.githubusercontent.com/au12/Manifold/main/get.sh \| bash`. macOS 13 or later, Apple Silicon or Intel. |
-| **iPhone, iPad, Android** | Open your own server's https address and add it to the home screen. After that it works offline. [How](docs/install.md#phones) |
+| **Android** | `Manifold-X.Y.Z.apk` on the [newest release](https://github.com/au12/Manifold/releases/latest). Android 12 or later, phones and tablets. [More](docs/phones.md) |
+| **iPhone, iPad** | A native app too, iOS 17 or later. It isn't in the App Store: it goes to testers through TestFlight, and the release has an unsigned `.ipa` to sign yourself. [More](docs/phones.md#install) |
+| **Any phone, from your own server** | Open your server's https address and add it to the home screen. [How](docs/install.md#phones) |
 | **Terminal** | The original program that started it. [Build it from source](docs/development.md#the-terminal-program). |
 
 ### Unraid
@@ -55,18 +60,19 @@ There is a [docker-compose.yml](docker-compose.yml) too. The container keeps no 
 
 ## Drive
 
-Hold **W** to rev, **E** and **Q** to shift, **S** to brake, **Enter** to start and stop. **C** lists the engines, **X** opens the exhaust and tune, **P** is slow motion. Phones get pedals, and gamepads work. [All the controls](docs/controls.md)
+Hold **W** to rev, **E** and **Q** to shift, **S** to brake, **Enter** to start and stop. **C** lists the engines, **X** opens the exhaust and tune, **P** is slow motion. Phones get pedals: hold one and slide up to press harder. Gamepads work. [All the controls](docs/controls.md)
 
 ## Honest limits
 
 - The physics is simplified. It aims for a believable sound, not engineering accuracy: power is scaled to each car's rated figure, and pipe lengths and cam timings are estimates.
 - The engines were tuned by measurement (harmonics, idle, rev times) more than by ear. If yours sounds wrong, [say how](https://github.com/au12/Manifold/issues).
 - The Mac and Windows apps are built, installed and started by automatic tests, but have had little use on real desks yet.
-- It has been tested in Chrome and in WebKit on Linux, not yet on a real iPhone.
+- The Android and iPhone apps have been driven through every screen by automatic tests in an emulator and a simulator, not yet on real phones. How they sound, feel and run on yours is worth [an issue](https://github.com/au12/Manifold/issues).
+- The web app has been tested in Chrome and in WebKit on Linux.
 
 ## More
 
-[Engines](docs/engines.md) · [Exhaust and tune](docs/exhaust-and-tune.md) · [Controls](docs/controls.md) · [Installing](docs/install.md) · [How it makes sound](docs/how-it-works.md) · [When something is wrong](docs/troubleshooting.md) · [Development](docs/development.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
+[Engines](docs/engines.md) · [Exhaust and tune](docs/exhaust-and-tune.md) · [Controls](docs/controls.md) · [Phone apps](docs/phones.md) · [Installing](docs/install.md) · [How it makes sound](docs/how-it-works.md) · [When something is wrong](docs/troubleshooting.md) · [Development](docs/development.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
 
 ## Credits
 

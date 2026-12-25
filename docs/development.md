@@ -2,10 +2,13 @@
 
 | Folder | What is in it |
 |---|---|
-| `core/` | The simulation, header-only C++17: `dsp`, `exhaust`, `engine`, `garage` (the engines), `studio` (microphones), `driver` (the demo). `bridge.cpp` is the WebAssembly interface. |
+| `core/` | The simulation, header-only C++17: `dsp`, `exhaust`, `engine`, `garage` (the engines), `studio` (microphones), `driver` (the demo). `host.hpp` holds the numbers every app and the simulation agree on, and `bridge.cpp` is the WebAssembly interface. |
 | `web/public/` | The app: plain JavaScript modules, no framework. `worklet.js` runs the simulation, `stage.js` and `model.js` draw the engine, `gl.js` renders. |
 | `server/` | A small Go server for the built files. |
 | `apps/mac`, `apps/windows` | Windows around the same app. |
+| `apps/phone` | What both phone apps share, in C++: the engine's drawing, the camera, the instruments, the quiz, and `manifold.h`, the one interface to all of it. |
+| `apps/android` | The Android app: Kotlin and Compose, drawing with OpenGL ES 3 and playing through AAudio. |
+| `apps/ios` | The iPhone and iPad app: SwiftUI, drawing with Metal and playing through AVAudioEngine. |
 | `manifold.cpp` | The terminal program. |
 
 ## Build and run
@@ -29,13 +32,27 @@ cd server && go test ./...
 cd apps/mac && swift test     # also on Linux
 ```
 
-`npm run test:ui` drives the real app in Chrome: every engine, the garage, the quiz, a phone, offline, and plain http. `npm run shots` retakes the screenshots, and `npm run icons` redraws every icon from `icon.svg`.
+`npm run test:ui` drives the real app in Chrome: every engine, the garage, the quiz, a phone, offline, and plain http. `npm run shots` retakes the web app's screenshots, and `npm run icons` redraws every icon from `icon.svg`.
 
 ## The desktop apps
 
 - **Mac:** `apps/mac/install.sh` builds, packs and opens the installer.
 - **Windows:** `cd apps/windows && npx @tauri-apps/cli@2 build`.
 - Both accept `--self-test out.json`: they start, run an engine for six seconds, and write what works.
+
+## The phone apps
+
+`npm run build && npm run phone` writes `build/phone`: the engine list, the parts and maps, and the shaders, all taken from `core/` and `web/`. Both apps are built from it, so nothing about an engine is typed in Kotlin or Swift. `npm test` then checks that the C++ draws all 61 engines the way the web app does, corner by corner, and that the quiz of the day is the same.
+
+- **Android:** open `apps/android` in Android Studio, or run `./gradlew :app:assembleDebug` there. It needs NDK 29 and CMake 3.31.
+- **Android's screens on a computer:** build the shared library for it, then run the tests. They tap through every screen at five sizes, with the engine drawn by the app's own renderer. Add `-Pshots=/some/folder` to keep the pictures.
+  ```sh
+  cmake -S apps/android/app/src/main/cpp -B build/phone/jvm -DCMAKE_BUILD_TYPE=Release && cmake --build build/phone/jvm
+  cd apps/android && ./gradlew :app:testDebugUnitTest :app:lintDebug
+  ```
+- **iPhone and iPad:** on a Mac with Xcode 26, `apps/ios/tools/generate.sh` makes the Xcode project from `project.yml`.
+- **Both in a simulator and an emulator:** Actions, Phone screens, Run workflow. It taps through the real apps and keeps the pictures and the logs.
+- `npm run shots:phone` retakes the phone pictures in the README.
 
 ## The terminal program
 

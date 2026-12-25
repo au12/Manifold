@@ -208,10 +208,10 @@ private:
         sx = mix(sx, ((a.x + a.w / 2) / W) * 2 - 1, q); sy = mix(sy, 1 - ((a.y + a.h * (dial ? 0.46 : 0.5)) / H) * 2, q);
         cam = camera(target, y, p, dist * turnBy.zoom, FOV, W / H, sx, sy);
 
-        // The dial is as wide as the space allows, whatever the engine.
+        // The dial is as wide as the space allows, whatever the engine, and stays off the controls below it.
         const double floorAt = std::min(-0.50, model->low - 0.06); low = lowSet ? mix(low, floorAt, 0.12) : floorAt; lowSet = true; middle = mix(middle, model->span * 0.10 + 0.10, q);
-        const double labels = (niceTop(redline > 0 ? redline : spec.redline) <= 5000 ? 38 : 20) / W; double r0 = 0.3, r1 = 2.2; for (int k = 0; k < 14; ++k) { const double r = (r0 + r1) / 2; bool ok = true; for (int j = 0; j < 24 && ok; ++j) { const double t = j / 24.0 * TURN; const Seen e = project(cam.vp, {middle + std::cos(t) * r * 1.20, low, std::sin(t) * r * 1.20}); ok = e.w > 0.2 && std::fabs(e.x - sx) < a.w / W - labels; } if (ok) r0 = r; else r1 = r; }
-        if (!settling && turnBy.zoom == 1 && std::fabs(turnBy.yaw) < 1e-3) radius = mix(radius, clamp(r0, 0.45, 1.5), q);
+        const double labels = (niceTop(redline > 0 ? redline : spec.redline) <= 5000 ? 38 : 20) / W; const double bottom = 1 - (a.y + a.h) / H * 2; double r0 = 0.3, r1 = 2.2; for (int k = 0; k < 14; ++k) { const double r = (r0 + r1) / 2; bool ok = true; for (int j = 0; j < 24 && ok; ++j) { const double t = j / 24.0 * TURN; const Seen e = project(cam.vp, {middle + std::cos(t) * r * 1.20, low, std::sin(t) * r * 1.20}); ok = e.w > 0.2 && std::fabs(e.x - sx) < a.w / W - labels && e.y > bottom; } if (ok) r0 = r; else r1 = r; }
+        if (!settling && turnBy.zoom == 1 && std::fabs(turnBy.yaw) < 1e-3) radius = mix(radius, clamp(r0, 0.62, 1.5), q);
         aimed = true;
     }
 

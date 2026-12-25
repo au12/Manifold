@@ -2,6 +2,7 @@
 
 ## Shipped
 
+- **2.3.0:** native Android, iPhone and iPad apps that need no server.
 - **2.2.0:** K04 Extreme for the CC, cold air intake, water-methanol injection and light flutter.
 - **2.1.0:** the name Manifold and its logo, the Volkswagen CC 2.0 TSI, and its K04 turbo.
 - **2.0.0:** the app itself. Cutaway engines, sixty of them, exhaust parts, tune, dyno, slow motion, quiz, roadside mic and tunnel, Windows, Mac, Docker and phones.
@@ -10,7 +11,7 @@
 ## Ideas
 
 - **Quiz scores for a household.** A leaderboard on the server, or through au12 Arcade's shared players. Needs the container to start keeping data.
-- **Drive by GPS.** The phone follows the real car's speed and plays another engine through its speakers. Upstream had this idea first.
+- **Drive by GPS.** The phone app follows the real car's speed and plays another engine through its speakers. Upstream had this idea first.
 - **Read a real car.** Take rpm and throttle from an OBD dongle, so the simulated engine mirrors the one you are driving.
 - **Match a recording.** Record your car, and let the app adjust pipe lengths and mufflers until the spectra agree.
 - **Build your own engine.** Cylinders, bank angle, crank and firing order from scratch, with the drawing following along.
@@ -20,6 +21,5 @@
 
 ## Deferred
 
-- **Native iPhone and Android apps.** The installed web app does the same job. Look again if iOS starts interrupting the sound, or if GPS and OBD need it.
 - **Sound recordings of real engines.** Never: working it out is the point.
 - **Accurate lap or dyno figures.** The model is built for sound. Power is scaled to the rated figure.
