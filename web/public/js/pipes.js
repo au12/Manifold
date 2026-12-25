@@ -159,7 +159,7 @@ class Pipes {
     // Seen along the way, the front pipe of each pair lies outside in the bend and the rear one turns inside it.
     const pair = (list, y, turn) => { let xa = xc - B * 0.42; list.forEach((q, k) => { const p = q.p, zk = z + (k - 0.5) * g * turn; if (k) xa += g * Math.tan(Math.atan2(Math.abs(zk - p[2]), xa - p[0]) / 2); const w = [p, [p[0], y, p[2]], [xa, y, zk], [xc + B * 0.27, y, zk]]; this.header(q, w); ends.push([xc + B * 0.24, y, zk]); }); };
     this.fly = [0, -0.80, 0]; pair(near, y1, 1); pair(far, y1 - g, -1);
-    const yT = B * 0.62, zT = z + B * 0.40, xt = xc + B * 1.05, t = this.turbo({ no: 0, fly: [0.35, 0, 0.3] }, [xt, yT, zT], [0, -1, 0], Z), i = t.inlet, w = new Way([[xc + B * 0.24, y1 - g / 2, z], [xt, y1 - g / 2, z], i], B * 0.38), l = B * 0.42, u = B * 0.19;
+    const yT = B * 0.62, zT = z + B * 0.40, xt = xc + B * 1.05, t = this.turbo({ no: 0, fly: [0.08, 0.10, 0.3] }, [xt, yT, zT], [0, -1, 0], Z), i = t.inlet, w = new Way([[xc + B * 0.24, y1 - g / 2, z], [xt, y1 - g / 2, z], i], B * 0.38), l = B * 0.42, u = B * 0.19;
     this.put('merge', new Geo().merge(w, 0, l, ends, this.r, u).along(w, l, w.length, [[u, 0], [u, 1]], 18), { color: this.metal, rough: 0.4, hot: [0, 0], out: [0.1, -0.55, 0.3], bank: 0, header: near[0].c.i, wave: null });
     const p = t.outlet; this.lay(0, 1, [p, mad(p, X, B * 0.32), [p[0] + B * 1.35, -B * 0.55, zT]], 1);
   }

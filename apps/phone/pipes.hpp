@@ -177,7 +177,7 @@ private:
         // Seen along the way, the front pipe of each pair lies outside in the bend and the rear one turns inside it.
         const auto pair = [&](const std::vector<const Port*>& list, double y, double turn) { double xa = xc - B * 0.42; for (size_t k = 0; k < list.size(); ++k) { const V3 p = list[k]->p; const double zk = z + (static_cast<double>(k) - 0.5) * g * turn; if (k) xa += g * std::tan(std::atan2(std::fabs(zk - p.z), xa - p.x) / 2); header(*list[k], {p, {p.x, y, p.z}, {xa, y, zk}, {xc + B * 0.27, y, zk}}); ends.push_back({xc + B * 0.24, y, zk}); } };
         fly = {0, -0.80, 0}; pair(near, y1, 1); pair(far, y1 - g, -1);
-        const double yT = B * 0.62, zT = z + B * 0.40, xt = xc + B * 1.05, l = B * 0.42, u = B * 0.19; const Inlet t = turbo({xt, yT, zT}, {0, -1, 0}, Z, {0.35, 0, 0.3}); const Way w({{xc + B * 0.24, y1 - g / 2, z}, {xt, y1 - g / 2, z}, t.inlet}, B * 0.38);
+        const double yT = B * 0.62, zT = z + B * 0.40, xt = xc + B * 1.05, l = B * 0.42, u = B * 0.19; const Inlet t = turbo({xt, yT, zT}, {0, -1, 0}, Z, {0.08, 0.10, 0.3}); const Way w({{xc + B * 0.24, y1 - g / 2, z}, {xt, y1 - g / 2, z}, t.inlet}, B * 0.38);
         put("merge", Geo().merge(w, 0, l, ends, r, u).along(w, l, w.length(), {{u, 0}, {u, 1}}, 18), Style().color(metal).rough(0.4).heats().out({0.1, -0.55, 0.3}).header(near[0]->c.i));
         const V3 p = t.outlet; lay(0, 1, {p, mad(p, X, B * 0.32), {p.x + B * 1.35, -B * 0.55, zT}}, 1);
     }

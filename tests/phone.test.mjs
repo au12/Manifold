@@ -19,14 +19,20 @@ const check = (...a) => run(exe, a, { maxBuffer: 1 << 28 }).then((r) => r.stdout
 const model = check('model'), app = check('app'), days = DAYS.map((d) => check('quiz', d)), shots = gl ? ['vw-cc', 'mazda-787b'].map((e) => check('shot', '--engine', e, '--d', '1', '--secs', '2')) : []; for (const p of [model, app, ...days, ...shots]) p.catch(() => {});
 
 test('every engine is drawn as on the web, corner for corner', async () => {
-  const { EngineModel } = await import('../web/public/js/model.js'), r = { mesh: (g) => ({ g, free() {} }) }, models = {}; let worst = 0, n = 0;
+  const { EngineModel } = await import('../web/public/js/model.js'), r = { mesh: (g) => ({ g, free() {} }) }, models = {}, all = (a) => (a || []).reduce((t, v) => t + v, 0), far = (a, b) => Math.abs(a - b) / Math.max(1, Math.abs(a)); let worst = 0, n = 0;
   for (const row of (await model).trim().split('\n').map((l) => JSON.parse(l))) {
     const m = models[row.id] ||= new EngineModel(r, engines.find((e) => e.id === row.id)); m.crossAt = row.cross; m.exhaust(row.pipes, row.parts); for (const it of m.items) it.fresh = 0;
+    const bad = []; let parts = 'none at 37.5 degrees';
     [0, 37.5, 251.25, 500.5, 1433.25].forEach((deg, i) => {
-      m.update({ deg, heat: 0.7, load: 0.8, fuel: 0.9, late: 0, spool: 1.1, explode: 0.3, rock: 0.02 }, 0.016); let pos = 0, nor = 0, look = 0, corners = 0; const all = (a) => (a || []).reduce((t, v) => t + v, 0);
-      for (const it of m.items) if (!it.hide) { const M = it.m, { p, n: q } = it.mesh.g; corners += p.length / 3; for (let k = 0; k < p.length; k += 3) for (let c = 0; c < 3; c++) { pos += (c + 1) * Math.abs(M[c] * p[k] + M[4 + c] * p[k + 1] + M[8 + c] * p[k + 2] + M[12 + c]); nor += (c + 1) * Math.abs(M[c] * q[k] + M[4 + c] * q[k + 1] + M[8 + c] * q[k + 2]); } look += all(it.hot) + all(it.emit) + all(it.color) + (it.wave ? all([...it.wave]) : 0); }
-      assert.equal(corners, row.at[i][3], `${row.id} at ${deg}: corners`); [pos, nor, look].forEach((v, k) => { const d = Math.abs(v - row.at[i][k]) / Math.max(1, Math.abs(v)); worst = Math.max(worst, d); assert.ok(d < 2e-4, `${row.id} at ${deg}: ${v} on the web, ${row.at[i][k]} here`); }); n++;
+      m.update({ deg, heat: 0.7, load: 0.8, fuel: 0.9, late: 0, spool: 1.1, explode: 0.3, rock: 0.02 }, 0.016); let pos = 0, nor = 0, look = 0, corners = 0; const named = {};
+      for (const it of m.items) if (!it.hide) {
+        const M = it.m, { p, n: q } = it.mesh.g, before = pos; corners += p.length / 3; for (let k = 0; k < p.length; k += 3) for (let c = 0; c < 3; c++) { pos += (c + 1) * Math.abs(M[c] * p[k] + M[4 + c] * p[k + 1] + M[8 + c] * p[k + 2] + M[12 + c]); nor += (c + 1) * Math.abs(M[c] * q[k] + M[4 + c] * q[k + 1] + M[8 + c] * q[k + 2]); }
+        look += all(it.hot) + all(it.emit) + all(it.color) + (it.wave ? all([...it.wave]) : 0); const w = named[it.name] ||= [0, 0]; w[0] += pos - before; w[1] += p.length / 3;
+      }
+      const at = row.at[i], off = [pos, nor, look].map((v, k) => far(v, at[k])); worst = Math.max(worst, ...off); n++; if (corners !== at[3] || Math.max(...off) >= 2e-4) bad.push(`at ${deg} degrees ${corners} corners on the web, ${at[3]} here, off by ${off.map((x) => x.toExponential(1)).join(', ')}`);
+      if (i === 1) { const other = Object.keys({ ...named, ...row.named }).filter((k) => { const a = named[k] || [0, 0], b = row.named[k] || [0, 0]; return a[1] !== b[1] || far(a[0], b[0]) >= 1e-4; }); if (other.length) parts = other.join(', '); }
     });
+    assert.equal(bad.length, 0, `${row.id} with ${JSON.stringify(row.parts)}: ${bad.join('; ')}. Parts that differ: ${parts}`);
   }
   assert.equal(n, engines.length * 4 * 5); console.log(`# ${n} poses, largest difference ${worst.toExponential(1)}`);
 });
