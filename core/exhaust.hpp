@@ -76,7 +76,7 @@ static Fitted fitExhaust(const Line& L, const std::vector<PipeSpec>& asWritten, 
     const double u = L.dia / 0.063;             // a bigger engine needs a wider pipe, and everything on it grows along
     auto add = [&](PipeSpec s) { f.pipes.push_back(s); };
     // The turbine takes energy out of every pulse, blurs what is left and lets little treble past.
-    if (turbo) add({0.16 * u, L.dia * 0.85, 1200, 0.8, 0.8, Part::Turbo});
+    if (turbo) add({0.16 * u, L.dia * 0.85, 2500, 0.8, 0.8, Part::Turbo});
     if (p.exit == 2) {
         add({0.25 * u + 0.12, L.dia * 1.12, 14000, 0.99, 0, Part::Collector});
         add({0.10, L.dia * 1.15, 15000, 0.99, 0, Part::Tip});

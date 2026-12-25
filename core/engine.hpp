@@ -521,7 +521,7 @@ private:
             // A factory silencer has a chamber on the side whose air swings at the note that drones at everyday revs, and cancels it.
             if (line.tuned > 0 && spec.kind == Kind::FourStroke) {
                 double n = 0; for (auto& c : spec.cyl) n += c.bank == b;
-                const double w = 2 * PI * 0.45 * spec.redline / 120 * n;
+                const double w = 2 * PI * 0.5 * spec.redline / 120 * n;
                 bk.sideC = DT * GAM * PATM / line.tuned; bk.sideL = DT * w * w * line.tuned / (GAM * PATM);
             }
             const double rTip = line.pipes.back().dia / 2;
@@ -683,7 +683,7 @@ private:
                 if (std::fabs(omega - wt) < 0.030 * redW) matchedT += DT;
                 const bool ready = swapped && (matchedT > 0.012 || shiftT > S + 0.50);
                 biteTo = ready ? 1 : 0; close = 0.10;
-                const double blip = clampd(9.0 * (wt * 1.01 - ahead) / redW + 0.05, 0, 0.95);
+                const double blip = clampd(9.0 * (wt * 1.01 - ahead) / redW + 0.05, 0, spec.diesel ? 0.5 : 0.95);      // a diesel has plenty down there
                 want = ready ? std::max(pedal * smooth01((bite - 0.2) / 0.6), blip * (1 - bite) * 0.4) : blip;
                 if (ready && bite > 0.99) finishShift();
             }
@@ -737,9 +737,10 @@ private:
         // Rev limiter: cuts the spark until the revs have dropped a little. Holding the brake
         // and the gas in first gear uses it as launch control, at a lower speed.
         const double lim = launchHold ? spec.idle + spec.launch * (red - spec.idle) : red;
-        // One cylinder after the other takes time, so it starts a little early when the revs come up fast.
+        // One cylinder after the other takes time, and so does closing the throttle: when the revs come up fast it starts a little early.
+        const double early = (spec.softLimit ? 0.055 : hard ? 0 : 0.02) * std::max(0.0, alpha) * 60 / (2 * PI);
         if (limiting) { limitHold -= DT; if (limitHold <= 0 && r < lim * 0.978) limiting = false; }
-        else if (r + (hard ? 0 : 0.02 * spec.idle * std::max(0.0, rateLP)) > lim && !holdRpm) { limiting = true; limitHold = 0.012; }
+        else if (r + early > lim && !holdRpm) { limiting = true; limitHold = 0.012; }
         limitCut = hard ? limiting : limiting ? clampd(std::max(limitCut + DT / 0.05, (r / lim - 1) / 0.02), 0, 1) : std::max(0.0, limitCut - DT / 0.05);
 
         // Overrun: most injected engines stop fuelling when you lift off, and ease it back in near idle.
@@ -829,8 +830,7 @@ private:
         const int id = static_cast<int>(&c - cyls.data());
         // How keen the exhaust is to pop: the map, the time since the foot lifted, the revs, the catalyst. Pops come
         // so many a second, not so many a firing, and one is often followed by another.
-        const double keen = spec.crackle * line.pops * (overT < spec.popWindow ? 1 : std::exp(-3 * (overT - spec.popWindow)))
-                            * smooth01((rpm() / spec.redline - spec.popFrom + 0.05) / 0.1);
+        const double keen = spec.crackle * line.pops * (overT < spec.popWindow ? 1 : std::exp(-3 * (overT - spec.popWindow))) * popSpeed();
         const double firings = std::max(1.0, omega * (180 / PI) / cycle * static_cast<double>(cyls.size()));       // a second
         const bool sparky = stock.sparkCut || spec.carburettor || spec.crackle > 0.6;                             // unburnt fuel gets out
         bool fire = spark && !(rng.uni() < (dil - 0.62) * 0.9) && !(rng.uni() < tcCut * 0.5);
@@ -1061,7 +1061,8 @@ private:
         if (spec.pumpInjector && !muteExtras) rush += running * (0.09 + 0.59 * pull - rush);
         air += ((catchT > 0 ? 0.3 : 1) - air) * DT * 20;                         // only a little air moves before the first burn
         rush *= air;
-        churn = omega < 1 ? 0 : plain ? 0.25 * swirl : swirl;
+        // The whirls fade as the gas slows down. Only the weak pulses of a shut throttle stay as uneven as those at full flow.
+        churn = omega < 1 ? 0 : swirl * (plain ? 0.25 : clampd(std::max(pull / 0.6, 1.2 * (1 - pPlenum / PATM)), 0.7, 1));
         const double bright = exDull + (exBright - exDull) * rush;
         for (auto& b : banks) {                                            // headers meet at the collector
             Pipe& p0 = b.pipes[0];
@@ -1134,13 +1135,15 @@ private:
         }
     }
 
-    // Unburnt mixture lighting up in the hot exhaust: the pops and bangs.
+    double popSpeed() const { return smooth01((rpm() / spec.redline - spec.popFrom + 0.05) / 0.1); }      // too slow, and nothing pops
+    // Unburnt mixture lighting up in the hot exhaust: the pops and bangs. With a carburettor or a rotor also at idle.
     double afterfire(Bank& b) {
         b.fuel -= b.fuel * DT * 1.6;
         if (b.popEnv < 0.02) {
             const double unit = Vd * 1.2;
             const double f = b.fuel / unit;
-            if (f > 0.15 && heat > 0.12 && rng.uni() < DT * std::min(f, 4.0) * 2.5 * (0.2 + std::min(1.5, spec.crackle)) * (lagging ? 1.6 : 1)) {
+            if (f > 0.15 && heat > 0.12 && rng.uni() < DT * std::min(f, 4.0) * 2.5 * (0.2 + std::min(1.5, spec.crackle)) * (lagging ? 1.6 : 1)
+                && (spec.carburettor || spec.kind == Kind::Rotary || rng.uni() < popSpeed())) {
                 const double luck = rng.uni();
                 b.popAmp = std::min(f, 3.0) * (0.15 + 1.1 * luck * luck) * unit * 55000; banged = 1;
                 b.popEnv = b.popTail = 1; b.popRise = 0; b.popTau = (0.0012 + 0.0030 * rng.uni()) / std::max(0.2, spec.popSharp);

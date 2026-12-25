@@ -119,7 +119,7 @@ static std::vector<EngineSpec> makeEngines() {
         s.direct = true; s.hp = 220;
         fires(s, {1, 3, 4, 2}, {0.16, 0.13, 0.13, 0.16});
         s.litres = 1.98; s.boreStroke = 0.89; s.compression = 9.6; s.idle = 760; s.redline = 6800; s.inertia = 0.225; cams(s, 128, 374, 348, 584);
-        s.headerDia = 0.038; s.line.dia = 0.065; s.line.tip = 0.085; s.line.quiet = 1.2; s.brap = 0.45;
+        s.headerDia = 0.038; s.line.dia = 0.065; s.line.tip = 0.085; s.line.quiet = 1.4; s.brap = 0.45;
         turbo(s, 1.1, 0.5, Valve::BlowOff, 0.9); s.exLevel = 0.8; s.inLevel = 0.42; s.mechLevel = 0.2; car(s, 1400, 0.68, 0.06, 0.8); gears(s, 1.97, 1, {14.05, 8.73, 5.94, 4.38, 3.43, 2.89});
     });
     // From Meenic/firing-order #6 by HiggsWRX. There it is any EA888 hot hatch; here it is the CC with the first
@@ -129,7 +129,7 @@ static std::vector<EngineSpec> makeEngines() {
         s.direct = true; s.hp = 200;
         fires(s, {1, 3, 4, 2}, {0.16, 0.12, 0.12, 0.16});
         s.litres = 1.98; s.boreStroke = 0.89; s.compression = 9.6; s.idle = 800; s.redline = 6800; s.inertia = 0.245; s.breath = 0.80;
-        s.headerDia = 0.040; s.line.dia = 0.070; s.line.tip = 0.075; s.line.quiet = 1.2; s.steep = 0.95; s.brap = 0.4;
+        s.headerDia = 0.040; s.line.dia = 0.070; s.line.tip = 0.075; s.line.quiet = 1.4; s.steep = 0.95; s.brap = 0.4;
         turbo(s, 0.6, 0.65, Valve::BlowOff, 1.1); s.inLevel = 0.40; s.mechLevel = 0.22; car(s, 1520, 0.67, 0.08, 0.75); gears(s, 1.99, 1, {14.05, 8.73, 5.94, 4.38, 3.43, 2.89});
         s.kits = {{"K04 turbo", "The bigger turbo from the quick Audis, mapped to suit. It wakes later, then pulls all the way to the top.",
                    {{"boost", 1.45}, {"spool", 0.8}, {"whistle", 1.35}, {"redline", 7000}, {"crackle", 0.2}, {"brap", 0.6}}, {}},
@@ -573,8 +573,8 @@ static std::vector<EngineSpec> makeEngines() {
     struct Run { const char* id; double col, front, mid, rear; int tails = 1; };
     for (const Run& r : std::initializer_list<Run>{
         {"bmw-435i", 0.13, 0.93, 0.97, 0.40, 2}, {"bmw-m3-e46", 0.15, 0.58, 1.45, 0.33, 4}, {"supra-mk4", 0.32, 0.48, 1.04, 0.30},
-        {"skyline-r34", 0.48, 0.62, 0.87, 0.31}, {"audi-quattro-s1", 0.28, 0.73, 0.86, 0.49}, {"audi-rs3", 0.14, 0.75, 1.01, 0.38, 2},
-        {"golf-gti", 0.10, 0.88, 1.00, 0.31, 2}, {"vw-cc", 0.11, 1.29, 0.74, 0.33, 2}, {"evo-ix", 0.68, 0.26, 0.97, 0.31},
+        {"skyline-r34", 0.48, 0.62, 0.87, 0.31}, {"audi-quattro-s1", 0.28, 0.73, 0.86, 0.49}, {"audi-rs3", 0.14, 0.73, 1.08, 0.42, 2},
+        {"golf-gti", 0.10, 0.80, 1.00, 0.41, 2}, {"vw-cc", 0.11, 1.29, 0.74, 0.33, 2}, {"evo-ix", 0.68, 0.26, 0.97, 0.31},
         {"honda-s2000", 0.29, 0.73, 0.86, 0.29, 2}, {"integra-type-r", 0.34, 0.87, 0.91, 0.21}, {"ae86", 0.52, 0.56, 1.05, 0.26},
         {"mx5-na", 0.80, 0.28, 0.85, 0.25}, {"golf-tdi", 0.16, 0.68, 1.25, 0.23, 2}, {"alfa-156-gta", 0.43, 0.50, 0.98, 0.47},
         {"nissan-350z", 0.29, 0.71, 1.04, 0.53}, {"nissan-gtr", 0.31, 0.75, 1.00, 0.35, 2}, {"golf-vr6", 0.45, 0.34, 0.82, 0.50, 2},

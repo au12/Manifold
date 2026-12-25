@@ -37,11 +37,11 @@ A level control like a recorder's halves the steps in loudness: idle stays audib
 
 - Each engine starts, idles within 12% of its target and reaches its redline.
 - The strongest notes match the firing order. A Subaru's stock headers add notes at 1.5 and 2.5 times crank speed, and those are the rumble. With equal-length ones only 2 and 4 are left, as in a plain four.
-- A freer exhaust is louder. At the tailpipe a sport cat-back adds about 10 dB on the CC, 4 on a Corvette and 2 on a Ferrari 458, which is loud from the factory. A race can adds 19, 8 and 5, and a straight pipe 31, 22 and 15.
+- A freer exhaust is louder. At the tailpipe a sport cat-back adds about 10 dB on the CC, 4 on a Corvette and 2 on a Ferrari 458, which is loud from the factory. A race can adds 21, 8 and 5, and a straight pipe 34, 23 and 15.
 - With the pedal down in automatic, the CC, Golf GTI, S2000, 458 and Corvette reach 100 km/h within 10% of the real cars' times. A GTI needs 1 second from idle to the redline in neutral and 3.5 to fall back, a Formula 1 V10 takes 0.3 to get there. Launch control, which is brake and gas together, gives the times in magazines.
 - Every engine makes its rated power. The gas pushes harder or softer by one factor per engine to get there, about 1.2 for a typical one.
 - Overtones and the noise between them were compared with recordings of a real Ferrari 458, a BMW M1 Procar and a four-cylinder BAC Mono at the same speed. The recordings are only measured against and are not in the app.
-- Flat out in the middle of its revs, a stock four-cylinder has about half of its sound below 400 Hz, weighted as an ear hears it, and near the redline the middle of the sound lies between 600 and 800 Hz. More below is a drone, more above is a hiss.
+- Flat out in the middle of its revs, a stock four-cylinder has a quarter to half of its sound below 400 Hz, weighted as an ear hears it, and near the redline the middle of the sound lies between 650 and 850 Hz. More below is a drone, more above is a hiss.
 - No note stands still while the revs climb. If one does, it is a pipe ringing, and too much of that is what makes an engine sound like a toy.
 
 The model is simplified: gas moves in one dimension, chemistry is a burn curve, and pipe lengths and cam timings are estimates. For the pipes under the car they start from its wheelbase and where the engine and the catalyst sit.
