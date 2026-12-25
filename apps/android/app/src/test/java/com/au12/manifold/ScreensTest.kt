@@ -25,6 +25,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
@@ -68,6 +70,8 @@ class ScreensTest {
     /** Something further down the page. Scrolling needs the clock to run by itself. */
     private fun press(says: String) { rule.mainClock.autoAdvance = true; rule.onNodeWithText(says).performScrollTo(); rule.mainClock.autoAdvance = false; rule.onNodeWithText(says).performClick() }
     private fun tapText(says: String) { rule.onNodeWithText(says).performClick(); go() }
+    /** The instruments are pages beside each other. */
+    private fun next(on: String) { val far = root.width * 0.3f; rule.onNodeWithText(on, substring = true).performTouchInput { swipe(center, center - Offset(far, 0f), 120) }; go(1.0) }
     private fun sees(text: String) = assertTrue("\"$text\" is on the screen", rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty())
     private fun drawn(): Bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888).also { b -> rule.runOnUiThread { root.draw(Canvas(b)) } }
     /** The whole screen as a picture. The engine in it is drawn by the app's own renderer, on the computer's OpenGL. */
@@ -81,7 +85,8 @@ class ScreensTest {
         open(); rule.runOnUiThread { m.openTour() }; go(0.1); watch(1.2); sees("Just physics"); shot("$size-0-tour-0"); tapText("Skip"); assertFalse("skipped, it stays off", m.on); sees("START"); shot("$size-1-cold"); tapText("How the sound is made")
         for (i in 1..Machine.LIVE) { tapText(if (i == 1) "Follow the air" else "Next"); watch(if (i == 6) 3.0 else 1.6); sees("Step $i of 7"); shot("$size-0-tour-$i") }
         rule.runOnUiThread { m.pedals(1.0, 0.0) }; watch(1.5); assertTrue("the gas is yours", m[S.RPM] > 3500); tapText("Start driving"); go(1.0); assertTrue("it goes on running", m.on && m[S.RPM] < 3500 && m.store.toured); tap("Stop the engine"); go(3.0); assertFalse(m.on)
-        tap("Start the engine"); go(2.0); assertTrue(m.on); rule.onNodeWithContentDescription("Brake").assertExists(); shot("$size-2-drive"); rule.runOnUiThread { m.pedals(1.0, 0.0) }; go(2.5); assertTrue(m[S.RPM] > 4000); shot("$size-2-flat-out"); rule.runOnUiThread { m.pedals(0.0, 0.0) }; go(1.0)
+        tap("Start the engine"); go(2.0); assertTrue(m.on); rule.onNodeWithContentDescription("Brake").assertExists(); shot("$size-2-drive"); rule.runOnUiThread { m.pedals(1.0, 0.0) }; go(2.5); assertTrue(m[S.RPM] > 4000); shot("$size-2-flat-out")
+        if (size == "phone" || size == "small") { next("rpm"); sees("torque"); next("torque"); shot("$size-2-order"); next("Firing order"); sees("Fires at"); shot("$size-2-spectrum"); next("Fires at"); sees("bar at the peak"); shot("$size-2-pressure") } else if (size == "sideways") { next("rpm"); next("torque"); rule.onNodeWithContentDescription("Firing order ${m.car.order}").assertExists(); shot("$size-2-order") } else sees("Firing order"); rule.runOnUiThread { m.pedals(0.0, 0.0) }; go(1.0)
         tap("Where you listen from"); sees("Tunnel"); tapText("Cabin"); assertEquals(2, m.mic); shot("$size-3-listen"); tap("Slow motion"); assertTrue("one tap slows it", m.pace < 0.2); m.pace(0.02); go(); sees("50 times slower"); shot("$size-4-slow"); tapText("Back to real time"); tap("Slow motion"); tap("View: engine"); assertEquals(1, m.view); go(2.0); shot("$size-4-exhaust"); tap("View: exhaust"); go(2.0); shot("$size-4-apart"); tap("View: taken apart"); assertEquals(0, m.view)
         tapText("M"); assertEquals(2, m.lever); tap("Shift up"); shot("$size-5-manual"); sees("ESC on"); tap("ESC"); sees("ESC off"); assertFalse("the tyres may spin", m.store.traction); shot("$size-5-esc-off"); tapText("N"); tap("ESC"); sees("ESC on"); assertTrue(m.store.traction)
         tap("Let it drive by itself"); go(1.0); sees("Drives by itself"); tapText("D"); assertFalse("the lever takes over", m.demo); sees("Shifts by itself"); rule.runOnUiThread { m.lever(0) }; go()

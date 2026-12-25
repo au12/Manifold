@@ -67,7 +67,7 @@ import com.au12.manifold.Machine
 import com.au12.manifold.R
 
 /** Plays back the drawing orders of `apps/phone/sheet.hpp` and `core/show.hpp`. */
-class Pen(private val font: Typeface?) {
+class Pen(private val font: Typeface?, private val narrow: Typeface?) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG); private val path = Path()
     fun DrawScope.play(v: FloatArray) {
         val c = drawContext.canvas.nativeCanvas; c.save(); c.scale(density, density); var i = 0
@@ -76,15 +76,17 @@ class Pen(private val font: Typeface?) {
             1, 2 -> { val n = v[i + 6].toInt(); path.rewind(); for (k in 0 until n) { val x = v[i + 7 + k * 2]; val y = v[i + 8 + k * 2]; if (k == 0) path.moveTo(x, y) else path.lineTo(x, y) }
                 p.color = colour(i + 2); if (v[i] < 1.5f) { p.style = Paint.Style.STROKE; p.strokeWidth = v[i + 1]; p.strokeJoin = Paint.Join.ROUND } else p.style = Paint.Style.FILL; c.drawPath(path, p); i += 7 + n * 2 }
             3 -> { p.style = Paint.Style.FILL; p.color = colour(i + 5); c.drawRect(v[i + 1], v[i + 2], v[i + 1] + v[i + 3], v[i + 2] + v[i + 4], p); i += 9 }
-            4 -> { val n = v[i + 9].toInt(); val t = String(ByteArray(n) { k -> v[i + 10 + k].toInt().toByte() }); p.style = Paint.Style.FILL; p.color = colour(i + 5); p.typeface = font; p.textSize = v[i + 3]; p.textAlign = when (v[i + 4].toInt()) { -1 -> Paint.Align.LEFT; 1 -> Paint.Align.RIGHT; else -> Paint.Align.CENTER }; c.drawText(t, v[i + 1], v[i + 2], p); i += 10 + n }
+            4 -> { val n = v[i + 9].toInt(); val t = String(ByteArray(n) { k -> v[i + 10 + k].toInt().toByte() }); p.style = Paint.Style.FILL; p.color = colour(i + 5); p.typeface = if (v[i + 4] > 1.5f) narrow else font; p.textSize = v[i + 3]; p.textAlign = when (v[i + 4].toInt()) { -1 -> Paint.Align.LEFT; 1 -> Paint.Align.RIGHT; else -> Paint.Align.CENTER }; c.drawText(t, v[i + 1], v[i + 2], p); i += 10 + n }
             5 -> { p.style = Paint.Style.FILL; p.color = android.graphics.Color.WHITE; p.shader = android.graphics.RadialGradient(v[i + 1], v[i + 2], v[i + 3], colour(i + 4), colour(i + 4) and 0xFFFFFF, android.graphics.Shader.TileMode.CLAMP); c.drawCircle(v[i + 1], v[i + 2], v[i + 3], p); p.shader = null; i += 8 }
             6 -> { p.style = Paint.Style.FILL; p.color = colour(i + 4); c.drawCircle(v[i + 1], v[i + 2], v[i + 3], p); i += 8 }
+            7 -> { val n = v[i + 4].toInt(); p.style = Paint.Style.FILL; p.color = android.graphics.Color.WHITE; p.shader = android.graphics.RadialGradient(v[i + 1], v[i + 2], v[i + 3], IntArray(n) { colour(i + 6 + it * 5) }, FloatArray(n) { v[i + 5 + it * 5] }, android.graphics.Shader.TileMode.CLAMP); c.drawCircle(v[i + 1], v[i + 2], v[i + 3], p); p.shader = null; i += 5 + n * 5 }
             else -> break
         }
         c.restore()
     }
 }
-@Composable fun rememberPen(): Pen { val c = LocalContext.current; return remember { Pen(runCatching { ResourcesCompat.getFont(c, R.font.barlow_medium) }.getOrNull()) } }
+private fun face(c: android.content.Context, id: Int) = runCatching { ResourcesCompat.getFont(c, id) }.getOrNull()
+@Composable fun rememberPen(): Pen { val c = LocalContext.current; return remember { Pen(face(c, R.font.barlow_medium), face(c, R.font.barlow_condensed_semibold)) } }
 
 /** An instrument that moves with the engine: drawn again every time [Machine.beat] counts up. */
 @Composable fun Instrument(m: Machine, what: Int, modifier: Modifier) {

@@ -18,7 +18,7 @@ private:
     struct PistonRod { const Place* c; double longer, hang; Item *piston, *rod; }; std::vector<PistonRod> pistons;
     struct Wankel { double x, phase; Item* it; int r; }; std::vector<Wankel> wankel;
     struct Banked { double sign; std::vector<const Place*> list; V3 u, w; };
-    V3 plenum; double engineLow = 0, rotScale = 1, reach = 1, thick = 1, run = 0, deg = 0; bool begun = false; Spool spool;
+    V3 plenum; double engineLow = 0, rotScale = 1, reach = 1, thick = 1, run = 0, deg = 0; bool begun = false; Pose st;
 
     static double angle(double a) { return std::fabs(std::fmod(std::fmod(a + 540, 360) + 360, 360) - 180); }                    // between two directions, 0..180
     // Something round about the crank's axis, turned from {radius, place along x} pairs. What turns with the crank is drawn along x.
@@ -113,7 +113,7 @@ private:
         const auto mesh = g.mesh(); for (auto& c : place) hangPiston(c, piston, mesh, LL, 0);
     }
     void hangPiston(const Place& c, const std::shared_ptr<Mesh>& piston, const std::shared_ptr<Mesh>& mesh, double longer, double hang) {
-        Item* p = add("piston", piston, frame(c.o, A, c.u, c.w), Style().color(ALLOY).rough(0.35).out(c.u * 0.18)); pistons.push_back({&c, longer, hang, p, add("rod", mesh, frame(c.o, A, c.u, c.w), Style().color(IRON).out(c.u * (radial ? 0 : 0.02)))});
+        Item* p = add("piston", piston, frame(c.o, A, c.u, c.w), Style().color(ALLOY).rough(0.35).out(c.u * 0.18).quick()); pistons.push_back({&c, longer, hang, p, add("rod", mesh, frame(c.o, A, c.u, c.w), Style().color(IRON).out(c.u * (radial ? 0 : 0.02)).quick())});
     }
     // A star of cylinders has one crankpin: a master rod sits on it, and the others hang on pins around its big end.
     void star() {
@@ -196,7 +196,7 @@ private:
                 for (uint32_t q = 0; q < static_cast<uint32_t>(N); ++q) { const uint32_t b = q * 2; g.tri(b, b + 1, b + 2); g.tri(b + 2, b + 1, b + 3); }
                 pg.put(g, here());
             }
-            turns(add("prop", Geo().put(pg, frame({-xEnd - ahead, 0, 0}, Y, X, Z)).mesh(), still(), Style().color(DARK).rough(0.5).out({-0.5, 0, 0})), s.propGear);
+            turns(add("prop", Geo().put(pg, frame({-xEnd - ahead, 0, 0}, Y, X, Z)).mesh(), still(), Style().color(STEEL).rough(0.5).out({-0.5, 0, 0})), s.propGear);
             return impeller(radial ? length + B * 0.03 : xEnd - B * 0.10);
         }
         Geo g; round(g, xEnd * t, t, {{jr, 0}, {fr * 0.96, 0}, {fr * 0.96, 0}, {fr, e}, {fr, e * 4}, {fr * 0.96, e * 5}, {fr * 0.96, e * 5}, {fr * 0.80, e * 5}, {fr * 0.78, e * 3.6}, {fr * 0.46, e * 3.6}, {fr * 0.44, e * 5}, {jr, e * 5}}, 48);
@@ -277,7 +277,7 @@ private:
             double fire = 0; for (auto& c : s.cyl) if (c.num == r + 1) { fire = c.fire; break; }
             const double x = x0 + V(r * gap), phase0 = std::fmod(fire, 360); const V3 out{(r - (n - 1) / 2.0) * 0.45, 0, 0}; const M4 at = frame({x, 0, 0}, Z, Y, X);
             add("chamber", hm, at, Style().shell().out(out)); add("housing", om, at, Style().shell().out(out));
-            Item* it = add("rotor", rm, at, Style().rough(0.3).out(out));
+            Item* it = add("rotor", rm, at, Style().rough(0.3).out(out).quick());
             const double al = (phase0 - 90) * RAD; const V3 c{x, V(e) * std::cos(al), V(e) * std::sin(al)}; shaft.rod(c + V3{V(-wide * 0.42), 0, 0}, c + V3{V(wide * 0.42), 0, 0}, V(Rr * 0.26), 26);
             wankel.push_back({x, phase0, it, r}); fitChambers(*this, tin, spark, x, r, bulge.x, bulge.y, reach, thick, out);
             Place p; p.i = r; p.x = x; p.ex = Z; p.u = Y; port.push_back({{x, -bulge.y, bulge.x}, Z, p});
@@ -312,57 +312,75 @@ public:
     }
 
     // ---- motion ----------------------------------------------------------------------------------------------------
-    void update(const Pose& st, double dt) {
-        // How far the crank turned since the last picture, so that everything geared to it turns on evenly.
-        const double cyc = s.cycle(), turned = begun ? st.deg - deg - std::round((st.deg - deg) / cyc) * cyc : st.deg; swept = begun ? std::fabs(turned) : 0; begun = true; deg = st.deg; run += turned * RAD; time += dt;
-        for (auto& t : turning) { const double a = run * t.rate, c = std::cos(a), q = std::sin(a); M4& m = t.it->home; set(m, 1, {S.x * q, c, S.z * q}); set(m, 2, {S.x * c, -q, S.z * c}); set(m, 3, t.at); }
-        if (s.kind == Kind::Rotary) turnRotors(st, dt); else movePistons(st, dt);
-        moveLine(*this, spool, st, dt); moveIntake(*this, spool, st);
-
-        // take it apart from the outside in, drop new parts in the same way, rock it on its mounts
-        const float cr0 = static_cast<float>(std::cos(st.rock)), sr = static_cast<float>(std::sin(st.rock) * (S.z != 0 ? S.z : S.x)); const int z = S.z != 0 ? 2 : 0;
-        const auto settle = [&](Item& it) {
-            const double e = smooth(st.explode * 1.6 - 0.6 * std::max(0.0, 1 - len(it.out))), f = smooth(it.fresh) * 0.45; const V3 o = it.out * e + it.from * f;
-            M4& m = it.m; m = it.home; m[12] += static_cast<float>(o.x); m[13] += static_cast<float>(o.y); m[14] += static_cast<float>(o.z);
-            if (sr != 0) for (int c = 0; c < 16; c += 4) { const float a = m[c + 1], b = m[c + z]; m[c + 1] = a * cr0 - b * sr; m[c + z] = a * sr + b * cr0; }
-        };
-        for (auto& it : items) settle(*it);
-        for (auto& it : exhaustItems) settle(*it);
+    // What only shines is averaged here over the moments of the picture; pose() moves what turns.
+    void update(const Pose& now, double dt) {
+        const double cyc = s.cycle(); const bool first = !begun; begun = true; st = now; at = st.at;
+        went = first ? 0 : st.by >= 0 ? st.by : st.deg - deg - std::round((st.deg - deg) / cyc) * cyc; deg = st.deg; run += (first ? st.deg : went) * RAD; time += dt; swept = std::fabs(went) / static_cast<double>(at.size()); fresh = st.fresh;
+        readGas(*this, st, dt); shine(); moveLine(*this, st, dt); moveIntake(*this, st);
+        each([&](Item& it) { if (!it.quick) stand(it); }); pose(static_cast<int>(at.size()) - 1);
+    }
+    // Everything that turns with the crank, where it is at one of the picture's moments.
+    void pose(int k) {
+        const double back = went * (1 - at[k]), now = deg - back, turn = run - back * RAD;
+        for (auto& t : turning) { const double a = turn * t.rate, c = std::cos(a), q = std::sin(a); M4& m = t.it->home; set(m, 1, {S.x * q, c, S.z * q}); set(m, 2, {S.x * c, -q, S.z * c}); set(m, 3, t.at); }
+        if (s.kind == Kind::Rotary) turnRotors(now); else { movePistons(now); moveValves(*this, now); }
+        turnWheels(*this, 1 - at[k]); each([&](Item& it) { if (it.quick) stand(it); });
     }
     void pop(int bank, double size) { for (auto& t : tips) if (t.bank == bank || tips.size() == 1 || (tips.size() == 2 && flicker(100 + t.bank) < 0.5)) { t.life = 1; t.size = std::max(0.12, size) * 0.42; } }
 
 private:
-    void movePistons(const Pose& st, double dt) {
-        double leans = 0;                              // leans: how far a star's master rod does
+    template <class G> void each(const G& f) { for (auto& it : items) f(*it); for (auto& it : exhaustItems) f(*it); }
+    // Take it apart from the outside in, drop new parts in the same way, rock it on its mounts.
+    void stand(Item& it) const {
+        const double e = smooth(st.explode * 1.6 - 0.6 * std::max(0.0, 1 - len(it.out))), f = smooth(it.fresh) * 0.45; const V3 o = it.out * e + it.from * f;
+        M4& m = it.m; m = it.home; m[12] += static_cast<float>(o.x); m[13] += static_cast<float>(o.y); m[14] += static_cast<float>(o.z); if (st.rock == 0) return;
+        const float c = static_cast<float>(std::cos(st.rock)), q = static_cast<float>(std::sin(st.rock) * (S.z != 0 ? S.z : S.x)); const int z = S.z != 0 ? 2 : 0; for (int k = 0; k < 16; k += 4) { const float a = m[k + 1], b = m[k + z]; m[k + 1] = a * c - b * q; m[k + z] = a * q + b * c; }
+    }
+
+    // What only shines, as it is on average over all of the picture: how brightly the cylinders burn, and the pulses in the pipes.
+    void shine() {
+        const bool rotary = s.kind == Kind::Rotary; const int each = rotary ? 3 : 1; const double turn = rotary ? 2.0 / 3 : 1, way = swept * turn, part = lift(each * 0.07) / static_cast<double>(at.size()), load = 0.25 + 0.75 * st.load;
+        const double evc = two ? 360 - s.evo : s.evc, io = two ? 200 : s.ivo - 10, ic = two ? 330 : s.ivc + 30;
+        const auto blend = [&](Wave& w, const Wave& v) { for (int j = 0; j < 8; ++j) w[j] = static_cast<float>(w[j] * (1 - fresh) + v[j] * fresh); };
+        const auto one = [&](int i, double fire) {
+            Wave hot{}, cool{};
+            for (double k : at) {
+                const double now = st.deg - went * (1 - k); Wave out{}, in{};
+                for (int j = 0; j < each; ++j) { const double a = phase(now, fire + j * 360) * turn; if (!st.pipe) shape(out, a, s.evo, evc, way); draws(in, (a - io) / (ic - io), way * 1.7 / (ic - io), load); }
+                for (int j = 0; j < 8; ++j) { hot[j] = static_cast<float>(hot[j] + out[j] * part); cool[j] = static_cast<float>(cool[j] + in[j] * part); }
+            }
+            if (st.pipe) for (int j = 0; j < 8; ++j) hot[j] = st.gas[snap::header + i * 8 + j] * 2.6f;                       // in slow motion the simulation's own waves
+            flash[i] = shineGas(*this, st, i, each, st.deg - fire, hot) * gain; blend(pulse[i], hot); blend(suck[i], cool);
+        };
+        for (auto& w : wankel) one(w.r, w.phase);
+        for (auto& p : pistons) one(p.c->i, p.c->fire);
+    }
+
+    void movePistons(double now) {
+        double leans = 0;                                                            // how far a star's master rod does
         for (auto& p : pistons) {
-            const Place& c = *p.c; const V3 u = c.u, w = c.w; const double a = phase(st.deg, c.fire), t = (c.pin + st.deg - c.a) * RAD; double pu = R * std::cos(t), pw = R * std::sin(t);
+            const Place& c = *p.c; const V3 u = c.u, w = c.w; const double t = (c.pin + now - c.a) * RAD; double pu = R * std::cos(t), pw = R * std::sin(t);
             if (p.hang > 0) { pu += p.hang * std::cos(leans); pw += p.hang * std::sin(leans); }
             const double x = c.off - pw, d = pu + std::sqrt(p.longer * p.longer - x * x), up = (d - pu) / p.longer, over = x / p.longer; if (!(p.hang > 0)) leans = std::atan2(over, up);
             M4& m = p.rod->home; set(m, 1, u * up + w * over); set(m, 2, w * up - u * over); set(m, 3, c.axis + u * pu + w * pw);
-            const double crown = d + B * 0.24; set(p.piston->home, 3, mad(c.o, u, crown));
-
-            shape(c.i, a, s.evo, two ? 360 - s.evo : s.evc, st, false); flash[c.i] = moveGas(*this, st, dt, c, crown);
-            const double io = two ? 200 : s.ivo - 10, ic = two ? 330 : s.ivc + 30, v = (a - io) / (ic - io); smear(22, swept * 1.7 / (ic - io)); for (int j = 0; j < 8; ++j) { const double q = v * 1.7 - 1.3 + j / 8.0; suck[c.i][j] = static_cast<float>(v > 0 && v < 1 ? std::exp(-q * q * thin) * faint * (0.25 + 0.75 * st.load) : 0); }
+            const double crown = d + B * 0.24; set(p.piston->home, 3, mad(c.o, u, crown)); moveGas(*this, st, c, crown, now);
         }
-        moveValves(*this, st);
     }
-    void turnRotors(const Pose& st, double dt) {
-        const double q0 = rotScale, ecc = 0.10 * q0;
+    void turnRotors(double now) {
+        const double ecc = 0.10 * rotScale;
         for (auto& w : wankel) {
-            const double a = (w.phase - 90 - st.deg) * RAD, spin = (90 - (st.deg - w.phase) / 3) * RAD, q = std::cos(spin), n = std::sin(spin); w.it->home = frame({w.x, ecc * std::cos(a), ecc * std::sin(a)}, {0, q, n}, {0, n, -q}, X);
-            for (int j = 0; j < 3; ++j) shape(w.r, phase(st.deg, w.phase + j * 360) * 2 / 3, s.evo, s.evc, st, j > 0);
-            flash[w.r] = moveChambers(*this, st, dt, w.r, w.phase, ecc * std::cos(a), ecc * std::sin(a), spin + PI, reach, thick);
-            const double io = s.ivo - 10, ic = s.ivc + 30; smear(22, swept * 2 / 3 * 1.7 / (ic - io)); for (int j = 0; j < 8; ++j) { double y = 0; for (int t = 0; t < 3; ++t) { const double u = (phase(st.deg, w.phase + t * 360) * 2 / 3 - io) / (ic - io), r = u * 1.7 - 1.3 + j / 8.0; if (u > 0 && u < 1) y = std::max(y, std::exp(-r * r * thin) * faint * (0.25 + 0.75 * st.load)); } suck[w.r][j] = static_cast<float>(y); }
+            const double a = (w.phase - 90 - now) * RAD, spin = (90 - (now - w.phase) / 3) * RAD, q = std::cos(spin), n = std::sin(spin); w.it->home = frame({w.x, ecc * std::cos(a), ecc * std::sin(a)}, {0, q, n}, {0, n, -q}, X);
+            moveChambers(*this, st, w.r, w.phase, ecc * std::cos(a), ecc * std::sin(a), spin + PI, reach, thick, now);
         }
     }
-    // The pressure in header h: in slow motion the simulation's own waves, else a pulse that leaves the port and runs down it, timed from the exhaust valve.
-    void shape(int h, double a, double o, double c, const Pose& st, bool more) {
-        Wave& w = pulse[h]; const double u = (a - o) / (c - o) * 1.25; if (st.pipe) { if (!more) for (int j = 0; j < 8; ++j) w[j] = st.gas[snap::header + h * 8 + j] * 2.6f; return; }
-        if (!more) w.fill(0);
-        if (u < 0 || u > 1.5) return;
-        smear(26, swept * 1.5625 / (c - o));
+    // A pulse leaving the port and running down its header, timed from the exhaust valve.
+    void shape(Wave& w, double a, double o, double c, double by) {
+        const double u = (a - o) / (c - o) * 1.25; if (u < 0 || u > 1.5) return;
+        smear(26, by * 1.5625 / (c - o));
         for (int j = 0; j < 8; ++j) { const double q = u * 1.25 - 0.1 - j / 8.0; w[j] = std::max(w[j], static_cast<float>(std::exp(-q * q * thin) * faint * (0.18 + 0.95 * st.load) * std::max(st.fuel, 0.15) + (q > 0 && q < 0.8 ? st.late * 0.5 * flicker(j) : 0))); }
     }
+    // Air on its way in, down the runner to its valve, k of the way through the time that is open.
+    void draws(Wave& w, double k, double by, double load) { if (k <= 0 || k >= 1) return; smear(22, by); for (int j = 0; j < 8; ++j) { const double q = k * 1.7 - 1.3 + j / 8.0; w[j] = std::max(w[j], static_cast<float>(std::exp(-q * q * thin) * faint * load)); } }
 };
 
 }  // namespace draw

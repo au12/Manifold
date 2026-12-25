@@ -9,7 +9,7 @@ The browser, Windows and Mac have the same screen, and the [phone apps](phones.m
 - **ESC,** above the gas, keeps the tyres from spinning. It is on until you switch it off. [How it does that](how-it-works.md#grip)
 - **Build** changes the exhaust and the engine. [More](exhaust-and-tune.md)
 - **Outside** is where you listen from: behind the car, in the engine bay, in the cabin or by the road, in a tunnel or not. The volume is there too.
-- **Slow** stretches time, up to 200 times. It starts at 10, or at 50 when the engine revs.
+- **Slow** stretches time, up to 200 times. It starts at 10, or at 50 when the engine revs. Slowed picture under Settings, Picture slows only what you see, and the sound stays real.
 - **Demo** drives by itself, and **Record** makes a WAV file.
 - **Instruments** stand between the pedals. Click a name above one to see another in its place. On a phone, swipe them.
 - **The engine:** drag to turn it, scroll or pinch to zoom, double-click to reset. The three views are above it.

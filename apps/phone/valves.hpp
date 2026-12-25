@@ -41,7 +41,7 @@ inline void fitValves(Body& m) {
     m.coil = coil; m.row = row; m.to = to;
     for (const auto& c : m.place) for (int e : {0, 1}) {                                                    // e: 0 intake, 1 exhaust
         const int q = e ? 1 : -1; const double x = row ? q * gap : 0; const V3 up = side ? c.u * -1 : norm(mad(c.u, c.ex, row ? (rods ? to * 0.15 : 0) : q * 0.20)), seat = side ? m.by(c, D - B * 0.03, B * 0.80, x) : m.by(c, D + B * 0.08, row ? 0 : q * gap, x), z = cross(A, up), out = c.u * (side ? 0.36 : 0.75);
-        Item* it = m.add("valve", valve[e], frame(seat, A, up, z), Style().color(e ? RUST : COLD).rough(0.3).out(out)); Item* sp = spring ? m.add("spring", spring, frame(mad(seat, up, vl * 0.50), A, up * coil, z), Style().out(out)) : nullptr;
+        Item* it = m.add("valve", valve[e], frame(seat, A, up, z), Style().color(e ? RUST : COLD).rough(0.3).out(out).quick()); Item* sp = spring ? m.add("spring", spring, frame(mad(seat, up, vl * 0.50), A, up * coil, z), Style().out(out).quick()) : nullptr;
         m.valves.push_back({&c, e, it, sp, seat, up, x, mad(seat, up, tip), c.fire + (e ? s.evo + s.evc : s.ivo + s.ivc) / 2, 1});
     }
 
@@ -77,19 +77,19 @@ inline void fitValves(Body& m) {
         if (end) { const double x = radial ? -B * (v.e ? 0.70 : 0.80) : m.length + B * (0.08 + 0.10 * (v.e * 2 + static_cast<double>(i >> 1))); v.camX = x; p = mad(mad(top, A, x - dot(top, A)), c.u, -B * 0.02); } else { v.camX = c.x + v.x; if (!side) p = mad(mad(top, c.ex, to * B * (flat ? 0.46 : 0.33)), c.u, -B * 0.02); }
         const V3 d = norm(flatOf(p) - C), from = mad(C, d, base) + A * v.camX; const double l = len(p - from); v.way = d;
         auto& pm = push[key(l)]; if (!pm) pm = Geo().lathe({{0, 0}, {foot, 0}, {thick, B * 0.035}, {thick, B * 0.24}, {thick, B * 0.24}, {B * 0.034, B * 0.25}, {B * 0.03, l - B * 0.05}, {B * 0.045, l - B * 0.04}, {B * 0.03, l - B * 0.005}, {0, l}}, 12).mesh();
-        v.push = m.add("pushrod", pm, frame(from, A, d, cross(A, d)), Style().color(STEEL).rough(0.25).out(side ? c.u * 0.18 : end ? c.u * 0.5 + A * (radial ? -0.15 : 0.25) : c.u * 0.5)); v.pushAt = from;
+        v.push = m.add("pushrod", pm, frame(from, A, d, cross(A, d)), Style().color(STEEL).rough(0.25).out(side ? c.u * 0.18 : end ? c.u * 0.5 + A * (radial ? -0.15 : 0.25) : c.u * 0.5).quick()); v.pushAt = from;
         if (side) continue;
         // the rocker: up at one end, down at the other
         const V3 across = p - top, g = norm(mad(across, c.u, -dot(across, c.u))); const double arm = dot(across, g), a = arm * k / (k + 1); const V3 n = cross(c.u, g), Q = mad(mad(top, g, a), c.u, B * 0.045); const P2 t{-a, -B * 0.045}, u{arm - a, dot(p - Q, c.u)}; const double w = B * 0.034, h = B * 0.05; v.k = k;
         auto& rm = rocker[key(a)]; if (!rm) rm = Geo().put(Geo().extrude({{t.x - B * 0.03, t.y}, {t.x + B * 0.03, t.y}, {0, -B * 0.03}, {u.x - B * 0.03, u.y}, {u.x + B * 0.03, u.y}, {u.x + B * 0.03, u.y + h}, {0, B * 0.06}, {t.x - B * 0.03, t.y + h}}, -w, w, true, P2{0, 0}), frame({}, Z, Y, X * -1)).rod({-B * 0.09, 0, 0}, {B * 0.09, 0, 0}, B * 0.038, 12).mesh();
-        v.rock = m.add("rocker", rm, frame(Q, n, c.u, g), Style().color(IRON).rough(0.3).out(c.u * 0.95)); v.rockU = c.u; v.rockG = g; v.arm = a;
+        v.rock = m.add("rocker", rm, frame(Q, n, c.u, g), Style().color(IRON).rough(0.3).out(c.u * 0.95).quick()); v.rockU = c.u; v.rockG = g; v.arm = a;
     }
     shaft(all, C, [](const Body::Gear& v) { return v.way; }, radial ? V3{-0.45, 0, 0} : end ? A * 0.4 : flat ? V3{0, -0.8, 0} : vee ? V3{0, 0.12, 0} : S * (side ? 0.5 : -0.5));
 }
 
-inline void moveValves(Body& m, const Pose& st) {
+inline void moveValves(Body& m, double deg) {
     for (auto& v : m.valves) {
-        const double f = (st.deg - v.mid) / 720, q = (f - std::floor(f)) * STEPS; const int i = std::min(STEPS - 1, static_cast<int>(q)); const auto& t = *v.lift; const double h = t[i] + (t[i + 1] - t[i]) * (q - i), open = h * v.k;
+        const double f = (deg - v.mid) / 720, q = (f - std::floor(f)) * STEPS; const int i = std::min(STEPS - 1, static_cast<int>(q)); const auto& t = *v.lift; const double h = t[i] + (t[i + 1] - t[i]) * (q - i), open = h * v.k;
         set(v.it->home, 3, v.seat - v.up * open);
         if (v.sp) set(v.sp->home, 1, v.up * (m.coil - open));
         if (v.push) set(v.push->home, 3, mad(v.pushAt, v.way, h));

@@ -40,7 +40,7 @@ export function openSettings(app) {
   }
   function picture() {
     const st = app.stage; page('Picture', says('The engine is drawn from the same numbers the sound is made from.'), state(st.r.none ? 'bad' : st.fps > 40 || !st.fps ? 'ok' : 'warn', st.r.none ? 'This browser cannot draw it' : st.fps ? `Drawing ${Math.round(st.fps)} times a second` : 'Drawing', st.r.none ? 'WebGL 2 is off or missing. Try turning on hardware acceleration.' : `At ${Math.round(st.quality * 100)}% detail. On automatic, detail drops when the device cannot keep up and comes back when it can.`),
-      card(choose('Detail', 'detail', [['auto', 'Automatic'], ['high', 'Always high'], ['low', 'Low, saves battery']]), flip('Calm picture', 'No shaking, no sparks and no flashes at the edges.', 'shake', true), flip('Keep the screen on', 'While an engine runs.', 'awake')));
+      card(choose('Detail', 'detail', [['auto', 'Automatic'], ['high', 'Always high'], ['low', 'Low, saves battery']]), flip('Slowed picture', 'Draws a fast engine slower than it turns, so your eye can follow the pistons. The sound stays real.', 'slowed'), flip('Calm picture', 'No shaking, no sparks and no flashing.', 'shake', true), flip('Keep the screen on', 'While an engine runs.', 'awake')));
   }
   function driving() {
     page('Driving', says('Hold a pedal and slide up to press harder. N revs freely, D shifts by itself, and M leaves the shifting to you. ESC, on top of the gas, eases the throttle so that the tyres don\'t spin.'),

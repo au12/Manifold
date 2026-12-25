@@ -116,7 +116,7 @@ private:
         put("compressor", Geo().tube(way, [&](double t) { return B * mix(0.06, 0.165, std::min(1.0, t * 1.1)); }, 14, 56).put(Geo().lathe(cut({{0, -0.47}, {0.32, -0.47}, {0.37, -0.54}, {0.37, -0.76}, {0.31, -0.86}, {0.30, -1.0}, {0.34, -1.02}, {0.34, -1.06}, {0.28, -1.06}, {0.28, -1.06}, {0.27, -0.82}, {0.27, -0.82}, {0, -0.82}}), 28), along), Style().color(ALLOY).rough(0.25).out(away));
         Geo w; w.lathe(cut({{0, 0.20}, {0.045, 0.17}, {0.075, 0.08}, {0.24, 0.015}, {0.24, 0}, {0, 0}}), 20);
         for (int i = 0; i < 9; ++i) { const double a = i / 9.0 * TURN; const V3 d{std::cos(a), 0, std::sin(a)}, t = cross(Y, d), e = norm(d + t * 0.2), f = norm(Y + t * 0.55); w.put(Geo().box(0, 0, 0, B * 0.17, B * 0.13, B * 0.014), frame(d * (B * 0.150) + V3{0, B * 0.085, 0}, e, f, norm(cross(e, f)))); }
-        m.wheels.push_back({put("wheel", w, Style().color(STEEL).rough(0.2).out(away)), mad(c, X, B * -0.84)}); m.cold.push_back({mad(c, X, B * -1.06), way.back(), blow, room});
+        m.wheels.push_back({put("wheel", w, Style().color(STEEL).rough(0.2).out(away).quick()), mad(c, X, B * -0.84)}); m.cold.push_back({mad(c, X, B * -1.06), way.back(), blow, room});
         return {pts[0], mad(c, X, B * 0.36)};
     }
 
@@ -286,17 +286,16 @@ private:
 // ---- motion: heat and pressure in the pipes, the turbo's wheel, flames ------------------------------------------------
 // Further down, the pulses of one bank follow one another.
 inline double follow(const Body& m, const Body::Section& l, int k, const Pose& st, bool two) {
-    double y = 0; const Look& s = m.s; const double cyc = s.cycle(), f = (l.j + (k + 0.5) / 8) * 0.55 / std::max(3.0, static_cast<double>(m.line.size()));
-    for (auto& c : s.cyl) { if (s.kind != Kind::Rotary && two && c.bank != l.bank) continue; double a = m.phase(st.deg, c.fire) / cyc - s.evo / 720 - 0.20 - f; a -= std::floor(a); if (a > 0.5) a -= 1; y += std::exp(-a * a * m.thin); }
-    return y * m.faint * (0.10 + 0.60 * st.load) * std::max(st.fuel, 0.1) * (1 - l.j * 0.06);
+    double y = 0; int count = 0; const Look& s = m.s; const double cyc = s.cycle(), f = (l.j + (k + 0.5) / 8) * 0.55 / std::max(3.0, static_cast<double>(m.line.size()));
+    for (auto& c : s.cyl) { if (s.kind != Kind::Rotary && two && c.bank != l.bank) continue; ++count; for (double at : m.at) { double a = m.phase(st.deg - m.went * (1 - at), c.fire) / cyc - s.evo / 720 - 0.20 - f; a -= std::floor(a); if (a > 0.5) a -= 1; y += std::exp(-a * a * m.thin); } }
+    return y / static_cast<double>(m.at.size()) * m.lift(count * 0.0555) * m.faint * (0.10 + 0.60 * st.load) * std::max(st.fuel, 0.1) * (1 - l.j * 0.06);
 }
-// How fast a turbo's wheel is shown to turn, since a real one spins a thousand times a second.
-struct Spool { double last = 0, rate = 0, spin = 0; bool begun = false; };
-inline void moveLine(Body& m, Spool& w, const Pose& st, double dt) {
-    if (!m.wheels.empty()) {
-        const double by = w.begun ? st.spool - w.last : 0; w.last = st.spool; w.begun = true; if (by >= 0 && dt > 0) w.rate = by / dt;
-        w.spin = std::fmod(w.spin + dt * (w.rate < 3 ? w.rate : 3 + 1.4 * std::log(w.rate / 3)), TURN); const double c = std::cos(w.spin), q = std::sin(w.spin); for (auto& e : m.wheels) e.it->home = frame(e.at, {0, c, q}, {-1, 0, 0}, {0, q, -c});
-    }
+// The turbo's wheel, a part of the way back to where it was in the last picture.
+inline void turnWheels(Body& m, double back) {
+    const double a = m.spool - m.whirl * back, c = std::cos(a), q = std::sin(a); for (auto& e : m.wheels) e.it->home = frame(e.at, {0, c, q}, {-1, 0, 0}, {0, q, -c});
+}
+inline void moveLine(Body& m, const Pose& st, double dt) {
+    m.whirl = std::max(0.0, st.spool - m.spool); m.spool = st.spool;
     const Look& s = m.s; const double H = st.heat;
     for (auto& it : m.exhaustItems) {
         if (it->header >= 0) { it->hot0 = H * 0.78; it->hot1 = H * 0.62; } else if (it->turbine) it->hot0 = it->hot1 = H * 0.70; else if (it->log) it->hot0 = it->hot1 = H * 0.72; else if (it->heats) it->hot0 = it->hot1 = H * 0.35;
@@ -306,7 +305,7 @@ inline void moveLine(Body& m, Spool& w, const Pose& st, double dt) {
     const bool two = !m.line.empty() && m.line.back().bank; const double per = static_cast<double>(m.line.size()) / (two ? 2 : 1); m.smear(900, m.swept / s.cycle());
     for (auto& l : m.line) {
         if (l.it) { const double base = l.q.part == Part::Cat ? 0.66 : 0.55 - l.j / std::max(1.0, per) * 0.55; l.it->hot0 = H * std::max(0.0, base); l.it->hot1 = H * std::max(0.0, base - 0.06); }
-        const int o = (l.bank * 12 + l.j) * 4; for (int k = 0; k < 8; ++k) (*l.wave)[k] = st.pipe && l.j < 12 ? st.pipe[o + (k >> 1)] * 3.4f : static_cast<float>(follow(m, l, k, st, two));
+        const int o = (l.bank * 12 + l.j) * 4; for (int k = 0; k < 8; ++k) (*l.wave)[k] = st.pipe && l.j < 12 ? st.pipe[o + (k >> 1)] * 3.4f : static_cast<float>((*l.wave)[k] * (1 - m.fresh) + m.fresh * follow(m, l, k, st, two));
     }
     for (auto& t : m.tips) {
         t.life = std::max(0.0, t.life - dt * 9); const double p = t.life; t.it->hide = p <= 0; if (p <= 0) continue;

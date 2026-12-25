@@ -9,14 +9,14 @@ import { promisify } from 'node:util';
 const here = fileURLToPath(new URL('.', import.meta.url)), run = promisify(execFile);
 // What both languages share: parts of a vector, and numbers that are floats.
 const plain = (t) => t.replace(/\/\/.*/g, '').replace(/(\w+)\.xz = ([^;]+);/g, '{ const float2 q_ = $2; $1.x = q_.x; $1.z = q_.y; }').replace(/\.(xyz|yzx|rgb|xz|xy|zw)\b/g, '.$1_()').replace(/(?<![\w.])(\d*\.\d+|\d+\.(?!\d)|\d+e-?\d+)/g, '$1f');
-const web = (t) => plain(t.replace(/#version.*\n/, '').replace(/#ifdef WHOLE[^]*?#else\n([^]*?)#endif\n/g, '$1').replace(/#define .*\n/g, '').replace(/\bAT\b/g, 'vec2').replace(/precision [^;]*;/g, '').replace(/layout\([^)]*\)/g, '').replace(/\b(?:in)?out float (\w+)/g, 'float &$1').replace(/\b(in|out|uniform) /g, '')
+const web = (t, moving) => plain(t.replace(/#version.*\n/, '').replace(/#ifdef WHOLE[^]*?#else\n([^]*?)#endif\n/g, '$1').replace(/#ifdef MOVING\n([^]*?)#endif\n/g, moving ? '$1' : '').replace(/\n  HERE\n/, `\n${/#define HERE (AT p = uv.*)/.exec(t)?.[1]}\n`).replace(/#define .*\n/g, '').replace(/\bAT\b/g, 'vec2').replace(/precision [^;]*;/g, '').replace(/layout\([^)]*\)/g, '').replace(/\b(?:in)?out float (\w+)/g, 'float &$1').replace(/\b(in|out|uniform) /g, '')
   .replace(/texelFetch\((\w+), ivec2\(gl_FragCoord\.xy\), 0\)\.r/g, '$1.depth').replace(/gl_FragCoord\.w/g, 'fragW').replace(/\b(?:GET|texture)\((\w+),/g, '$1.at(').replace(/textureLod\((\w+),([^;]*?),0\.\)/g, '$1.at($2)').replace(/void main\(\)/, 'void go()').replace(/discard;/g, 'return;').replace(/sampler2D /g, 'Picture ').replace(/\bmat4 /g, 'float4x4 ').replace(/\bvec([234])/g, 'float$1').replace(/\batan\(/g, 'atan2('));
-const metal = (t) => plain(t.replace(/\[\[[^\]]*\]\]/g, '').replace(/#define GET.*/, '#define GET(t,p) t.at(p)').replace(/\b(fragment|static|thread) /g, '').replace(/\bconstant /g, 'const ').replace(/texture2d<float>/g, 'Picture').replace(/depth2d<float>/g, 'Depths').replace(/uint2\(in\.at\.xy\)/g, '0'));
+const metal = (t) => plain(t.replace(/\[\[[^\]]*\]\]/g, '').replace(/\bconstant bool /g, 'bool ').replace(/#define GET.*/, '#define GET(t,p) t.at(p)').replace(/\b(fragment|static|thread) /g, '').replace(/\bconstant /g, 'const ').replace(/texture2d<float>/g, 'Picture').replace(/depth2d<float>/g, 'Depths').replace(/uint2\(in\.at\.xy\)/g, '0'));
 
 export async function compareShaders(SHADERS, msl, out, cxx = 'c++', points = 100000) {
-  const names = ['FS', 'SHELL', 'GLOW', 'GAS', 'BLUR', 'FINAL'], body = msl.slice(msl.indexOf('//FS\n'), msl.indexOf('//INK\n')).replace(/\nvertex .*/g, '');
+  const names = ['FS', 'SHELL', 'GLOW', 'GAS', 'BLUR', 'FINAL', 'MOVING', 'MOMENT', 'MERGE'], body = msl.slice(msl.indexOf('//FS\n'), msl.indexOf('//INK\n')).replace(/\nvertex .*/g, '');
   writeFileSync(join(out, 'shaders.cpp'), `#include "metal.hpp"
-${names.map((n) => `namespace web_${n} { float fragW; ${web(SHADERS[n])} }`).join('\n')}
+${names.map((n) => `namespace web_${n} { float fragW; ${web(SHADERS[n] || SHADERS.FINAL, n === 'MOVING')} }`).join('\n')}
 namespace phone { enum { smooth_, exact }; struct Eye { float4x4 vp; float4 eye, sun; }; struct Part { float4x4 model; float4 color, emit, hot, how; float wave[8]; float4 g[8]; }; struct Mid { float4 at; float3 vn, vw; float vu; };
 ${metal(body)} }
 static uint32_t dice = 2463534242u;
@@ -36,11 +36,14 @@ int main() {
     Depths solid; solid.depth = (60 - 6 / (away * u(.85f, 1.4f))) / 59.9f;
     { namespace w = web_FS; w::vn = in.vn; w::vw = in.vw; w::vu = in.vu; w::eye = eye; w::sun = q.sun.xyz_(); w::color = d.color.xyz_(); w::emit = d.emit.xyz_(); w::hot = d.hot.xy_(); w::id = d.hot.z; w::rough = d.hot.w; w::waveOn = d.how.x; w::cold = d.how.y; std::copy(d.wave, d.wave + 8, w::wave); w::go(); const phone::Three t = phone::FS(in, q, d); same(0, w::oC, t.c); same(0, w::oN, t.n); same(0, w::oE, t.e); }
     { namespace w = web_SHELL; w::vn = in.vn; w::vw = in.vw; w::eye = eye; w::id = d.hot.z; w::go(); const phone::Two t = phone::SHELL(in, q, d); same(1, w::oN, t.n); same(1, w::oF, t.f); }
-    { namespace w = web_GLOW; w::vn = in.vn; w::vw = in.vw; w::vu = in.vu; w::eye = eye; w::model = d.model; w::color = d.color.xyz_(); w::soft = d.how.z; w::go(); same(2, w::o, phone::GLOW(in, q, d)); }
+    { namespace w = web_GLOW; w::vn = in.vn; w::vw = in.vw; w::vu = in.vu; w::eye = eye; w::model = d.model; w::color = d.color.xyz_(); w::soft = d.how.z; w::go(); same(2, w::o, phone::GLOW(in, q, d).e); }
     { namespace w = web_GAS; w::vn = in.vn; w::vw = in.vw; w::vu = in.vu; w::eye = eye; w::model = d.model; std::copy(d.g, d.g + 8, w::g); w::tD = solid; w::fragW = in.at.w; w::o = float4(0.f); w::go(); same(3, w::o, phone::GAS(in, q, d, solid)); }
-    Picture p[7]; for (int k = 0; k < 7; ++k) { p[k].seed = k; if (k == 2 || k > 3) p[k].bright = n % 2 ? 1.f : 0.02f; } Depths near, far; near.seed = 7; far.seed = 8; phone::Flat f; f.uv = {u(), u()}; const float2 px(u(0, .05f), u(0, .05f)); const phone::Last z{px, u(), u(), u()};
+    Picture p[10]; for (int k = 0; k < 10; ++k) { p[k].seed = k + (k > 6) * 2; if (k == 2 || k > 3) p[k].bright = n % 2 ? 1.f : 0.02f; } Depths near, far; near.seed = 7; far.seed = 8; phone::Flat f; f.uv = {u(), u()}; const float2 px(u(0, .05f), u(0, .05f)); const phone::Last z{px, u(), u(), u()}; const phone::Turn y{px, z.ink, u(), u(1, 9)};
     { namespace w = web_BLUR; w::uv = f.uv; w::t = p[0]; w::d = px; w::go(); same(4, w::o, phone::BLUR(f, p[0], px)); }
-    { namespace w = web_FINAL; w::uv = f.uv; w::px = px; w::ink = z.ink; w::ghost = z.ghost; w::reveal = z.reveal; w::tC = p[0]; w::tN = p[1]; w::tE = p[2]; w::tD = near; w::sN = p[3]; w::sF = p[4]; w::sD = far; w::b1 = p[5]; w::b2 = p[6]; w::go(); same(5, w::o, phone::FINAL(f, z, p[0], p[1], p[2], near, p[3], p[4], far, p[5], p[6])); }
+#define LAST(W, AT) { namespace w = W; w::uv = f.uv; w::px = px; w::ink = z.ink; w::ghost = z.ghost; w::reveal = z.reveal; w::tC = p[0]; w::tN = p[1]; w::tE = p[2]; w::tD = near; w::sN = p[3]; w::sF = p[4]; w::sD = far; w::b1 = p[5]; w::b2 = p[6]; w::mC = p[7]; w::mE = p[8]; w::mI = p[9]; w::go(); phone::moving = AT == 6; same(AT, w::o, phone::FINAL(f, z, p[0], p[1], p[2], near, p[3], p[4], far, p[5], p[6], p[7], p[8], p[9])); }
+    LAST(web_FINAL, 5) LAST(web_MOVING, 6)
+    { namespace w = web_MOMENT; w::uv = f.uv; w::px = px; w::share = y.share; w::flash = y.flash; w::tC = p[0]; w::tN = p[1]; w::tE = p[2]; w::tD = near; w::sD = far; w::go(); const phone::Sum t = phone::MOMENT(f, y, p[0], p[1], p[2], near, far); same(7, w::o, t.o); same(7, w::l, t.l); same(7, w::i, t.i); }
+    { namespace w = web_MERGE; w::uv = f.uv; w::mC = p[7]; w::mE = p[8]; w::go(); same(8, w::o, phone::MERGE(f, p[7], p[8])); }
   }
   for (int k = 0; k < ${names.length}; ++k) std::printf("%d %g\\n", lit[k], worst[k]);
 }

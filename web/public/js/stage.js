@@ -8,10 +8,13 @@ import { trace } from './debug.js';
 import { RAD, clamp, heat as heatOf, mix, norm, cross, smooth } from './math.js';
 
 const FOV = 27 * RAD, TURN = Math.PI * 2, ease = (dt, rate) => 1 - Math.exp(-dt * rate), CHALK = rgba(238, 235, 226);
-const LEAST = 0.62, RIM = 1.20, UNDER = 16, LEVELS = [1, 0.8, 0.64, 0.5, 0.4];        // the smallest rev counter; where its numbers stand, from its middle; the space kept below them; how finely the canvas is drawn
+const LEAST = 0.62, RIM = 1.20, UNDER = 16, LEVELS = [1, 0.8, 0.64, 0.5, 0.4], MOMENTS = [8, 6, 4, 3, 2];        // the smallest rev counter; where its numbers stand, from its middle; the space kept below them; how finely the canvas is drawn, and how many moments it shows at most
 export const niceTop = (red) => { const s = red > 12000 ? 2000 : red <= 2400 ? 250 : red <= 4800 ? 500 : 1000; return Math.ceil(red * 1.06 / s) * s; };
 // What the eye can follow: the real speed while it is low, and above that ever less of it.
 export const follow = (v, from = 2.2, gain = 0.55) => (v < from ? v : from + gain * Math.log(v / from));
+
+// How fast a turbo's wheel turns, in radians a second: 250 to 2,400 turns, as in core/engine.hpp. Under the timing light, slow enough to be seen turning.
+const whirl = (rpm, spool, pace, lamp) => { const r = 2 + 40 * spool; return lamp ? 3 + 1.4 * Math.log(Math.max(1, r / 3)) : TURN * (250 * clamp(rpm / 500) + 2150 * spool) * pace; };
 
 // Without WebGL 2 the sound, the rev counter and everything else still work; only the engine is not drawn.
 function blank(canvas) {
@@ -27,9 +30,9 @@ export class Stage {
     this.c = canvas; try { this.r = new Renderer(canvas); } catch (e) { trace('error', 'picture', String(e.message)); this.r = blank(canvas); }
     this.floor = new Painter(); this.over = new Painter(); if (this.r.none) for (const p of [this.floor, this.over]) p.flat = { over: [] }; this.view = 'engine'; this.area = null; this.W = this.H = 0;
     this.turn = { yaw: 0, pitch: 0, zoom: 1, to: 1 }; this.spin = 0; this.lean = [0, 0]; this.leanTo = [0, 0]; this.back = null; this.now = null; this.want = null; this.sparks = [];
-    this.deg = 0; this.turned = 0; this.moved = 0; this.rate = 0; this.strobe = 1; this.spool = 0; this.explode = 0; this.reveal = 1; this.revealTo = 1; this.lit = 0; this.fuel = 0; this.late = 0; this.load = 0; this.heat = 0; this.glow = 0; this.flare = 0; this.road = 0; this.rock = 0; this.rockV = 0; this.rpm = 0;
+    this.deg = 0; this.turned = 0; this.moved = 0; this.speed = 0; this.strobe = 1; this.spool = 0; this.explode = 0; this.reveal = 1; this.revealTo = 1; this.lit = 0; this.fuel = 0; this.late = 0; this.load = 0; this.heat = 0; this.glow = 0; this.flare = 0; this.road = 0; this.rock = 0; this.rockV = 0; this.rpm = 0;
     this.level = 0; this.fixed = 0; this.ceiling = 0; this.hold = 20; this.wait = 0; this.deaf = 0; this.shut = 300; this.tried = null; this.frames = 0; this.slowOnes = 0; this.time = 0; this.fps = 0; this.calm = false; this.secret = false;
-    this.pose = { gas: null, pipe: null }; this.opt = { ink: 0.85, under: (gl, x) => (gl ? this.floor.draw(gl) : this.floor.plain(x, this.scale)), over: (gl, x) => (gl ? this.over.draw(gl) : this.over.plain(x, this.scale)) };
+    this.pose = { gas: null, pipe: null, by: 0, at: null }; this.at = []; this.dither = this.spooled = 0; this.lamp = false; this.opt = { ink: 0.85, pose: (k) => this.model.pose(k), under: (gl, x) => (gl ? this.floor.draw(gl) : this.floor.plain(x, this.scale)), over: (gl, x) => (gl ? this.over.draw(gl) : this.over.plain(x, this.scale)) };
     this.r.onRestore = () => { this.floor.lost(); this.over.lost(); if (this.spec) this.load3d(this.spec, this.sections, this.parts); }; this.hands();
   }
 
@@ -76,11 +79,11 @@ export class Stage {
   frame(dt, snap, pace, age) {
     if (!this.model || !this.W) return; const m = this.model, spec = this.spec, flags = snap ? snap[S.flags] : 0, on = !!(flags & FLAG.running), slow = pace < 0.3, k = ease(dt, 10), cyc = snap ? snap[S.cycle] : 720;
     this.rpm = snap ? mix(this.rpm, snap[S.rpm], ease(dt, 38)) : 0; const rpm = snap ? snap[S.rpm] : 0, rps = rpm / 60 * pace;      // the needle glides between two snapshots
-    // At speed the eye cannot follow: show the engine as a timing light would, a few turns a second, still in step with itself.
-    const seen = slow ? rps : follow(rps); this.strobe = seen > 0.1 ? rps / seen : 1; this.moved = seen * 360 * dt;
-    // In slow motion the angle is the simulation's own. It is approached, not jumped to, so messages that come early or late do not shake it.
-    if (snap && slow) { let e = (snap[S.crank] + rpm * 6 * pace * Math.min(age, 0.05) - this.deg - this.moved) % cyc; if (e > cyc / 2) e -= cyc; else if (e < -cyc / 2) e += cyc; this.moved = Math.max(0, this.moved + e * ease(dt, 6)); }
-    this.deg = (this.deg + this.moved) % (cyc * 6); this.turned += this.moved; this.rate = seen * 360 / pace; this.spool = (this.spool + dt * (snap ? 2 + snap[S.spool] * 40 : 0) * (slow ? 0.15 : 1)) % (Math.PI * 200);
+    // The crank turns as fast as the simulation's. With the timing light on (a setting), only a few times a second, still in step with itself.
+    const lamp = this.lamp && !slow, seen = lamp ? follow(rps) : rps; this.strobe = seen > 0.1 ? rps / seen : 1; this.moved = seen * 360 * dt;
+    // Its angle is the simulation's own. It is approached, not jumped to, so messages that come early or late do not shake it. In slow motion it hurries on to it, because waiting for it would look like an engine that stands still.
+    if (snap && !lamp) { const back = slow ? cyc / 16 : cyc / 2; let e = (snap[S.crank] + rpm * 6 * pace * Math.min(age, 0.05) - this.deg - this.moved) % cyc; if (e > cyc - back) e -= cyc; else if (e < -back) e += cyc; this.moved = Math.max(0, this.moved + e * ease(dt, 6)); }
+    this.deg = (this.deg + this.moved) % (cyc * 6); this.turned += this.moved; this.speed = seen * 360; this.spool += dt * (snap ? whirl(rpm, snap[S.spool], pace, lamp) : 0);
     this.load = mix(this.load, on ? Math.max(0.08, clamp((snap[S.map] - 0.25) / (0.8 + this.boost))) : 0, k); this.heat = mix(this.heat, snap ? clamp(snap[S.heat] * 0.95 + (on ? 0.06 : 0)) : 0, ease(dt, 1.6));
     const torque = snap ? clamp(snap[S.nm] / (spec.litres * 100 * (1 + this.boost)), -1, 1.4) : 0;
     for (let left = Math.min(dt, 0.1); left > 0; left -= 0.008) {             // small steps, or a slow frame would throw the engine off its mounts
@@ -89,15 +92,27 @@ export class Stage {
     if (this.calm) this.rock = this.rockV = 0;
     // The light over the engine comes up as it catches, and flickers with every compression while the starter turns it.
     this.lit = mix(this.lit, on ? 1 : rpm > 20 ? 0.35 + 0.35 * Math.sin(this.deg * RAD * 1.5) ** 2 : 0, ease(dt, on ? 5 : 9)); this.flare = Math.max(0, this.flare - dt * 5);
-    this.explode = clamp(this.explode + (this.view === 'apart' ? dt : -dt) / 1.1); this.reveal = mix(this.reveal, this.revealTo, ease(dt, 7));
+    this.explode = clamp(this.explode + (this.view === 'apart' ? dt : -dt) / 1.1); this.reveal = mix(this.reveal, this.revealTo, ease(dt, 7)); this.aim(dt);
     if (this.reveal > 0.004) {
-      const st = this.pose; st.deg = this.deg; st.heat = this.heat; st.load = this.load; st.fuel = this.fuel; st.late = this.late; st.spool = this.spool; st.explode = this.explode; st.rock = this.rock; st.throttle = snap ? snap[S.throttle] : 0; st.vent = snap ? snap[S.vent] : 0; st.gas = snap; st.pipe = snap && slow ? snap.subarray(S.pipe, S.pipe + 96) : null;      // the simulation's own gas, and in slow motion its own waves
-      st.calm = this.calm; m.update(st, Math.min(dt, 0.05));
-      let g = 0; for (const f of m.flash) if (f > g) g = f; this.glow = mix(this.glow, g, ease(dt, 22));
+      const st = this.pose; st.deg = this.deg; st.heat = this.heat; st.load = this.load; st.fuel = this.fuel; st.late = this.late; st.spool = this.spool; st.explode = this.explode; st.rock = this.rock; st.calm = this.calm; st.throttle = snap ? snap[S.throttle] : 0; st.vent = snap ? snap[S.vent] : 0; st.blow = snap ? snap[S.spool] : 0;
+      st.gas = snap; st.pipe = snap && slow ? snap.subarray(S.pipe, S.pipe + 96) : null; st.by = this.moved; st.at = this.moments(dt); st.fresh = this.opt.fresh; m.update(st, Math.min(dt, 0.05));      // the simulation's own gas, and in slow motion its own waves
+      let g = 0; for (const f of m.flash) if (f > g) g = f; this.glow = mix(this.glow, Math.min(1, g), ease(dt, 22));
     } else this.glow *= 0.9;
-    this.aim(dt); const cam = this.cam, u = 1 / this.scale; this.floor.begin(this.W, this.H, u); this.over.begin(this.W, this.H, u); this.drawFloor(cam, dt, flags, snap, pace); this.drawOver(cam, dt, flags);
+    const cam = this.cam, u = 1 / this.scale; this.floor.begin(this.W, this.H, u); this.over.begin(this.W, this.H, u); this.drawFloor(cam, dt, flags, snap, pace); this.drawOver(cam, dt, flags);
     this.r.size(Math.max(2, Math.round(this.W * this.scale)), Math.max(2, Math.round(this.H * this.scale)));
-    const o = this.opt, l = this.lit; o.ghost = this.secret ? 0 : (1 - this.explode * 0.35) * (0.55 + 0.45 * l); o.line = Math.max(1, this.scale * 0.62); o.light = 0.42 + 0.58 * l; o.reveal = this.reveal; this.r.draw(m.items, cam, o); this.measure(dt);
+    const o = this.opt, l = this.lit; o.ghost = this.secret ? 0 : (1 - this.explode * 0.35) * (0.55 + 0.45 * l); o.line = Math.max(1, this.scale * 0.62); o.light = 0.42 + 0.58 * l; o.reveal = this.reveal; o.moments = this.pose.at.length; this.r.draw(m.items, cam, o); this.measure(dt);
+  }
+  // At speed the crank turns more than once from one picture to the next. So the picture is made of several moments, as a camera with its shutter
+  // open makes it. Here they are, as parts of the way the crank came since the last picture; 1 is where it is now.
+  moments(dt) {
+    const o = this.opt, by = this.moved, fast = by / dt / 360, blur = this.model.wheels.length ? this.spool - this.spooled : 0, most = Math.max(2, Math.ceil(MOMENTS[this.fixed ? (this.fixed < 1 ? 3 : 0) : this.level] * clamp(dt * 60, 0.5, 1))), n = clamp(Math.ceil(Math.max(by / 26, Math.min(blur * 4, 3))), 1, most), at = this.at[n] ||= new Float32Array(n); this.spooled = this.spool;
+    // Steps too wide to look smooth never fall on the same places twice.
+    const off = by / n > 20 ? this.dither = (this.dither + 0.618034) % 1 : 0; for (let k = 0; k < n; k++) at[k] = (k + 1 - off) / n;
+    // An eye sees the last thirtieth of a second as one, unless you turn the engine meanwhile. In a calm picture the light hardly flickers at any speed.
+    const eye = this.calm ? 0.16 * smooth((fast - 2) / 6) : 0.034 * smooth((fast - 14) / 40), last = this.eyed, vp = this.cam?.vp; let go = 0; if (vp) { if (last) for (let k = 0; k < 16; k++) go = Math.max(go, Math.abs(vp[k] - last[k])); else this.eyed = new Float32Array(16); this.eyed.set(vp); }
+    o.fresh = eye ? Math.max(1 - Math.exp(-dt / eye), clamp(go * 40)) : 1;
+    // A flash is far brighter than a screen can show. So the shorter it is, the more it counts, and the cylinders glow at any speed.
+    this.model.gain = o.flash = n > 1 ? clamp(by / 45 * (0.5 + 0.5 / o.fresh), 1, 9) : 1; return at;
   }
 
   // ---- the camera ---------------------------------------------------------------------------------------------------
@@ -170,12 +185,13 @@ export class Stage {
     at(R, 0); const xr = X; at(R, Math.PI); const half = Math.abs(xr - X) / 2, rad = half * 1.32; at(0, 0); const depth = pw, g = this.glow * 0.35 + this.heat * 0.28, on = 0.45 + 0.55 * lit;
     x.pool(X, Y, rad, rad * Math.max(0.30, Math.abs(cam.back[1]) * 0.95), rgba(70 + 150 * g, 80 + 40 * g, 86 - 30 * g, (0.24 + g * 0.36) * on), rgba(50 + 90 * g, 60 + 10 * g, 66, (0.12 + g * 0.10) * on), 0);
 
-    // The road under a moving car, slowed the way the engine is.
-    const v = snap ? snap[S.kmh] / 3.6 * pace * 2.4 : 0, fast = clamp(v / 24); this.road = (this.road + follow(v, 3, 1.7) * dt) % 100;
-    if (fast > 0.01 && !this.secret && !this.calm) for (let lane = -5; lane <= 5; lane++) for (let k = 0; k < 6; k++) {
-      if (!lane) continue; const z = lane * 0.62 + (lane > 0 ? -0.1 : 0.1), l = 0.35 + 1.1 * fast, gap = 2.6, x0 = (this.road + k * gap + lane * 1.37 + 50 * gap) % (6 * gap) - 3 * gap + mx, x1 = x0 + l, wide = 0.016 + 0.004 * Math.abs(lane), shade = (q) => 0.34 * fast * Math.exp(-((q - mx) ** 2 + z * z) / 11);
-      project(vp, x0, low, z); const w0 = pw; project(vp, x1, low, z); if (w0 < 0.4 || pw < 0.4) continue;
-      ground(x0, z - wide); P[0] = X; P[1] = Y; ground(x1, z - wide); P[2] = X; P[3] = Y; ground(x0, z + wide); Q[0] = X; Q[1] = Y; ground(x1, z + wide); Q[2] = X; Q[3] = Y; C[0] = rgba(200, 210, 212, shade(x0) * 0.15); C[1] = rgba(214, 220, 220, shade(x1)); x.band(P, Q, C, 2);
+    // The road under a moving car. Its marks are drawn as long as the way they have come since the last picture, and that much fainter.
+    const gap = 2.6, v = snap ? snap[S.kmh] / 3.6 * pace * 2.4 : 0, fast = clamp(v / 24), way = (this.lamp && pace >= 0.3 ? follow(v, 3, 1.7) : v) * dt, l = 0.35 + 1.1 * fast, m = Math.min(l, way), far = clamp(way / gap), tail = mix(0.15, 1, far), whole = way >= gap, long = whole ? 6 * gap : l + way; this.road = (this.road + way) % (6 * gap);
+    if (fast > 0.01 && !this.secret && !this.calm) for (let lane = -5; lane <= 5; lane++) for (let k = 0; k < (whole ? 1 : 6); k++) {
+      if (!lane) continue; const z = lane * 0.62 + (lane > 0 ? -0.1 : 0.1), wide = 0.016 + 0.004 * Math.abs(lane), x1 = whole ? mx + 3 * gap : (this.road + k * gap + lane * 1.37 + 60 * gap) % (6 * gap) - 3 * gap + mx + l, x0 = x1 - long; let n = 0, clear = true;
+      const put = (q, a) => { ground(q, z - wide); if (pw < 0.4) clear = false; P[n * 2] = X; P[n * 2 + 1] = Y; ground(q, z + wide); if (pw < 0.4) clear = false; Q[n * 2] = X; Q[n * 2 + 1] = Y; C[n++] = rgba(212, 218, 219, 0.34 * fast * Math.exp(-((q - mx) ** 2 + z * z) / 11) * a); };
+      const run = (a, b, s, t) => { const N = Math.ceil((b - a) / 0.9); for (let j = 1; j <= N; j++) { const u = j / N, q = mix(a, b, u); put(q, mix(s, t, u) * mix(tail, 1, (q - x0) / long)); } };        // from a to b, as bright as s there and t here
+      if (whole) { put(x0, l / gap); run(x0, x1, l / gap, l / gap); } else { const e = m / Math.max(way, 1e-6), soft = way > 0.02; put(x0, soft ? 0 : tail); if (soft) run(x0, x0 + m, 0, e); run(x0 + (soft ? m : 0), x1 - (soft ? m : 0), e, e); if (soft) run(x1 - m, x1, e, 0); } if (clear) x.band(P, Q, C, n);
     }
     const show = this.secret ? 0 : clamp(1.4 - this.explode * 2.4); if (show <= 0) return;                                // it leaves while the engine is taken apart
 

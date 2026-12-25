@@ -35,11 +35,11 @@ const app = {
 
   // ---- which engine, which build ----------------------------------------------------
   choose(id) { const e = this.engines.find((x) => x.id === id); if (!e) return; this.engine = e; this.build = loadBuild(e); last.set(id); if (location.hash) history.replaceState(null, '', location.pathname + location.search); this.show(); this.play('cold'); if (this.garage.open) this.garage.show(); trace('engine', 'chosen', id); },
-  play(start) { if (!this.started) return; this.revved = false; this.deck.trace.clear(); if (this.lever === 2) this.lever = 0; this.sound.select(this.index, this.engine, this.build, start); this.sound.set('automatic', this.lever === 1 && !this.quiz.on); this.sound.set('driver', this.driver()); this.deck.tell(); },
+  play(start) { if (!this.started) return; this.revved = false; this.deck.order.clear(); if (this.lever === 2) this.lever = 0; this.sound.select(this.index, this.engine, this.build, start); this.sound.set('automatic', this.lever === 1 && !this.quiz.on); this.sound.set('driver', this.driver()); this.deck.tell(); },
   driver() { const q = this.quiz.on; return settings.mic === 3 && !q ? 2 : this.demo || (q && this.quiz.phase === 'ask' && !this.qrev) ? 1 : q || !this.lever ? 0 : 3; },       // 1 the demo, 2 past the roadside, 0 you in neutral, 3 you in the gear it is in
   step(d) { const n = this.engines.length; this.choose(this.engines[(this.index + d + n) % n].id); },
   show() {
-    const e = this.engine, seen = new Set(), order = e.cyl.map((c) => c.num).filter((n) => !seen.has(n) && seen.add(n)); this.title(); $('#blurb').textContent = e.note; this.deck.n.about.replaceChildren(el('b', {}, e.name), ` ${e.note}`); const fires = order.length > 1 ? order.join('-') : '', chart = this.deck.in.trace; write(this.deck.note.trace, fires); flag(this.deck.n.inst, 'data-long', order.length > 5); chart.title = (fires && `Firing order ${fires}. `) + (this.chartSays ??= chart.title);
+    const e = this.engine, seen = new Set(), order = e.cyl.map((c) => c.num).filter((n) => !seen.has(n) && seen.add(n)); this.title(); $('#blurb').textContent = e.note; this.deck.n.about.replaceChildren(el('b', {}, e.name), ` ${e.note}`); const fires = order.length > 1 ? order.join('-') : '', chart = this.deck.in.order; write(this.deck.note.order, fires); flag(this.deck.n.inst, 'data-long', order.length > 5); chart.title = (fires && `Firing order ${fires}. `) + (this.chartSays ??= chart.title);
     this.stage.words = place($('#blurb')); document.title = `${e.short} - Manifold`; const s = this.bench?.(this.index, e, this.build); this.sections = s ? this.pipeKey(s) : ''; this.stage.load3d(e, s ? this.pipes(s) : [], this.build.parts, s?.[S.cross]); this.tuned(); this.presets(); this.deck.strip.set(this.stage.sections, groupsFor(e, this.build.parts)); this.deck.tell();
   },
   title() { const e = this.engine, long = this.free >= 1180; write($('#car'), long ? e.name : e.short); $('#name').title = `${e.name}. Choose another engine (C)`; write($('#code'), [e.code, layoutName(e), long && e.years].filter(Boolean).join(' \u00b7 ')); },
@@ -55,7 +55,7 @@ const app = {
   // ---- what the simulation says ---------------------------------------------------------
   heard(s) {
     if (this.tour.on) { this.snap = s; this.snapAt = performance.now(); this.on = !!(s[S.flags] & FLAG.running); return; }
-    this.snap = s; this.snapAt = performance.now(); const st = this.stage, T = this.deck.trace, kinds = T.take(s, st.turned, st.rate), n = kinds[0] + kinds[1] + kinds[2]; this.on = !!(s[S.flags] & FLAG.running); if (s[S.throttle] > 0.5) this.revved = true;
+    this.snap = s; this.snapAt = performance.now(); const st = this.stage, T = this.deck.order, kinds = T.take(s), n = kinds[0] + kinds[1] + kinds[2]; this.on = !!(s[S.flags] & FLAG.running); if (s[S.throttle] > 0.5) this.revved = true;
     if (n) { st.fuel += ((kinds[0] + kinds[1] * 0.3) / n - st.fuel) * 0.4; st.late += (kinds[1] / n - st.late) * 0.5; } else if (s[S.rpm] < 30) st.fuel *= 0.9;
     if (kinds[3] || (kinds[1] > 1 && Math.random() < 0.35)) { const t = this.build.tune; st.pop(kinds[3] ? T.bank : Math.random() < 0.5 ? 0 : 1, (0.5 + Math.random()) * t.popLoud * (kinds[3] ? 1 : 0.5) * (this.build.parts.cat === 0 && this.engine.exhaust.cats ? 0.45 : 1)); if (settings.haptics && kinds[3] && this.touch) navigator.vibrate?.(9); }
     const key = this.pipeKey(s); if (key !== this.sections && !st.secret) { const first = !this.sections, sec = this.pipes(s), p = { ...(this.stock || this.build).parts }, g = groupsFor(this.engine, p); this.sections = key; st.fit(sec, p, s[S.cross], first); this.deck.strip.set(sec, g); this.garage.strip?.set(sec, g); }
@@ -104,7 +104,7 @@ const app = {
   },
   applySettings() {
     const s = settings, d = this.sound, q = this.quiz.on; d.set('volume', q && this.quiz.phase !== 'ask' && this.quiz.phase !== 'told' ? 0 : s.volume); d.set('mic', q ? 0 : s.mic); d.set('tunnel', s.tunnel && !q); d.set('traction', s.traction); d.set('automatic', this.lever === 1 && !q); d.set('pace', q ? 1 : this.pace); d.set('driver', this.driver());
-    this.stage.calm = !s.shake || matchMedia('(prefers-reduced-motion: reduce)').matches; this.stage.fixed = s.detail === 'high' ? 1 : s.detail === 'low' ? 0.5 : 0; this.deck.tell();
+    this.stage.calm = !s.shake || matchMedia('(prefers-reduced-motion: reduce)').matches; this.stage.lamp = s.slowed; this.stage.fixed = s.detail === 'high' ? 1 : s.detail === 'low' ? 0.5 : 0; this.deck.tell();
   },
   async awake() { if (!settings.awake || document.hidden || this.lock) return; try { this.lock = await navigator.wakeLock?.request('screen'); this.lock?.addEventListener('release', () => { this.lock = null; }); } catch { /* battery saver */ } },
 
@@ -131,7 +131,7 @@ const app = {
     if ((k === 'quiz') === this.quiz.on) return; if (k !== 'quiz') return this.quiz.close(); if (!this.started) await this.begin(true); if (!this.started) return;
     this.garage.hide(); this.deck.shut(); this.setDemo(false); this.pace = 1; this.quiz.open(); this.applySettings(); this.layout();
   },
-  mystery(e) { this.qrev = false; this.engineWas ||= this.engine; this.deck.trace.clear(); this.sound.sent.driver = -1; this.sound.select(this.engines.indexOf(e), e, stockBuild(e), 'warm'); this.applySettings(); this.sound.set('driver', 0); this.sound.set('driver', 1); },
+  mystery(e) { this.qrev = false; this.engineWas ||= this.engine; this.deck.order.clear(); this.sound.sent.driver = -1; this.sound.select(this.engines.indexOf(e), e, stockBuild(e), 'warm'); this.applySettings(); this.sound.set('driver', 0); this.sound.set('driver', 1); },
   quizRev(v) { this.qrev = this.qrev || v > 0; this.sound.set('driver', this.driver()); this.sound.set('throttle', v); },
   tell(e) { this.engine = e; this.build = stockBuild(e); this.show(); this.view('engine'); this.layout(); },
   quizOver() { this.engine = this.engineWas || this.engine; this.engineWas = null; this.build = loadBuild(this.engine); this.qrev = false; this.show(); this.applySettings(); this.play('warm'); this.layout(); },

@@ -1,9 +1,9 @@
-// The instruments: strokes, cylinder pressure, spectrum, the exhaust from end to end, and a sound's fingerprint.
+// The instruments: firing order, cylinder pressure, spectrum, the exhaust from end to end, and a sound's fingerprint.
 // The phone apps draw the same ones from apps/phone/sheet.hpp. Change both together.
 import { S } from './audio.js';
 import { PART } from './model.js';
 import { Board, el } from './ui.js';
-import { clamp, heatCss, mix } from './math.js';
+import { clamp, css, heat, heatCss, mix, mix3 } from './math.js';
 
 const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 export const noteOf = (hz) => { if (hz < 16) return ''; const n = Math.round(12 * Math.log2(hz / 440) + 69); return NOTES[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1); };
@@ -11,73 +11,81 @@ export const perTurn = (e) => (e.kind === 'two-stroke' ? 1 : e.kind === 'rotary'
 export const cycleOf = (e) => (e.kind === 'two-stroke' ? 360 : e.kind === 'rotary' ? 1080 : 720);
 const INK = '#eeebe2', QUIET = '#8b9ba0', LINE = 'rgba(120,140,146,.28)', FONT = '500 12px Barlow, sans-serif', HEATS = [], hot = (t) => HEATS[Math.round(clamp(t) * 48)] ||= heatCss(Math.round(clamp(t) * 48) / 48, 1);
 
-// ---- the stroke chart -------------------------------------------------------------------------------------------------
-// One row for each cylinder, and what it is doing at each angle of the crank. The chart runs with the engine in the picture,
-// at the picture's speed: a flame crosses the line when that cylinder's flame is drawn. What the simulation reports decides
-// how it burned: well, late, or not at all.
-const IN = 'rgba(143,195,217,.75)', SQUEEZE = 'rgba(139,155,160,.50)', OUT = 'rgba(196,72,44,.80)', COLD = 'rgba(143,195,217,.55)', LATE = '#ffd27a', NONE = 'rgba(139,155,160,.30)';
-export const strokesOf = (e) => (e.kind === 'rotary' ? { turn: 360, burn: 230, rest: [[230, 360, OUT]] } : e.kind === 'two-stroke' ? { turn: 360, burn: e.evo, rest: [[e.evo, 180, OUT], [180, 360 - e.evo, IN], [360 - e.evo, 360, SQUEEZE]] } : { turn: 720, burn: 180, rest: [[180, 360, OUT], [360, 540, IN], [540, 720, SQUEEZE]] });
-export class Trace {
+// How long an eye still sees what was there, in seconds. What moves too fast to follow is drawn as the trace it leaves for that long.
+const EYE = 0.020;
+
+// ---- the firing order -------------------------------------------------------------------------------------------------
+// The cylinders seen from above, where they stand in the engine. Each lights up as it burns, and for as long as it has its turn a spark
+// runs from it to the one that fires next. The angle is that of the engine in the picture, so both show the same thing at the same
+// moment. What the simulation reports decides how a cylinder burned: well, late, or not at all.
+const EDGE = '#47565c', BORE = '#1e2629', PALE = [1, 0.824, 0.478], late = (t, a) => css(mix3(heat(t), PALE, 0.6), a), warm = (t, a) => heatCss(clamp(t), a);
+export class Order {
   constructor(c) { this.b = new Board(c); this.clear(); }
-  clear() { this.n = undefined; this.last = []; this.rows = []; this.pops = []; this.e = null; this.b.fresh = true; }
-  // The newest events. Each comes as "so many seconds ago, this cylinder, this kind": 0 fired, 1 fired late, 2 no spark, 3 a pop in the exhaust.
-  take(snap, turned, rate) {
-    const n = snap[S.events], fresh = this.n === undefined ? 0 : Math.min(32, (n - this.n + 0x100000) & 0xFFFFF), kinds = [0, 0, 0, 0]; this.n = n; this.now = snap[S.seconds]; this.live = rate > snap[S.rpm] * 5.4;                      // live: the picture turns as fast as the engine
-    for (let i = fresh - 1; i >= 0; i--) { const o = S.event + i * 3, k = snap[o + 2]; kinds[k]++; if (k === 3) { this.bank = snap[o + 1]; this.pops.push(turned - Math.min(snap[o] * rate, 90)); } else this.last[snap[o + 1]] = { at: this.now - snap[o], kind: k }; }
-    if (this.pops.length > 60) this.pops.splice(0, this.pops.length - 60); return kinds;
+  clear() { this.n = undefined; this.last = []; this.e = null; }
+  // The newest events. Each comes as "so many seconds ago, this cylinder, this kind": 0 fired, 1 fired late, 2 no spark, 3 a pop in the exhaust. Says how many there were of each.
+  take(snap) {
+    const n = snap[S.events], fresh = this.n === undefined ? 0 : Math.min(32, (n - this.n + 0x100000) & 0xFFFFF), kinds = [0, 0, 0, 0]; this.n = n; this.now = snap[S.seconds];
+    for (let i = fresh - 1; i >= 0; i--) { const o = S.event + i * 3, k = snap[o + 2]; kinds[k]++; if (k === 3) this.bank = snap[o + 1]; else this.last[snap[o + 1]] = { at: this.now - snap[o], kind: k }; } return kinds;
   }
-  begin(e) {                                                               // which cylinder belongs in which row, and where it fires
-    const rot = e.kind === 'rotary', seen = new Map(); this.e = e; this.s = strokesOf(e); e.cyl.forEach((c, i) => { if (!seen.has(c.num)) seen.set(c.num, { num: c.num, fire: c.fire % this.s.turn, from: [], n: null, was: [] }); seen.get(c.num).from.push(i); if (rot) seen.get(c.num).fire = Math.min(seen.get(c.num).fire, c.fire % 360); });
-    this.rows = [...seen.values()].sort((a, b) => a.num - b.num); this.b.fresh = true;
-  }
-  // How a cylinder that is about to be drawn burning really burned, the last time it had the chance.
-  burned(row, snap, load) { let q = null; for (const i of row.from) { const l = this.last[i]; if (l && (!q || l.at > q.at)) q = l; } const old = q ? (this.now - q.at + 1000) % 1000 : 1e9; return old > Math.max(0.12, snap[S.cycle] / 6 / Math.max(snap[S.rpm], 60) * 2.4) ? { kind: 4, heat: 0 } : { kind: q.kind, heat: 0.62 + 0.36 * load }; }
-  // Keeps the history, also while nobody looks at the chart.
-  run(e, snap, turned, load) {
-    if (this.e !== e) this.begin(e); const s = this.s;
-    for (const row of this.rows) {
-      const n = Math.floor((turned - row.fire) / s.turn); if (row.n === null || n - row.n > 8) row.n = row.n === null ? n : n - 8;
-      for (; row.n < n; row.n++) { row.was.unshift(this.burned(row, snap, load)); if (row.was.length > 8) row.was.pop(); }
-      if (this.live && row.was.length && turned - row.fire - n * s.turn < 60) row.was[0] = this.burned(row, snap, load);            // the news of this very flame comes a moment after it
+  // Where every cylinder stands, and the way from each to the one that fires after it, round the others. Two banks are two rows and a star is a ring, unless there is too little height for it.
+  plan(e, w, h) {
+    this.e = e; this.w = w; this.h = h; const T = this.turn = e.kind === 'four-stroke' ? 720 : 360, seen = new Map(); this.burn = e.kind === 'rotary' ? 230 : T === 360 ? e.evo : 180;
+    e.cyl.forEach((c, i) => { const f = c.fire % T, q = seen.get(c.num); if (q) { q.fire = Math.min(q.fire, f); q.from.push(i); } else seen.set(c.num, { num: c.num, fire: f, slot: c.slot, side: c.side, from: [i] }); });
+    const R = this.R = [...seen.values()].sort((a, b) => a.fire - b.fire), n = R.length, star = e.layout === 'radial' && h >= 70, two = n > 2 && (e.layout === 'v' || e.layout === 'flat'), low = clamp((84 - h) / 30); let r;
+    if (star) { r = Math.min(14, h * 0.115); const q = h / 2 - r - 2; for (const c of R) { const a = (c.num - 1) / n * Math.PI * 2 - Math.PI / 2; c.x = w / 2 + Math.cos(a) * q; c.y = h / 2 + Math.sin(a) * q; } }
+    else {
+      const slots = two ? Math.max(...R.map((c) => c.slot)) + 1 : n, off = two ? mix(0.36, 0.5, low) : 0, step = Math.min((w - 10) / (slots + off), h * (two ? mix(0.47, 0.72, low) : 0.66)), x0 = w / 2 - step * (slots - 1 + off) / 2; r = Math.min(step * 0.405, h * (two ? mix(0.185, 0.20, low) : 0.24));
+      for (const c of R) { const k = two ? c.slot : e.layout === 'radial' ? c.num - 1 : c.slot + c.side; c.x = x0 + step * (k + (two && c.side ? off : 0)); c.y = !two ? h / 2 : c.side ? h - r - 3 : r + 3; }
     }
+    this.r = r; const g = r + 3.5;                                                     // the way keeps clear of the two it joins
+    R.forEach((c, i) => {
+      const d = R[(i + 1) % n], { x: ax, y: ay } = c, { x: bx, y: by } = d, dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1, on = Math.sign(dx); c.gap = (d.fire - c.fire + T) % T || T; c.way = null; if (n < 2) return; let p;
+      if (star) { const mx = mix((ax + bx) / 2, w / 2, 0.45), my = mix((ay + by) / 2, h / 2, 0.45), la = Math.hypot(mx - ax, my - ay), lb = Math.hypot(mx - bx, my - by); p = [ax + (mx - ax) / la * g, ay + (my - ay) / la * g, mx, my, mx, my, bx + (mx - bx) / lb * g, by + (my - by) / lb * g]; }
+      else if (!two) { const up = dx > 0 ? -1 : 1, y0 = g * Math.cos(0.62), far = Math.min(h / 2 - 6, r + 9 + Math.abs(dx) * 0.10), over = ay + up * (far - y0 / 4) / 0.75, s = on * g * Math.sin(0.62); p = [ax + s, ay + up * y0, ax + dx * 0.30, over, bx - dx * 0.30, over, bx - s, ay + up * y0]; }        // over the others on the way out, under them on the way back
+      else if (c.side !== d.side && Math.abs(dx) < r * 2.6) { const ux = dx / l * g, uy = dy / l * g, x0 = ax + ux, y0 = ay + uy, x1 = bx - ux, y1 = by - uy; p = [x0, y0, mix(x0, x1, 1 / 3), mix(y0, y1, 1 / 3), mix(x0, x1, 2 / 3), mix(y0, y1, 2 / 3), x1, y1]; }
+      else { const a = c.side ? -1 : 1, b = d.side ? -1 : 1, y0 = ay + a * g, y1 = by + b * g, dip = a === b ? h / 2 + a * 2 : h / 2; p = [ax, y0, ax + dx * 0.12, mix(y0, dip, 1.35), bx - dx * 0.12, mix(y1, dip, 1.35), bx, y1]; }                                    // between the two rows
+      const N = 26, X = [], Y = [], L = [0]; for (let k = 0; k <= N; k++) { const t = k / N, u = 1 - t, A = u * u * u, B = 3 * u * u * t, C = 3 * u * t * t, D = t * t * t; X.push(A * p[0] + B * p[2] + C * p[4] + D * p[6]); Y.push(A * p[1] + B * p[3] + C * p[5] + D * p[7]); if (k) L.push(L[k - 1] + Math.hypot(X[k] - X[k - 1], Y[k] - Y[k - 1])); } c.way = { X, Y, L, l: L[N] };
+    });
   }
-  draw(turned) {
-    const b = this.b, fresh = b.fresh, x = this.e && b.open(true); if (!x) return; const { w, h } = b, s = this.s, e = this.e, R = this.rows, pop = !e.diesel, legend = h >= 92, L = 24, rows = R.length + (pop ? 1 : 0), H = legend ? h - 19 : h, rh = H / rows, SPAN = s.turn === 720 ? 2160 : 1440, X1 = L + (w - L) * 0.80, k = (X1 - L) / SPAN, tall = Math.max(3, Math.min(rh * 0.80, 15));
-    if (fresh || this.b.fresh) { b.fresh = false; x.clearRect(0, 0, w, h); this.words(x, w, h, R, pop, rh, L, legend, H); } x.clearRect(L - 2, 0, w - L + 2, H);
-    for (let r = 0; r < R.length; r++) {
-      const row = R[r], y = (r + 0.5) * rh, n = Math.floor((turned - row.fire) / s.turn);
-      for (let q = n + 1; q >= n - 4; q--) {
-        const p = X1 + (row.fire + q * s.turn - turned) * k; if (p > w || p + s.turn * k < L) continue;
-        for (const [a, z, colour] of s.rest) { const u = Math.max(L, p + a * k), v = Math.min(w, p + z * k - 1); if (v > u) { x.fillStyle = colour; x.globalAlpha = (u > X1 ? 0.45 : 1) * clamp((v - L) / 26); if (colour === SQUEEZE) { const f0 = 1 - (p + z * k - u) / ((z - a) * k), f1 = 1 - (p + z * k - v) / ((z - a) * k), g = (f) => 1 + tall * 0.24 * f * f; x.beginPath(); x.moveTo(u, y - g(f0)); x.lineTo(v, y - g(f1)); x.lineTo(v, y + g(f1)); x.lineTo(u, y + g(f0)); x.fill(); } else x.fillRect(u, y - 1, v - u, 2); } }
-        const end = p + s.burn * k - 1, was = q <= n ? row.was[n - q] : null; this.flame(x, p, end, y, tall, X1, L, w, was, clamp((X1 - p) / (X1 - L)));
-      }
+  // How a cylinder burned when it last had the chance; 4 if it has not been given fuel since.
+  burned(c, snap) { let q = null; for (const i of c.from) { const l = this.last[i]; if (l && (!q || l.at > q.at)) q = l; } return q && (this.now - q.at + 1000) % 1000 <= Math.max(0.12, snap[S.cycle] / 6 / Math.max(snap[S.rpm], 60) * 2.4) ? q.kind : 4; }
+  // turned: the angle of the crank in the picture; speed: how fast it turns there, in degrees a second.
+  draw(e, snap, turned, speed, load) {
+    const b = this.b, x = b.open(); if (!x) return; if (this.e !== e || this.w !== b.w || this.h !== b.h) this.plan(e, b.w, b.h); const { R, turn: T, burn, r } = this, k = clamp(r / 19, 0.6, 1.5), v = Math.max(speed, 1), even = clamp(2 - T / v / 0.02);      // even: at high revs an eye only sees the mean
+    for (const c of R) {
+      c.kind = this.burned(c, snap); const a = ((turned - c.fire) % T + T) % T, glow = T / v / 0.075; c.at = a; c.light = c.kind === 4 ? 0 : mix(Math.max(a < burn ? 1 - 0.5 * a / burn : 0.5 * Math.exp(-(a - burn) / 70), Math.exp(-a / v / 0.075)), (1 - Math.exp(-glow)) / glow, even) * (0.62 + 0.38 * load);
+      if (!c.way || c.kind > 1) continue; const { X, Y, L, l } = c.way, tail = Math.max(speed * EYE, c.gap * 0.30), faint = Math.min(1, Math.pow(c.gap * 1.4 / tail, 1.4)), mean = tail / T * (1 - Math.exp(-T / tail)), hot = c.kind ? late : warm;
+      const to = a / c.gap * l, near = a < c.gap ? clamp(1.6 - speed / 60 / c.gap) : 0; let j = 1; while (j < X.length - 1 && L[j] < to) j++; const t = clamp((to - L[j - 1]) / (L[j] - L[j - 1])), px = mix(X[j - 1], X[j], t), py = mix(Y[j - 1], Y[j], t);     // near: whether you could follow the spark itself
+      x.lineCap = 'butt'; for (let q = 1; q < X.length; q++) { const here = q === j && near > 0.02, age = here ? 0 : a - L[q] / l * c.gap, f = mix(Math.exp(-(age < 0 ? age + T : age) / tail), mean, even) * faint; if (f < 0.03) continue; x.strokeStyle = hot(0.38 + 0.6 * f, f); x.lineWidth = (1.2 + 2.2 * f) * k; x.beginPath(); x.moveTo(X[q - 1], Y[q - 1]); x.lineTo(here ? px : X[q], here ? py : Y[q]); x.stroke(); }
+      if (near > 0.02) { this.shine(x, px, py, 9 * k, [0, warm(1, 0.9 * near)], [0.3, warm(0.8, 0.5 * near)], [1, warm(0.4, 0)]); this.disc(x, px, py, 2.6 * k, `rgba(255,248,234,${near})`); }
     }
-    if (pop) { const y = (R.length + 0.5) * rh; x.globalAlpha = 1; x.fillStyle = LINE; x.fillRect(L, y - 0.5, w - L, 1); let n = 0; for (const at of this.pops) { const X = X1 + (at - turned) * k; if (X < L) continue; this.pops[n++] = at; const a = (X1 - X) / (X1 - L), r = Math.min(rh * 0.46, 5.4) * (1 - 0.35 * a); x.globalAlpha = clamp((X - L) / 26); x.fillStyle = hot(1 - a * 0.4); x.beginPath(); x.arc(X, y, Math.max(1.5, r), 0, 7); x.fill(); } this.pops.length = n; }
-    x.globalAlpha = 1; x.fillStyle = 'rgba(238,235,226,.80)'; x.fillRect(X1 - 0.5, 0, 1, H);
+    for (const c of R) this.bore(x, c, r);
   }
-  // A power stroke: full height as it lights, half when the valve opens. Only an outline until it has reached the line.
-  flame(x, p, end, y, tall, X1, L, w, was, age) {
-    const h = (X) => tall / 2 * (1 - 0.55 * clamp((X - p) / Math.max(1, end - p))), shape = (u, v) => { x.beginPath(); x.moveTo(u, y - h(u)); x.lineTo(v, y - h(v)); x.lineTo(v, y + h(v)); x.lineTo(u, y + h(u)); x.closePath(); };
-    const u = Math.max(L, p), v = Math.min(w, end), mid = Math.min(v, X1); if (mid > u) { x.globalAlpha = clamp((mid - L) / 26) * (was ? 1 : 0.5); shape(u, mid); x.fillStyle = !was ? NONE : was.kind === 0 ? hot(was.heat - age * 0.36) : was.kind === 1 ? LATE : was.kind === 2 ? COLD : NONE; x.fill(); }
-    if (v > Math.max(u, X1)) { x.globalAlpha = 0.5; shape(Math.max(u, X1), v); x.fillStyle = NONE; x.fill(); }
+  // One bore: iron while it rests, lit from the middle while it burns, blue at the edge when there was no spark.
+  bore(x, { x: X, y: Y, num, kind, light }, r) {
+    const l = kind < 2 ? light : 0, hot = kind === 1 ? late : warm; if (l > 0.04) this.shine(x, X, Y, r * 1.6, [0.44, hot(0.35 + 0.45 * l, 0.40 * l)], [1, hot(0.2, 0)]); this.disc(x, X, Y, r, BORE);
+    if (l > 0.02) this.shine(x, X, Y, r, [0, hot(0.42 + 0.56 * l, Math.min(1, l * 1.5))], [0.55, hot(0.30 + 0.50 * l, Math.min(1, l * 1.4))], [1, hot(0.12 + 0.42 * l, Math.min(1, l * 1.2))]);
+    x.beginPath(); x.arc(X, Y, r, 0, 7); x.lineWidth = kind === 2 ? 1.25 + light : 1.25; x.strokeStyle = kind === 2 ? `rgba(143,204,230,${0.3 + 0.7 * light})` : l > 0.05 ? hot(0.35 + 0.35 * l, 0.35 + 0.65 * l) : EDGE; x.stroke();
+    const size = r * 1.05; x.font = `600 ${size}px "Barlow Condensed", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = l > 0.5 ? '#1d0f07' : INK; x.fillText(String(num), X, Y + size * 0.35);
   }
-  words(x, w, h, R, pop, rh, L, legend, H) {
-    x.globalAlpha = 1; x.font = FONT; x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillStyle = QUIET; const skip = Math.ceil(12 / rh), at = (r) => clamp((r + 0.5) * rh + 0.5, 5, H - 6); R.forEach((r, i) => { if (i % skip === 0 && !(pop && skip > 1 && i > R.length - skip)) x.fillText(String(r.num), 0, at(i)); }); if (pop) x.fillText('pop', 0, at(R.length)); if (!legend) return;
-    const rot = this.s.turn === 360 && this.s.rest.length === 1, list = (rot ? [['burns', hot(0.72)], ['exhaust', OUT]] : [['in', IN], ['squeeze', SQUEEZE], ['bang', hot(0.72)], ['out', OUT]]).map(([t, c]) => [t, c, 17 + x.measureText(t).width]), gap = clamp((w - L - list.reduce((n, q) => n + q[2], 0)) / (list.length - 1), 4, 14); let X = L;
-    for (const [name, c, wide] of list) { x.fillStyle = c; x.fillRect(X, h - 8, 12, 3); x.fillStyle = QUIET; x.fillText(name, X + 17, h - 6); X += wide + gap; }
-  }
+  disc(x, X, Y, r, c) { x.beginPath(); x.arc(X, Y, r, 0, 7); x.fillStyle = c; x.fill(); }
+  // Light round a point, through some colours to the edge.
+  shine(x, X, Y, r, ...stops) { const g = x.createRadialGradient(X, Y, 0, X, Y, r); for (const [t, c] of stops) g.addColorStop(t, c); this.disc(x, X, Y, r, g); }
 }
 
-// ---- pressure against volume in cylinder 1, one whole cycle, and a dot where the piston in the picture is ------------------
+// ---- pressure against volume in cylinder 1, one whole cycle. A dot runs round it with the piston in the picture, and leaves its trace -------
 export class Pressure {
   constructor(c) { this.b = new Board(c); this.max = 20; this.X = new Float32Array(181); this.Y = new Float32Array(181); }
-  draw(e, snap, turned) {
+  draw(e, snap, turned, speed) {
     const b = this.b, x = b.open(); if (!x) return 0; const { w, h } = b, N = 180, cyc = e.kind === 'two-stroke' ? 360 : 720, { X, Y } = this; let top = 0; for (let i = 0; i < N; i++) if (snap[S.pv + i] > top) top = snap[S.pv + i];
-    this.max += (Math.max(top * 1.08, 8) - this.max) * (top * 1.08 > this.max ? 0.35 : 0.03); const M = this.max, rl = e.rod / e.stroke * 2, vc = 1 / (e.compression - 1), at = (p) => h - 4 - Math.pow(clamp(p / M), 0.62) * (h - 10);
+    this.max = Math.max(top * 1.03, this.max + (Math.max(top * 1.08, 8) - this.max) * 0.05); const M = this.max, rl = e.rod / e.stroke * 2, vc = 1 / (e.compression - 1), at = (p) => h - 4 - Math.pow(clamp(p / M), 0.62) * (h - 10);
     if (this.e !== e || this.w !== w) { this.e = e; this.w = w; for (let i = 0; i <= N; i++) { const a = (i % N) / N * cyc * Math.PI / 180, s = e.kind === 'rotary' ? (1 - Math.cos(a)) / 2 : (1 + rl - Math.cos(a) - Math.sqrt(rl * rl - Math.sin(a) ** 2)) / 2; X[i] = 4 + (s + vc) / (1 + vc) * (w - 8); } }
     x.fillStyle = LINE; x.fillRect(4, at(1.013), w - 8, 1); x.lineWidth = 2; x.lineCap = x.lineJoin = 'round'; let was = -1;
     for (let i = 0; i <= N; i++) { const p = snap[S.pv + i % N], c = Math.round((0.40 + 0.6 * Math.sqrt(clamp(p / M))) * 24); Y[i] = at(p); if (!i) { x.beginPath(); x.moveTo(X[0], Y[0]); was = c; continue; } x.lineTo(X[i], Y[i]); if (c !== was) { x.strokeStyle = hot(was / 24); x.stroke(); x.beginPath(); x.moveTo(X[i], Y[i]); was = c; } } x.strokeStyle = hot(was / 24); x.stroke();     // one line for each run of a colour
-    const f = (((turned - e.cyl[0].fire) % cyc) + cyc) % cyc / cyc * N, i = Math.floor(f), t = f - i, q = Math.min(N, i + 1); x.fillStyle = INK; x.beginPath(); x.arc(mix(X[i], X[q], t), mix(Y[i], Y[q], t), 4, 0, 7); x.fill(); return top;
+    const f = (((turned - e.cyl[0].fire) % cyc) + cyc) % cyc / cyc * N, i = Math.floor(f), t = f - i, px = mix(X[i], X[i + 1], t), py = mix(Y[i], Y[i + 1], t), near = clamp(1.6 - speed / 60 / 180);
+    const tail = Math.max(speed * EYE / cyc * N, 0.01), faint = Math.min(1, 45 / tail), level = (age) => Math.round(Math.exp(-age / tail) * faint * 12); let c = level(t); x.lineWidth = 3.2; x.lineCap = 'butt'; x.beginPath(); x.moveTo(px, py);
+    for (let k = 0; k < N && c; k++) { const j = (i - k + N) % N, q = level(t + k + 1); x.lineTo(X[j], Y[j]); if (q === c && k < N - 1) continue; x.strokeStyle = `rgba(238,235,226,${c / 15})`; x.stroke(); x.beginPath(); x.moveTo(X[j], Y[j]); c = q; }        // its trace, a line for each step in brightness
+    if (near > 0.02) { x.fillStyle = `rgba(238,235,226,${near})`; x.beginPath(); x.arc(px, py, 4, 0, 7); x.fill(); } return top;
   }
 }
 
@@ -96,36 +104,38 @@ export class Spectrum {
   }
 }
 
-// ---- the exhaust from port to tip, with the pressure in it. Buttons over the parts open the garage --------------------------------
+// ---- the exhaust from port to tip, with the pressure in it, and a flash towards its end at every pop. Buttons over the parts open the garage --------------------------------
 export class Strip {
   constructor(c, box, onPart) { this.b = new Board(c); this.box = box; this.onPart = onPart; this.sec = []; }
   set(sections, groups) { this.sec = sections; this.groups = groups; this.w = 0; }
-  layout(w) {
-    const L = w * 0.11, weigh = (q) => (q.part === PART.Turbo ? 0.62 : q.part === PART.Tip ? 0.45 : 0.30 + 0.75 * Math.pow(q.len, 0.6)), sum = this.sec.reduce((t, q) => t + weigh(q), 0); let x = L; const max = Math.max(...this.sec.map((q) => q.dia)), main = (this.sec.find((q) => q.part === PART.Pipe || q.part === PART.Collector) || this.sec[0])?.dia || 0.06;
-    this.at = this.sec.map((q) => { const l = weigh(q) / sum * (w - L - 6), r = clamp(q.dia / main * 7, 3.5, Math.min(25, 7 * max / main)); const o = { q, x, l, r }; x += l; return o; }); this.L = L; this.w = w; if (!this.box) return;
+  layout(w, h) {
+    const y = this.y = this.box ? (h - 16) / 2 : h / 2, most = Math.min(25, y - 1), L = w * 0.11, weigh = (q) => (q.part === PART.Turbo ? 0.62 : q.part === PART.Tip ? 0.45 : 0.30 + 0.75 * Math.pow(q.len, 0.6)), sum = this.sec.reduce((t, q) => t + weigh(q), 0); let x = L; const max = Math.max(...this.sec.map((q) => q.dia)), main = (this.sec.find((q) => q.part === PART.Pipe || q.part === PART.Collector) || this.sec[0])?.dia || 0.06;
+    this.at = this.sec.map((q) => { const l = weigh(q) / sum * (w - L - 6), r = clamp(q.dia / main * 7, 3.5, Math.min(most, 7 * max / main)); const o = { q, x, l, r }; x += l; return o; }); this.L = L; this.w = w; this.h = h; if (!this.box) return;
     const span = (g) => { if (g.key === 'manifold') return [0, L]; const m = this.at.filter((a) => g.parts.includes(a.q.part)); if (m.length) return [m[0].x, m.at(-1).x + m.at(-1).l]; const f = this.at.find((a) => a.q.part === PART.Pipe) || this.at[0]; if (g.key === 'cat') return [f.x, f.x + f.l * 0.5]; const t = this.at.at(-1); if (g.key === 'exit') return [t.x, t.x + t.l]; const mid = this.at.filter((a) => a.q.part === PART.Pipe).at(-1) || t; return g.key === 'mid' ? [mid.x - mid.l * 0.2, mid.x + mid.l * 0.45] : [mid.x + mid.l * 0.1, mid.x + mid.l]; };
     // A button as wide as its word, in narrow letters if they would not all fit, and then as wide as the part it stands for.
-    const G = this.groups, room = w - 2 * (G.length - 1), t = this.b.x, widths = (font) => { t.font = font; return G.map((g) => Math.ceil(t.measureText(g.word).width) + 6); }, total = () => want.reduce((n, q) => n + Math.min(q, most), 0);
-    let want = widths('500 12px Barlow, system-ui, sans-serif'), most = 200; const tight = total() > room; if (tight) want = widths('500 12.5px "Barlow Condensed", system-ui, sans-serif'); this.box.classList.toggle('tight', tight); while (most > 30 && total() > room) most--;
-    const put = G.map((g, i) => { const [a, b] = span(g), l = Math.min(want[i], most), left = clamp((a + b) / 2 - l / 2, 0, w - l); return { g, a, b, left, right: left + l }; }), shift = (p, d) => { p.left += d; p.right += d; };
+    const G = this.groups, room = w - 2 * (G.length - 1), t = this.b.x, widths = (font) => { t.font = font; return G.map((g) => Math.ceil(t.measureText(g.word).width) + 6); }, total = () => want.reduce((n, q) => n + Math.min(q, wide), 0);
+    let want = widths('500 12px Barlow, system-ui, sans-serif'), wide = 200; const tight = total() > room; if (tight) want = widths('500 12.5px "Barlow Condensed", system-ui, sans-serif'); this.box.classList.toggle('tight', tight); while (wide > 30 && total() > room) wide--;
+    const put = G.map((g, i) => { const [a, b] = span(g), l = Math.min(want[i], wide), left = clamp((a + b) / 2 - l / 2, 0, w - l); return { g, a, b, left, right: left + l }; }), shift = (p, d) => { p.left += d; p.right += d; };
     for (let i = 1; i < put.length; i++) shift(put[i], Math.max(0, put[i - 1].right + 2 - put[i].left));                 // no two on top of each other
     for (let i = put.length - 1, edge = w; i >= 0; i--) { shift(put[i], Math.min(0, edge - put[i].right)); edge = put[i].left - 2; }   // and none past the end
     put.forEach((p, i) => { p.left = Math.min(p.left, Math.max(p.a, i ? put[i - 1].right + 2 : 0)); p.right = Math.max(p.right, Math.min(p.b, i + 1 < put.length ? put[i + 1].left - 2 : w)); });
     this.box.replaceChildren(...put.map(({ g, left, right }) => el('button', { style: `left:${left}px;width:${right - left}px`, class: g.changed ? 'changed' : '', title: `${g.title}: ${g.now}. Click to change it`, onclick: () => this.onPart(g.key) }, el('span', {}, g.word))));
   }
-  // picked: a part to point out, as a list of kinds.
-  draw(e, snap, heat, load, deg, pace, picked) {
-    const b = this.b, x = b.open(); if (!x || !this.sec.length) return; const { w, h } = b; if (w !== this.w) this.layout(w); const y = this.box ? 30 : h / 2, slow = pace < 0.3 && snap;
+  // st: the stage with the engine; picked: a part to point out, as a list of kinds.
+  draw(e, snap, st, pace, picked) {
+    const b = this.b, x = b.open(); if (!x || !this.sec.length) return; const { w, h } = b, { heat, load, flare } = st; if (w !== this.w || h !== this.h) this.layout(w, h); const y = this.y, slow = pace < 0.3 && snap;
     x.lineWidth = 1.4; const wave = (j, k) => (slow ? snap[S.pipe + j * 4 + k] * 5 : 0), n = e.cyl.length, cyc = cycleOf(e);
-    const pulse = (pos) => { if (slow) return 0; let s = 0; for (const c of e.cyl) { let a = (((deg - c.fire) % cyc + cyc) % cyc) / cyc - 0.35 - pos * 0.6; a -= Math.floor(a); if (a > 0.5) a -= 1; s += Math.exp(-a * a * 700); } return s * load; };
+    // A pulse is drawn over the whole way it came while an eye still sees it, and so much fainter.
+    const by = Math.min(st.speed * EYE / cyc, 1.2), thin = 1 / (1 / 700 + by * by / 6), faint = Math.pow(thin / 700, 0.3) * load;
+    const pulse = (pos) => { if (slow) return 0; let s = 0; for (const c of e.cyl) { let a = (st.deg - c.fire) / cyc - by / 2 - 0.35 - pos * 0.6; a -= Math.floor(a); s += Math.exp(-a * a * thin) + Math.exp(-(a - 1) * (a - 1) * thin); } return s * faint; };
     const ports = e.kind === 'rotary' ? n / 3 : Math.min(n, 6);
-    for (let i = 0; i < ports; i++) { const py = y + (i - (ports - 1) / 2) * Math.min(9, 44 / ports); x.beginPath(); x.moveTo(4, py); x.bezierCurveTo(this.L * 0.55, py, this.L * 0.5, y, this.L, y); x.strokeStyle = hot(0.30 + heat * 0.45); x.lineWidth = 4.5; x.stroke(); }
+    for (let i = 0; i < ports; i++) { const py = y + (i - (ports - 1) / 2) * Math.min(9, Math.min(44, y * 2 - 8) / ports); x.beginPath(); x.moveTo(4, py); x.bezierCurveTo(this.L * 0.55, py, this.L * 0.5, y, this.L, y); x.strokeStyle = hot(0.30 + heat * 0.45); x.lineWidth = 4.5; x.stroke(); }
     this.at.forEach((o, j) => {
       const { q, l, r } = o, X = o.x, f = X / w, t = heat * (0.72 - 0.6 * f), on = picked?.includes(q.part); x.beginPath();
       const body = q.part === PART.Muffler || q.part === PART.Resonator || q.part === PART.Cat || q.part === PART.Chamber;
       if (q.part === PART.Turbo) { x.rect(X, y - r, l, r * 2); x.moveTo(X + l * 0.4 + 16, y); x.arc(X + l * 0.4, y, 16, 0, 7); x.moveTo(X + l * 0.4 + 9, y); x.arc(X + l * 0.4, y, 9, 0, 7); } else if (body) x.roundRect(X + 1, y - r, l - 2, r * 2, Math.min(7, r * 0.6)); else if (q.part === PART.Tip) { x.moveTo(X, y - r * 0.8); x.lineTo(X + l, y - r); x.lineTo(X + l, y + r); x.lineTo(X, y + r * 0.8); x.closePath(); } else x.rect(X, y - r, l, r * 2);
       const g = x.createLinearGradient(X, 0, X + l, 0); for (let k = 0; k < 4; k++) { const v = slow ? wave(j, k) : pulse(f + (k + 0.5) / 4 * l / w), b = clamp(v); g.addColorStop((k + 0.5) / 4, b > 0.04 ? heatCss(0.36 + 0.5 * b, 0.25 + 0.75 * b) : v < -0.05 ? `rgba(120,185,215,${Math.min(0.5, -v)})` : 'rgba(60,72,78,.55)'); }
-      x.fillStyle = 'rgba(30,38,42,.95)'; x.fill(); x.fillStyle = g; x.fill(); if (t > 0.2) { x.fillStyle = heatCss(t, (t - 0.2) * 0.7); x.fill(); } x.strokeStyle = on ? INK : picked?.length ? 'rgba(238,235,226,.45)' : 'rgba(238,235,226,.75)'; x.lineWidth = on ? 2.4 : 1.2; x.stroke();
+      x.fillStyle = 'rgba(30,38,42,.95)'; x.fill(); x.fillStyle = g; x.fill(); if (t > 0.2) { x.fillStyle = heatCss(t, (t - 0.2) * 0.7); x.fill(); } if (flare > 0.02 && f > 0.4) { x.fillStyle = heatCss(0.55 + 0.45 * flare, flare * (f - 0.4) * 1.6); x.fill(); } x.strokeStyle = on ? INK : picked?.length ? 'rgba(238,235,226,.45)' : 'rgba(238,235,226,.75)'; x.lineWidth = on ? 2.4 : 1.2; x.stroke();
       if (q.part === PART.Cat) { x.beginPath(); for (let k = 1; k < 6; k++) { x.moveTo(X + l * k / 6, y - r + 3); x.lineTo(X + l * k / 6, y + r - 3); } x.strokeStyle = 'rgba(238,235,226,.28)'; x.lineWidth = 1.2; x.stroke(); }
       if (q.valved && snap) { const a = (1 - snap[S.valve]) * Math.PI / 2, m = X + l / 2; x.beginPath(); x.moveTo(m - Math.cos(a) * r * 0.55, y - Math.sin(a) * r * 0.55); x.lineTo(m + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55); x.strokeStyle = '#8fc3d9'; x.lineWidth = 2; x.stroke(); }
     });

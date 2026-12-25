@@ -213,13 +213,14 @@ fun speed(p: Double) = if (p > 0.45) "Half" else "1/${(1 / p).roundToInt()}"
         HorizontalPager(pager, Modifier.fillMaxWidth().height(height), pageSpacing = 24.dp) { p -> when (p) {
             0 -> Dials(m, if (small) 33 else if (height < 100.dp) 54 else 68)
             1 -> Numbers(m, if (small) 3 else 6)
-            2 -> Named("Firing order ${m.car.order}".takeIf { m.car.order.isNotEmpty() } ?: "Every firing") { Instrument(m, Core.TRACE, Modifier.fillMaxSize()) }
+            2 -> if (small) Instrument(m, Core.ORDER, Modifier.fillMaxSize().semantics { contentDescription = orderOf(m) }) else Named(orderOf(m)) { Instrument(m, Core.ORDER, Modifier.fillMaxSize()) }      // the cylinders have their numbers on them, so a low one needs no title
             3 -> Named(m.note.ifEmpty { "What you hear, low notes left" }) { Instrument(m, Core.SPECTRUM, Modifier.fillMaxSize()) }
             else -> { val peak by remember { derivedStateOf { m.beat; m[S.PEAK].roundToInt() } }; Named("Cylinder 1, $peak bar at the peak") { Instrument(m, Core.PRESSURE, Modifier.fillMaxSize()) } }
         } }
         if (!small) Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(6.dp)) { repeat(5) { Box(Modifier.size(6.dp).clip(CircleShape).background(if (it == pager.currentPage) C.chalk else C.line2)) } }
     }
 }
+private fun orderOf(m: Machine) = if (m.car.order.isEmpty()) "Every firing" else "Firing order ${m.car.order}"
 @Composable private fun Named(title: String, content: @Composable () -> Unit) = Column(Modifier.fillMaxSize().padding(horizontal = 6.dp)) { Text(title, Modifier.padding(bottom = 4.dp), style = T.small, color = C.soft, maxLines = 1, overflow = TextOverflow.Ellipsis); Box(Modifier.fillMaxSize()) { content() } }
 
 @Composable private fun Dials(m: Machine, size: Int = 68) = Row(Modifier.fillMaxSize(), Arrangement.SpaceEvenly, Alignment.Bottom) {
@@ -235,7 +236,7 @@ fun speed(p: Double) = if (p > 0.45) "Half" else "1/${(1 / p).roundToInt()}"
     Column(Modifier.fillMaxSize(), Arrangement.SpaceEvenly) { v.take(count).chunked(3).forEach { r -> Row { r.forEach { (name, x) -> Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { Text(x, style = T.number(23), maxLines = 1, softWrap = false); Text(name, style = T.label) } } } } }
 }
 @Composable private fun WideInstruments(m: Machine) = Row(Modifier.fillMaxWidth().height(184.dp), Arrangement.spacedBy(22.dp), Alignment.CenterVertically) {
-    Box(Modifier.weight(1f)) { Named(if (m.car.order.isEmpty()) "Every firing" else "Firing order ${m.car.order}") { Instrument(m, Core.TRACE, Modifier.fillMaxSize()) } }
+    Box(Modifier.weight(1f)) { Named(orderOf(m)) { Instrument(m, Core.ORDER, Modifier.fillMaxSize()) } }
     Column(Modifier.width(360.dp)) { Box(Modifier.height(82.dp)) { Dials(m) }; Box(Modifier.height(102.dp).padding(top = 8.dp)) { Numbers(m) } }
     Box(Modifier.weight(1f)) { Named(m.note.ifEmpty { "What you hear, low notes left" }) { Instrument(m, Core.SPECTRUM, Modifier.fillMaxSize()) } }
 }

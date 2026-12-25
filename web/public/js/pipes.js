@@ -105,7 +105,7 @@ class Pipes {
     this.put('compressor', cold, { ...hotO, color: ALLOY, rough: 0.25 });
     const w = new Geo().lathe([[0, 0.20], [0.045, 0.17], [0.075, 0.08], [0.24, 0.015], [0.24, 0], [0, 0]].map(([r, y]) => [k(r), k(y)]), 20);
     for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, d = [Math.cos(a), 0, Math.sin(a)], t = cross(Y, d); w.put(new Geo().box(0, 0, 0, k(0.17), k(0.13), k(0.014)), frame(add(mul(d, k(0.150)), [0, k(0.085), 0]), norm(add(d, mul(t, 0.2))), norm(add(Y, mul(t, 0.55))), norm(cross(norm(add(d, mul(t, 0.2))), norm(add(Y, mul(t, 0.55))))))); }
-    const wheel = this.put('wheel', w, { ...hotO, color: STEEL, rough: 0.2 }); m.wheels.push({ it: wheel, at: mad(c, X, k(-0.84)) });
+    const wheel = this.put('wheel', w, { ...hotO, color: STEEL, rough: 0.2, quick: true }); m.wheels.push({ it: wheel, at: mad(c, X, k(-0.84)) });
     m.cold.push({ mouth: mad(c, X, k(-1.06)), out: way.at(-1), d: blow, room: !(m.vee && b.fly) });
     return { inlet: pts[0], outlet: mad(c, X, k(0.36)) };
   }
@@ -257,11 +257,7 @@ export function blow(t, l, w) { const h = t.it.home; for (let k = 0; k < 3; k++)
 
 // ---- motion: heat and pressure in the pipes, the turbo's wheel, flames ------------------------------------------------
 export function moveLine(m, st, dt) {
-  // The wheel really spins a thousand times a second; it is shown slow enough to be seen turning, faster with more boost.
-  if (m.wheels.length) {
-    const by = m.spool === undefined ? 0 : st.spool - m.spool; m.spool = st.spool; const rate = by >= 0 && dt > 0 ? by / dt : m.rate || 0; m.rate = rate; m.spin = (m.spin + dt * (rate < 3 ? rate : 3 + 1.4 * Math.log(rate / 3))) % (Math.PI * 2);
-    const c = Math.cos(m.spin), q = Math.sin(m.spin); for (const w of m.wheels) { const h = w.it.home; h[0] = 0; h[1] = c; h[2] = q; h[4] = -1; h[5] = h[6] = 0; h[8] = 0; h[9] = q; h[10] = -c; h[12] = w.at[0]; h[13] = w.at[1]; h[14] = w.at[2]; }
-  }
+  m.whirl = Math.max(0, st.spool - m.spool); m.spool = st.spool;
   const H = st.heat, { line } = m;
   for (const it of m.exhaustItems) {
     if (it.header !== undefined) { it.hot[0] = H * 0.78; it.hot[1] = H * 0.62; } else if (it.turbine) it.hot[0] = it.hot[1] = H * 0.70; else if (it.log) { it.hot[0] = it.hot[1] = H * 0.72; for (let k = 0; k < 8; k++) { let y = 0; for (const i of it.log) y = Math.max(y, m.pulse[i][Math.min(7, 4 + (k >> 1))]); it.wave[k] = y * 0.8; } } else if (it.hot) it.hot[0] = it.hot[1] = H * 0.35;
@@ -270,7 +266,7 @@ export function moveLine(m, st, dt) {
   const two = line.length && line[line.length - 1].bank ? 2 : 1; m.smear(900, m.swept / m.cycle);
   for (const l of line) {
     if (l.it) { const f = l.j / Math.max(1, line.length / two), base = l.q.part === PART.Cat ? 0.66 : 0.55 - f * 0.55; l.it.hot[0] = H * Math.max(0, base); l.it.hot[1] = H * Math.max(0, base - 0.06); }
-    if (st.pipe) { const o = (l.bank * 12 + l.j) * 4; for (let k = 0; k < 8; k++) l.wave[k] = st.pipe[o + (k >> 1)] * 3.4; } else for (let k = 0; k < 8; k++) l.wave[k] = follow(m, l, k, st, two);
+    if (st.pipe) { const o = (l.bank * 12 + l.j) * 4; for (let k = 0; k < 8; k++) l.wave[k] = st.pipe[o + (k >> 1)] * 3.4; } else for (let k = 0; k < 8; k++) l.wave[k] = l.wave[k] * (1 - m.fresh) + m.fresh * follow(m, l, k, st, two);
   }
   for (const t of m.tips) {
     t.life = Math.max(0, t.life - dt * 9); const p = t.life; t.it.hide = p <= 0; if (p <= 0) continue;
@@ -279,7 +275,11 @@ export function moveLine(m, st, dt) {
 }
 // Further down, the pulses of one bank follow one another.
 function follow(m, l, k, st, two) {
-  let y = 0; const s = m.spec, cyc = m.cycle, f = (l.j + (k + 0.5) / 8) * 0.55 / Math.max(3, m.line.length);
-  for (const c of s.cyl) { if (s.kind !== 'rotary' && two > 1 && c.bank !== l.bank) continue; let a = m.phase(st.deg, c.fire) / cyc - s.evo / 720 - 0.20 - f; a -= Math.floor(a); if (a > 0.5) a -= 1; y += Math.exp(-a * a * m.thin); }
-  return y * m.faint * (0.10 + 0.60 * st.load) * Math.max(st.fuel, 0.1) * (1 - l.j * 0.06);
+  let y = 0, count = 0; const s = m.spec, cyc = m.cycle, f = (l.j + (k + 0.5) / 8) * 0.55 / Math.max(3, m.line.length);
+  for (const c of s.cyl) { if (s.kind !== 'rotary' && two > 1 && c.bank !== l.bank) continue; count++; for (const at of m.at) { let a = m.phase(st.deg - m.went * (1 - at), c.fire) / cyc - s.evo / 720 - 0.20 - f; a -= Math.floor(a); if (a > 0.5) a -= 1; y += Math.exp(-a * a * m.thin); } }
+  return y / m.at.length * m.lift(count * 0.0555) * m.faint * (0.10 + 0.60 * st.load) * Math.max(st.fuel, 0.1) * (1 - l.j * 0.06);
+}
+// The turbo's wheel, a part of the way back to where it was in the last picture.
+export function turnWheels(m, back) {
+  const a = m.spool - m.whirl * back, c = Math.cos(a), q = Math.sin(a); for (const w of m.wheels) { const h = w.it.home; h[0] = 0; h[1] = c; h[2] = q; h[4] = -1; h[5] = h[6] = 0; h[8] = 0; h[9] = q; h[10] = -c; h[12] = w.at[0]; h[13] = w.at[1]; h[14] = w.at[2]; }
 }

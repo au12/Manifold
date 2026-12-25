@@ -43,7 +43,8 @@ private struct PicturePage: View { let m: Machine
         Now(color: Screen.trouble.isEmpty ? C.good : C.red, title: Screen.trouble.isEmpty ? "Drawing \(Int(m[MF_FPS])) times a second" : "No picture", text: Screen.trouble.isEmpty ? "Left on automatic, detail drops when the device gets warm and comes back when it can." : Screen.trouble)
         Card { Picker_(title: "Detail", options: ["Automatic", "High", "Low"], chosen: s.detail) { v in m.setting { $0.detail = v }; m.say("Saved") }; Rule()
             SwitchRow(title: "Move with the phone", text: "The engine turns a little as you tilt your hand.", on: s.tilt) { v in m.setting { $0.tilt = v } }; Rule()
-            SwitchRow(title: "Calm picture", text: "No shaking, no sparks and no flashes at the edges.", on: s.calm) { v in m.setting { $0.calm = v } } }
+            SwitchRow(title: "Calm picture", text: "No shaking, no sparks and no flashing.", on: s.calm) { v in m.setting { $0.calm = v } }; Rule()
+            SwitchRow(title: "Slowed picture", text: "Draws a fast engine slower than it turns, so your eye can follow the pistons. The sound stays real.", on: s.slowed) { v in m.setting { $0.slowed = v } } }
     }
 }
 private struct DrivingPage: View { let m: Machine

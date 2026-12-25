@@ -17,7 +17,7 @@ const run = promisify(execFile), cxx = process.env.CXX || 'c++', obj = (f) => jo
 await Promise.all(['check.cpp', 'manifold.cpp'].map((f) => run(cxx, ['-std=c++17', '-O2', '-Wall', '-Wextra', '-Werror', ...(gl ? ['-DMANIFOLD_GL'] : []), '-I', join(root, 'build/phone'), '-c', join(root, 'apps/phone', f), '-o', obj(f)])));
 await run(cxx, [obj('check.cpp'), obj('manifold.cpp'), '-o', exe, ...(gl ? ['-lEGL', '-lGLESv2'] : []), '-lpthread']);
 const check = (...a) => run(exe, a, { maxBuffer: 1 << 28 }).then((r) => r.stdout), DAYS = ['2026-01-31', '2026-12-25', '2027-02-28', '2028-02-29', '2030-07-04'];
-const model = check('model'), stand = check('stand'), app = check('app'), chart = check('chart'), days = DAYS.map((d) => check('quiz', d)), shots = gl ? ['vw-cc', 'mazda-787b'].map((e) => check('shot', '--engine', e, '--d', '1', '--secs', '2')) : []; for (const p of [model, stand, app, chart, ...days, ...shots]) p.catch(() => {});
+const model = check('model'), stand = check('stand'), app = check('app'), order = check('order'), days = DAYS.map((d) => check('quiz', d)), shots = gl ? ['vw-cc', 'mazda-787b'].map((e) => check('shot', '--engine', e, '--d', '1', '--secs', '2')) : []; for (const p of [model, stand, app, order, ...days, ...shots]) p.catch(() => {});
 
 // A snapshot made up in the same way as in check.cpp, with a cylinder's gas at its most varied.
 const madeUp = (S, crank, cyc) => {
@@ -30,26 +30,30 @@ test('every engine is drawn as on the web, corner for corner, and its gas number
   const { EngineModel } = await import('../web/public/js/model.js'), { S } = await import('../web/public/js/audio.js'), r = { mesh: (g) => ({ g, free() {} }) }, models = {}, all = (a) => (a || []).reduce((t, v) => t + v, 0), far = (a, b) => Math.abs(a - b) / Math.max(1, Math.abs(a)); let worst = 0, n = 0, most = 0, numbers = 0;
   for (const row of (await model).trim().split('\n').map((l) => JSON.parse(l))) {
     const m = models[row.id] ||= new EngineModel(r, engines.find((e) => e.id === row.id)); m.crossAt = row.cross; m.exhaust(row.pipes, row.parts);
-    const bad = []; let parts = 'none at 37.5 degrees';
-    [0, 37.5, 251.25, 500.5, 1433.25].forEach((deg, i) => {
-      for (const t of m.tips) { t.life = 1; t.size = 0.5; }
-      m.update({ deg, heat: 0.7, load: 0.8, fuel: 0.9, late: 0, spool: 1.5 + i * 0.4, vent: deg / 1500, explode: 0.3, rock: 0.02, gas: madeUp(S, deg, m.cycle) }, 0.016); let pos = 0, nor = 0, look = 0, corners = 0; const named = {};
+    const bad = []; let parts = 'none at 37.5 degrees', i = 0;
+    const compare = (when) => {
+      let pos = 0, nor = 0, look = 0, corners = 0; const named = {};
       for (const it of m.items) if (!it.hide) {
         const M = it.m, { p, n: q } = it.mesh.g, before = pos; corners += p.length / 3; for (let k = 0; k < p.length; k += 3) for (let c = 0; c < 3; c++) { pos += (c + 1) * Math.abs(M[c] * p[k] + M[4 + c] * p[k + 1] + M[8 + c] * p[k + 2] + M[12 + c]); nor += (c + 1) * Math.abs(M[c] * q[k] + M[4 + c] * q[k + 1] + M[8 + c] * q[k + 2]); }
         look += all(it.hot) + all(it.emit) + all(it.color) + (it.wave ? all([...it.wave]) : 0); const w = named[it.name] ||= [0, 0]; w[0] += pos - before; w[1] += p.length / 3;
       }
-      const at = row.at[i], off = [pos, nor, look].map((v, k) => far(v, at[k])); worst = Math.max(worst, ...off); n++; if (corners !== at[3] || Math.max(...off) >= 2e-4) bad.push(`at ${deg} degrees ${corners} corners on the web, ${at[3]} here, off by ${off.map((x) => x.toExponential(1)).join(', ')}`);
-      if (i === 1) { const other = Object.keys({ ...named, ...row.named }).filter((k) => { const a = named[k] || [0, 0], b = row.named[k] || [0, 0]; return a[1] !== b[1] || far(a[0], b[0]) >= 1e-4; }); if (other.length) parts = other.join(', '); }
+      const at = row.at[i], off = [pos, nor, look].map((v, k) => far(v, at[k])); worst = Math.max(worst, ...off); n++; if (corners !== at[3] || Math.max(...off) >= 2e-4) bad.push(`${when} ${corners} corners on the web, ${at[3]} here, off by ${off.map((x) => x.toExponential(1)).join(', ')}`);
+      if (i++ === 1) { const other = Object.keys({ ...named, ...row.named }).filter((k) => { const a = named[k] || [0, 0], b = row.named[k] || [0, 0]; return a[1] !== b[1] || far(a[0], b[0]) >= 1e-4; }); if (other.length) parts = other.join(', '); }
+    };
+    // Two pictures of an engine that hardly turns, then three made of several moments, and the first moment of the last.
+    [[0], [37.5], [251.25, 130, 1, 2, [0.2, 0.6, 1]], [500.5, 249.25, 0.6, 3, [0.25, 0.5, 0.75, 1]], [1433.25, 900, 0.5, 4, [0.4, 0.9]]].forEach(([deg, by, fresh, gain = 1, at], k) => {
+      for (const t of m.tips) { t.life = 1; t.size = 0.5; } m.gain = gain; m.update({ deg, by, fresh, at, heat: 0.7, load: 0.8, fuel: 0.9, late: 0.2, spool: 1.5 + k * 0.4, vent: deg / 1500, blow: deg / 1500, explode: 0.3, rock: 0.02, gas: madeUp(S, deg, m.cycle) }, 0.016); compare(`at ${deg} degrees`);
     });
+    m.pose(0); compare('at the first moment of the last picture');
     assert.equal(bad.length, 0, `${row.id} with ${JSON.stringify(row.parts)}: ${bad.join('; ')}. Parts that differ: ${parts}`);
     row.gas.forEach((there, i) => {
-      const [deg, ahead, slow, calm, on] = [[1437, 4, 1, 0, 1], [1441.5, -40, 1, 0, 1], [1441.5, -40, 1, 0, 1], [1456, 0, 0, 0, 1], [1490, 0, 0, 0, 1], [1600, 0, 0, 0, 1], [1700, 0, 0, 1, 1], [1704, 0, 0, 0, 0]][i], s = madeUp(S, deg + ahead, m.cycle), here = [];
-      m.update({ deg, heat: 0, load: 0.8, fuel: 0.9, late: 0, spool: 0, vent: 0, explode: 0, rock: 0, gas: on ? s : null, pipe: slow ? s.subarray(S.pipe, S.pipe + 96) : null, calm: !!calm }, 0.016);
-      m.items.filter((it) => it.layer === 'gas').forEach((it, k) => { here.push([+it.hide, `item ${k} hidden`]); if (!it.hide) [...it.g, ...it.m].forEach((v, j) => here.push([v, `item ${k} of kind ${it.g[24]}: ${j < 32 ? `g[${j}]` : `m[${j - 32}]`}`])); }); m.pulse.forEach((w, h) => w.forEach((v, j) => here.push([v, `header ${h} at ${j}`])));
+      const [deg, ahead, slow, calm, on, by, at] = [[1437, 4, 1, 0, 1], [1441.5, -40, 1, 0, 1], [1441.5, -40, 1, 0, 1], [1456, 0, 0, 0, 1], [1490, 0, 0, 0, 1], [1600, 0, 0, 0, 1], [1700, 0, 0, 1, 1], [1704, 0, 0, 0, 0], [1904, 0, 0, 0, 1, 200, [0.3, 0.65, 1]], [2304, 0, 0, 1, 1, 400, [0.5, 1]]][i], s = madeUp(S, deg + ahead, m.cycle), here = [];
+      m.gain = at ? 3 : 1; m.update({ deg, by, at, fresh: at ? 0.6 : 1, heat: 0, load: 0.8, fuel: 0.9, late: 0, spool: 0, vent: 0, explode: 0, rock: 0, gas: on ? s : null, pipe: slow ? s.subarray(S.pipe, S.pipe + 96) : null, calm: !!calm }, 0.016);
+      (at || [1]).forEach((_, t) => { m.pose(t); m.items.filter((it) => it.layer === 'gas').forEach((it, k) => { here.push([+it.hide, `item ${k} hidden`]); if (!it.hide) [...it.g, ...it.m].forEach((v, j) => here.push([v, `item ${k} of kind ${it.g[24]}: ${j < 32 ? `g[${j}]` : `m[${j - 32}]`} at moment ${t}`])); }); }); m.pulse.forEach((w, h) => w.forEach((v, j) => here.push([v, `header ${h} at ${j}`]))); m.flash.forEach((v, h) => here.push([v, `flash ${h}`]));
       here.forEach(([v, what], k) => { const d = far(v, there[k]); most = Math.max(most, d); assert.ok(d < 1e-3, `${row.id}, step ${i} to ${deg} degrees, ${what}: ${v} on the web, ${there[k]} here`); }); assert.equal(here.length, there.length, row.id); numbers += here.length;
     });
   }
-  assert.equal(n, engines.length * 4 * 5); assert.ok(numbers > 1e5); console.log(`# ${n} poses, largest difference ${worst.toExponential(1)}. ${numbers} numbers of the gas, largest difference ${most.toExponential(1)}`);
+  assert.equal(n, engines.length * 4 * 6); assert.ok(numbers > 1e5); console.log(`# ${n} poses, largest difference ${worst.toExponential(1)}. ${numbers} numbers of the gas, largest difference ${most.toExponential(1)}`);
 });
 test('the camera stands where the web\'s does, and every engine and its rev counter fit the space they have', async () => {
   globalThis.addEventListener ||= () => {}; const { Stage } = await import('../web/public/js/stage.js'), { EngineModel } = await import('../web/public/js/model.js'); let worst = 0, n = 0, m = null, id = '', at = null;
@@ -66,25 +70,27 @@ test('the camera stands where the web\'s does, and every engine and its rev coun
   }
   assert.equal(n, engines.length * 12); console.log(`# ${n} places, at most ${worst.toExponential(1)} apart`);
 });
-test('the stroke chart is the web\'s, mark for mark', async () => {
-  globalThis.ResizeObserver ||= class { observe() {} }; globalThis.devicePixelRatio ||= 1; const { Trace, cycleOf } = await import('../web/public/js/panels.js'), { S } = await import('../web/public/js/audio.js');
-  const colour = (c, a) => { const h = /^#(..)(..)(..)$/.exec(c); return h ? [...h.slice(1).map((v) => parseInt(v, 16) / 255), a] : c.match(/[\d.]+/g).map(Number).map((v, i) => (i < 3 ? v / 255 : v * a)); }, runs = {}; let n = 0, worst = 0;
-  for (const row of (await chart).trim().split('\n').map((l) => JSON.parse(l))) {
-    const e = engines.find((q) => q.id === row.id), key = `${row.id} at ${row.rpm}`, rate = row.rpm < 1000 ? row.rpm * 6 : 1100, out = []; let path = [];
-    const pen = { globalAlpha: 1, fillStyle: '#000', setTransform() {}, clearRect() {}, measureText: (t) => ({ width: { burns: 29.9, exhaust: 41.6, in: 9.6, squeeze: 43.7, bang: 25.9, out: 17.5 }[t] }), beginPath() { path = []; }, closePath() {}, moveTo(x, y) { path.push([x, y]); }, lineTo(x, y) { path.push([x, y]); }, arc(x, y, r) { path = { x, y, r }; }, fill() { out.push([path.r ? 'dot' : 'shape', path.r ? [path.x, path.y, path.r] : path.flat(), colour(this.fillStyle, this.globalAlpha)]); }, fillRect(...a) { out.push(['box', a, colour(this.fillStyle, this.globalAlpha)]); }, fillText(t, x, y) { out.push([`word ${t}`, [x, y], colour(this.fillStyle, this.globalAlpha)]); } };
-    if (!runs[key]) {
-      const t = runs[key] = new Trace({ getContext: () => null }), snap = new Float32Array(1324); t.turned = 0; let count = 0; snap[S.rpm] = row.rpm; snap[S.cycle] = cycleOf(e); t.take(snap, 0, rate);
-      for (let j = 0; j < 600; j++) {
-        const news = []; e.cyl.forEach((_, c) => { if ((j + c * 5) % 9 === 0 && (c !== 1 || j < 480)) news.push([0.004 * (c % 4), c, (j + c) % 7 === 0 ? 1 : (j + c) % 11 === 0 ? 2 : 0]); }); if (j % 13 === 0) news.push([8 / rate, 0, 3]);
-        snap[S.seconds] = j / 60; snap[S.events] = count += news.length; news.reverse().forEach((q, i) => snap.set(q, S.event + i * 3)); t.take(snap, t.turned, rate); t.turned += rate / 60; t.run(e, snap, t.turned, 0.5);
-      }
+test('the firing order is the web\'s, mark for mark', async () => {
+  globalThis.ResizeObserver ||= class { observe() {} }; globalThis.devicePixelRatio ||= 1; const { Order, cycleOf } = await import('../web/public/js/panels.js'), { S } = await import('../web/public/js/audio.js');
+  const colour = (c) => { const h = /^#(..)(..)(..)$/.exec(c); return h ? [...h.slice(1).map((v) => parseInt(v, 16) / 255), 1] : c.match(/[\d.]+/g).map(Number).map((v, i) => (i < 3 ? v / 255 : v)); }, runs = {}; let n = 0, worst = 0;
+  for (const row of (await order).trim().split('\n').map((l) => JSON.parse(l))) {
+    const e = engines.find((q) => q.id === row.id), key = `${row.id} at ${row.rpm}`, out = []; let path = [];
+    // What the web puts on its canvas: every line, every disc with its colours from the middle out, every word.
+    const paint = (c) => (typeof c === 'string' ? [[0, colour(c)]] : c.stops.map(([t, q]) => [t, colour(q)]));
+    const pen = { setTransform() {}, clearRect() {}, beginPath() { path = []; }, moveTo(x, y) { path.push([x, y]); }, lineTo(x, y) { path.push([x, y]); }, arc(x, y, r) { path = { x, y, r }; }, createRadialGradient: () => { const stops = []; return { stops, addColorStop: (...s) => stops.push(s) }; }, fillText(t, x, y) { out.push([`word ${t}`, [x, y, parseFloat(this.font.slice(4))], [[0, colour(this.fillStyle)]]]); },
+      fill() { out.push(['disc', [path.x, path.y, path.r], paint(this.fillStyle)]); }, stroke() { out.push([path.r ? 'ring' : 'line', path.r ? [path.x, path.y, path.r, this.lineWidth] : [...path.flat(), this.lineWidth], paint(this.strokeStyle)]); } };
+    const snap = new Float32Array(1324); snap[S.rpm] = row.rpm; snap[S.cycle] = cycleOf(e); snap[S.seconds] = 5; snap[S.events] = 0; const t = runs[key] ||= new Order({ getContext: () => null }); if (t.n === undefined) { t.take(snap); const news = []; e.cyl.forEach((_, c) => { if (c !== 5) news.unshift([0.004 * (c % 4), c, c % 7 === 3 ? 2 : c % 4 === 2 ? 1 : 0]); }); news.forEach((q, i) => snap.set(q, S.event + i * 3)); snap[S.events] = news.length; t.take(snap); }
+    t.b.x = pen; t.b.w = row.w; t.b.h = row.h; t.b.fresh = true; t.draw(e, snap, row.turned, row.rpm * 6, 0.5);
+    const mine = [], v = row.v; for (let i = 0; i < v.length;) {
+      const op = v[i]; assert.ok([1, 4, 6, 7].includes(op), `${key}: order ${op}`);
+      if (op === 1) { const m = v[i + 6], p = v.slice(i + 7, i + 7 + m * 2), c = [[0, v.slice(i + 2, i + 6)]]; if (m > 2) { const x = (p[0] + p[(m >> 1) * 2]) / 2, y = (p[1] + p[(m >> 1) * 2 + 1]) / 2; mine.push(['ring', [x, y, Math.hypot(p[0] - x, p[1] - y), v[i + 1]], c]); } else mine.push(['line', [...p, v[i + 1]], c]); i += 7 + m * 2; }
+      else if (op === 6) { mine.push(['disc', v.slice(i + 1, i + 4), [[0, v.slice(i + 4, i + 8)]]]); i += 8; }
+      else if (op === 7) { const m = v[i + 4], c = []; for (let k = 0; k < m; k++) c.push([v[i + 5 + k * 5], v.slice(i + 6 + k * 5, i + 10 + k * 5)]); mine.push(['disc', [v[i + 1], v[i + 2], v[i + 3]], c]); i += 5 + m * 5; } else { const m = v[i + 9]; assert.equal(v[i + 4], 2); mine.push([`word ${String.fromCharCode(...v.slice(i + 10, i + 10 + m))}`, [v[i + 1], v[i + 2], v[i + 3]], [[0, v.slice(i + 5, i + 9)]]]); i += 10 + m; }
     }
-    const t = runs[key]; t.b.x = pen; t.b.w = row.w; t.b.h = row.h; t.b.fresh = true; t.draw(t.turned);
-    const mine = [], v = row.v; for (let i = 0; i < v.length;) { const op = v[i]; if (op === 2) { const m = v[i + 6], p = v.slice(i + 7, i + 7 + m * 2), c = v.slice(i + 2, i + 6); if (m === 16) { const x = p.filter((_, k) => k % 2 === 0).reduce((a, b) => a + b) / 16, y = p.filter((_, k) => k % 2).reduce((a, b) => a + b) / 16; mine.push(['dot', [x, y, Math.hypot(p[0] - x, p[1] - y)], c]); } else mine.push(['shape', p, c]); i += 7 + m * 2; } else if (op === 3) { mine.push(['box', v.slice(i + 1, i + 5), v.slice(i + 5, i + 9)]); i += 9; } else { const m = v[i + 9]; mine.push([`word ${String.fromCharCode(...v.slice(i + 10, i + 10 + m))}`, [v[i + 1], v[i + 2] - 4], v.slice(i + 5, i + 9)]); i += 10 + m; } }
-    const seen = (l) => l.filter(([, , c]) => c[3] > 0.004); assert.deepEqual(seen(mine).map((q) => q[0]), seen(out).map((q) => q[0]), `${key}, ${row.w} by ${row.h}: the same marks in the same order`);
-    seen(mine).forEach((q, i) => { const w = seen(out)[i]; q[1].forEach((x, k) => { worst = Math.max(worst, Math.abs(x - w[1][k])); assert.ok(Math.abs(x - w[1][k]) < 0.05, `${key} ${q[0]} ${i}: ${q[1]} here, ${w[1]} on the web`); }); q[2].forEach((x, k) => assert.ok(Math.abs(x - w[2][k]) < 0.04, `${key} ${q[0]} ${i}: colour ${q[2]} here, ${w[2]} on the web`)); n++; });
+    const where = `${key}, ${row.w} by ${row.h}, ${row.turned} degrees`; assert.deepEqual(mine.map((q) => q[0]), out.map((q) => q[0]), `${where}: the same marks in the same order`);
+    mine.forEach((q, i) => { const w = out[i]; q[1].forEach((x, k) => { worst = Math.max(worst, Math.abs(x - w[1][k])); assert.ok(Math.abs(x - w[1][k]) < 0.05, `${where}, ${q[0]} ${i}: ${q[1]} here, ${w[1]} on the web`); }); assert.equal(q[2].length, w[2].length, where); q[2].forEach(([t, c], k) => { assert.ok(Math.abs(t - w[2][k][0]) < 1e-3, where); c.forEach((x, j) => assert.ok(c[3] < 0.004 || Math.abs(x - w[2][k][1][j]) < 0.02, `${where}, ${q[0]} ${i}: colour ${c} here, ${w[2][k][1]} on the web`)); }); n++; });
   }
-  assert.ok(n > 3000, `${n}`); console.log(`# ${n} marks, at most ${worst.toFixed(3)} of a point apart`);
+  assert.ok(n > 5000, `${n}`); console.log(`# ${n} marks, at most ${worst.toFixed(3)} of a point apart`);
 });
 test('a browser that is late draws fewer pictures, and all of them in time', async () => {
   const { Rhythm } = await import('../web/public/js/rhythm.js');
@@ -102,8 +108,9 @@ test('today\'s five are the same five', async () => {
 test('the app starts, drives, records, measures and plays the quiz', async () => { const out = await app; assert.match(out, /\nok\n$/, out); });
 test('it draws a picture with OpenGL ES', { skip: !gl && 'no EGL here' }, async () => { for (const p of shots) assert.match(await p, /bright pixels/); });
 test('the iPhone\'s shaders have the web\'s numbers', async () => {
-  const { SHADERS } = await import('../web/public/js/gl.js'), msl = readFileSync(join(root, 'apps/ios/Manifold/Sources/Shaders.h'), 'utf8'), numbers = (t) => t.replace(/#version.*/, '').match(/(?<![\w.])(?:\d*\.\d+|\d+\.(?!\d))/g).map(Number);
-  for (const name of ['FS', 'SHELL', 'GLOW', 'GAS', 'BLUR', 'FINAL']) { const at = msl.indexOf(`//${name}\n`); assert.ok(at > 0, name); const body = msl.slice(at + name.length + 3), end = body.search(/\n\/\/[A-Z]+\n/); assert.deepEqual(numbers(body.slice(0, end)), numbers(SHADERS[name]), name); }
+  const { SHADERS } = await import('../web/public/js/gl.js'), msl = readFileSync(join(root, 'apps/ios/Manifold/Sources/Shaders.h'), 'utf8'), numbers = (t) => (t.replace(/#version.*/, '').match(/(?<![\w.])(?:\d*\.\d+|\d+\.(?!\d))/g) || []).map(Number);
+  const part = (name) => { const at = msl.indexOf(`//${name}\n`); assert.ok(at > 0, name); const body = msl.slice(at + name.length + 3); return numbers(body.slice(0, body.search(/\n\/\/[A-Z]+\n/))); };
+  for (const name of ['FS', 'SHELL', 'GLOW', 'GAS', 'BLUR', 'MERGE']) assert.deepEqual(part(name), numbers(SHADERS[name]), name); for (const name of ['MOMENT', 'FINAL']) assert.deepEqual([...part('LINES'), ...part(name)], numbers(SHADERS[name]), name);        // these two begin with how a line is found
 });
 test('and give the web\'s colours, wherever the light falls', async () => {
   const { SHADERS } = await import('../web/public/js/gl.js'), rows = await compareShaders(SHADERS, readFileSync(join(root, 'apps/ios/Manifold/Sources/Shaders.h'), 'utf8'), join(root, 'build/phone'), cxx);

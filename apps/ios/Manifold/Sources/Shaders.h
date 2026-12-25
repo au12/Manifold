@@ -30,7 +30,7 @@ fragment Three FS(Mid in [[stage_in]], constant Eye &q [[buffer(1)]], constant P
   c *= 1. - .80 * smoothstep(.12,.55,h); if (h > .2) e += heat(h*.86) * smoothstep(.2,.62,h) * h * (.72 + .45*s);
   if (d.how.x > .5) { float a = w(d.wave,vu), k = max(a,0.) / (1. + .55*max(a,0.)); float r = clamp(-a,0.,1.); if (d.how.y < .5) c *= 1. - .70*smoothstep(0.,.60,k);
     e += d.how.y > .5 ? float3(.40,.72,.86) * k * .8 : heat(.40 + .5*k) * k * 1.3; e += float3(.10,.24,.34) * r * .8; }
-  Three o; o.c = float4(c, 1.); o.n = float4(n * .5 + .5, d.hot.z); o.e = float4(e, 1.); return o; }
+  Three o; o.c = float4(c, 1.); o.n = float4(n * .5 + .5, d.hot.z); o.e = float4(e, 0.); return o; }
 
 //SHELL
 struct Two { float4 n [[color(0)]]; float4 f [[color(1)]]; };
@@ -38,8 +38,9 @@ fragment Two SHELL(Mid in [[stage_in]], constant Eye &q [[buffer(1)]], constant 
   float3 V = normalize(q.eye.xyz - in.vw), n = normalize(in.vn); float f = 1. - abs(dot(n,V)); if (dot(n,V) < 0.) n = -n; Two o; o.n = float4(n*.5+.5, d.hot.z); o.f = float4(float3(.55,.66,.70) * (.035 + .16*f*f), 1.); return o; }
 
 //GLOW
-fragment float4 GLOW(Mid in [[stage_in]], constant Eye &q [[buffer(1)]], constant Part &d [[buffer(2)]]) {
-  float soft = d.how.z; float3 V = normalize(q.eye.xyz - in.vw); float f = abs(dot(normalize(in.vn),V)); if (soft > 1.5) f = min(1., f / max(.2, length(cross(normalize(d.model[1].xyz), V)))); return float4(d.color.xyz * mix(1., pow(f,1.6), soft) * (soft > 1.5 ? (1.-clamp(in.vu,0.,1.)) : 1.), 1.); }
+struct Light { float4 e [[color(2)]]; };                                          // only the light of the three pictures the solid parts are drawn into
+fragment Light GLOW(Mid in [[stage_in]], constant Eye &q [[buffer(1)]], constant Part &d [[buffer(2)]]) {
+  float soft = d.how.z; float3 V = normalize(q.eye.xyz - in.vw); float f = abs(dot(normalize(in.vn),V)); if (soft > 1.5) f = min(1., f / max(.2, length(cross(normalize(d.model[1].xyz), V)))); Light o; o.e = float4(d.color.xyz * mix(1., pow(f,1.6), soft) * (soft > 1.5 ? (1.-clamp(in.vu,0.,1.)) : 1.), 1.); return o; }
 
 //GAS
 static float3 flame(float t){ t = clamp(t,0.,1.);
@@ -94,19 +95,23 @@ fragment float4 GAS(Mid in [[stage_in]], constant Eye &from [[buffer(1)]], const
     }
     e /= 1.+.7*max(e.r,max(e.g,e.b));
   }
-  return float4(e, kind > 2.5 ? min(e.b,1.) : 0.); }
+  return float4(e, kind > 2.5 ? min(e.b,1.) : fire.x*pow(fire.y,4.)*.6); }                    // how much of a flash it is: a spark all of it, and gas the more the hotter it is
 
 //QUAD
 struct Flat { float4 at [[position]]; float2 uv; };
 vertex Flat QUAD(uint i [[vertex_id]], constant float2 &part [[buffer(0)]]) { float2 p = float2(float((i<<1)&2), float(i&2)); Flat o; o.uv = float2(p.x, 1.-p.y) * part; o.at = float4(p*2.-1.,0.,1.); return o; }
 
+//DEEP
+struct Deep { float z [[depth(any)]]; };                                          // starts a picture with the depth of another one
+fragment Deep DEEP(Flat in [[stage_in]], depth2d<float> t [[texture(0)]]) { Deep o; o.z = t.read(uint2(in.at.xy)); return o; }
+
 //BLUR
 fragment float4 BLUR(Flat in [[stage_in]], texture2d<float> t [[texture(0)]], constant float2 &d [[buffer(0)]]) {
   float2 uv = in.uv; float3 c = t.sample(smooth_,uv).rgb*.227; c += (t.sample(smooth_,uv+d*1.385).rgb+t.sample(smooth_,uv-d*1.385).rgb)*.316; c += (t.sample(smooth_,uv+d*3.231).rgb+t.sample(smooth_,uv-d*3.231).rgb)*.0703; return float4(c,1.); }
 
-//FINAL
-struct Last { float2 px; float ink, ghost, reveal; };
+//LINES
 #define GET(t,p) t.sample(smooth_,p,level(0.))
+constant float3 LINE = float3(.8556,.8464,.8096);
 static float near(depth2d<float> d, float2 p){ return 60. - d.sample(exact,p,level(0)) * 59.9; }
 static float edge(texture2d<float> n, depth2d<float> d, float2 p, float2 h, float2 v, thread float &fill, thread float &w){
   float4 a = GET(n,p), r = GET(n,p+h) - a, t = GET(n,p+v) - a, l = GET(n,p-h) - a, b = GET(n,p-v) - a; fill = step(.002,a.a);
@@ -114,15 +119,36 @@ static float edge(texture2d<float> n, depth2d<float> d, float2 p, float2 h, floa
   if (w == 0.) w = near(d,p); float4 z = abs(1. - w / float4(near(d,p+h),near(d,p+v),near(d,p-h),near(d,p-v)));
   float bend = sqrt(max(max(dot(r.rgb,r.rgb),dot(t.rgb,t.rgb)),max(dot(l.rgb,l.rgb),dot(b.rgb,b.rgb))));
   return max(smoothstep(.275,.475,bend) * .8, smoothstep(.016667,.033333,max(max(z.x,z.y),max(z.z,z.w)))); }
+#define HERE float2 p = in.uv, h = float2(q.px.x,0.), v = float2(0.,q.px.y);
+
+//MOMENT
+struct Turn { float2 px; float ink, share, flash; };
+struct Sum { float4 o [[color(0)]]; float4 l [[color(1)]]; float4 i [[color(2)]]; };
+fragment Sum MOMENT(Flat in [[stage_in]], constant Turn &q [[buffer(0)]], texture2d<float> tC [[texture(0)]], texture2d<float> tN [[texture(1)]], texture2d<float> tE [[texture(2)]], depth2d<float> tD [[texture(3)]], depth2d<float> sD [[texture(4)]]) {
+  HERE
+  float f, w = 0., e = edge(tN,tD,p,h,v,f,w); float4 g = GET(tE,p); float3 c = float3(0.); float front = 0.;
+  if (f > 0.) { c = GET(tC,p).rgb; if (w == 0.) w = near(tD,p); front = step(6. / w + .015, 6. / near(sD,p)); }
+  Sum s; s.o = float4(c, f) * q.share; s.l = float4(g.rgb * mix(1., q.flash, min(g.a,1.)), front) * q.share; s.i = float4(e * q.share); return s; }
+
+//MERGE
+fragment float4 MERGE(Flat in [[stage_in]], texture2d<float> mC [[texture(0)]], texture2d<float> mE [[texture(1)]]) { return float4(mE.sample(smooth_,in.uv).rgb, mC.sample(smooth_,in.uv).a); }
+
+//FINAL
+struct Last { float2 px; float ink, ghost, reveal; };
+constant bool moving [[function_constant(0)]];                                    // made twice, with and without the moments of what turns
 fragment float4 FINAL(Flat in [[stage_in]], constant Last &q [[buffer(0)]], texture2d<float> tC [[texture(0)]], texture2d<float> tN [[texture(1)]], texture2d<float> tE [[texture(2)]], depth2d<float> tD [[texture(3)]],
-    texture2d<float> sN [[texture(4)]], texture2d<float> sF [[texture(5)]], depth2d<float> sD [[texture(6)]], texture2d<float> b1 [[texture(7)]], texture2d<float> b2 [[texture(8)]]) {
-  float2 uv = in.uv, px = q.px; float ink = q.ink, ghost = q.ghost;
-  float2 p = uv, h = float2(px.x,0.), v = float2(0.,px.y);
+    texture2d<float> sN [[texture(4)]], texture2d<float> sF [[texture(5)]], depth2d<float> sD [[texture(6)]], texture2d<float> b1 [[texture(7)]], texture2d<float> b2 [[texture(8)]],
+    texture2d<float> mC [[texture(9), function_constant(moving)]], texture2d<float> mE [[texture(10), function_constant(moving)]], texture2d<float> mI [[texture(11), function_constant(moving)]]) {
+  HERE
+  float ink = q.ink, ghost = q.ghost; float2 uv = in.uv;
   float f, g = 0., s = 0., w = 0., y = 0., e = edge(tN,tD,p,h,v,f,w) * ink, a = max(f,e); float3 c = float3(0.), em = GET(tE,p).rgb, bl = b1.sample(smooth_,uv,level(0.)).rgb * .55 + b2.sample(smooth_,uv,level(0.)).rgb * .85;
   if (f > 0.) { c = GET(tC,p).rgb; if (w == 0.) w = near(tD,p); y = near(sD,p); }
-  c = mix(c, float3(.8556,.8464,.8096), e) + em;
-  if (f == 0. || 6. / y <= 6. / w + .015) s = edge(sN,sD,p,h,v,g,y) * ghost;
-  c = mix(c, float3(.74,.80,.82), s * .55); a = max(a, s * .5); if (g > 0.) { float3 fl = GET(sF,p).rgb * ghost; c += fl; a = max(a, max(fl.r,fl.b)); }
+  c = mix(c, LINE, e); float seen = f == 0. || 6. / y <= 6. / w + .015 ? 1. : 0.;
+  if (moving) {
+    float4 m = GET(mC,p); c = c * (1. - m.a) + m.rgb; a = mix(a, 1., m.a); seen = mix(seen, 1., m.a) - GET(mE,p).a;
+    e = pow(GET(mI,p).r, 1.5) * ink; c = mix(c, LINE, e); a = max(a, e); }
+  c += em; if (seen > .004) s = edge(sN,sD,p,h,v,g,y) * ghost * seen;
+  c = mix(c, float3(.74,.80,.82), s * .55); a = max(a, s * .5); if (g > 0.) { float3 fl = GET(sF,p).rgb * ghost * seen; c += fl; a = max(a, max(fl.r,fl.b)); }
   c += bl; a = max(a, max(max(bl.r,max(bl.g,bl.b)), max(em.r,max(em.g,em.b))));
   c = c / (1. + .18*max(c.r,max(c.g,c.b)));
   return float4(c, min(a,1.)) * q.reveal; }

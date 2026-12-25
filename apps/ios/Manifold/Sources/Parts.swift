@@ -8,10 +8,12 @@ struct Pen {
             case 1, 2: let n = Int(v[i + 6]); var p = Path(); for k in 0..<n { let q = CGPoint(x: CGFloat(v[i + 7 + k * 2]), y: CGFloat(v[i + 8 + k * 2])); if k == 0 { p.move(to: q) } else { p.addLine(to: q) } }
                 if v[i] < 1.5 { g.stroke(p, with: .color(colour(i + 2)), style: StrokeStyle(lineWidth: CGFloat(v[i + 1]), lineJoin: .round)) } else { g.fill(p, with: .color(colour(i + 2))) }; i += 7 + n * 2
             case 3: g.fill(Path(CGRect(x: CGFloat(v[i + 1]), y: CGFloat(v[i + 2]), width: CGFloat(v[i + 3]), height: CGFloat(v[i + 4]))), with: .color(colour(i + 5))); i += 9
-            case 4: let n = Int(v[i + 9]), t = String(decoding: (0..<n).map { UInt8(clamping: Int(v[i + 10 + $0])) }, as: UTF8.self)
-                g.draw(Text(t).font(.custom("Barlow-Medium", fixedSize: CGFloat(v[i + 3]))).foregroundStyle(colour(i + 5)), at: CGPoint(x: CGFloat(v[i + 1]), y: CGFloat(v[i + 2]) + CGFloat(v[i + 3]) * 0.24), anchor: v[i + 4] < 0 ? .bottomLeading : v[i + 4] > 0 ? .bottomTrailing : .bottom); i += 10 + n
+            case 4: let n = Int(v[i + 9]), size = CGFloat(v[i + 3]), narrow = v[i + 4] > 1.5, anchor: UnitPoint = v[i + 4] < 0 ? .bottomLeading : narrow || v[i + 4] == 0 ? .bottom : .bottomTrailing, t = String(decoding: (0..<n).map { UInt8(clamping: Int(v[i + 10 + $0])) }, as: UTF8.self)
+                g.draw(Text(t).font(.custom(narrow ? "BarlowCondensed-SemiBold" : "Barlow-Medium", fixedSize: size)).foregroundStyle(colour(i + 5)), at: CGPoint(x: CGFloat(v[i + 1]), y: CGFloat(v[i + 2]) + size * 0.24), anchor: anchor); i += 10 + n
             case 5, 6: let r = CGFloat(v[i + 3]), at = CGPoint(x: CGFloat(v[i + 1]), y: CGFloat(v[i + 2])), c = colour(i + 4), round = Path(ellipseIn: CGRect(x: at.x - r, y: at.y - r, width: r * 2, height: r * 2))
                 g.fill(round, with: v[i] > 5.5 ? .color(c) : .radialGradient(Gradient(colors: [c, Color(.sRGB, red: Double(v[i + 4]), green: Double(v[i + 5]), blue: Double(v[i + 6]), opacity: 0)]), center: at, startRadius: 0, endRadius: r)); i += 8
+            case 7: let n = Int(v[i + 4]), r = CGFloat(v[i + 3]), at = CGPoint(x: CGFloat(v[i + 1]), y: CGFloat(v[i + 2])); var stops: [Gradient.Stop] = []; for k in 0..<n { stops.append(.init(color: colour(i + 6 + k * 5), location: CGFloat(v[i + 5 + k * 5]))) }
+                g.fill(Path(ellipseIn: CGRect(x: at.x - r, y: at.y - r, width: r * 2, height: r * 2)), with: .radialGradient(Gradient(stops: stops), center: at, startRadius: 0, endRadius: r)); i += 5 + n * 5
             default: return } }
     }
     static func ink<T: BinaryInteger, U: BinaryInteger>(_ g: GraphicsContext, _ size: CGSize, _ app: OpaquePointer, _ what: T, _ engine: U) { var v: UnsafePointer<Float>?; let n = mf_ink(app, Int32(what), Int32(engine), size.width, size.height, &v); if let v, n > 0 { play(g, UnsafeBufferPointer(start: v, count: Int(n))) } }

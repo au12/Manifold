@@ -7,9 +7,11 @@
 - **See how the sound is made.** The first time you open the app, you follow one breath of air: drawn in cool and blue, squeezed until the blue fades, lit by the spark, let out into the header, thrown back and forth in the pipe, and out of the tailpipe as sound. It is the engine you hear, running up to 250 times slower. Nothing is a film: the flame, the numbers and the curves come from the simulation, with the sum behind each step. Then you hear single bangs speed up until they are a note, and you hold the gas yourself. Skip it if you like. It is under How the sound is made, on the start screen and in Settings, on every device.
 - **You can see the engine breathe.** Cool blue air streams into each cylinder and curls. It fades as the piston squeezes it, a violet spark lights it, and the fire spreads from the plug, white and then orange. What is left leaves through the exhaust valve as warm gas and runs on down the header. All of it is what the simulation is doing in that cylinder at that moment: how much air came in, how hot it is and how much has burnt. Slow motion shows every step, and at speed the cylinders glow. Diesels burn where their jets of fuel reach, two-strokes fill through the ports in their walls, and a rotary carries three charges around each rotor. In every app.
 - **An ESC button, on by default.** It stands above the gas in every app, on `F` and on button B of a gamepad. ESC works out how much torque the tyres can take in this gear, opens the throttle that far and eases it on from there. Until now 32 of the 57 cars, bikes and trucks spun their wheels flat out from a standstill, even with the traction control in Settings. With ESC none does, at 3% more time to 100 km/h at most, and the spark no longer stutters. The button's light flickers while it steps in. Switch it off for burnouts. It replaces the traction control and keeps your choice.
+- **The firing order, seen from above.** The cylinders stand where they stand in the engine. Each lights up as it burns, and a spark runs to the one that fires next. A pale blue ring means there was no spark, at the rev limiter for example. It takes the place of the scrolling stroke chart.
 
 ### Changed
 
+- **The engine turns at its real speed.** The picture used to be slowed as soon as the engine did more than two turns a second. Now pistons, crank, valves, turbo and road move as fast as you hear them, with the blur your eye would see, and the cylinders glow instead of flickering. To follow the pistons, use Slow, or switch on Slowed picture under Settings, Picture.
 - **The web, Windows and Mac app is a cockpit now, like the phone apps.** Brake and gas sit in the bottom corners, and the instruments are always in view between them. One row holds the N-D-M lever, the tools and a round start button, and the engine has the rest of the window. On a phone it is the phone apps' screen. Nothing was removed: every part, map, microphone, instrument, key and link is still there.
 - **The sound, from the valves to the microphone.** All engines rang at the same few notes, which made them sound generated. Now every car has its own pipe run, cast manifolds and silencer, gas leaves the valves as fast as it really can, and nothing rings on its own while the revs climb. Four-cylinders, the EA888 most of all, are less deep and less harsh: a factory silencer now swallows the drone of everyday driving, as a real one does.
 - **Revs and speed like the real car.** Real gear ratios, weights, drag, tyres and turbo lag. A Golf GTI needs 1 second from idle to the redline in neutral instead of 0.5, and 6.6 seconds to 100 km/h.
@@ -24,7 +26,7 @@
 
 ### Faster
 
-- **The instruments run evenly.** The stroke chart, the pressure loop and the glow in the exhaust move with the engine in the picture, no longer by the clock. At idle the chart's steps differed by 44% from one picture to the next; now it is 1%. The same goes for the phone apps.
+- **The instruments run evenly.** The firing order, the pressure loop and the glow in the exhaust move with the engine in the picture, no longer by the clock. The same goes for the phone apps.
 - **The engine turns evenly.** Phones draw it to the display's own clock, up to 120 pictures a second. The slowest step of drawing it takes a third to a fifth of the time it did, on every device.
 - **Slow computers keep up.** When too many pictures come late, the whole picture gets a little coarser instead of stuttering. Without a graphics card that is about 28 pictures a second instead of 11.
 
@@ -32,6 +34,8 @@
 
 - **Rotaries turn the right way.** A chamber now passes the intake, the plugs and the exhaust in that order. It used to go the other way around.
 - **Space and Enter** work the clutch and the ignition after a click on a button too. They used to press that button again.
+- **The pressure loop** is no longer cut off at the top when you step on the gas.
+- **Slow motion starts at once.** The engine could stand still for up to four seconds first.
 - **The start button** changes once when the engine catches. It used to flicker between Start and Stop.
 - **The numbers in Build agree.** A slider shows the value in use, and the extra horsepower is the difference between the two numbers you see.
 - **The chainsaw and the aircraft engines** no longer show a gear and a speed.

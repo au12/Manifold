@@ -63,6 +63,6 @@ function box(B) {
 
 export function moveIntake(m, st) {
   if (m.plate) { const { it, at, d, x } = m.plate, a = (6 + 80 * clamp(st.throttle ?? st.load)) * RAD, y = add(mul(d, Math.cos(a)), mul(cross(x, d), Math.sin(a))); frame(at, x, y, cross(x, y), it.home); }
-  if (m.boost) m.boost.fill(clamp(((m.rate || 0) - 2) / 40) * 0.55);                   // the wheel's speed says how hard it blows
+  if (m.boost) m.boost.fill(clamp(st.blow || 0) * 0.55);                               // the wheel's speed says how hard it blows
   const v = Math.sqrt(st.vent || 0); for (const t of m.breath) { t.it.hide = v < 0.14; if (!t.it.hide) { blow(t, m.B * (0.5 + 1.3 * v) * (0.85 + 0.3 * m.flicker(7)), 0.7 + 0.5 * v); for (let k = 0; k < 3; k++) t.it.color[k] = COLD[k] * v; } }
 }

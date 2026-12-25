@@ -179,7 +179,7 @@ enum Panel { case none, build, listen, slow }
     func setting(_ change: (Store) -> Void) { change(store); applySettings(); settings += 1 }
     private func applySettings() {
         func s<T: BinaryInteger>(_ k: T, _ v: Double) { mf_set(core, Int32(k), v) }
-        s(MF_VOLUME, store.volume); s(MF_MPH, store.mph ? 1 : 0); s(MF_CALM, store.calm ? 1 : 0); s(MF_DETAIL, Double(store.detail)); s(MF_TRACTION, store.traction ? 1 : 0); if !store.tilt { mf_tilt(core, 0, 0) }; if buzz.on != store.haptics { buzz.on = store.haptics }
+        s(MF_VOLUME, store.volume); s(MF_MPH, store.mph ? 1 : 0); s(MF_CALM, store.calm ? 1 : 0); s(MF_SLOWED, store.slowed ? 1 : 0); s(MF_DETAIL, Double(store.detail)); s(MF_TRACTION, store.traction ? 1 : 0); if !store.tilt { mf_tilt(core, 0, 0) }; if buzz.on != store.haptics { buzz.on = store.haptics }
     }
     func forgetBuilds() { store.forgetBuilds(); build = car.stock; mf_build(core, build); settings += 1 }
     func say(_ t: String) { toast = t; toastAt = frames }

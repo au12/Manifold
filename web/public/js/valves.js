@@ -30,7 +30,7 @@ export function fitValves(m) {
   // where each valve stands
   m.coil = long; m.row = row; m.to = to; m.valves = place.flatMap((c) => [0, 1].map((e) => {                                       // e: 0 intake, 1 exhaust
     const q = e ? 1 : -1, x = row ? q * gap : 0, up = side ? mul(c.u, -1) : norm(mad(c.u, c.ex, row ? (rods ? to * 0.15 : 0) : q * 0.20)), seat = side ? m.by(c, D - B * 0.03, B * 0.80, x) : m.by(c, D + B * 0.08, row ? 0 : q * gap, x), z = cross(A, up), look = { cyl: c.i, e, out: mul(c.u, side ? 0.36 : 0.75) };
-    const it = m.add('valve', valve[e], frame(seat, A, up, z), { ...look, color: e ? RUST : COLD, rough: 0.3 }), sp = spring && m.add('spring', spring, frame(mad(seat, up, vl * 0.50), A, mul(up, long), z), look);
+    const it = m.add('valve', valve[e], frame(seat, A, up, z), { ...look, color: e ? RUST : COLD, rough: 0.3, quick: true }), sp = spring && m.add('spring', spring, frame(mad(seat, up, vl * 0.50), A, mul(up, long), z), { ...look, quick: true });
     return { c, e, it, sp, seat, up, x, top: mad(seat, up, tip), mid: c.fire + ((e ? s.evo + s.evc : s.ivo + s.ivc)) / 2, k: 1 };
   }));
 
@@ -61,19 +61,19 @@ export function fitValves(m) {
     if (end) { const x = radial ? -B * (e ? 0.70 : 0.80) : m.long + B * (0.08 + 0.10 * (e * 2 + (i >> 1))); v.camX = x; P = mad(mad(top, A, x - dot(top, A)), c.u, -B * 0.02); } else { v.camX = c.x + v.x; if (!side) P = mad(mad(top, c.ex, to * B * (flat ? 0.46 : 0.33)), c.u, -B * 0.02); }
     const d = norm(sub(flatOf(P), C)), from = add(mad(C, d, base), mul(A, v.camX)), l = len(sub(P, from)); v.way = d;
     push[l.toFixed(4)] ||= m.mesh(new Geo().lathe([[0, 0], [foot, 0], [thick, B * 0.035], [thick, B * 0.24], [thick, B * 0.24], [B * 0.034, B * 0.25], [B * 0.03, l - B * 0.05], [B * 0.045, l - B * 0.04], [B * 0.03, l - B * 0.005], [0, l]], 12));
-    v.push = { it: m.add('pushrod', push[l.toFixed(4)], frame(from, A, d, cross(A, d)), { ...out, color: STEEL, rough: 0.25, out: side ? mul(c.u, 0.18) : end ? add(mul(c.u, 0.5), mul(A, radial ? -0.15 : 0.25)) : mul(c.u, 0.5) }), at: from, d };
+    v.push = { it: m.add('pushrod', push[l.toFixed(4)], frame(from, A, d, cross(A, d)), { ...out, color: STEEL, rough: 0.25, out: side ? mul(c.u, 0.18) : end ? add(mul(c.u, 0.5), mul(A, radial ? -0.15 : 0.25)) : mul(c.u, 0.5), quick: true }), at: from, d };
     if (side) return;
     // the rocker: up at one end, down at the other
     const g = norm(mad(sub(P, top), c.u, -dot(sub(P, top), c.u))), arm = dot(sub(P, top), g), a = arm * k / (k + 1), n = cross(c.u, g), Q = mad(mad(top, g, a), c.u, B * 0.045), t = [-a, -B * 0.045], p = [arm - a, dot(sub(P, Q), c.u)], key = `${a.toFixed(4)}`, w = B * 0.034; v.k = k;
     rocker[key] ||= m.mesh((() => { const o = new Geo(), h = B * 0.05; o.put(new Geo().extrude([[t[0] - B * 0.03, t[1]], [t[0] + B * 0.03, t[1]], [0, -B * 0.03], [p[0] - B * 0.03, p[1]], [p[0] + B * 0.03, p[1]], [p[0] + B * 0.03, p[1] + h], [0, B * 0.06], [t[0] - B * 0.03, t[1] + h]], -w, w, true, [0, 0]), frame([0, 0, 0], Z, Y, mul(X, -1))); return rod(o, [-B * 0.09, 0, 0], [B * 0.09, 0, 0], B * 0.038, 12); })());
-    v.rock = { it: m.add('rocker', rocker[key], frame(Q, n, c.u, g), { ...out, color: IRON, rough: 0.3, out: mul(c.u, 0.95) }), u: c.u, g, arm: a };
+    v.rock = { it: m.add('rocker', rocker[key], frame(Q, n, c.u, g), { ...out, color: IRON, rough: 0.3, out: mul(c.u, 0.95), quick: true }), u: c.u, g, arm: a };
   });
   shaft(m.valves, C, (v) => v.way, { out: radial ? [-0.45, 0, 0] : end ? mul(A, 0.4) : flat ? [0, -0.8, 0] : vee ? [0, 0.12, 0] : mul(S, side ? 0.5 : -0.5) });
 }
 
-export function moveValves(m, st) {
+export function moveValves(m, deg) {
   for (const v of m.valves) {
-    const f = (st.deg - v.mid) / 720, q = (f - Math.floor(f)) * STEPS, i = Math.min(STEPS - 1, Math.floor(q)), h = v.lift[i] + (v.lift[i + 1] - v.lift[i]) * (q - i), open = h * v.k, { seat, up } = v; let o = v.it.home;
+    const f = (deg - v.mid) / 720, q = (f - Math.floor(f)) * STEPS, i = Math.min(STEPS - 1, Math.floor(q)), h = v.lift[i] + (v.lift[i + 1] - v.lift[i]) * (q - i), open = h * v.k, { seat, up } = v; let o = v.it.home;
     o[12] = seat[0] - up[0] * open; o[13] = seat[1] - up[1] * open; o[14] = seat[2] - up[2] * open;
     if (v.sp) { const l = m.coil - open; o = v.sp.home; o[4] = up[0] * l; o[5] = up[1] * l; o[6] = up[2] * l; }
     if (v.push) { const { at, d } = v.push; o = v.push.it.home; o[12] = at[0] + d[0] * h; o[13] = at[1] + d[1] * h; o[14] = at[2] + d[2] * h; }

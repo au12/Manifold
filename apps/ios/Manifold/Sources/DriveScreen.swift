@@ -123,13 +123,14 @@ private struct Cluster: View { let m: Machine, height: CGFloat; var small = fals
         ScrollView(.horizontal, showsIndicators: false) { LazyHStack(spacing: 0) { ForEach(0..<5, id: \.self) { p in Group { switch p {
             case 0: Dials(m: m, size: small ? 34 : height < 100 ? 54 : 68)
             case 1: Numbers(m: m, rows: small ? [0] : [0, 3])
-            case 2: Named(m.car.order.isEmpty ? "Every firing" : "Firing order \(m.car.order)") { Instrument(m, MF_TRACE) }
+            case 2: if small { Instrument(m, MF_ORDER).accessibilityElement(children: .ignore).accessibilityLabel(orderOf(m.car)) } else { Named(orderOf(m.car)) { Instrument(m, MF_ORDER) } }      // the cylinders have their numbers on them, so a low one needs no title
             case 3: Named(m.note.isEmpty ? "What you hear, low notes left" : m.note) { Instrument(m, MF_SPECTRUM) }
             default: Named("Cylinder 1, \(m.peak) bar at the peak") { Instrument(m, MF_PRESSURE) } } }.padding(.horizontal, 6).containerRelativeFrame(.horizontal).frame(height: height) } }.scrollTargetLayout() }
             .scrollTargetBehavior(.paging).scrollPosition(id: $page).frame(height: height)
         if !small { HStack(spacing: 6) { ForEach(0..<5, id: \.self) { Circle().fill($0 == page ?? 0 ? C.chalk : C.line2).frame(width: 6, height: 6) } }.accessibilityHidden(true) }
     }.frame(maxWidth: 520) }
 }
+private func orderOf(_ c: Car) -> String { c.order.isEmpty ? "Every firing" : "Firing order \(c.order)" }
 private struct Named<Inside: View>: View { let title: String, inside: Inside; init(_ t: String, @ViewBuilder _ i: () -> Inside) { title = t; inside = i() }; var body: some View { VStack(alignment: .leading, spacing: 4) { Text(title).small(C.soft).lineLimit(1); inside } } }
 private struct Dials: View { let m: Machine; var size: CGFloat = 68
     var body: some View { let _ = m.settings; let less: CGFloat = size < 50 ? 27 : 44, drives = m.car.gears > 0      // a chainsaw has no gears and goes nowhere
@@ -141,7 +142,7 @@ private struct Numbers: View { let m: Machine; var rows = [0, 3]
 }
 private struct WideInstruments: View { let m: Machine
     var body: some View { HStack(spacing: 22) {
-        Named(m.car.order.isEmpty ? "Every firing" : "Firing order \(m.car.order)") { Instrument(m, MF_TRACE) }
+        Named(orderOf(m.car)) { Instrument(m, MF_ORDER) }
         VStack(spacing: 6) { Dials(m: m).frame(height: 94); Numbers(m: m).frame(height: 84) }.frame(width: 340)
         Named(m.note.isEmpty ? "What you hear, low notes left" : m.note) { Instrument(m, MF_SPECTRUM) }
     }.frame(height: 184) }

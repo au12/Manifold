@@ -50,8 +50,8 @@
 <template id="instruments">
   <div class="in" data-i="dials"><div class="dials"><div id="gear"><b></b><i>gear</i></div><div id="rpm"><b></b><i>rpm</i></div><div id="speed"><b></b><i></i></div></div></div>
   <div class="in" data-i="nums"><dl id="nums"></dl></div>
-  <div class="in" data-i="trace" title="A row for each cylinder, and what it is doing: drawing in, squeezing, burning, pushing out. A flame crosses the line when it burns in the picture."><canvas id="c-trace"></canvas></div>
-  <div class="in" data-i="pv" title="Pressure against volume in cylinder 1, one whole cycle. The dot is where its piston is in the picture."><canvas id="c-pv"></canvas></div>
+  <div class="in" data-i="order" title="The cylinders seen from above. Each lights up as it burns, and a spark runs from it to the one that fires next. A blue edge: no spark."><canvas id="c-order"></canvas></div>
+  <div class="in" data-i="pv" title="Pressure against volume in cylinder 1, one whole cycle. The dot goes round with its piston, and leaves a trace."><canvas id="c-pv"></canvas></div>
   <div class="in" data-i="fft" title="What you hear, low notes left. The orange lines are the firing note and its multiples."><canvas id="c-fft"></canvas></div>
   <div class="in" data-i="strip"><div id="strip"><canvas id="c-strip"></canvas><div id="parts"></div></div><div id="presets"></div></div>
   <div class="in" data-i="about"><p id="about"></p></div>

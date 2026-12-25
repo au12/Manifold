@@ -4,9 +4,9 @@
 import { S } from './audio.js';
 import { Geo } from './gl.js';
 import { RAD, add, clamp, cross, dot, frame, hull, mad, mix, mul, norm, smooth } from './math.js';
-import { ALLOY, COLD, DARK, IRON, PART, STEEL, X, Y, Z, fitPipes, moveLine, rod } from './pipes.js';
+import { ALLOY, COLD, DARK, IRON, PART, STEEL, X, Y, Z, fitPipes, moveLine, rod, turnWheels } from './pipes.js';
 import { fitIntake, moveIntake } from './intake.js';
-import { can, fitChambers, fitGas, moveChambers, moveGas } from './gas.js';
+import { can, fitChambers, fitGas, moveChambers, moveGas, readGas, shineGas } from './gas.js';
 import { fitValves, moveValves } from './valves.js';
 export { PART };
 
@@ -19,7 +19,7 @@ export class EngineModel {
     this.r = renderer; this.spec = spec; this.items = []; this.meshes = []; this.exhaustItems = []; this.tips = []; this.wheels = []; this.line = [];
     this.turning = []; this.pistons = []; this.gas = []; this.valves = []; this.wankel = []; this.port = []; this.place = [];
     this.pulse = spec.cyl.map(() => new Float32Array(8)); this.suck = spec.cyl.map(() => new Float32Array(8)); this.flash = spec.cyl.map(() => 0);
-    this.cycle = spec.kind === 'two-stroke' ? 360 : spec.kind === 'rotary' ? 1080 : 720; this.run = this.time = this.spin = 0;
+    this.cycle = spec.kind === 'two-stroke' ? 360 : spec.kind === 'rotary' ? 1080 : 720; this.run = this.time = this.spool = this.whirl = 0; this.gain = 1;
     if (spec.kind === 'rotary') this.rotary(); else this.build();
     this.engineLow = this.low;
   }
@@ -31,7 +31,7 @@ export class EngineModel {
   }
   still() { return frame([0, 0, 0], this.A, Y, this.S); }
   // A part that turns with the crank, rate times as fast, about a line along it through at.
-  turns(it, rate, at = [0, 0, 0]) { this.turning.push({ it, rate, at }); return it; }
+  turns(it, rate, at = [0, 0, 0]) { it.quick = true; this.turning.push({ it, rate, at }); return it; }
   // A point beside cylinder c: up the bore, out of its exhaust side, x along the crank.
   by(c, up, out, x = 0) { return add(c.o, add(mul(this.A, x), add(mul(c.u, up), mul(c.ex, out)))); }
 
@@ -124,7 +124,7 @@ export class EngineModel {
     const mesh = this.mesh(g); for (const c of this.place) this.piston(c, piston, mesh, LL, 0, A);
   }
   piston(c, piston, mesh, long, hang, A) {
-    this.pistons.push({ c, long, hang, piston: this.add('piston', piston, frame(c.o, A, c.u, c.w), { cyl: c.i, color: ALLOY, rough: 0.35, out: mul(c.u, 0.18), emit: [0, 0, 0] }), rod: this.add('rod', mesh, frame(c.o, A, c.u, c.w), { cyl: c.i, color: IRON, out: mul(c.u, this.radial ? 0 : 0.02) }) });
+    this.pistons.push({ c, long, hang, piston: this.add('piston', piston, frame(c.o, A, c.u, c.w), { cyl: c.i, color: ALLOY, rough: 0.35, out: mul(c.u, 0.18), emit: [0, 0, 0], quick: true }), rod: this.add('rod', mesh, frame(c.o, A, c.u, c.w), { cyl: c.i, color: IRON, out: mul(c.u, this.radial ? 0 : 0.02), quick: true }) });
   }
   // A star of cylinders has one crankpin: a master rod sits on it, and the others hang on pins around its big end.
   star() {
@@ -202,7 +202,7 @@ export class EngineModel {
         for (let q = 0; q < N; q++) { const b = q * 2; blade.i.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); }
         pg.put(blade, frame([0, 0, 0], X, Y, Z));
       }
-      const o = new Geo().put(pg, frame([-xEnd - ahead, 0, 0], Y, X, Z)); this.turns(this.add('prop', this.mesh(o), this.still(), { color: DARK, rough: 0.5, out: [-0.5, 0, 0] }), s.propGear);
+      const o = new Geo().put(pg, frame([-xEnd - ahead, 0, 0], Y, X, Z)); this.turns(this.add('prop', this.mesh(o), this.still(), { color: STEEL, rough: 0.5, out: [-0.5, 0, 0] }), s.propGear);
       return this.impeller(radial ? this.long + B * 0.03 : xEnd - B * 0.10);
     }
     const g = new Geo(); drum(g, xEnd * to, to, [[jr, 0], [fr * 0.96, 0], [fr * 0.96, 0], [fr, e], [fr, e * 4], [fr * 0.96, e * 5], [fr * 0.96, e * 5], [fr * 0.80, e * 5], [fr * 0.78, e * 3.6], [fr * 0.46, e * 3.6], [fr * 0.44, e * 5], [jr, e * 5]], 48);
@@ -275,7 +275,7 @@ export class EngineModel {
     for (let r = 0; r < n; r++) {
       const x = x0 + V(r * gap), phase = s.cyl.find((c) => c.num === r + 1).fire % 360, out = [(r - (n - 1) / 2) * 0.45, 0, 0];
       this.add('chamber', hm, frame([x, 0, 0], Z, Y, X), { layer: 'shell', cyl: r, out }); this.add('housing', om, frame([x, 0, 0], Z, Y, X), { layer: 'shell', cyl: r, out });
-      const it = this.add('rotor', rm, frame([x, 0, 0], Z, Y, X), { cyl: r, rough: 0.3, out, emit: [0, 0, 0] });
+      const it = this.add('rotor', rm, frame([x, 0, 0], Z, Y, X), { cyl: r, rough: 0.3, out, emit: [0, 0, 0], quick: true });
       const al = (phase - 90) * RAD, c = [x, V(e) * Math.cos(al), V(e) * Math.sin(al)]; rod(shaft, add(c, [V(-wide * 0.42), 0, 0]), add(c, [V(wide * 0.42), 0, 0]), V(Rr * 0.26), 26);
       this.wankel.push({ x, phase, it, r }); fitChambers(this, round, ball, x, r, this.reach = V(Rr * 1.03 + e), this.thick = V(wide), out);
       this.port.push({ p: [x, -bulge[1], bulge[0]], d: Z, c: { i: r, x, ex: Z, u: Y, bank: 0, sign: 1 } });
@@ -300,61 +300,82 @@ export class EngineModel {
   }
 
   // ---- motion ----------------------------------------------------------------------------------------------------
-  // st: deg (crank), heat 0..1 of the headers, load 0..1, fuel 0..1, late 0..1, spool angle, explode, rock
+  // st: deg (crank), heat 0..1 of the headers, load 0..1, fuel 0..1, late 0..1, spool angle, explode, rock.
+  // At speed an engine turns more than once from one picture to the next. So a picture is made of several moments, the way a camera with its
+  // shutter open makes it: st.by is how far the crank came since the last picture, and st.at at which parts of that way it is looked at, the
+  // last being 1, where it is now. Without them there is one moment, now. What only shines is averaged here; pose() moves what turns.
   update(st, dt) {
-    const s = this.spec, cyc = this.cycle, { A, S, B } = this;
-    // How far the crank turned since the last picture, so that everything geared to it turns on evenly.
-    const first = this.deg === undefined, by = first ? st.deg : st.deg - this.deg - Math.round((st.deg - this.deg) / cyc) * cyc; this.deg = st.deg; this.run += by * RAD; this.time += dt; this.swept = first ? 0 : Math.abs(by);
-    for (const t of this.turning) { const m = t.it.home, a = this.run * t.rate, c = Math.cos(a), q = Math.sin(a); m[4] = S[0] * q; m[5] = c; m[6] = S[2] * q; m[8] = S[0] * c; m[9] = -q; m[10] = S[2] * c; m[12] = t.at[0]; m[13] = t.at[1]; m[14] = t.at[2]; }
-    if (s.kind === 'rotary') this.turnRotors(st, dt); else this.movePistons(st, dt);
+    const cyc = this.cycle, first = this.deg === undefined, at = this.at = st.at || NOW, n = at.length;
+    const by = this.went = first ? 0 : st.by ?? st.deg - this.deg - Math.round((st.deg - this.deg) / cyc) * cyc; this.deg = st.deg; this.run += (first ? st.deg : by) * RAD; this.time += dt; this.swept = Math.abs(by) / n; this.fresh = st.fresh ?? 1; this.st = st;
+    readGas(this, st, dt); this.shine(st);
     moveLine(this, st, dt); moveIntake(this, st);
-
-    // take it apart from the outside in, drop new parts in the same way, rock it on its mounts
-    const cr = Math.cos(st.rock), sr = Math.sin(st.rock) * (S[2] || S[0]), z = S[2] ? 2 : 0;
-    for (const it of this.items) {
-      const m = it.m, o = it.out, e = smooth(st.explode * 1.6 - 0.6 * Math.max(0, 1 - Math.hypot(o[0], o[1], o[2]))); m.set(it.home); m[12] += o[0] * e; m[13] += o[1] * e; m[14] += o[2] * e;
-      if (it.fresh > 0) { const f = smooth(it.fresh) * 0.45, d = it.from; m[12] += d[0] * f; m[13] += d[1] * f; m[14] += d[2] * f; }
-      if (sr) for (let c = 0; c < 16; c += 4) { const a = m[c + 1], b = m[c + z]; m[c + 1] = a * cr - b * sr; m[c + z] = a * sr + b * cr; }
-    }
+    for (const it of this.items) if (!it.quick) this.stand(it, st); this.pose(n - 1);
+  }
+  // Everything that turns with the crank, where it is at one of the picture's moments.
+  pose(k) {
+    const { st, S } = this, back = this.went * (1 - this.at[k]), deg = st.deg - back, run = this.run - back * RAD;
+    for (const t of this.turning) { const m = t.it.home, a = run * t.rate, c = Math.cos(a), q = Math.sin(a); m[4] = S[0] * q; m[5] = c; m[6] = S[2] * q; m[8] = S[0] * c; m[9] = -q; m[10] = S[2] * c; m[12] = t.at[0]; m[13] = t.at[1]; m[14] = t.at[2]; }
+    if (this.spec.kind === 'rotary') this.turnRotors(st, deg); else { this.movePistons(st, deg); moveValves(this, deg); } turnWheels(this, 1 - this.at[k]);
+    for (const it of this.items) if (it.quick) this.stand(it, st);
+  }
+  // Take it apart from the outside in, drop new parts in the same way, rock it on its mounts.
+  stand(it, st) {
+    const { S } = this, m = it.m, o = it.out, e = smooth(st.explode * 1.6 - 0.6 * Math.max(0, 1 - Math.hypot(o[0], o[1], o[2]))); m.set(it.home); m[12] += o[0] * e; m[13] += o[1] * e; m[14] += o[2] * e;
+    if (it.fresh > 0) { const f = smooth(it.fresh) * 0.45, d = it.from; m[12] += d[0] * f; m[13] += d[1] * f; m[14] += d[2] * f; }
+    if (st.rock) { const c = Math.cos(st.rock), q = Math.sin(st.rock) * (S[2] || S[0]), z = S[2] ? 2 : 0; for (let k = 0; k < 16; k += 4) { const a = m[k + 1], b = m[k + z]; m[k + 1] = a * c - b * q; m[k + z] = a * q + b * c; } }
   }
   phase(deg, fire) { const a = (deg - fire) % this.cycle; return a < 0 ? a + this.cycle : a; }
   // Something that moves, such as a pulse in a pipe, is drawn as long as the way it has come and that much fainter, as an eye would see it.
   // by: how far it went; sharp: how short it is, as in exp(-q * q * sharp). Sets how short it looks (thin) and how bright (faint).
   smear(sharp, by) { this.thin = 1 / (1 / sharp + by * by / 6); this.faint = Math.sqrt(this.thin / sharp); }
 
-  movePistons(st, dt) {
-    const s = this.spec, two = this.cycle === 360, { A, R, B } = this; let lead = 0;                              // lead: how far a star's master rod leans
+  // What only shines, as it is on average over all of the picture: how brightly the cylinders burn, and the pulses in the pipes.
+  // gain: how much brighter than the rest a flash is taken for, so that it still shows when it lasts only a small part of the picture.
+  shine(st) {
+    const s = this.spec, two = this.cycle === 360, rotary = s.kind === 'rotary', each = rotary ? 3 : 1, turn = rotary ? 2 / 3 : 1, by = this.swept * turn, n = this.at.length, part = this.lift(each * 0.07) / n, load = 0.25 + 0.75 * st.load;
+    const evc = two ? 360 - s.evo : s.evc, io = two ? 200 : s.ivo - 10, ic = two ? 330 : s.ivc + 30, { fresh } = this, blend = (w, v) => { for (let j = 0; j < 8; j++) w[j] = w[j] * (1 - fresh) + v[j] * fresh; };
+    for (const p of rotary ? this.wankel : this.pistons) {
+      const i = rotary ? p.r : p.c.i, fire = rotary ? p.phase : p.c.fire; HOT.fill(0); COOL.fill(0);
+      for (let k = 0; k < n; k++) {
+        const deg = st.deg - this.went * (1 - this.at[k]); ONE.fill(0); TWO.fill(0);
+        for (let j = 0; j < each; j++) { const a = this.phase(deg, fire + j * 360) * turn; if (!st.pipe) this.shape(ONE, a, s.evo, evc, st, by); this.draws(TWO, (a - io) / (ic - io), by * 1.7 / (ic - io), load); }
+        for (let j = 0; j < 8; j++) { HOT[j] += ONE[j] * part; COOL[j] += TWO[j] * part; }
+      }
+      if (st.pipe) for (let j = 0; j < 8; j++) HOT[j] = st.gas[S.header + i * 8 + j] * 2.6;          // in slow motion the simulation's own waves
+      this.flash[i] = shineGas(this, st, i, each, st.deg - fire, HOT) * this.gain; blend(this.pulse[i], HOT); blend(this.suck[i], COOL);
+    }
+  }
+  lift(busy) { return 1 + (this.gain - 1) * 0.40 * (1 - Math.min(1, busy)) ** 2; }     // the same for the pulses in a pipe. busy: what part of the time there is one
+
+  movePistons(st, deg) {
+    const { A, R, B } = this; let lead = 0;                                          // lead: how far a star's master rod leans
     for (const p of this.pistons) {
-      const { c } = p, a = this.phase(st.deg, c.fire), t = (c.pin + st.deg - c.a) * RAD; let pu = R * Math.cos(t), pw = R * Math.sin(t);
+      const { c } = p, t = (c.pin + deg - c.a) * RAD; let pu = R * Math.cos(t), pw = R * Math.sin(t);
       if (p.hang) { pu += p.hang * Math.cos(lead); pw += p.hang * Math.sin(lead); }
       const x = c.off - pw, d = pu + Math.sqrt(p.long * p.long - x * x), up = (d - pu) / p.long, to = x / p.long, { u, w, axis: o } = c; if (!p.hang) lead = Math.atan2(to, up);
       let m = p.rod.home; m[4] = u[0] * up + w[0] * to; m[5] = u[1] * up + w[1] * to; m[6] = u[2] * up + w[2] * to; m[8] = w[0] * up - u[0] * to; m[9] = w[1] * up - u[1] * to; m[10] = w[2] * up - u[2] * to;
       m[12] = o[0] + u[0] * pu + w[0] * pw; m[13] = o[1] + u[1] * pu + w[1] * pw; m[14] = o[2] + u[2] * pu + w[2] * pw;
-      const crown = d + B * 0.24, b = c.o; m = p.piston.home; m[12] = b[0] + u[0] * crown; m[13] = b[1] + u[1] * crown; m[14] = b[2] + u[2] * crown;
-
-      this.shape(c.i, a, s.evo, two ? 360 - s.evo : s.evc, st); this.flash[c.i] = moveGas(this, st, dt, c, crown);
-      const sp = this.suck[c.i], io = two ? 200 : s.ivo - 10, ic = two ? 330 : s.ivc + 30, k = (a - io) / (ic - io); this.smear(22, this.swept * 1.7 / (ic - io)); for (let j = 0; j < 8; j++) { const q = k * 1.7 - 1.3 + j / 8; sp[j] = k > 0 && k < 1 ? Math.exp(-q * q * this.thin) * this.faint * (0.25 + 0.75 * st.load) : 0; }
+      const crown = d + B * 0.24, b = c.o; m = p.piston.home; m[12] = b[0] + u[0] * crown; m[13] = b[1] + u[1] * crown; m[14] = b[2] + u[2] * crown; moveGas(this, st, c, crown, deg);
     }
-    moveValves(this, st);
   }
-  turnRotors(st, dt) {
-    const s = this.spec, k = this.rotScale, ecc = 0.10 * k;
+  turnRotors(st, deg) {
+    const k = this.rotScale, ecc = 0.10 * k;
     for (const w of this.wankel) {
-      const a = (w.phase - 90 - st.deg) * RAD, spin = (90 - (st.deg - w.phase) / 3) * RAD, q = Math.cos(spin), n = Math.sin(spin), m = w.it.home; m[0] = 0; m[1] = q; m[2] = n; m[4] = 0; m[5] = n; m[6] = -q; m[8] = 1; m[9] = m[10] = 0; m[12] = w.x; m[13] = ecc * Math.cos(a); m[14] = ecc * Math.sin(a);
-      for (let j = 0; j < 3; j++) this.shape(w.r, this.phase(st.deg, w.phase + j * 360) * 2 / 3, s.evo, s.evc, st, j > 0); this.flash[w.r] = moveChambers(this, st, dt, w, m[13], m[14], spin + Math.PI, this.reach, this.thick);
-      const io = s.ivo - 10, ic = s.ivc + 30, sp = this.suck[w.r]; this.smear(22, this.swept * 2 / 3 * 1.7 / (ic - io)); for (let j = 0; j < 8; j++) { let y = 0; for (let t = 0; t < 3; t++) { const u = (this.phase(st.deg, w.phase + t * 360) * 2 / 3 - io) / (ic - io), r = u * 1.7 - 1.3 + j / 8; if (u > 0 && u < 1) y = Math.max(y, Math.exp(-r * r * this.thin) * this.faint * (0.25 + 0.75 * st.load)); } sp[j] = y; }
+      const a = (w.phase - 90 - deg) * RAD, spin = (90 - (deg - w.phase) / 3) * RAD, q = Math.cos(spin), n = Math.sin(spin), m = w.it.home; m[0] = 0; m[1] = q; m[2] = n; m[4] = 0; m[5] = n; m[6] = -q; m[8] = 1; m[9] = m[10] = 0; m[12] = w.x; m[13] = ecc * Math.cos(a); m[14] = ecc * Math.sin(a);
+      moveChambers(this, st, w, m[13], m[14], spin + Math.PI, this.reach, this.thick, deg);
     }
   }
-  // The pressure in header h: in slow motion the simulation's own waves, else a pulse that leaves the port and runs down it, timed from the exhaust valve.
-  shape(h, a, o, c, st, more) {
-    const w = this.pulse[h], u = (a - o) / (c - o) * 1.25; if (st.pipe) { if (!more) for (let k = 0; k < 8; k++) w[k] = st.gas[S.header + h * 8 + k] * 2.6; return; }
-    if (!more) w.fill(0); if (u < 0 || u > 1.5) return;
-    this.smear(26, this.swept * 1.5625 / (c - o));
+  // A pulse leaving the port and running down its header, timed from the exhaust valve.
+  shape(w, a, o, c, st, by) {
+    const u = (a - o) / (c - o) * 1.25; if (u < 0 || u > 1.5) return; this.smear(26, by * 1.5625 / (c - o));
     for (let k = 0; k < 8; k++) { const q = u * 1.25 - 0.1 - k / 8; w[k] = Math.max(w[k], Math.exp(-q * q * this.thin) * this.faint * (0.18 + 0.95 * st.load) * Math.max(st.fuel, 0.15) + (q > 0 && q < 0.8 ? st.late * 0.5 * this.flicker(k) : 0)); }
   }
+  // Air on its way in, down the runner to its valve, k of the way through the time that is open.
+  draws(w, k, by, load) { if (k <= 0 || k >= 1) return; this.smear(22, by); for (let j = 0; j < 8; j++) { const q = k * 1.7 - 1.3 + j / 8; w[j] = Math.max(w[j], Math.exp(-q * q * this.thin) * this.faint * load); } }
   flicker(k) { const x = Math.sin((Math.floor(this.time * 30) % 977 + k * 57) * 12.9898) * 43758.5453; return x - Math.floor(x); }     // 0..1, a new value thirty times a second
   pop(bank, size) { const n = this.tips.length; for (const t of this.tips) if (t.bank === bank || n === 1 || (n === 2 && Math.random() < 0.5)) { t.life = 1; t.size = Math.max(0.12, size) * 0.42; } }
 }
 // Which choice in Build a part of the exhaust or the intake was made for. Of the pipes, the first belongs to the catalyst, then come the middle and the tail.
 const CHOICE = { cat: 'cat', resonator: 'mid', crossover: 'mid', muffler: 'muffler', can: 'muffler', chamberpipe: 'muffler', tip: 'exit', flame: 'exit', filter: 'intake', airbox: 'intake', hose: 'intake', scoop: 'intake' }, ALWAYS = new Set(['turbine', 'core', 'compressor', 'wheel', 'throttle', 'plate', 'charge', 'blowoff', 'breath']);
 function madeFor(name, n, p) { return ALWAYS.has(name) ? '' : CHOICE[name] === 'intake' ? p.intake : `${p.metal} ${name === 'pipe' ? [p.cat, p.mid * 10 + p.exit, p.exit][n % 3] : p[CHOICE[name] || 'manifold']}`; }
+const NOW = [1], ONE = new Float32Array(8), TWO = new Float32Array(8), HOT = new Float32Array(8), COOL = new Float32Array(8);

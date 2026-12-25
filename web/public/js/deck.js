@@ -1,6 +1,6 @@
 // The cockpit: pedals, gear lever, tools, start button and instruments, and how they share the space there is.
 import { S, FLAG } from './audio.js';
-import { Trace, Pressure, Spectrum, Strip, noteOf } from './panels.js';
+import { Order, Pressure, Spectrum, Strip, noteOf } from './panels.js';
 import { settings, saveSettings, diff } from './state.js';
 import { $, Board, el, flag, fmt, icon, rail, segs, toggle, toast, write } from './ui.js';
 import { clamp, heatCss, mix } from './math.js';
@@ -9,16 +9,16 @@ import { niceTop } from './stage.js';
 export const MICS = [['Outside', 'Behind the car, where the exhaust is.'], ['Engine bay', 'Hood up: valves, gears, belts and the intake.'], ['Cabin', 'From the driver\'s seat, through glass and carpet.'], ['Roadside', 'Beside the road. The car goes past by itself, and the pitch falls as it does.']];
 export const PACES = [1, 0.5, 0.1, 0.02, 0.005], VIEWS = [['engine', 'Engine'], ['exhaust', 'Exhaust'], ['apart', 'Taken apart']];
 export const speed = (p) => (p > 0.99 ? 'Slow' : p > 0.45 ? 'Half' : `1/${Math.round(1 / p)}`);
-const LEVER = ['Neutral, revs freely', 'Shifts by itself', 'You shift'], TITLES = { trace: 'Firing order', pv: 'Pressure', fft: 'Spectrum', strip: 'Exhaust', dials: 'Rev counter', nums: 'Numbers', about: 'About' }, SHORT = { trace: 'Firing', strip: 'Pipes' };
+const LEVER = ['Neutral, revs freely', 'Shifts by itself', 'You shift'], TITLES = { order: 'Firing order', pv: 'Pressure', fft: 'Spectrum', strip: 'Exhaust', dials: 'Rev counter', nums: 'Numbers', about: 'About' }, SHORT = { order: 'Firing', strip: 'Pipes' };
 // Which instruments stand side by side. Those in one place share it, and you pick one.
-const PLACES = { vast: [['trace'], ['pv'], 'dials', ['fft'], ['strip']], wide: [['trace', 'pv'], 'dials', ['fft', 'strip']], mid: ['dials', ['trace', 'pv', 'fft', 'strip', 'about']], tall: null, flat: null }, PAGES = ['dials', 'nums', 'trace', 'fft', 'pv', 'strip', 'about'];
+const PLACES = { vast: [['order'], ['pv'], 'dials', ['fft'], ['strip']], wide: [['order', 'pv'], 'dials', ['fft', 'strip']], mid: ['dials', ['order', 'pv', 'fft', 'strip', 'about']], tall: null, flat: null }, PAGES = ['dials', 'nums', 'order', 'fft', 'pv', 'strip', 'about'];
 const ease = (dt, rate) => 1 - Math.exp(-dt * rate);
 
 export class Deck {
   constructor(app) {
     this.app = app; const box = $('#instruments').content.cloneNode(true); this.in = Object.fromEntries([...box.children].map((n) => [n.dataset.i, n])); $('#inst').append(box); for (const k in this.in) this.in[k].on = true;
-    this.trace = new Trace($('#c-trace')); this.pv = new Pressure($('#c-pv')); this.fft = new Spectrum($('#c-fft')); this.strip = new Strip($('#c-strip'), $('#parts'), (k) => app.garage.show(k));
-    this.note = {}; for (const k of ['trace', 'pv', 'fft', 'strip']) this.note[k] = el('span', { class: 'aside', 'data-n': k });
+    this.order = new Order($('#c-order')); this.pv = new Pressure($('#c-pv')); this.fft = new Spectrum($('#c-fft')); this.strip = new Strip($('#c-strip'), $('#parts'), (k) => app.garage.show(k));
+    this.note = {}; for (const k of ['order', 'pv', 'fft', 'strip']) this.note[k] = el('span', { class: 'aside', 'data-n': k });
     this.n = { hint: $('#hint'), rpm: $('#rpm b'), gear: $('#gear b'), speed: $('#speed b'), unit: $('#speed i'), start: $('#start'), word: $('#start b'), ring: $('#ring'), red: $('#redline'), nums: $('#nums'), inst: $('#inst'), about: $('#about'), presets: $('#presets') }; this.presets = rail(this.n.presets);
     this.gas = new Pedal($('#gas'), 7, (v) => app.press('gas', v)); this.brake = new Pedal($('#brake'), 5, (v) => app.press('brake', v)); this.esc = new Esc($('#esc'), () => app.setEsc(!settings.traction)); this.shown = { rpm: 0, ring: -1 }; this.t = { slow: 0, num: 0 };
     const tool = (id, ic, name) => { const b = $(id); b.innerHTML = icon[ic]; b.append(el('span', {}, name)); return b.lastChild; };
@@ -38,7 +38,7 @@ export class Deck {
       box.className = 'places'; box.replaceChildren(...PLACES[fit].map((p) => {
         if (p === 'dials') { all.dials.on = all.nums.on = true; return el('div', { class: 'place dialed' }, all.dials, all.nums); }
         const key = `place.${p[0]}`, was = settings.places?.[key], pick = p.includes(was) ? was : p[0], show = (k) => { for (const q of p) { all[q].on = q === k; all[q].hidden = q !== k; if (this.note[q]) this.note[q].hidden = q !== k; } head.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.k === k))); };
-        const head = el('div', { class: 'ihead', role: p.length > 1 ? 'tablist' : undefined }, ...p.map((k) => (p.length > 1 ? el('button', { role: 'tab', 'data-k': k, onclick: () => { show(k); settings.places = { ...settings.places, [key]: k }; saveSettings(); } }, ...(p.length > 3 && SHORT[k] ? [SHORT[k]] : k === 'trace' ? ['Firing', el('i', {}, ' order')] : [TITLES[k]])) : el('b', {}, TITLES[k]))), ...p.map((k) => this.note[k])); show(pick);
+        const head = el('div', { class: 'ihead', role: p.length > 1 ? 'tablist' : undefined }, ...p.map((k) => (p.length > 1 ? el('button', { role: 'tab', 'data-k': k, onclick: () => { show(k); settings.places = { ...settings.places, [key]: k }; saveSettings(); } }, ...(p.length > 3 && SHORT[k] ? [SHORT[k]] : k === 'order' ? ['Firing', el('i', {}, ' order')] : [TITLES[k]])) : el('b', {}, TITLES[k]))), ...p.map((k) => this.note[k])); show(pick);
         return el('div', { class: 'place' }, head, ...p.map((k) => all[k]));
       })); return;
     }
@@ -76,7 +76,7 @@ export class Deck {
     const a = this.app, e = a.engine, st = a.stage, mph = settings.units === 'mph', f = s ? s[S.flags] : 0, on = a.on, I = this.in; if (!s) return;
     this.gas.draw(dt, Math.max(a.ped.gas, s[S.pedal]), on ? s[S.throttle] * (0.45 + 0.55 * st.heat) : 0); this.brake.draw(dt, Math.max(a.ped.brake, s[S.brake]), s[S.brake] * clamp(s[S.kmh] / 160, 0, 0.75)); this.esc.light(t, on && f & FLAG.traction, st.calm);
     const u = on || s[S.rpm] > 20 ? clamp(st.rpm / (st.top || niceTop(e.redline))) * 100 : 0; if (Math.abs(u - this.shown.ring) > 0.25 || (!u && this.shown.ring)) { this.shown.ring = u; this.n.ring.setAttribute('stroke-dasharray', `${u.toFixed(1)} 100`); }
-    this.trace.run(e, s, st.turned, st.load); if (I.trace.on) this.trace.draw(st.turned); if (I.pv.on) this.peak = this.pv.draw(e, s, st.turned) || this.peak; if (I.strip.on) this.strip.draw(e, s, st.heat, st.load, st.deg, a.pace); if (I.fft.on) this.hz = this.fft.draw(a.sound, e, s[S.rpm] * a.pace, dt);
+    if (I.order.on) this.order.draw(e, s, st.turned, st.speed, st.load); if (I.pv.on) this.peak = this.pv.draw(e, s, st.turned, st.speed) || this.peak; if (I.strip.on) this.strip.draw(e, s, st, a.pace); if (I.fft.on) this.hz = this.fft.draw(a.sound, e, s[S.rpm] * a.pace, dt);
     if (t - this.t.slow > 66) {
       this.t.slow = t; const r = st.rpm, n = this.n; write(n.rpm, fmt(r > 2000 ? Math.round(r / 10) * 10 : Math.round(r))); write(n.speed, String(Math.round(s[S.kmh] * (mph ? 0.621371 : 1)))); write(n.gear, s[S.gear] ? String(s[S.gear]) : 'N'); n.rpm.classList.toggle('over', !!(f & FLAG.limiter) || r > a.build.tune.redline * 0.985);
       const way = on ? 'on' : f & FLAG.cranking ? 'crank' : 'ready'; if (n.start.className !== way) { n.start.className = way; n.word.textContent = on ? 'Stop' : 'Start'; n.start.setAttribute('aria-label', on ? 'Stop the engine' : 'Start the engine'); } write(n.red, on ? `${fmt(a.build.tune.redline)} redline` : 'Ignition off'); this.say(s, f, on, e);

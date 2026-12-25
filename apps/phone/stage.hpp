@@ -7,6 +7,7 @@
 #include <deque>
 #include "digits.hpp"
 #include "model.hpp"
+#include "place.hpp"
 
 namespace draw {
 
@@ -89,10 +90,11 @@ class Stage {
 public:
     std::unique_ptr<Model> model; Camera cam; Painter floor, over;
     // set by the app
-    View view = View::Engine; Rect area; double W = 1, H = 1, density = 1, redline = 0, boost = 0; bool calm = false, secret = false, saver = false, covered = false;
+    View view = View::Engine; Rect area; double W = 1, H = 1, density = 1, redline = 0, boost = 0; bool calm = false, secret = false, saver = false, covered = false, lamp = false;      // lamp: a fast engine is slowed to what an eye can follow, as under a timing light
     // read by the app and the renderer
     double strobe = 1, glow = 0, heat = 0, load = 0, reveal = 1, revealTo = 1, lit = 0, explode = 0, fuel = 0, late = 0, quality = 1, fps = 0, deg = 0, top = 8000; int fixed = 0;
-    double turned = 0, rate = 0;                                                     // how far it has turned in all, and how many degrees in one of the simulation's seconds
+    double turned = 0, speed = 0, flare = 0;                                         // how far it has turned in all, and how fast in degrees a second. flare: a pop in the exhaust
+    double flash = 1, fresh = 1;                                                     // how much brighter than iron a flash is; how much of what turns is from this picture, 1 is all of it, less leaves a trace of the ones before
     enum { YAW, PITCH, AT_X, AT_Y, AT_Z, DIST, MID_X, MID_Y, LOW, RADIUS, PLACES }; using Stand = std::array<double, PLACES>;      // where the camera stands, and the dial under what it looks at
     const Stand& stand() const { return want; }
     double line() const { return std::max(1.0, scale() * 0.62); }
@@ -129,12 +131,12 @@ public:
     void frame(double dt, const float* s, double pace, double age) {
         if (!model || W < 2 || H < 2) return;
         Model& m = *model; const double rpm = s ? s[snap::rpm] : 0, rps = rpm / 60 * pace, k = ease(dt, 10), cyc = s ? s[snap::cycle] : 720; const int flags = s ? static_cast<int>(s[snap::flags]) : 0; const bool on = flags & flag::running, slow = pace < 0.3;
-        // At speed the eye cannot follow: show the engine as a timing light would, a few turns a second, still in step with itself.
-        const double seen = slow ? rps : follow(rps); strobe = seen > 0.1 ? rps / seen : 1; double moved = seen * 360 * dt;
-        // In slow motion the angle is the simulation's own. It is approached, not jumped to, so news that comes early or late does not shake it.
-        if (s && slow) moved = std::max(0.0, moved + std::remainder(s[snap::crank] + rpm * 6 * pace * std::min(age, 0.05) - deg - moved, cyc) * ease(dt, 6));
-        deg = std::fmod(deg + moved, cyc * 6); turned += moved; rate = seen * 360 / pace; needle = s ? mix(needle, rpm, ease(dt, 38)) : 0;      // the needle glides between two snapshots
-        spool = std::fmod(spool + dt * (s ? 2 + s[snap::spool] * 40 : 0) * (slow ? 0.15 : 1), 200 * PI);
+        // The crank turns as fast as the simulation's. With the timing light on (a setting), only a few times a second, still in step with itself.
+        const bool slowed = lamp && !slow; const double seen = slowed ? follow(rps) : rps; strobe = seen > 0.1 ? rps / seen : 1; moved = seen * 360 * dt;
+        // Its angle is the simulation's own. It is approached, not jumped to, so news that comes early or late does not shake it. In slow motion it hurries on to it, because waiting for it would look like an engine that stands still.
+        if (s && !slowed) { const double back = slow ? cyc / 16 : cyc / 2, e = std::fmod(s[snap::crank] + rpm * 6 * pace * std::min(age, 0.05) - deg - moved, cyc); moved = std::max(0.0, moved + (e > cyc - back ? e - cyc : e < -back ? e + cyc : e) * ease(dt, 6)); }
+        deg = std::fmod(deg + moved, cyc * 6); turned += moved; speed = seen * 360; needle = s ? mix(needle, rpm, ease(dt, 38)) : 0;      // the needle glides between two snapshots
+        spool += dt * (s ? whirl(rpm, s[snap::spool], pace, slowed) : 0);
         load = mix(load, on ? std::max(0.08, clamp((s[snap::map] - 0.25) / (0.8 + boost))) : 0, k); heat = mix(heat, s ? clamp(s[snap::heat] * 0.95 + (on ? 0.06 : 0)) : 0, ease(dt, 1.6));
         const double torque = s ? clamp(s[snap::nm] / (spec.litres * 100 * (1 + boost)), -1, 1.4) : 0;
         for (double left = std::min(dt, 0.1); left > 0; left -= 0.008) {                       // small steps, or a slow frame would throw the engine off its mounts
@@ -143,12 +145,12 @@ public:
         if (calm) rock = rockV = 0;
         // The light over the engine comes up as it catches, and flickers with every compression while the starter turns it.
         lit = mix(lit, on ? 1 : rpm > 20 ? 0.35 + 0.35 * std::pow(std::fabs(std::sin(deg * RAD * 1.5)), 2) : 0, ease(dt, on ? 5 : 9));
-        explode = clamp(explode + (view == View::Apart ? dt : -dt) / 1.1); reveal = mix(reveal, revealTo, ease(dt, 7)); flare = std::max(0.0, flare - dt * 5);
-        Pose st; st.deg = deg; st.heat = heat; st.load = load; st.fuel = fuel; st.late = late; st.spool = spool; st.explode = explode; st.rock = rock; st.throttle = s ? s[snap::throttle] : 0; st.vent = s ? s[snap::vent] : 0; st.gas = s; st.pipe = s && slow ? s + snap::pipe : nullptr; st.calm = calm;     // the simulation's own gas, and in slow motion its own waves
+        explode = clamp(explode + (view == View::Apart ? dt : -dt) / 1.1); reveal = mix(reveal, revealTo, ease(dt, 7)); flare = std::max(0.0, flare - dt * 5); aim(dt);
+        Pose st; st.deg = deg; st.heat = heat; st.load = load; st.fuel = fuel; st.late = late; st.spool = spool; st.explode = explode; st.rock = rock; st.calm = calm; st.throttle = s ? s[snap::throttle] : 0; st.vent = s ? s[snap::vent] : 0; st.blow = s ? s[snap::spool] : 0;
+        st.gas = s; st.pipe = s && slow ? s + snap::pipe : nullptr; st.by = moved; st.at = moments(dt); st.fresh = fresh;     // the simulation's own gas, and in slow motion its own waves
         m.update(st, std::min(dt, 0.05));
         double g = 0; for (double f : m.flash) g = std::max(g, f);
-        glow = mix(glow, g, ease(dt, 22));
-        aim(dt);
+        glow = mix(glow, std::min(1.0, g), ease(dt, 22));
         floor.begin(W, H, 1 / density); over.begin(W, H, 1 / density);
         drawFloor(dt, needle, flags, s, pace); drawOver(dt, needle, flags);
         measure(dt);
@@ -157,15 +159,30 @@ public:
 private:
     struct Shot { double yaw, pitch; }; struct Spot { V3 p, out; }; std::vector<Spot> engineAt, pipesAt; struct Turn { double yaw = 0, pitch = 0, zoom = 1; }; struct Spark { V3 p, v; double life, heat; };
     Look spec; Turn turnBy; struct { double yaw = 0, pitch = 0, zoom = 1, t = 0; } back0; bool settling = false, gliding = false, aimed = false; double spin = 0, dragged = 0; P2 lean{0, 0}, leanNow{0, 0};
-    double rock = 0, rockV = 0, spool = 0, flare = 0, edge = 0, road = 0, needle = 0; Stand now{}, want{}; std::array<double, 9> wanted{};
+    double rock = 0, rockV = 0, spool = 0, spooled = 0, moved = 0, dither = 0, edge = 0, road = 0, needle = 0; M4 eyed{}; Stand now{}, want{}; std::array<double, 9> wanted{};
     std::vector<V3> boxes; View boxed = View::Engine; std::vector<Spark> sparks; double held = 0, hold = 20, time = 0; int frames = 0, slowOnes = 0, level = 0, ceiling = 0;
-    static constexpr std::array<double, 4> LEVELS{1, 0.8, 0.64, 0.5};        // how finely the picture is drawn
+    static constexpr std::array<double, 4> LEVELS{1, 0.8, 0.64, 0.5}; static constexpr std::array<int, 4> MOMENTS{6, 4, 3, 2};        // how finely the picture is drawn, and how many moments it shows at most
     static constexpr double FOV = 27 * RAD, LEAST = 0.62, RIM = 1.20, UNDER = 16;             // LEAST: the smallest rev counter; RIM: where its numbers stand, from its middle; UNDER: the space kept below them
 
     static double ease(double dt, double rate) { return 1 - std::exp(-dt * rate); }
     static double follow(double v, double from = 2.2, double gain = 0.55) { return v < from ? v : from + gain * std::log(v / from); }                       // the real speed while it is low, and above that ever less of it
+    // How fast a turbo's wheel turns, in radians a second: 250 to 2,400 turns, as in core/engine.hpp. Under the timing light, slow enough to be seen turning.
+    static double whirl(double rpm, double spool, double pace, bool lamp) { return lamp ? 3 + 1.4 * std::log(std::max(1.0, (2 + 40 * spool) / 3)) : TURN * (250 * clamp(rpm / 500) + 2150 * spool) * pace; }
     static double clock() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
     static double chance() { static uint32_t s = 0x9E3779B9u; s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s * (1.0 / 4294967296.0); }
+
+    // At speed the crank turns more than once from one picture to the next. So the picture is made of several moments, as a camera with its shutter
+    // open makes it. Here they are, as parts of the way the crank came since the last picture; 1 is where it is now.
+    std::vector<double> moments(double dt) {
+        const double by = moved, t = std::max(dt, 1e-3), fast = by / t / 360, blur = model->wheels.empty() ? 0 : spool - spooled; const int finest = MOMENTS[fixed ? (fixed == 1 ? 0 : 2) : level], most = std::max(2, static_cast<int>(std::ceil(finest * clamp(t * 60, 0.5, 1)))), n = std::max(1, std::min(most, static_cast<int>(std::ceil(std::max(by / 26, std::min(blur * 4, 3.0)))))); spooled = spool;
+        // Steps too wide to look smooth never fall on the same places twice.
+        double off = 0; if (by / n > 20) off = dither = std::fmod(dither + 0.618034, 1); std::vector<double> at; for (int k = 0; k < n; ++k) at.push_back((k + 1 - off) / n);
+        // An eye sees the last thirtieth of a second as one, unless you turn the engine meanwhile. In a calm picture the light hardly flickers at any speed.
+        const double eye = calm ? 0.16 * smooth((fast - 2) / 6) : 0.034 * smooth((fast - 14) / 40); double go = 0; for (int k = 0; k < 16; ++k) go = std::max(go, std::fabs(static_cast<double>(cam.vp[k]) - eyed[k])); eyed = cam.vp;
+        fresh = eye > 0 ? std::max(1 - std::exp(-t / eye), clamp(go * 40)) : 1;
+        // A flash is far brighter than a screen can show. So the shorter it is, the more it counts, and the cylinders glow at any speed.
+        model->gain = flash = n > 1 ? clamp(by / 45 * (0.5 + 0.5 / fresh), 1, 9) : 1; return at;
+    }
 
     // Where to stand. On a tall screen you look down on the engine from behind, so the pipes and their flames come towards you.
     Shot shot() const {
@@ -235,13 +252,15 @@ private:
         const P2 mid = at(0, 0); const double g = glow * 0.35 + heat * 0.28, on = 0.45 + 0.55 * lit, half = std::fabs(at(R, 0).x - at(R, PI).x) / 2, rad = half * 1.32, depth = project(cam.vp, {mx, low, mz}).w, squash = std::max(0.30, std::fabs(cam.back.y) * 0.95);
         x.pool(mid, rad, rad * squash, rgb(70 + 150 * g, 80 + 40 * g, 86 - 30 * g, (0.24 + g * 0.36) * on), rgb(50 + 90 * g, 60 + 10 * g, 66, (0.12 + g * 0.10) * on), rgb(20, 26, 28, 0));
 
-        // The road under a moving car, slowed the way the engine is.
-        const double v = s ? s[snap::kmh] / 3.6 * pace * 2.4 : 0, fast = clamp(v / 24); road = std::fmod(road + follow(v, 3, 1.7) * dt, 100.0);
-        if (fast > 0.01 && !secret && !calm) for (int lane = -5; lane <= 5; ++lane) for (int k = 0; k < 6; ++k) {
+        // The road under a moving car. Its marks are drawn as long as the way they have come since the last picture, and that much fainter.
+        const double gap = 2.6, v = s ? s[snap::kmh] / 3.6 * pace * 2.4 : 0, fast = clamp(v / 24), way = (lamp && pace >= 0.3 ? follow(v, 3, 1.7) : v) * dt, l = 0.35 + 1.1 * fast, m = std::min(l, way), tail = mix(0.15, 1, clamp(way / gap)); const bool whole = way >= gap; const double span = whole ? 6 * gap : l + way; road = std::fmod(road + way, 6 * gap);
+        if (fast > 0.01 && !secret && !calm) for (int lane = -5; lane <= 5; ++lane) for (int k = 0; k < (whole ? 1 : 6); ++k) {
             if (!lane) continue;
-            const double z = lane * 0.62 + (lane > 0 ? -0.1 : 0.1), l = 0.35 + 1.1 * fast, gap = 2.6, x0 = std::fmod(road + k * gap + lane * 1.37 + 50 * gap, 6 * gap) - 3 * gap + mx; const auto shade = [&](double px) { return 0.34 * fast * std::exp(-((px - mx) * (px - mx) + z * z) / 11); };
-            const Seen e0 = project(cam.vp, {x0, low, z}), e1 = project(cam.vp, {x0 + l, low, z}); if (e0.w < 0.4 || e1.w < 0.4) continue;
-            const double wide = 0.016 + 0.004 * std::abs(lane); const P2 a = ground(x0, z - wide), b = ground(x0 + l, z - wide), c = ground(x0 + l, z + wide), d = ground(x0, z + wide); const Ink i0 = rgb(200, 210, 212, shade(x0) * 0.15), i1 = rgb(214, 220, 220, shade(x0 + l)); x.band({a, b}, {d, c}, {i0, i1});
+            const double z = lane * 0.62 + (lane > 0 ? -0.1 : 0.1), wide = 0.016 + 0.004 * std::abs(lane), x1 = whole ? mx + 3 * gap : std::fmod(road + k * gap + lane * 1.37 + 60 * gap, 6 * gap) - 3 * gap + mx + l, x0 = x1 - span; bool clear = true; std::vector<P2> p, q; std::vector<Ink> c;
+            const auto put = [&](double at, double a) { for (int side : {-1, 1}) { if (project(cam.vp, {at, low, z + side * wide}).w < 0.4) clear = false; (side < 0 ? p : q).push_back(ground(at, z + side * wide)); } c.push_back(rgb(212, 218, 219, 0.34 * fast * std::exp(-((at - mx) * (at - mx) + z * z) / 11) * a)); };
+            const auto run = [&](double a, double b, double from, double to) { const int N = static_cast<int>(std::ceil((b - a) / 0.9)); for (int j = 1; j <= N; ++j) { const double u = static_cast<double>(j) / N, at = mix(a, b, u); put(at, mix(from, to, u) * mix(tail, 1, (at - x0) / span)); } };        // from a to b, as bright as from there and to here
+            if (whole) { put(x0, l / gap); run(x0, x1, l / gap, l / gap); } else { const double e = m / std::max(way, 1e-6); const bool soft = way > 0.02; put(x0, soft ? 0 : tail); if (soft) run(x0, x0 + m, 0, e); run(x0 + (soft ? m : 0), x1 - (soft ? m : 0), e, e); if (soft) run(x1 - m, x1, e, 0); }
+            if (clear) x.band(p, q, c);
         }
         const double show = secret ? 0 : clamp(1.4 - explode * 2.4); if (show <= 0) return;                                             // it leaves while the engine is taken apart
 
@@ -287,17 +306,29 @@ private:
     }
 };
 
-// One moment of the stage, copied out so it can be drawn while the app goes on. Drawing can take a while on a slow phone,
+// The stage at one time, copied out so it can be drawn while the app goes on. Drawing can take a while on a slow phone,
 // and nobody should wait for it to press a pedal.
 class Still {
 public:
-    std::vector<Item> items; Camera cam; Painter floor, over; double W = 1, lit = 0, reveal = 0; bool shows = false;
+    // What to draw, and what of it turns, at each of the picture's moments (Stage::moments). A picture of one moment has it all in items.
+    std::vector<Item> items; std::vector<std::vector<Item>> quick; int moments = 1; double flash = 1, fresh = 1;
+    Camera cam; Painter floor, over; double W = 1, lit = 0, reveal = 0; bool shows = false;
     double line() const { return lines; } double scale() const { return scales; } double ghost() const { return ghosts; }
-    void take(const Stage& s) {
-        if (s.covered) { floor.v.clear(); over.v.clear(); items.clear(); waves.clear(); shows = false; return; }
-        cam = s.cam; floor = s.floor; over = s.over; W = s.W; lit = s.lit; reveal = s.reveal; lines = s.line(); scales = s.scale(); ghosts = s.ghost(); shows = s.model && s.reveal > 0.004; items.clear(); waves.clear(); if (!shows) return;
-        for (const auto* list : {&s.model->items, &s.model->exhaustItems}) for (const auto& it : *list) if (!it->hide) { items.push_back(*it); if (it->wave) { waves.push_back(*it->wave); items.back().wave = &waves.back(); } }
+    void take(Stage& s) {
+        items.clear(); waves.clear(); moments = 1; if (s.covered) { floor.v.clear(); over.v.clear(); shows = false; return; }
+        cam = s.cam; floor = s.floor; over = s.over; W = s.W; lit = s.lit; reveal = s.reveal; lines = s.line(); scales = s.scale(); ghosts = s.ghost(); flash = s.flash; fresh = s.fresh; shows = s.model && s.reveal > 0.004; if (!shows) return;
+        Model& m = *s.model; const auto each = [&](const auto& f) { for (const auto* list : {&m.items, &m.exhaustItems}) for (const auto& it : *list) f(*it); }; int solids = 0, shells = 0; moments = std::max(1, static_cast<int>(m.at.size()));
+        // An outline goes where one number meets another. A part keeps its number through all the moments.
+        each([&](Item& it) {
+            if (it.hide) return;
+            if (it.layer == Layer::Solid || it.layer == Layer::Shell) { int& n = it.layer == Layer::Shell ? shells : solids; it.id = n = n % 250 + 1; }
+            if (moments > 1 && it.quick) return;
+            items.push_back(it); if (it.wave) { waves.push_back(*it.wave); items.back().wave = &waves.back(); } });
+        if (moments == 1) return;
+        if (static_cast<int>(quick.size()) < moments) quick.resize(moments);
+        for (int k = 0; k < moments; ++k) { m.pose(k); quick[k].clear(); each([&](Item& it) { if (it.quick && !it.hide) quick[k].push_back(it); }); }
     }
+    Place::Reach reach() const { const auto r = Place::reach(items, cam.vp); return moments > 1 ? Place::reach(quick[moments - 1], cam.vp, r) : r; }
 private:
     std::deque<Wave> waves; double lines = 1, scales = 1, ghosts = 0;
 };

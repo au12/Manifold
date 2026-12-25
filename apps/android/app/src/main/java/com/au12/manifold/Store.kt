@@ -13,6 +13,7 @@ class Store(private val p: SharedPreferences) {
     var haptics by flag("haptics", true)
     var tilt by flag("tilt", true)
     var calm by flag("calm", false)
+    var slowed by flag("slowed", false)
     var lefty by flag("lefty", false)
     /** Whether the walk through the simulation has opened by itself. */
     var toured by flag("toured", false)

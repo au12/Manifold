@@ -47,10 +47,10 @@ object Core {
 
     /** What [set] changes. The first ones are the simulation's own numbers. */
     const val VOLUME = 3; const val MIC = 4; const val PACE = 5; const val TUNNEL = 6; const val TRACTION = 8
-    const val DEMO = 100; const val LEVER = 101; const val MPH = 102; const val CALM = 103; const val DETAIL = 104; const val POINT = 105; const val COVERED = 106
+    const val DEMO = 100; const val LEVER = 101; const val MPH = 102; const val CALM = 103; const val DETAIL = 104; const val POINT = 105; const val COVERED = 106; const val SLOWED = 107
 
     /** Drawings for [ink]. */
-    const val TRACE = 0; const val PRESSURE = 1; const val SPECTRUM = 2; const val FINGERPRINT = 3; const val STRIP = 4; const val DYNO_SHEET = 5; const val EMBLEM = 6; const val EMBLEM_LIVE = 7; const val SHOW = 8
+    const val ORDER = 0; const val PRESSURE = 1; const val SPECTRUM = 2; const val FINGERPRINT = 3; const val STRIP = 4; const val DYNO_SHEET = 5; const val EMBLEM = 6; const val EMBLEM_LIVE = 7; const val SHOW = 8
 
     /** Words for [text]. */
     const val HINT = 0; const val NOTE = 1; const val DYNO_POWER = 2; const val DYNO_LOUD = 3; const val QUIZ_HINT = 4; const val QUIZ_VERDICT = 5; const val QUIZ_SHARE = 6; const val QUIZ_MARKS = 7; const val SHOW_ENGINE = 8; const val SHOW_HEAD = 9; const val SHOW_TEXT = 10; const val SHOW_SUM = 11; const val VALUE = 1000

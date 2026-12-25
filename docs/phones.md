@@ -19,6 +19,7 @@ Manifold for Android phones and tablets, and for iPhone and iPad. They are nativ
 - **ESC,** above the gas, eases the throttle so that the tyres don't spin. It is on from the start, and its light flickers while it steps in. Tap it for burnouts.
 - **Swipe the numbers** for power and boost, the firing order, the spectrum, and the pressure in a cylinder. A tablet shows most of them at once.
 - **Turn the engine** with one finger and come closer with two. It also turns a little as you tilt your hand.
+- **It moves as fast as you hear it,** so at speed the pistons blur. Slow shows every stroke. Settings, Picture has Slowed picture, which slows only what you see.
 - **Feel it.** A phone that can will tick at idle, shake with each pop, and hit the limiter with you. Settings, Sound switches it off.
 - **On its side** the pedals move under your thumbs and the engine takes the middle.
 - **A keyboard or a gamepad** works on Android: W and S or the triggers, Q and E or the bumpers, Enter or Start for the ignition.

@@ -86,7 +86,7 @@ struct mf {
         switch (what) {
             case MF_DEMO: { const bool was = demo; demo = v > 0.5; if (demo && !running) order(Order::Start); driver(); if (was && !demo) engage(); break; }
             case MF_LEVER: if (i == lever && !byItself()) break; lever = i; takeOver(true); param(P_AUTOMATIC, lever == 1); if (!lever) order(Order::Neutral); if (lever == 2 && !gear) order(Order::Shift, 1); break;
-            case MF_MPH: mph = v > 0.5; break; case MF_CALM: stage.calm = v > 0.5; break; case MF_DETAIL: stage.fixed = i; break; case MF_POINT: point = static_cast<unsigned>(i); break; case MF_COVERED: stage.covered = v > 0.5; break;
+            case MF_MPH: mph = v > 0.5; break; case MF_CALM: stage.calm = v > 0.5; break; case MF_DETAIL: stage.fixed = i; break; case MF_POINT: point = static_cast<unsigned>(i); break; case MF_COVERED: stage.covered = v > 0.5; break; case MF_SLOWED: stage.lamp = v > 0.5; break;
             case MF_MIC: mic = i; param(P_MIC, quizzing() ? 0 : i); driver(); break; case MF_PACE: pace = v; param(P_PACE, v); break; case MF_VOLUME: volume = v; param(P_VOLUME, v); break; case MF_TUNNEL: tunnel = v > 0.5; param(P_TUNNEL, v); break;
             default: param(what, v);
         }
@@ -121,8 +121,8 @@ struct mf {
     }
     // The instruments are drawn by another thread than the engine, at frames of its own. They run by their own screen's clock and keep up with the engine's angle, so neither makes the other stutter.
     void beat(double at) {
-        const double dt = draw::clamp(at - tools.now, 0, 0.1), speed = stage.rate * (quizzing() ? 1 : pace), off = stage.turned + speed * std::min(0.1, std::chrono::duration<double>(Clock::now() - ticked).count()) - tools.turned; tools.now = at;
-        tools.turned += std::fabs(off) > 240 ? off : std::max(0.0, speed * dt + (off - speed * dt) * (1 - std::exp(-dt * 5))); if (have) tools.chart.run(garage()[engine], last.v.data(), tools.turned, stage.rate, stage.load);
+        const double dt = draw::clamp(at - tools.now, 0, 0.1), speed = stage.speed, off = stage.turned + speed * std::min(0.1, std::chrono::duration<double>(Clock::now() - ticked).count()) - tools.turned; tools.now = at;
+        tools.turned += std::fabs(off) > 240 ? off : std::max(0.0, speed * dt + (off - speed * dt) * (1 - std::exp(-dt * 5)));
     }
     void state(double at, float* o) {
         beat(at);
@@ -142,7 +142,7 @@ struct mf {
     void ink(draw::Sheet& x, int what, int which) {
         const EngineSpec& e = garage()[which >= 0 && which < static_cast<int>(garage().size()) ? which : engine]; const float* s = have ? last.v.data() : nullptr; const double rpm = s ? s[draw::snap::rpm] : 0;
         switch (what) {
-            case MF_TRACE: tools.chart.draw(x, tools.turned); break; case MF_PRESSURE: if (s) peak = tools.pressure(x, garage()[engine], s); break;
+            case MF_ORDER: tools.order.draw(x, garage()[engine], s, tools.turned, stage.speed, stage.load); break; case MF_PRESSURE: if (s) peak = tools.pressure(x, garage()[engine], s, stage.speed); break;
             case MF_SPECTRUM: tools.spectrum(x, garage()[engine], heardLast(8192), rpm * pace); break;
             case MF_FINGERPRINT: tools.fingerprint(x, garage()[engine], heardLast(8192 + 4096), rpm); break;
             case MF_STRIP: tools.strip(x, garage()[engine], pipes, s, stage, pace < 0.3, point); break;
@@ -228,7 +228,7 @@ private:
     // What the simulation says happened since the last time.
     void heard(const float* s) {
         namespace S = draw::snap; const int n = static_cast<int>(s[S::events]), fresh = seen < 0 ? 0 : std::min(32, (n - seen) & 0xFFFFF); seen = n; int kinds[4] = {0, 0, 0, 0}, bank = 0;
-        for (int i = fresh - 1; i >= 0; --i) { const double ago = s[S::event + i * 3]; const int c = static_cast<int>(s[S::event + i * 3 + 1]), k = static_cast<int>(s[S::event + i * 3 + 2]) & 3; ++kinds[k]; if (k == 3) { bank = c; tools.chart.popped(stage.turned - std::min(ago * stage.rate, 90.0)); } else tools.chart.fired(c, k, s[S::seconds] - ago); }
+        for (int i = fresh - 1; i >= 0; --i) { const double ago = s[S::event + i * 3]; const int c = static_cast<int>(s[S::event + i * 3 + 1]), k = static_cast<int>(s[S::event + i * 3 + 2]) & 3; ++kinds[k]; if (k == 3) bank = c; else tools.order.fired(c, k, s[S::seconds] - ago); }
         const int all = kinds[0] + kinds[1] + kinds[2]; if (all) { stage.fuel += ((kinds[0] + kinds[1] * 0.3) / all - stage.fuel) * 0.4; stage.late += (static_cast<double>(kinds[1]) / all - stage.late) * 0.5; } else if (s[S::rpm] < 30) stage.fuel *= 0.9;
         const auto die = [] { static uint32_t x = 88172645u; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return x / 4294967296.0; };
         if (kinds[3] || (kinds[1] > 1 && die() < 0.35)) { const EngineSpec& e = garage()[engine]; stage.pop(kinds[3] ? bank : die() < 0.5 ? 0 : 1, (0.5 + die()) * shown[P_POPLOUD] * (kinds[3] ? 1 : 0.5) * (shown[P_CAT] == 0 && e.line.cats && !e.line.fixed ? 0.45 : 1)); if (kinds[3]) ++pops; }

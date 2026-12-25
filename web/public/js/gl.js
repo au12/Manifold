@@ -162,7 +162,7 @@ void main(){
   c *= 1. - .80 * smoothstep(.12,.55,h); if (h > .2) e += heat(h*.86) * smoothstep(.2,.62,h) * h * (.72 + .45*s);
   if (waveOn > .5) { float a = w(vu), k = max(a,0.) / (1. + .55*max(a,0.)); float r = clamp(-a,0.,1.); if (cold < .5) c *= 1. - .70*smoothstep(0.,.60,k);
     e += cold > .5 ? vec3(.40,.72,.86) * k * .8 : heat(.40 + .5*k) * k * 1.3; e += vec3(.10,.24,.34) * r * .8; }
-  oC = vec4(c, 1.); oN = vec4(n * .5 + .5, id); oE = vec4(e, 1.);
+  oC = vec4(c, 1.); oN = vec4(n * .5 + .5, id); oE = vec4(e, 0.);
 }`;
 const SHELL = `#version 300 es
 precision highp float; precision highp sampler2D; in vec3 vn, vw; in float vu; layout(location=0) out vec4 oN; layout(location=1) out vec4 oF; uniform vec3 eye; uniform float id;
@@ -226,16 +226,16 @@ void main(){
     }
     e /= 1.+.7*max(e.r,max(e.g,e.b));
   }
-  o = vec4(e, kind > 2.5 ? min(e.b,1.) : 0.);                            // the spark is marked as a flash
+  o = vec4(e, kind > 2.5 ? min(e.b,1.) : fire.x*pow(fire.y,4.)*.6);      // how much of a flash it is: a spark all of it, and gas the more the hotter it is
 }`;
 const QUAD = `#version 300 es
 uniform vec2 part; out vec2 uv; void main(){ vec2 p = vec2(float((gl_VertexID<<1)&2), float(gl_VertexID&2)); uv = p * part; gl_Position = vec4(p*2.-1.,0.,1.); }`;
 const BLUR = `#version 300 es
 precision highp float; precision highp sampler2D; in vec2 uv; out vec4 o; uniform sampler2D t; uniform vec2 d;
 void main(){ vec3 c = texture(t,uv).rgb*.227; c += (texture(t,uv+d*1.385).rgb+texture(t,uv-d*1.385).rgb)*.316; c += (texture(t,uv+d*3.231).rgb+texture(t,uv-d*3.231).rgb)*.0703; o = vec4(c,1.); }`;
-// The last pass: puts the pictures together and inks the outlines. A line goes where one part ends and another begins, and within a
-// part at a crease or a step in depth. WHOLE reads whole pixels, for lines no wider than one: half the work without a graphics card.
-const FINAL = `#version 300 es
+// A line goes where one part ends and another begins, and within a part at a crease or a step in depth. WHOLE reads whole pixels, for lines
+// no wider than one: half the work without a graphics card.
+const INK = `#version 300 es
 #ifdef WHOLE
 #define AT ivec2
 #define GET(t,p) texelFetch(t,p,0)
@@ -243,8 +243,9 @@ const FINAL = `#version 300 es
 #define AT vec2
 #define GET(t,p) textureLod(t,p,0.)
 #endif
-precision highp float; precision highp sampler2D; in vec2 uv; out vec4 o;
-uniform sampler2D tC, tN, tE, tD, sN, sF, sD, b1, b2; uniform vec2 px; uniform float ink, ghost, reveal;
+precision highp float; precision highp sampler2D; in vec2 uv;
+uniform sampler2D tC, tN, tE, tD, sD; uniform vec2 px; uniform float ink;
+const vec3 LINE = vec3(.8556,.8464,.8096);
 float near(sampler2D d, AT p){ return 60. - GET(d,p).r * 59.9; }
 float edge(sampler2D n, sampler2D d, AT p, AT h, AT v, out float fill, inout float w){
   vec4 a = GET(n,p), r = GET(n,p+h) - a, t = GET(n,p+v) - a, l = GET(n,p-h) - a, b = GET(n,p-v) - a; fill = step(.002,a.a);
@@ -252,22 +253,42 @@ float edge(sampler2D n, sampler2D d, AT p, AT h, AT v, out float fill, inout flo
   if (w == 0.) w = near(d,p); vec4 z = abs(1. - w / vec4(near(d,p+h),near(d,p+v),near(d,p-h),near(d,p-v)));
   float bend = sqrt(max(max(dot(r.rgb,r.rgb),dot(t.rgb,t.rgb)),max(dot(l.rgb,l.rgb),dot(b.rgb,b.rgb))));
   return max(smoothstep(.275,.475,bend) * .8, smoothstep(.016667,.033333,max(max(z.x,z.y),max(z.z,z.w)))); }
-void main(){
 #ifdef WHOLE
-  AT p = ivec2(uv * vec2(textureSize(tN,0))), h = ivec2(1,0), v = ivec2(0,1);
+#define HERE AT p = ivec2(uv * vec2(textureSize(tN,0))), h = ivec2(1,0), v = ivec2(0,1);
 #else
-  AT p = uv, h = vec2(px.x,0.), v = vec2(0.,px.y);
+#define HERE AT p = uv, h = vec2(px.x,0.), v = vec2(0.,px.y);
 #endif
+`;
+// One moment of a picture that is made of several: what turns with the crank, its light, and its outlines. share: how much of the picture it is;
+// the moments are added up. o.a says how much of a pixel these parts cover, l.a how much of that is in front of the casing.
+// A flash is far brighter than a screen can show. flash: how much brighter than the rest it is taken for; the light's own alpha says what is one.
+const MOMENT = `${INK}layout(location=0) out vec4 o; layout(location=1) out vec4 l; layout(location=2) out vec4 i; uniform float share, flash;
+void main(){
+  HERE
+  float f, w = 0., e = edge(tN,tD,p,h,v,f,w); vec4 g = GET(tE,p); vec3 c = vec3(0.); float front = 0.;
+  if (f > 0.) { c = GET(tC,p).rgb; if (w == 0.) w = near(tD,p); front = step(6. / w + .015, 6. / near(sD,p)); }
+  o = vec4(c, f) * share; l = vec4(g.rgb * mix(1., flash, min(g.a,1.)), front) * share; i = vec4(e * share); }`;
+// Lets the light of the moments shine in the whole picture, and hides what stands still where they cover it.
+const MERGE = `#version 300 es
+precision highp float; precision highp sampler2D; in vec2 uv; out vec4 o; uniform sampler2D mC, mE; void main(){ o = vec4(texture(mE,uv).rgb, texture(mC,uv).a); }`;
+// The last pass: puts the pictures together. MOVING: with the moments of what turns.
+const FINAL = `${INK}out vec4 o; uniform sampler2D sN, sF, b1, b2, mC, mE, mI; uniform float ghost, reveal;
+void main(){
+  HERE
   float f, g = 0., s = 0., w = 0., y = 0., e = edge(tN,tD,p,h,v,f,w) * ink, a = max(f,e); vec3 c = vec3(0.), em = GET(tE,p).rgb, bl = textureLod(b1,uv,0.).rgb * .55 + textureLod(b2,uv,0.).rgb * .85;
   if (f > 0.) { c = GET(tC,p).rgb; if (w == 0.) w = near(tD,p); y = near(sD,p); }
-  c = mix(c, vec3(.8556,.8464,.8096), e) + em;
-  if (f == 0. || 6. / y <= 6. / w + .015) s = edge(sN,sD,p,h,v,g,y) * ghost;
-  c = mix(c, vec3(.74,.80,.82), s * .55); a = max(a, s * .5); if (g > 0.) { vec3 fl = GET(sF,p).rgb * ghost; c += fl; a = max(a, max(fl.r,fl.b)); }
+  c = mix(c, LINE, e); float seen = f == 0. || 6. / y <= 6. / w + .015 ? 1. : 0.;
+#ifdef MOVING
+  vec4 m = GET(mC,p); c = c * (1. - m.a) + m.rgb; a = mix(a, 1., m.a); seen = mix(seen, 1., m.a) - GET(mE,p).a;
+  e = pow(GET(mI,p).r, 1.5) * ink; c = mix(c, LINE, e); a = max(a, e);            // an outline that stays where it is, as a flywheel's, shows; one that sweeps by hardly does
+#endif
+  c += em; if (seen > .004) s = edge(sN,sD,p,h,v,g,y) * ghost * seen;
+  c = mix(c, vec3(.74,.80,.82), s * .55); a = max(a, s * .5); if (g > 0.) { vec3 fl = GET(sF,p).rgb * ghost * seen; c += fl; a = max(a, max(fl.r,fl.b)); }
   c += bl; a = max(a, max(max(bl.r,max(bl.g,bl.b)), max(em.r,max(em.g,em.b))));
   c = c / (1. + .18*max(c.r,max(c.g,c.b)));
   o = vec4(c, min(a,1.)) * reveal; }`;
 
-export const SHADERS = { VS, FS, SHELL, GLOW, GAS, QUAD, BLUR, FINAL };       // the Android app draws with these too, see apps/phone/gles.hpp
+export const SHADERS = { VS, FS, SHELL, GLOW, GAS, QUAD, BLUR, MOMENT, MERGE, FINAL };       // the Android app draws with these too, see apps/phone/gles.hpp
 
 const prog = (gl, vs, fs) => {
   const p = gl.createProgram();
@@ -289,7 +310,8 @@ export class Renderer {
   }
   make() {
     const gl = this.gl;
-    this.solid = prog(gl, VS, FS); this.shell = prog(gl, VS, SHELL); this.glow = prog(gl, VS, GLOW); this.mist = prog(gl, VS, GAS); this.blur = prog(gl, QUAD, BLUR); this.last = {};
+    this.solid = prog(gl, VS, FS); this.shell = prog(gl, VS, SHELL); this.glow = prog(gl, VS, GLOW); this.mist = prog(gl, VS, GAS); this.blur = prog(gl, QUAD, BLUR); this.merge = prog(gl, QUAD, MERGE); this.last = {};
+    this.deep = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float') ? gl.RGBA16F : gl.RGBA8;
     this.empty = gl.createVertexArray(); this.tex = this.fbs = this.rect = null; this.tw = this.th = this.iw = this.ih = 0;
   }
   mesh(g) {
@@ -302,18 +324,23 @@ export class Renderer {
   }
   size(w, h) { if (w !== this.w || h !== this.h) { this.w = this.canvas.width = w; this.h = this.canvas.height = h; this.rect = null; } }
 
-  // Where on the canvas the engine is, with room for its glow. Only this part is drawn, so an empty background costs nothing.
-  // The place is kept until the engine leaves it or needs far less.
-  place(items, vp) {
-    const { w: W, h: H } = this, room = 72; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  // How far some items reach on the screen, from -1 to 1 each way: left, bottom, right, top.
+  reach(items, vp, quick) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const it of items) {
-      if (it.hide) continue; const b = it.mesh.box, m = it.m; if (b[0] > b[3]) continue;
+      if (it.hide || (quick && !it.quick)) continue; const b = it.mesh.box, m = it.m; if (b[0] > b[3]) continue;
       for (let c = 0; c < 8; c++) {
         const u = b[c & 1 ? 3 : 0], v = b[c & 2 ? 4 : 1], n = b[c & 4 ? 5 : 2], x = m[0] * u + m[4] * v + m[8] * n + m[12], y = m[1] * u + m[5] * v + m[9] * n + m[13], z = m[2] * u + m[6] * v + m[10] * n + m[14], w = vp[3] * x + vp[7] * y + vp[11] * z + vp[15];
         if (w < 0.1) { x0 = y0 = -1; x1 = y1 = 1; break; }                       // behind the eye: take it all
         const px = (vp[0] * x + vp[4] * y + vp[8] * z + vp[12]) / w, py = (vp[1] * x + vp[5] * y + vp[9] * z + vp[13]) / w; if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
       }
     }
+    return [x0, y0, x1, y1];
+  }
+  // Where on the canvas the engine is, with room for its glow. Only this part is drawn, so an empty background costs nothing.
+  // The place is kept until the engine leaves it or needs far less.
+  place(items, vp) {
+    const { w: W, h: H } = this, room = 72; let [x0, y0, x1, y1] = this.reach(items, vp);
     // to pixels, and a little over the edge of the canvas so that no outline runs along it
     x0 = Math.max(-8, (x0 * 0.5 + 0.5) * W - room); x1 = Math.min(W + 8, (x1 * 0.5 + 0.5) * W + room); y0 = Math.max(-8, (y0 * 0.5 + 0.5) * H - room); y1 = Math.min(H + 8, (y1 * 0.5 + 0.5) * H + room); if (!(x1 > x0 + 1 && y1 > y0 + 1)) return null;
     const r = this.rect; if (r && x0 >= r.x && y0 >= r.y && x1 <= r.x + r.w && y1 <= r.y + r.h && r.w * r.h < 1.5 * (x1 - x0 + 64) * (y1 - y0 + 64)) return r;
@@ -336,61 +363,84 @@ export class Renderer {
         if (d) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, d, 0);
         gl.drawBuffers(cols.map((_, i) => gl.COLOR_ATTACHMENT0 + i)); return f;
       };
-      const C = gl.RGBA8, D = gl.DEPTH_COMPONENT24, T = this.t = { c: tex(w, h, C), n: tex(w, h, C), e: tex(w, h, C), d: tex(w, h, D, 1), sn: tex(w, h, C), sf: tex(w, h, C), sd: tex(w, h, D, 1) }; for (const k of ['q0', 'q1']) T[k] = tex(w >> 2, h >> 2, C); for (const k of ['r0', 'r1']) T[k] = tex(w >> 3, h >> 3, C);
-      this.f = { solid: fb([T.c, T.n, T.e], T.d), glow: fb([T.e], T.d), gas: fb([T.e]), shell: fb([T.sn, T.sf], T.sd) }; for (const k of ['q0', 'q1', 'r0', 'r1']) this.f[k] = fb([T[k]]); this.iw = 0;
+      const C = gl.RGBA8, D = gl.DEPTH_COMPONENT24, M = this.deep, T = this.t = { c: tex(w, h, C), n: tex(w, h, C), e: tex(w, h, C), d: tex(w, h, D, 1), sn: tex(w, h, C), sf: tex(w, h, C), sd: tex(w, h, D, 1), kc: tex(w, h, C), kn: tex(w, h, C), ke: tex(w, h, C), kd: tex(w, h, D, 1), mc: tex(w, h, M), me: tex(w, h, M), mi: tex(w, h, M === C ? gl.R8 : gl.R16F) }; for (const k of ['q0', 'q1']) T[k] = tex(w >> 2, h >> 2, C); for (const k of ['r0', 'r1']) T[k] = tex(w >> 3, h >> 3, C);
+      this.f = { solid: fb([T.c, T.n, T.e], T.d), glow: fb([T.e], T.d), light: fb([T.e]), shell: fb([T.sn, T.sf], T.sd), kept: fb([T.kc, T.kn, T.ke], T.kd), keptLight: fb([T.ke]), sum: fb([T.mc, T.me, T.mi]) }; for (const k of ['q0', 'q1', 'r0', 'r1']) this.f[k] = fb([T[k]]); this.iw = 0;
     }
     if (iw !== this.iw || ih !== this.ih) { this.iw = iw; this.ih = ih; gl.clearColor(0, 0, 0, 0); for (const k of ['q0', 'q1', 'r0', 'r1']) { gl.bindFramebuffer(gl.FRAMEBUFFER, this.f[k]); gl.clear(gl.COLOR_BUFFER_BIT); } }   // or old light would leak in from the sides
   }
 
-  // items: { mesh, m, color, emit?, hot?, wave?, cold?, rough?, layer: 'solid' | 'shell' | 'glow', soft?, hide? }
+  // items: { mesh, m, color, emit?, hot?, wave?, cold?, rough?, layer: 'solid' | 'shell' | 'glow' | 'gas', soft?, g?, hide?, quick? }; what glows never turns, and the gas always does
   // opt: ink and ghost, how strongly outlines and casings show; line, the width of an outline in canvas pixels; light and reveal, 0 to 1;
   //      under(gl) and over(gl) draw on the canvas before and after the engine, colours multiplied by alpha. They may leave any state behind.
+  //      moments: how many moments the picture is made of. Before each, pose(k) puts the quick items where they were. flash: how much brighter than
+  //      iron a flash is; fresh: how much of what turns is from this picture, 1 is all of it, less leaves a trace of the ones before.
   draw(items, view, opt) {
-    if (this.lost) return; const gl = this.gl, { w: W, h: H } = this, reveal = opt.reveal ?? 1, r = reveal > 0.004 ? this.place(items, view.vp) : null;
+    if (this.lost) return; const gl = this.gl, { w: W, h: H } = this, reveal = opt.reveal ?? 1, r = reveal > 0.004 ? this.place(items, view.vp) : null, many = opt.moments > 1;
     if (r) this.engine(items, view, opt, r);
     const onto = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.disable(gl.DEPTH_TEST); gl.disable(gl.SCISSOR_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); };
     onto(); gl.clearColor(...FLOOR, 1); gl.clear(gl.COLOR_BUFFER_BIT); if (opt.under) { opt.under(gl); onto(); }
     if (r) {
-      const whole = opt.line <= 1, { p, u } = this.last[whole] ||= prog(gl, QUAD, whole ? FINAL.replace('\n', '\n#define WHOLE\n') : FINAL), T = this.t; gl.viewport(r.x, r.y, r.w, r.h); gl.useProgram(p);
-      [['tC', T.c], ['tN', T.n], ['tE', T.e], ['tD', T.d], ['sN', T.sn], ['sF', T.sf], ['sD', T.sd], ['b1', T.q1], ['b2', T.r1]].forEach(([k, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u[k], i); });
-      gl.uniform2f(u.part, r.w / this.tw, r.h / this.th); if (!whole) gl.uniform2f(u.px, opt.line / this.tw, opt.line / this.th); gl.uniform1f(u.ink, opt.ink); gl.uniform1f(u.ghost, opt.ghost); gl.uniform1f(u.reveal, reveal);
-      gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0); if (opt.over) onto();
+      const T = this.t; gl.viewport(r.x, r.y, r.w, r.h); const u = this.inked(FINAL, opt, r, many, { tC: T.c, tN: T.n, tE: T.e, tD: T.d, sN: T.sn, sF: T.sf, sD: T.sd, b1: T.q1, b2: T.r1, ...(many && { mC: T.mc, mE: T.me, mI: T.mi }) });
+      gl.uniform1f(u.ghost, opt.ghost); gl.uniform1f(u.reveal, reveal); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0); if (opt.over) onto();
     }
     opt.over?.(gl); gl.disable(gl.BLEND); gl.bindVertexArray(null);
   }
+  // A program that draws outlines, made for their width, with its pictures.
+  inked(text, opt, r, many, pictures) {
+    const gl = this.gl, whole = opt.line <= 1, key = `${text === FINAL}${whole}${many}`, { p, u } = this.last[key] ||= prog(gl, QUAD, text.replace('\n', `\n${whole ? '#define WHOLE\n' : ''}${many ? '#define MOVING\n' : ''}`)); gl.useProgram(p);
+    Object.entries(pictures).forEach(([k, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u[k], i); });
+    gl.uniform2f(u.part, r.w / this.tw, r.h / this.th); if (!whole) gl.uniform2f(u.px, opt.line / this.tw, opt.line / this.th); gl.uniform1f(u.ink, opt.ink); return u;
+  }
   engine(items, view, opt, r) {
-    const gl = this.gl, { solid, shell, glow, w: W, h: H } = this, { w: iw, h: ih } = r, light = opt.light ?? 1; this.room(iw, ih);
+    const gl = this.gl, { solid, shell, glow, w: W, h: H } = this, { w: iw, h: ih } = r, light = opt.light ?? 1, n = opt.moments || 1, many = n > 1; this.room(iw, ih);
     // the camera, looking only at the place the engine is in
     const sx = W / r.w, sy = H / r.h, tx = (W - 2 * r.x) / r.w - 1, ty = (H - 2 * r.y) / r.h - 1, vp = this.vp ||= new Float32Array(16); for (let c = 0; c < 16; c += 4) { vp[c] = view.vp[c] * sx + view.vp[c + 3] * tx; vp[c + 1] = view.vp[c + 1] * sy + view.vp[c + 3] * ty; vp[c + 2] = view.vp[c + 2]; vp[c + 3] = view.vp[c + 3]; }
-    gl.viewport(0, 0, iw, ih); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true);
-    const clear = (f, n) => { gl.bindFramebuffer(gl.FRAMEBUFFER, f); for (let i = 0; i < n; i++) gl.clearBufferfv(gl.COLOR, i, NONE); gl.clearBufferfv(gl.DEPTH, 0, FAR); };
-    clear(this.f.solid, 3); gl.useProgram(solid.p); let u = solid.u;
-    gl.uniformMatrix4fv(u.vp, false, vp); gl.uniform3fv(u.eye, view.eye); gl.uniform3fv(u.sun, view.sun);
-    let id = 0;
-    for (const it of items) if (it.layer === 'solid' && !it.hide) {
-      id = id % 250 + 1; const c = it.color; gl.uniformMatrix4fv(u.model, false, it.m); gl.uniform3f(u.color, c[0] * light, c[1] * light, c[2] * light); gl.uniform3fv(u.emit, it.emit || BLACK); gl.uniform2fv(u.hot, it.hot || BLACK2);
-      gl.uniform1f(u.id, id / 255); gl.uniform1f(u.rough, it.rough ?? 0.6); gl.uniform1f(u.waveOn, it.wave ? 1 : 0); if (it.wave) { gl.uniform1f(u.cold, it.cold ? 1 : 0); gl.uniform1fv(u.wave, it.wave); }
-      gl.bindVertexArray(it.mesh.a); gl.drawElements(gl.TRIANGLES, it.mesh.n, gl.UNSIGNED_INT, 0);
-    }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.f.glow); gl.useProgram(glow.p); u = glow.u; gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-    gl.uniformMatrix4fv(u.vp, false, vp); gl.uniform3fv(u.eye, view.eye);
+    const clear = (f, k) => { gl.bindFramebuffer(gl.FRAMEBUFFER, f); for (let i = 0; i < k; i++) gl.clearBufferfv(gl.COLOR, i, NONE); gl.clearBufferfv(gl.DEPTH, 0, FAR); };
+    const start = () => { gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); };
+    // the solid parts: all, or only those that turn (quick), or only the others
+    const solids = (quick) => {
+      const u = solid.u; gl.useProgram(solid.p); gl.uniformMatrix4fv(u.vp, false, vp); gl.uniform3fv(u.eye, view.eye); gl.uniform3fv(u.sun, view.sun); let id = 0;
+      for (const it of items) if (it.layer === 'solid' && !it.hide) {
+        id = id % 250 + 1; if (many && !!it.quick !== quick) continue; const c = it.color; gl.uniformMatrix4fv(u.model, false, it.m); gl.uniform3f(u.color, c[0] * light, c[1] * light, c[2] * light); gl.uniform3fv(u.emit, it.emit || BLACK); gl.uniform2fv(u.hot, it.hot || BLACK2);
+        gl.uniform1f(u.id, id / 255); gl.uniform1f(u.rough, it.rough ?? 0.6); gl.uniform1f(u.waveOn, it.wave ? 1 : 0); if (it.wave) { gl.uniform1f(u.cold, it.cold ? 1 : 0); gl.uniform1fv(u.wave, it.wave); }
+        gl.bindVertexArray(it.mesh.a); gl.drawElements(gl.TRIANGLES, it.mesh.n, gl.UNSIGNED_INT, 0);
+      }
+    };
+    gl.viewport(0, 0, iw, ih); gl.disable(gl.SCISSOR_TEST); start(); clear(this.f.solid, 3); solids(false);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.f.glow); gl.useProgram(glow.p); let u = glow.u; gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.uniformMatrix4fv(u.vp, false, vp); gl.uniform3fv(u.eye, view.eye);
     for (const it of items) if (it.layer === 'glow' && !it.hide) { gl.uniformMatrix4fv(u.model, false, it.m); gl.uniform3fv(u.color, it.color); gl.uniform1f(u.soft, it.soft ?? 1); gl.bindVertexArray(it.mesh.a); gl.drawElements(gl.TRIANGLES, it.mesh.n, gl.UNSIGNED_INT, 0); }
-    this.gas(items, view, vp); gl.disable(gl.BLEND); gl.depthMask(true);
-    clear(this.f.shell, 2); gl.useProgram(shell.p); u = shell.u; gl.uniformMatrix4fv(u.vp, false, vp); gl.uniform3fv(u.eye, view.eye); id = 0;
+    if (!many) this.gas(items, view, vp, this.f.light, this.t.d);
+    start(); clear(this.f.shell, 2); let id = 0; gl.useProgram(shell.p); u = shell.u; gl.uniformMatrix4fv(u.vp, false, vp); gl.uniform3fv(u.eye, view.eye);
     if (opt.ghost > 0.01) for (const it of items) if (it.layer === 'shell' && !it.hide) { id = id % 250 + 1; gl.uniformMatrix4fv(u.model, false, it.m); gl.uniform1f(u.id, id / 255); gl.bindVertexArray(it.mesh.a); gl.drawElements(gl.TRIANGLES, it.mesh.n, gl.UNSIGNED_INT, 0); }
+    const T = this.t, quad = () => { gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+
+    // What turns, at each of the picture's moments, inked and added up
+    if (many) {
+      const fresh = this.old === r && this.deep !== gl.RGBA8 ? opt.fresh ?? 1 : 1; this.old = r; gl.blendColor(0, 0, 0, 1 - fresh);
+      // After the first moment only the place where something turns is touched. An outline is worked out from the pixels round it, so a wider rim is drawn than is added up.
+      const rim = Math.ceil(opt.line) + 1; let at; const only = (m) => { const [x0, y0, x1, y1] = at, l = Math.max(0, Math.floor((x0 * 0.5 + 0.5) * iw) - m), b = Math.max(0, Math.floor((y0 * 0.5 + 0.5) * ih) - m); gl.scissor(l, b, Math.max(0, Math.min(iw, Math.ceil((x1 * 0.5 + 0.5) * iw) + m) - l), Math.max(0, Math.min(ih, Math.ceil((y1 * 0.5 + 0.5) * ih) + m) - b)); };
+      for (let k = 0; k < n; k++) {
+        opt.pose(k); start();
+        if (k) { at = this.reach(items, vp, true); gl.enable(gl.SCISSOR_TEST); only(rim * 2); }
+        clear(this.f.kept, 3); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.f.solid); gl.blitFramebuffer(0, 0, iw, ih, 0, 0, iw, ih, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.f.kept); solids(true); this.gas(items, view, vp, this.f.keptLight, T.kd);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.f.sum); if (k) only(rim); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, k ? gl.ONE : gl.CONSTANT_ALPHA); u = this.inked(MOMENT, opt, r, false, { tC: T.kc, tN: T.kn, tE: T.ke, tD: T.kd, sD: T.sd }); gl.uniform1f(u.share, fresh / n); gl.uniform1f(u.flash, opt.flash ?? 1); quad();
+      }
+      gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, this.f.light); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(this.merge.p); u = this.merge.u; gl.uniform2f(u.part, iw / this.tw, ih / this.th); [T.mc, T.me].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); }); gl.uniform1i(u.mC, 0); gl.uniform1i(u.mE, 1); quad();
+    } else this.old = null;
 
     // glow, smeared at a quarter and an eighth of the size
-    gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.empty); gl.useProgram(this.blur.p); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(this.blur.u.t, 0); gl.uniform2f(this.blur.u.part, iw / this.tw, ih / this.th);
-    const T = this.t, pass = (to, from, by, dx, dy) => { gl.bindFramebuffer(gl.FRAMEBUFFER, this.f[to]); gl.viewport(0, 0, iw >> by, ih >> by); gl.bindTexture(gl.TEXTURE_2D, T[from]); gl.uniform2f(this.blur.u.d, dx / (this.tw >> by), dy / (this.th >> by)); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+    gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.depthMask(true); gl.bindVertexArray(this.empty); gl.useProgram(this.blur.p); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(this.blur.u.t, 0); gl.uniform2f(this.blur.u.part, iw / this.tw, ih / this.th);
+    const pass = (to, from, by, dx, dy) => { gl.bindFramebuffer(gl.FRAMEBUFFER, this.f[to]); gl.viewport(0, 0, iw >> by, ih >> by); gl.bindTexture(gl.TEXTURE_2D, T[from]); gl.uniform2f(this.blur.u.d, dx / (this.tw >> by), dy / (this.th >> by)); gl.drawArrays(gl.TRIANGLES, 0, 3); };
     pass('q0', 'e', 2, 1, 0); pass('q1', 'q0', 2, 0, 1); pass('q0', 'q1', 2, 1.6, 0); pass('q1', 'q0', 2, 0, 1.6);
     pass('r0', 'q1', 3, 1.5, 0); pass('r1', 'r0', 3, 0, 1.5); pass('r0', 'r1', 3, 2.8, 0); pass('r1', 'r0', 3, 0, 2.8);
   }
-  // The gas adds its light to what is there. It reads how far away the solid parts are, so that picture can't be written to meanwhile. Called with blending on; leaves the picture of the light bound without it.
+  // The gas adds its light to what is there (to). It reads how far away the solid parts are (deep), so that picture can't be written to meanwhile.
   // Of a space only the far side is drawn, once for each ray through it, and of the skin of a port both.
-  gas(items, view, vp) {
+  gas(items, view, vp, to, deep) {
     const gl = this.gl, { p, u } = this.mist; let on = false;
     for (const it of items) if (it.layer === 'gas' && !it.hide) {
-      if (!on) { on = true; gl.bindFramebuffer(gl.FRAMEBUFFER, this.f.gas); gl.useProgram(p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.t.d); gl.uniform1i(u.tD, 0); gl.uniformMatrix4fv(u.vp, false, vp); gl.uniform3fv(u.eye, view.eye); gl.cullFace(gl.FRONT); }
+      if (!on) { on = true; gl.bindFramebuffer(gl.FRAMEBUFFER, to); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, deep); gl.uniform1i(u.tD, 0); gl.uniformMatrix4fv(u.vp, false, vp); gl.uniform3fv(u.eye, view.eye); gl.cullFace(gl.FRONT); }
       gl.uniformMatrix4fv(u.model, false, it.m); gl.uniform4fv(u.g, it.g); if (it.g[24] === 1) gl.disable(gl.CULL_FACE); else { gl.enable(gl.CULL_FACE); gl.frontFace(it.flip ? gl.CW : gl.CCW); } gl.bindVertexArray(it.mesh.a); gl.drawElements(gl.TRIANGLES, it.mesh.n, gl.UNSIGNED_INT, 0);
     }
     gl.disable(gl.CULL_FACE);

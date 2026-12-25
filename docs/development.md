@@ -34,7 +34,7 @@ cd apps/mac && swift test     # also on Linux
 
 `tests/drive.test.mjs` drives the cars and compares them with the real ones: 0 to 100 km/h, how fast they rev in neutral, how often they pop when you lift. `tests/sound.test.mjs` listens to a slow run through the revs, for notes that stand still while the revs climb and for how loud idle, flat out and lifting off are next to each other. Both sit in the car through `tests/car.mjs`.
 
-`npm run test:ui` drives the real app in Chrome: every engine, every key, button and setting, the quiz, 14 window sizes where nothing may overlap, a phone, offline, and plain http. It also measures how evenly the stroke chart runs. `node tests/ui.mjs http://localhost:18436 stroke chart` runs only the steps with those words in their name, against a server you started. With `1/2` and `2/2` instead of words, two of them share the steps and finish in half the time. `npm run shots` retakes the web app's screenshots, and `npm run icons` redraws every icon from `icon.svg`.
+`npm run test:ui` drives the real app in Chrome: every engine, every key, button and setting, the quiz, 14 window sizes where nothing may overlap, a phone, offline, and plain http. It also measures whether the engine in the picture turns as fast as the simulation's. `node tests/ui.mjs http://localhost:18436 true to speed` runs only the steps with those words in their name, against a server you started. With `1/2` and `2/2` instead of words, two of them share the steps and finish in half the time. `npm run shots` retakes the web app's screenshots, and `npm run icons` redraws every icon from `icon.svg`.
 
 ## The desktop apps
 
@@ -44,7 +44,7 @@ cd apps/mac && swift test     # also on Linux
 
 ## The phone apps
 
-`npm run build && npm run phone` writes `build/phone`: the engine list, the parts and maps, and the shaders, all taken from `core/` and `web/`. Both apps are built from it, so nothing about an engine is typed in Kotlin or Swift. `npm test` then checks that the C++ draws all 61 engines the way the web app does, corner by corner, and the stroke chart mark for mark, that the camera stands in the same place with every engine and its rev counter in full view, and that the quiz of the day is the same.
+`npm run build && npm run phone` writes `build/phone`: the engine list, the parts and maps, and the shaders, all taken from `core/` and `web/`. Both apps are built from it, so nothing about an engine is typed in Kotlin or Swift. `npm test` then checks that the C++ draws all 61 engines the way the web app does, corner by corner, also at the many moments one picture of a fast engine is made of, and the firing order mark for mark, that the camera stands in the same place with every engine and its rev counter in full view, and that the quiz of the day is the same.
 
 - **Android:** open `apps/android` in Android Studio, or run `./gradlew :app:assembleDebug` there. It needs NDK 29 and CMake 3.31.
 - **Android's screens on a computer:** build the shared library for it, then run the tests. They tap through every screen at five sizes, with the engine drawn by the app's own renderer. Add `-Pshots=/some/folder` to keep the pictures.

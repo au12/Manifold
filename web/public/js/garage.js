@@ -124,7 +124,7 @@ export class Garage {
   later(f) { clearTimeout(this.t); this.t = setTimeout(f, 60); }         // every new pipe size is a new set of pipes: not for each pixel the mouse moves
   reset() { const a = this.app, was = a.build; a.build = stockBuild(a.engine); this.picked = null; this.changed('all'); this.draw(); toast('Back to stock', ['Undo', () => { a.build = was; this.changed('all'); this.draw(); }]); }
   toggleFoot() { if (!this.go) return; const on = this.app.on; this.go.hidden = !document.body.classList.contains('bare') || on; this.rev.hidden = !document.body.classList.contains('bare') || !on; }
-  frame(dt, s) { if (!this.open) return; const a = this.app; this.sheet.draw(dt); if (s && this.tab === 'exhaust') this.strip.draw(a.engine, s, a.stage.heat, a.stage.load, a.stage.deg, a.pace, this.picked ? Object.values(PART).filter((p) => this.picked >> p & 1) : null); if (this.saw !== a.on) { this.saw = a.on; this.toggleFoot(); } if (s) this.rev.show(Math.max(a.ped.gas, s[S.pedal])); }
+  frame(dt, s) { if (!this.open) return; const a = this.app; this.sheet.draw(dt); if (s && this.tab === 'exhaust') this.strip.draw(a.engine, s, a.stage, a.pace, this.picked ? Object.values(PART).filter((p) => this.picked >> p & 1) : null); if (this.saw !== a.on) { this.saw = a.on; this.toggleFoot(); } if (s) this.rev.show(Math.max(a.ped.gas, s[S.pedal])); }
 
   // Measures the build against stock on the background dyno.
   measure() {

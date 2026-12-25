@@ -149,7 +149,7 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
     // ---- settings -------------------------------------------------------------------------------------------------------
     fun setting(change: Store.() -> Unit) { store.change(); applySettings(); settings++ }
     private fun applySettings() {
-        Core.set(Core.VOLUME, store.volume.toDouble()); Core.set(Core.MPH, if (store.mph) 1.0 else 0.0); Core.set(Core.CALM, if (store.calm) 1.0 else 0.0); Core.set(Core.DETAIL, store.detail.toDouble()); Core.set(Core.TRACTION, if (store.traction) 1.0 else 0.0)
+        Core.set(Core.VOLUME, store.volume.toDouble()); Core.set(Core.MPH, if (store.mph) 1.0 else 0.0); Core.set(Core.CALM, if (store.calm) 1.0 else 0.0); Core.set(Core.SLOWED, if (store.slowed) 1.0 else 0.0); Core.set(Core.DETAIL, store.detail.toDouble()); Core.set(Core.TRACTION, if (store.traction) 1.0 else 0.0)
         if (!store.tilt) Core.tilt(0.0, 0.0); buzz.on = store.haptics
     }
     fun forgetBuilds() { store.forgetBuilds(); build = car.stock.copyOf(); Core.build(build); settings++ }
