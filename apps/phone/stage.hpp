@@ -13,7 +13,7 @@ namespace draw {
 // Named places in a snapshot, see Host::snapshot().
 namespace snap { enum { rpm, throttle, pedal, brake, clutch, map, boost, kmh, kw, nm, slip, g, gear, flags, valve, egt, crank, cycle, seconds, carX, distance, doppler, cyls, headers, banks, sections, cross, events, load, heat, spool, redline,
                        cyl = 32, header = 80, section = 176, pipe = 224, pv = 320, event = 500, intake = 596, vent = 644 }; }
-namespace flag { enum { running = 1, limiter = 2, shifting = 4, slipping = 8, traction = 16, launch = 32, automatic = 64, tc = 128, cam2 = 256, tooFast = 512, tunnel = 1024 }; }
+namespace flag { enum { running = 1, limiter = 2, shifting = 4, slipping = 8, traction = 16, launch = 32, automatic = 64, tc = 128, cam2 = 256, tooFast = 512, tunnel = 1024, cranking = 2048 }; }
 
 inline double niceTop(double red) { const double s = red > 12000 ? 2000 : red <= 2400 ? 250 : red <= 4800 ? 500 : 1000; return std::ceil(red * 1.06 / s) * s; }
 

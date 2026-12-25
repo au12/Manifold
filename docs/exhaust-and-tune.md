@@ -19,7 +19,7 @@ Parts are pipes, not filters: fitting one rebuilds the pipe sections the simulat
 | Material | Stainless, titanium, mild steel | How much the walls ring, and how high. |
 | Diameters | Pipe and tip | Wider flows better and sounds deeper. |
 
-Ready-made systems: Stock, Cat-back, Downpipe (Cat delete without a turbo), Full sport, Race, Straight pipe, Open headers. Bikes have stock, sport, race and no can. Aircraft and a few others keep the pipes they have.
+Ready-made systems: Stock, Cat-back (Sport muffler where there is no catalyst), Downpipe (Cat delete without a turbo), Full sport, Race, Straight pipe, Open headers. Bikes have stock, sport, race and no can. Aircraft and a few others keep the pipes they have.
 
 Catless pipes and open headers are for the track: on public roads they are illegal in many places.
 

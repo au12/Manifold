@@ -11,7 +11,7 @@ export const OPTIONS = {
   manifold: { title: 'Headers', options: [O(0, 'Factory manifold', 'Pipes as the maker cast or bent them.', 'Headers'), O(1, 'Equal-length', 'Every pulse travels the same distance. Cleaner and higher; it removes a boxer\'s rumble.'), O(2, 'Long-tube', 'Two thirds longer. Deeper, with a stronger pull low down.')] },
   cat: { title: 'Downpipe and catalyst', options: [O(0, 'Factory catalyst', 'Thousands of hair-thin channels. Eats treble and swallows pops.', 'Catalyst'), O(1, 'High-flow cat', 'A coarser core: sharper and freer, still filtered.', 'High-flow'), O(2, 'Catless', 'An empty pipe. Raw, loud, and every pop gets out. For track use.')] },
   mid: { title: 'Middle section', options: [O(0, 'Factory middle', 'As it left the factory.', 'Resonator'), O(1, 'Resonator delete', 'Takes out the chamber that hides the drone.', 'No resonator'), O(2, 'X-pipe', 'Joins both banks: smoother, higher, more exotic.'), O(3, 'H-pipe', 'A small bridge between banks: keeps the V8 thump.')] },
-  muffler: { title: 'Muffler', options: [O(0, 'Factory muffler', 'The can this car was built with, packed to keep it quiet.', 'Muffler'), O(1, 'Sport cat-back', 'A freer can for the same car. Louder, still civil.', 'Cat-back'), O(2, 'Race muffler', 'Straight through with thin packing.'), O(3, 'No muffler', 'Just pipe.')] },
+  muffler: { title: 'Muffler', options: [O(0, 'Factory muffler', 'The can it was built with, packed to keep it quiet.', 'Muffler'), O(1, 'Sport cat-back', 'Freer than most factory cans, still civil.', 'Cat-back'), O(2, 'Race muffler', 'Straight through with thin packing.'), O(3, 'No muffler', 'Just pipe.')] },
   exit: { title: 'Where it ends', options: [O(0, 'Rear exit', 'Behind the car.'), O(1, 'Side exit', 'Ahead of the rear wheel: a shorter pipe, a harder note.'), O(2, 'Open headers', 'Nothing after the collector. Drag strip only.')] },
 };
 export const has = (e) => ({ manifold: e.layout !== 'radial' && new Set(e.cyl.map((c) => c.bank)).size <= 2 && (e.cyl.length > 1), cat: !!e.exhaust.cats, mid: !e.exhaust.fixed, muffler: !!e.exhaust.muffler, exit: !e.exhaust.fixed });
@@ -19,7 +19,7 @@ export const breathes = (e) => e.kind === 'four-stroke' && !e.diesel && !!e.exha
 const banks = (e) => new Set(e.cyl.map((c) => c.bank)).size;
 export function optionsFor(e, key) {
   return OPTIONS[key].options.filter((o) => { if (key === 'mid') return o.value === 1 ? e.exhaust.resonator : o.value >= 2 ? banks(e) === 2 : true; if (key === 'manifold') return o.value !== 2 || (e.blown === 'none' && e.kind !== 'two-stroke'); return true; })
-    .map((o) => { if (key === 'muffler' && e.family === 'Bikes') { const name = ['Factory can', 'Sport can', 'Race can', 'No can'][o.value]; return { ...o, name, word: o.value ? name : o.word }; } return key === 'mid' && !o.value && !e.exhaust.resonator ? { ...o, word: 'Middle' } : o; });
+    .map((o) => { if (key === 'muffler' && e.family === 'Bikes') { const name = ['Factory can', 'Sport can', 'Race can', 'No can'][o.value]; return { ...o, name, word: o.value ? name : o.word }; } if (key === 'muffler' && o.value === 1 && !e.exhaust.cats) return { ...o, name: 'Sport muffler', word: 'Sport' }; return key === 'mid' && !o.value && !e.exhaust.resonator ? { ...o, word: 'Middle' } : o; });
 }
 export function groupsFor(e, parts) {
   const h = has(e), P = { cat: [PART.Cat], mid: [PART.Resonator], muffler: [PART.Muffler], exit: [PART.Tip], manifold: [] }, open = parts.exit === 2, out = [];
@@ -30,7 +30,7 @@ export function presetsFor(e) {
   const p = (name, o) => ({ name, parts: { ...EXHAUST, ...o } }), h = has(e);
   if (e.exhaust.fixed) return h.muffler ? [p('Stock', {}), p('Sport', { muffler: 1 }), p('Race', { muffler: 2 }), p('No muffler', { muffler: 3 })] : [];
   const cat = h.cat ? 2 : 0, long = e.blown === 'none' && e.kind !== 'rotary' ? 2 : 1;
-  return [p('Stock', {}), p('Cat-back', { muffler: 1 }), ...(h.cat ? [p(e.blown === 'turbo' ? 'Downpipe' : 'Cat delete', { cat: 2 })] : []), p('Full sport', { cat: h.cat ? 1 : 0, mid: e.exhaust.resonator ? 1 : 0, muffler: 1, tip: 1.15 }), p('Race', { manifold: banks(e) <= 2 ? long : 0, cat, mid: e.exhaust.resonator ? 1 : 0, muffler: 2, tip: 1.2 }), p('Straight pipe', { cat, mid: e.exhaust.resonator ? 1 : 0, muffler: 3 }), p('Open headers', { exit: 2 })];
+  return [p('Stock', {}), p(h.cat ? 'Cat-back' : 'Sport muffler', { muffler: 1 }), ...(h.cat ? [p(e.blown === 'turbo' ? 'Downpipe' : 'Cat delete', { cat: 2 })] : []), p('Full sport', { cat: h.cat ? 1 : 0, mid: e.exhaust.resonator ? 1 : 0, muffler: 1, tip: 1.15 }), p('Race', { manifold: banks(e) <= 2 ? long : 0, cat, mid: e.exhaust.resonator ? 1 : 0, muffler: 2, tip: 1.2 }), p('Straight pipe', { cat, mid: e.exhaust.resonator ? 1 : 0, muffler: 3 }), p('Open headers', { exit: 2 })];
 }
 export const sameParts = (a, b) => Object.keys(EXHAUST).every((k) => a[k] === b[k]);
 

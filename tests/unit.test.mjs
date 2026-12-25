@@ -28,7 +28,8 @@ test('it starts, idles, revs and stays within bounds', () => {
 });
 test('an engine counts as running once, from when the starter lets go', () => {
   for (const id of ['golf-tdi', 'john-deere-b', 'model-t', 'corvette-c6', 'mazda-787b', 'ktm-200']) {
-    const x = fresh(), i = at(id); x.fo_select(i, ...engines[i].levels); x.fo_start(0); let was = 0, turns = 0; for (let k = 0; k < 250; k++) { run(x, 0.016); const on = snap(x)[S.flags] & FLAG.running; if (on !== was) turns++; was = on; } assert.equal(turns, 1, `${id} switched ${turns} times`); assert.ok(was, id);
+    const x = fresh(), i = at(id); x.fo_select(i, ...engines[i].levels); x.fo_start(0); let was = 0, turns = 0; for (let k = 0; k < 250; k++) { run(x, 0.016); const f = snap(x)[S.flags], on = f & FLAG.running; assert.ok(on ? !(f & FLAG.cranking) : f & FLAG.cranking, `${id} is either cranked or runs`); if (on !== was) turns++; was = on; } assert.equal(turns, 1, `${id} switched ${turns} times`); assert.ok(was, id);
+    x.fo_ignition(); run(x, 0.05); const s = snap(x); assert.ok(s[S.rpm] > 20 && !(s[S.flags] & (FLAG.running | FLAG.cranking)), `${id} runs down once it is switched off`);
   }
 });
 test('a freer exhaust is louder, step by step', () => {

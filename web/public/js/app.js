@@ -34,7 +34,7 @@ const app = {
 
   // ---- which engine, which build ----------------------------------------------------
   choose(id) { const e = this.engines.find((x) => x.id === id); if (!e) return; this.engine = e; this.build = loadBuild(e); last.set(id); if (location.hash) history.replaceState(null, '', location.pathname + location.search); this.show(); this.play('cold'); if (this.garage.open) this.garage.show(); trace('engine', 'chosen', id); },
-  play(start) { if (!this.started) return; this.gone = true; this.revved = false; this.deck.trace.clear(); if (this.lever === 2) this.lever = 0; this.sound.select(this.index, this.engine, this.build, start); this.sound.set('automatic', this.lever === 1 && !this.quiz.on); this.sound.set('driver', this.driver()); this.deck.tell(); },
+  play(start) { if (!this.started) return; this.revved = false; this.deck.trace.clear(); if (this.lever === 2) this.lever = 0; this.sound.select(this.index, this.engine, this.build, start); this.sound.set('automatic', this.lever === 1 && !this.quiz.on); this.sound.set('driver', this.driver()); this.deck.tell(); },
   driver() { const q = this.quiz.on; return settings.mic === 3 && !q ? 2 : this.demo || (q && this.quiz.phase === 'ask' && !this.qrev) ? 1 : q || !this.lever ? 0 : 3; },       // 1 the demo, 2 past the roadside, 0 you in neutral, 3 you in the gear it is in
   step(d) { const n = this.engines.length; this.choose(this.engines[(this.index + d + n) % n].id); },
   show() {
@@ -53,7 +53,7 @@ const app = {
 
   // ---- what the simulation says ---------------------------------------------------------
   heard(s) {
-    this.snap = s; this.snapAt = performance.now(); const st = this.stage, T = this.deck.trace, kinds = T.take(s, st.turned, st.rate), n = kinds[0] + kinds[1] + kinds[2]; this.on = !!(s[S.flags] & FLAG.running); if (this.on) this.gone = false; if (s[S.throttle] > 0.5) this.revved = true;
+    this.snap = s; this.snapAt = performance.now(); const st = this.stage, T = this.deck.trace, kinds = T.take(s, st.turned, st.rate), n = kinds[0] + kinds[1] + kinds[2]; this.on = !!(s[S.flags] & FLAG.running); if (s[S.throttle] > 0.5) this.revved = true;
     if (n) { st.fuel += ((kinds[0] + kinds[1] * 0.3) / n - st.fuel) * 0.4; st.late += (kinds[1] / n - st.late) * 0.5; } else if (s[S.rpm] < 30) st.fuel *= 0.9;
     if (kinds[3] || (kinds[1] > 1 && Math.random() < 0.35)) { const t = this.build.tune; st.pop(kinds[3] ? T.bank : Math.random() < 0.5 ? 0 : 1, (0.5 + Math.random()) * t.popLoud * (kinds[3] ? 1 : 0.5) * (this.build.parts.cat === 0 && this.engine.exhaust.cats ? 0.45 : 1)); if (settings.haptics && kinds[3] && this.touch) navigator.vibrate?.(9); }
     const key = this.pipeKey(s); if (key !== this.sections && !st.secret) { const first = !this.sections, sec = this.pipes(s), p = { ...(this.stock || this.build).parts }, g = groupsFor(this.engine, p); this.sections = key; st.fit(sec, p, s[S.cross], first); this.deck.strip.set(sec, g); this.garage.strip?.set(sec, g); }

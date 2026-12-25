@@ -94,7 +94,7 @@ struct Telemetry {
     double rpm = 0, throttle = 0, pedal = 0, brake = 0, clutch = 1, map = 1, boost = 0, kmh = 0, kw = 0, nm = 0, slip = 0, g = 0;
     int  gear = 0;
     bool running = false, limiter = false, shifting = false, clutchSlip = false, traction = false, launch = false;
-    bool automatic = false, tcOn = true, cam2 = false;
+    bool automatic = false, tcOn = true, cam2 = false, cranking = false;
     double valve = 0, egt = 0;
 };
 
@@ -248,6 +248,7 @@ public:
         t.kmh = vel * 3.6; t.nm = showT; t.kw = std::max(0.0, showT * omega / 1000);
         t.gear = shifting && swapped ? shiftTo : gear;
         t.running = ignition && starter <= 0 && rpm() > spec.idle * 0.35; t.limiter = limiting;      // from when the starter lets go until it has to help again
+        t.cranking = ignition && !t.running;                                                         // an engine that turns and does neither is running down
         t.shifting = shifting; t.clutchSlip = gear > 0 && !shifting && !locked && pedal > 0.03 && ignition;
         t.cam2 = camMix > 0.5; t.valve = valveOpen; t.egt = 120 + 830 * heat;
         t.slip = slip; t.g = accel / 9.81; t.traction = tcCut > 0.08; t.launch = launchHold; t.automatic = automatic; t.tcOn = tcOn;

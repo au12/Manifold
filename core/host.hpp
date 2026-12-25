@@ -76,7 +76,7 @@ public:
         if (!engine) return;
         const Engine& e = *engine; const Telemetry t = e.telemetry(); const Fitted& f = e.system();
         int flags = 0; int bit = 0;
-        for (bool b : {t.running, t.limiter, t.shifting, t.clutchSlip, t.traction, t.launch, t.automatic, t.tcOn, t.cam2, tooFast, studio.tunnel.load()}) flags |= b << bit++;
+        for (bool b : {t.running, t.limiter, t.shifting, t.clutchSlip, t.traction, t.launch, t.automatic, t.tcOn, t.cam2, tooFast, studio.tunnel.load(), t.cranking}) flags |= b << bit++;
         tooFast = false;
         const int nc = std::min(12, e.cylinders()), nh = std::min(12, e.headerCount()), nb = e.bankCount(), ns = std::min<int>(12, static_cast<int>(f.pipes.size()));
         const double head[] = {t.rpm, t.throttle, t.pedal, t.brake, t.clutch, t.map, t.boost, t.kmh, t.kw, t.nm, t.slip, t.g, static_cast<double>(t.gear), static_cast<double>(flags),

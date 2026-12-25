@@ -212,7 +212,7 @@ private:
     std::string hint() const {
         namespace S = draw::snap; if (!have) return ""; const float* s = last.v.data(); const int f = static_cast<int>(s[S::flags]); const EngineSpec& e = garage()[engine];
         if (mic == 3) { const double d = s[S::distance], c = (s[S::doppler] - 1) * 100; return std::string(s[S::carX] < 0 ? "Coming" : "Going") + ": " + (mph ? commas(d * 3.281) + " ft" : commas(d) + " m") + " away, pitch " + (c >= 0 ? "+" : "\xE2\x88\x92") + fixed(std::fabs(c), 1) + "%"; }
-        if (!running) return s[S::rpm] > 20 ? "Turning it over" : "";
+        if (!running) return f & draw::flag::cranking ? "Turning it over" : s[S::rpm] > 20 ? "Running down" : "";
         if (f & draw::flag::launch) return "Launch control. Let go of the brake";
         if (std::fabs(s[S::slip]) > 0.3 && s[S::kmh] > 1) return s[S::slip] > 0 ? "Wheelspin" : "Wheels locking";
         if (f & draw::flag::traction) return "Traction control";
