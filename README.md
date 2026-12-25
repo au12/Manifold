@@ -6,7 +6,7 @@
 
 ## What it does
 
-- **Sixty-one engines.** V8s, sixes, fives, rotaries, boxers, bikes, an F1 V10, a Spitfire, a tractor. [The full list](docs/engines.md).
+- **Real engines.** V8s, sixes, fives, rotaries, boxers, bikes, an F1 V10, a Spitfire, a tractor. [The full list](docs/engines.md).
 - **A real exhaust to change.** Equal-length headers, high-flow cats, catless downpipes, X- and H-pipes, sport and race mufflers, straight pipes, open headers. Each one changes the pipes in the simulation, so the sound changes for the same reason it does on a car. A built-in dyno shows the power and loudness next to stock. [How parts work](docs/exhaust-and-tune.md).
 - **A tune to change.** Pops and burble: how many, how loud, how sharp, for how long. The brap between dual-clutch shifts. Anti-lag, launch control, boost, blow-off valves, cams, redline. [Every setting](docs/exhaust-and-tune.md#the-tune).
 - **An engine you can see into.** Pistons, valves, cams and turbos move in step with the simulation, headers glow with the heat, and you can turn it, take it apart, or slow time down by 50 and watch the pressure waves run through the pipes.
