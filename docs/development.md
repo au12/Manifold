@@ -52,7 +52,7 @@ cd apps/mac && swift test     # also on Linux
   cmake -S apps/android/app/src/main/cpp -B build/phone/jvm -DCMAKE_BUILD_TYPE=Release && cmake --build build/phone/jvm
   cd apps/android && ./gradlew :app:testDebugUnitTest :app:lintDebug
   ```
-- **iPhone and iPad:** on a Mac with Xcode 26, `apps/ios/tools/generate.sh` makes the Xcode project from `project.yml`.
+- **iPhone and iPad:** on a Mac with Xcode 26, `apps/ios/tools/generate.sh` makes the Xcode project from `project.yml`. Its tests draw the engine with Metal, because the phone compiles the shaders itself and nothing else would notice a mistake in them. They also open every screen at four sizes. Actions, iPhone app, Run workflow does it on GitHub's Macs and puts small pictures of all of them into the log of the run.
 - **Both in a simulator and an emulator:** Actions, Phone screens, Run workflow. It taps through the real apps and keeps the pictures and the logs.
 - `npm run shots:phone` retakes the phone pictures in the README.
 

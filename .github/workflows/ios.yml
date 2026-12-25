@@ -58,8 +58,9 @@ jobs:
             echo "::warning::The simulator never finished the tests (try $try)."; tail -n 25 test.log; xcrun simctl shutdown all || true
           done
           grep -q "TEST SUCCEEDED" test.log
-      - name: The engine as Metal draws it, small, in the log
+      - name: Pictures of the engine and every screen, small, in the log
         if: always()
+        continue-on-error: true        # a release never waits for a picture
         run: python3 -m pip install --break-system-packages pillow > /dev/null && python3 tools/print-pictures.py "$RUNNER_TEMP/screens"
       - name: Build
         working-directory: apps/ios

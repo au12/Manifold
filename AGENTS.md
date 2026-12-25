@@ -37,7 +37,7 @@ A fork of [Meenic/firing-order](https://github.com/Meenic/firing-order). It foll
 - A chat cannot hear. Measure (levels, harmonics, notes that stand still while the revs climb, how much the revs waver), next to recordings of real cars where there are any, say what was measured, and let Adam judge the sound. Recordings are for measuring only and never go in the repo.
 - `levels` in `engines.json` are four numbers per engine: how loud the exhaust, the intake and the machinery are, and the power factor. `build-web.mjs` measures them on every build. All apps hand them to `fo_select`.
 - In shaders keep `precision highp sampler2D`. Without it phones and WebKit read depth roughly and draw false lines.
-- After a visible change run `npm run build && npm run shots`, and for the phone apps `npm run shots:phone`. Before a release that changes them, run Phone screens (`screens.yml`) and look at every picture; small copies are in the run's log.
+- After a visible change run `npm run build && npm run shots`, and for the phone apps `npm run shots:phone`. Before a release that changes them, run Phone screens (`screens.yml`) and look at every picture; small copies are in the run's log. The iPhone half needs an Apple silicon Mac. When GitHub has none free, the log of iPhone app (`ios.yml`) has the engine and every screen too, from the tests.
 
 ## Releases
 
