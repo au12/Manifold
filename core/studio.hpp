@@ -44,25 +44,32 @@ public:
     }
 
     void render(Engine& e, float* out, int frames, double fade0 = 1, double fade1 = 1) {
-        const int m = mic.load();
-        e.inCabin = m == static_cast<int>(Mic::Cabin);
-        const double vol = volume.load(), speed = clampd(pace.load(), 0.004, 1.0);
+        const int want = mic.load();
+        if (heard < 0) heard = want;
+        const double loud = volume.load(), speed = clampd(pace.load(), 0.004, 1.0);
         const bool slow = speed < 0.999, inTunnel = tunnel.load();
         for (int n = 0; n < frames; ++n) {
+            // Another microphone is a cut in a film: the old one fades out, then the new one comes in.
+            if (want == heard) cut = std::min(1.0, cut + 1 / 480.0); else if ((cut -= 1 / 240.0) <= 0) listen(want);
+            const int m = heard; e.inCabin = m == static_cast<int>(Mic::Cabin);
             double s[5];
             if (!slow) { record(e, s); for (int q = 0; q < 5; ++q) { t0[q] = t1[q]; t1[q] = s[q]; } tapeAt = 0; }
             else {                                                              // play the tape slower than it is recorded
                 tapeAt += speed;
                 while (tapeAt >= 1) { tapeAt -= 1; double x[5]; record(e, x); for (int q = 0; q < 5; ++q) { t0[q] = t1[q]; t1[q] = x[q]; } }
-                for (int q = 0; q < 5; ++q) s[q] = (t0[q] + (t1[q] - t0[q]) * tapeAt) * 1.6;     // low notes sound quieter
+                for (int q = 0; q < 5; ++q) s[q] = t0[q] + (t1[q] - t0[q]) * tapeAt;
             }
+            deep += 0.001 * ((slow ? 1.6 : 1.0) - deep);                        // low notes sound quieter
+            for (double& x : s) x *= deep;
             double L, R, wet, near = 0;
             const double xL = 0.94 * s[0] + 0.35 * s[1], xR = 0.94 * s[1] + 0.35 * s[0];
-            if (m == 3) { const double q[5] = {xL, xR, s[2], s[3], s[4]}; roadside(q, L, R); wet = 0.06; }
+            // Sound is always on its way to where each microphone stands, so a new one hears it from the first moment.
+            tip[0].write(s[0]); tip[1].write(s[1]); front.write((e.spec.rearEngine ? 0.55 : 0.32) * s[2] + 0.62 * s[3]);
+            air[0].write((xL + xR) * 0.7); air[1].write(0.8 * s[2] + 0.5 * s[3] + 0.9 * s[4]);       // the bonnet keeps half of the valves and chain in
+            if (m == 3) { roadside(L, R); wet = 0.06; }
             else if (m == 0) {
                 // Three metres behind the car, a step to the right. The pipes on each side reach each ear at their own
                 // moment, so the two banks never quite melt together. The engine is a car's length further away.
-                tip[0].write(s[0]); tip[1].write(s[1]); front.write((e.spec.rearEngine ? 0.55 : 0.32) * s[2] + 0.62 * s[3]);
                 if (e.twoTips()) { L = 0.56 * tip[0].read(60) + 0.83 * tip[1].read(1); R = 0.56 * tip[0].read(75) + 0.83 * tip[1].read(1); }
                 else L = R = 0.707 * (s[0] + s[1]);
                 const double x = (e.spec.rearEngine ? front.read(60) : front.read(520)) + 0.6 * s[4];
@@ -89,7 +96,9 @@ public:
             // A road tunnel: hard walls a lane away, then a long, bright tail.
             wetT += 0.0002 * ((inTunnel ? 1.0 : 0.0) - wetT);
             double tL = 0, tR = 0;
-            if (wetT > 0.001) {
+            if (wetT <= 0.001) wasWet = false;
+            else {
+                if (!wasWet) { wasWet = true; for (Delay* d : {&tun[0], &tun[1], &tun[2], &tun[3], &slap[0], &slap[1]}) d->clear(); }
                 slap[0].write(bL); slap[1].write(bR);
                 tL = 0.45 * slap[1].read(910) + 0.28 * slap[0].read(1493); tR = 0.45 * slap[0].read(1031) + 0.28 * slap[1].read(1657);
                 double g[4], sg = 0;
@@ -111,7 +120,9 @@ public:
             const double g = 0.195 * std::pow(lvl, lvl > 1 ? -0.8 : m == 3 ? -0.35 : -0.45);
             gain += 0.0015 * (std::min(g, 1.6) - gain);
             const double fade = fade0 + (fade1 - fade0) * n / frames;
-            L *= gain * vol * 1.15; R *= gain * vol * 1.15;
+            vol += 0.004 * (loud - vol);
+            const double through = gain * vol * 1.15 * cut * cut * (3 - 2 * cut);
+            L *= through; R *= through;
             // It hears a peak coming and has turned down by the time it arrives, so nothing is ever cut off.
             const double top = std::max(std::fabs(L), std::fabs(R));
             if (top >= crest) { crest = top; hold = LOOK; } else if (hold > 0) --hold; else crest += 0.0004 * (top - crest);
@@ -145,7 +156,12 @@ private:
     static constexpr int LOOK = 120;             // samples the peak control looks ahead: 2.5 ms
     double turns[LOOK], crest = 0, duck = 1; int at = 0, hold = 0;
     Biquad boom[2], wall[2], exLp[2], inLp, meLp;
-    double env = 0.0, gain = 0.3;
+    double env = 0.0, gain = 0.3, vol = 0.8, deep = 1;
+    int heard = -1; double cut = 1; bool wasWet = false;
+    void listen(int to) {
+        heard = to; cut = 0;
+        if (to == 0) for (Delay* d : {&ground[0], &ground[1], &yard[0], &yard[1]}) d->clear();         // no echoes of last time
+    }
 
     // Two steps of the engine, filtered down to one sample of each microphone signal.
     void record(Engine& e, double* s) {
@@ -164,11 +180,9 @@ private:
 
     // Standing by the road. The engine end arrives first, the tailpipes leave last, and the
     // travel time of the sound does the Doppler shift by itself.
-    void roadside(const double* s, double& L, double& R) {
+    void roadside(double& L, double& R) {
         carX += carSpeed / RATE;
         if (carX > ROAD) { carX = -ROAD; }
-        air[0].write(s[0] * 0.7 + s[1] * 0.7);
-        air[1].write(0.8 * s[2] + 0.5 * s[3] + 0.9 * s[4]);                          // the bonnet keeps half of the valves and chain in
         L = R = 0;
         for (int k = 0; k < 2; ++k) {
             const double x = carX + (k ? 1.9 : -1.9), d = std::sqrt(x * x + OFFSET * OFFSET);

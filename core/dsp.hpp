@@ -77,6 +77,7 @@ struct Delay {
         while (n < static_cast<size_t>(maxSamples) + 8) n <<= 1;
         buf.assign(n, 0.0f); mask = n - 1; w = 0;
     }
+    void clear() { std::fill(buf.begin(), buf.end(), 0.0f); }
     void write(double x) { buf[w & mask] = static_cast<float>(x + 1e-18); ++w; }
     double read(double d) const {                                   // d >= 1
         size_t i = static_cast<size_t>(d);

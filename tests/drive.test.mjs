@@ -32,3 +32,18 @@ test('at a steady speed the revs waver a little, as on any road', () => {
 test('switched off, an engine is silent', () => {
   for (const id of ['vw-cc', 'mazda-787b']) { const c = start(id); c.set(GAS, 0.6); c.hear(1); c.set(GAS, 0); c.x.fo_ignition(); c.hear(6); c.peak = 0; c.hear(0.5); assert.ok(c.peak < 1e-4, `${id}: ${c.peak}`); }
 });
+test('settings at their limits do not stop an engine: the lightest flywheel, no boost', () => {
+  for (const id of ['honda-s2000', 'yamaha-r1', 'ducati-1098', 'harley']) {
+    const c = start(id, { flywheel: 0.4 }); let low = 1e9, sound = 1; c.hear(1); for (let k = 0; k < 40; k++) { c.peak = 0; c.hear(0.1); low = Math.min(low, c.snap()[S.rpm]); sound = Math.min(sound, c.peak); }
+    assert.ok(low > 0.6 * c.e.idle && sound > 0.01, `${id}: down to ${low.toFixed(0)} rpm at idle, quietest ${sound.toFixed(3)}`);
+  }
+  for (const id of ['hellcat', 'gasser-55']) { const c = start(id, { boost: 0 }); c.set(GAS, 1); c.hear(1); c.peak = 0; c.hear(0.5); assert.ok(c.peak > 0.1, `${id} without boost: ${c.peak}`); }
+});
+test('the K04 on the CC takes a moment, then pulls: a hard pull in third from 1,500 rpm', () => {
+  const kits = engines.find((e) => e.id === 'vw-cc').kits, got = {};
+  for (const k of kits) {
+    const c = start('vw-cc', k.tune); for (let n = 0; n < 3; n++) { c.x.fo_shift(1); c.set(GAS, 0.3); c.hear(1.2); } c.set(GAS, 0); c.until((s) => s[S.rpm] < 1500, 20);
+    c.set(GAS, 1); c.until((s) => s[S.boost] > 0.9 * k.tune.boost, 12); const s = c.snap(); got[k.name] = Math.round(s[S.rpm]); assert.equal(s[S.gear], 3);
+  }
+  console.log(`# nine tenths of the boost at, rpm: ${JSON.stringify(got)}`); for (const k in got) assert.ok(got[k] > 2700 && got[k] < 3900, `${k}: ${got[k]}`);
+});

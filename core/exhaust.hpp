@@ -19,6 +19,7 @@ struct PipeSpec {
 struct Line {
     double col = 0.25, front = 0.55, mid = 1.50, rear = 0.50;   // metres
     double dia = 0.063, tip = 0.075;                            // metres
+    int    tails = 1;                           // tailpipes behind the silencer, for the gas of one bank
     double quiet = 1.0;                         // how hard the factory muffler works
     bool   cats = true, resonator = true, valve = false;
     double valveRpm = 0.5;                      // share of redline where the valve opens by itself
@@ -47,6 +48,9 @@ struct Fitted {
     double crossMix = 0;
     double back = 0;                            // steady back pressure at full flow, bar
     double pops = 1;                            // a catalyst swallows unburnt fuel, an open pipe shows it off
+    double hiss = 1;                            // rushing air at the tip
+    int    can = -1;                            // which section is the silencer
+    double tuned = 0;                           // its tuned chamber, m3: swallows the drone of everyday driving
 };
 
 static Fitted fitExhaust(const Line& L, const std::vector<PipeSpec>& asWritten, int banks, bool turbo, const Parts& p) {
@@ -90,6 +94,8 @@ static Fitted fitExhaust(const Line& L, const std::vector<PipeSpec>& asWritten, 
     const double wide = 1 / (p.pipe * p.pipe * p.pipe * p.pipe);          // twice the pipe, a sixteenth of the resistance
     f.back = wide * (cat == 0 ? 0.13 : cat == 1 ? 0.06 : 0.0) + 0.02 * wide;
     const bool side = p.exit == 1;
+    // Two tailpipes are each a quarter narrower than one, but together the gas leaves them slower, and hisses with the square of its speed.
+    if (!side && L.tails > 1) f.hiss = std::pow(0.75 * L.tails, -1.5);
     add({L.front + (cat == 2 ? 0.12 : 0), d, 9000, 0.98, 0, Part::Pipe});
     const int cross = p.mid == 2 ? 1 : p.mid == 3 ? 2 : L.cross;
     if (banks > 1 && cross) {
@@ -102,11 +108,15 @@ static Fitted fitExhaust(const Line& L, const std::vector<PipeSpec>& asWritten, 
 
     const bool v = L.valve;
     // A can: a plate with holes at either end, glass wool around the pipe between them. More of everything makes it quieter.
-    auto can = [&](double len, double dia, double q) { add({len * u, d * dia, 250 / std::pow(std::max(0.1, q), 1.5), 0.98 - 0.14 * q, 0.5 * q, Part::Muffler, v, 0.8 * q}); };
-    const double q = L.quiet;
-    if (p.muffler == 0) can(0.30 + 0.10 * q, 1.1 + 1.4 * q, q);
-    if (p.muffler == 1) can(0.38, 1.8, std::min(0.9 * q, 0.15 + 0.45 * q));                   // made for this car, so a quiet one stays the quieter one
-    if (p.muffler == 2) add({0.34 * u, d * 1.35, 5000, 0.98, 0, Part::Muffler, false, 0.05});   // straight through, thin packing
+    auto wool = [](double q) { return 250 / std::pow(std::max(0.1, q), 1.5); };
+    auto can = [&](double len, double dia, double q, double open) { add({len * u, d * dia, wool(q) * open, 0.98 - 0.14 * q, 0.5 * q, Part::Muffler, v, 0.8 * q}); };
+    // A factory silencer that has to be very quiet gets bigger, not denser: more wool would swallow the overtones and leave a hum.
+    const double q = L.quiet, big = std::max(0.0, q - 0.75), wide0 = 1.1 + 1.4 * q + 1.4 * big;
+    f.can = static_cast<int>(f.pipes.size());
+    if (p.muffler < 2) f.tuned = (p.muffler ? 0.35 : 1) * 0.0107 * std::max(0.0, q - 0.45) * u * u;
+    if (p.muffler == 0) can(0.30 + 0.10 * q, wide0, std::min(q, 0.75), 1 + 1.8 * big);
+    if (p.muffler == 1) can(0.27 + 0.09 * q, std::min(1.8, 0.9 * wide0), std::min(0.8 * q, 0.15 + 0.35 * q), 1);     // made for this car, so a quiet one stays the quieter one
+    if (p.muffler == 2) add({0.34 * u, d * std::min(1.35, wide0), std::max(5000.0, wool(q)), 0.98, 0, Part::Muffler, false, 0.05});     // straight through, thin packing
     if (L.resonator && p.mid == 0) f.back += 0.02 * wide;
     f.back += wide * (p.muffler == 0 ? 0.13 * q : p.muffler == 1 ? 0.06 * q : p.muffler == 2 ? 0.02 : 0.0);
     add({side ? 0.15 : L.rear, d * 0.97, 9500, 0.98, 0, Part::Pipe});

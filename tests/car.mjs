@@ -6,7 +6,7 @@ const root = new URL('../', import.meta.url), js = (f) => import(new URL(`web/pu
 const mod = new WebAssembly.Module(readFileSync(new URL('dist/engine.wasm', root))), need = {}; for (const i of WebAssembly.Module.imports(mod)) (need[i.module] ||= {})[i.name] = () => 52;
 export const engines = JSON.parse(readFileSync(new URL('dist/engines.json', root)));
 export const { S, TUNE } = await js('audio.js'), { TUNES } = await js('garage.js');
-export const GAS = 0, AUTOMATIC = 7, RATE = 48000;
+export const GAS = 0, VOLUME = 3, MIC = 4, PACE = 5, AUTOMATIC = 7, RATE = 48000;
 const BLOCK = 128;
 
 // An engine that has been running for two seconds, and what to do with it.

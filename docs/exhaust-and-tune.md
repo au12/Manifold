@@ -33,8 +33,8 @@ Each change is measured in the background: nine speeds, flat out, against stock.
 - **Pops and burble:** on or off, how many, how loud, thud to crack, how long after you lift, and the speed below which it stays quiet.
 - **Shifts and launch:** brap between gears, launch rpm.
 - **Cut fuel when coasting:** what road cars do. Off, it burbles all the way down.
-- **Rev limiter:** hard (cuts the spark) or soft (closes the throttle).
-- **Turbo:** boost, size, whistle, blow-off, light flutter or full flutter, anti-lag. A bigger turbo or more boost needs more exhaust to get there, and a small one runs out of breath at high revs. More boost also makes the blow-off louder and longer.
+- **Rev limiter:** a stock road car drops one cylinder after the other, a racing engine or a pops tune stops them all at once, and the soft one only closes the throttle.
+- **Turbo:** boost, size, whistle, blow-off, light flutter or full flutter, anti-lag. Anti-lag keeps the turbo turning for a moment after you lift, in gear, with bangs in the manifold. A bigger turbo or more boost needs more exhaust to get there, and a small one runs out of breath at high revs. More boost also makes the blow-off louder and longer.
 - **Supercharger:** boost and whine.
 - **Air:** on road cars, a cold air intake, which lets the intake be heard; with forced induction, also water-methanol injection, which cools the charge.
 - **Engine:** redline, idle, cam, flywheel, final drive.
