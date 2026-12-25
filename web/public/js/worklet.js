@@ -26,6 +26,7 @@ class Sim {
     if (m.shift) x.fo_shift(m.shift);
     if (m.neutral) x.fo_neutral();
     if (m.ignition) x.fo_ignition();
+    if (m.start) x.fo_start(0);
     if (m.warm) x.fo_start(1);
     if (m.record !== undefined) { this.recording = m.record; if (!m.record) { this.flush(); this.post({ recorded: true }); } }
   }

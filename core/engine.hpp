@@ -208,7 +208,7 @@ public:
         t.map = pPlenum / PATM; t.boost = boost / 1e5;
         t.kmh = vel * 3.6; t.nm = showT; t.kw = std::max(0.0, showT * omega / 1000);
         t.gear = shifting && swapped ? shiftTo : gear;
-        t.running = ignition && rpm() > spec.idle * 0.5; t.limiter = limiting;
+        t.running = ignition && starter <= 0 && rpm() > spec.idle * 0.35; t.limiter = limiting;      // from when the starter lets go until it has to help again
         t.shifting = shifting; t.clutchSlip = gear > 0 && !shifting && !locked && pedal > 0.03 && ignition;
         t.cam2 = camMix > 0.5; t.valve = valveOpen; t.egt = 120 + 830 * heat;
         t.slip = slip; t.g = accel / 9.81; t.traction = tcCut > 0.08; t.launch = launchHold; t.automatic = automatic; t.tcOn = tcOn;
