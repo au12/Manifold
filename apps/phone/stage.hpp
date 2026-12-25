@@ -111,6 +111,8 @@ public:
     void fling() { gliding = true; }
     void pinch(double k) { settling = false; turnBy.zoom = clamp(turnBy.zoom / std::max(0.2, k), 0.38, 1.7); }
     void tilt(double x, double y) { lean = {x, y}; }
+    // Pictures come late: draw fewer pixels.
+    void lighter() { if (fixed || covered || quality <= 0.5) return; quality = std::max(0.5, quality * 0.82); held = 20; frames.clear(); }
     void pop(int bank, double size) {
         if (!model) return;
         model->pop(bank, size); flare = std::min(1.0, flare + 0.35 + size * 0.3);

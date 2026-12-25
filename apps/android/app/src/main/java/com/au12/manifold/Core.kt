@@ -37,6 +37,8 @@ object Core {
     external fun speakerFacts(): IntArray
     external fun pump(frames: Int)
     external fun pictureMake(): String
+    /** The display starts a new picture. True if the engine should be drawn for it (`apps/phone/rhythm.hpp`). */
+    external fun beat(nanos: Long): Boolean
     external fun pictureDraw(w: Int, h: Int)
     external fun tick(dt: Double)
     external fun pictureName(): String

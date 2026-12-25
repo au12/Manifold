@@ -41,7 +41,8 @@ targets:
         UIUserInterfaceStyle: Dark
         UIStatusBarStyle: UIStatusBarStyleLightContent
         UIRequiresFullScreen: false
-        CADisableMinimumFrameDurationOnPhone: false
+        # The engine is drawn 120 times a second where the screen and the phone can keep that up (rhythm.hpp).
+        CADisableMinimumFrameDurationOnPhone: true
         # The traditional look on iOS 26, without Liquid Glass.
         UIDesignRequiresCompatibility: true
         ITSAppUsesNonExemptEncryption: false

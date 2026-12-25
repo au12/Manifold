@@ -14,7 +14,11 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.opengl.GLSurfaceView
 import android.os.Bundle
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Process
 import android.os.VibratorManager
+import android.view.Choreographer
 import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -141,11 +145,21 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Where the engine is drawn. It has a thread of its own, so a busy screen never holds up the buttons. */
+/** Where the engine is drawn. It has a thread of its own, so a busy screen never holds up the buttons. A second one only listens to the display:
+ * it asks for each picture as the display starts one, and the engine is moved on by that clock. */
 @SuppressLint("ViewConstructor")
-class EngineView(c: Context) : GLSurfaceView(c), GLSurfaceView.Renderer {
-    private var w = 0; private var h = 0
-    init { setEGLContextClientVersion(3); setEGLConfigChooser(8, 8, 8, 0, 0, 0); preserveEGLContextOnPause = true; setRenderer(this); renderMode = RENDERMODE_CONTINUOUSLY; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+class EngineView(c: Context) : GLSurfaceView(c), GLSurfaceView.Renderer, Choreographer.FrameCallback {
+    private var w = 0; private var h = 0; @Volatile private var clock: HandlerThread? = null
+    init { setEGLContextClientVersion(3); setEGLConfigChooser(8, 8, 8, 0, 0, 0); preserveEGLContextOnPause = true; setRenderer(this); renderMode = RENDERMODE_WHEN_DIRTY; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); listen(true) }
+    override fun onDetachedFromWindow() { listen(false); super.onDetachedFromWindow() }
+    override fun onResume() { super.onResume(); listen(isAttachedToWindow) }
+    override fun onPause() { listen(false); super.onPause() }
+    private fun listen(on: Boolean) {
+        if (on == (clock != null)) return; if (!on) { clock?.quit(); clock = null; return }
+        val t = HandlerThread("clock", Process.THREAD_PRIORITY_DISPLAY); clock = t; t.start(); Handler(t.looper).post { Choreographer.getInstance().postFrameCallback(this) }
+    }
+    override fun doFrame(nanos: Long) { if (Thread.currentThread() !== clock) return; Choreographer.getInstance().postFrameCallback(this); if (Core.beat(nanos)) requestRender() }
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) { val wrong = Core.pictureMake(); if (wrong.isEmpty()) Trace.log("picture") { Core.pictureName() } else Trace.trouble("picture", "could not be drawn: $wrong") }
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) { w = width; h = height; Trace.log("picture") { "$width by $height" } }
     override fun onDrawFrame(gl: GL10?) = Core.pictureDraw(w, h)

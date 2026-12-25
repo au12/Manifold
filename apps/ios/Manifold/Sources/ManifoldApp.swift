@@ -37,7 +37,8 @@ struct Root: View { let m: Machine; @State private var parcel: Parcel?; @State p
 /// Calls the machine once a frame.
 @MainActor final class Beat { private var link: CADisplayLink?
     /// Sixty times a second. The tour asks for fewer (`-gentle YES`), because a simulator on a rented Mac draws without a graphics chip.
-    nonisolated static let rate = UserDefaults.standard.bool(forKey: "gentle") ? CAFrameRateRange(minimum: 6, maximum: 10, preferred: 8) : CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+    nonisolated static let gentle = UserDefaults.standard.bool(forKey: "gentle")
+    nonisolated static let rate = gentle ? CAFrameRateRange(minimum: 6, maximum: 10, preferred: 8) : CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
     init(_ m: Machine) { let t = Target { m.frame() }; let l = CADisplayLink(target: t, selector: #selector(Target.step)); l.preferredFrameRateRange = Beat.rate; l.add(to: .main, forMode: .common); link = l }
     private final class Target: NSObject { let go: @MainActor () -> Void; init(_ g: @escaping @MainActor () -> Void) { go = g }; @objc func step() { MainActor.assumeIsolated { go() } } }
 }

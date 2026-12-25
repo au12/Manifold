@@ -71,7 +71,7 @@ fragment float4 FINAL(Flat in [[stage_in]], constant Last &z [[buffer(0)]], text
   c = mix(c, line * .92, e * ink); a = max(a, e * ink);
   c += em;
   if (s + g > 0.) {
-    float infront = step(sD.sample(exact,uv,level(0.)), tD.sample(exact,uv,level(0.)) + .0004), gh = s * infront * ghost; c = mix(c, float3(.74,.80,.82), gh * .55); a = max(a, gh * .5);
+    float infront = step(lin(sD.sample(exact,uv,level(0.))), lin(tD.sample(exact,uv,level(0.))) + .015), gh = s * infront * ghost; c = mix(c, float3(.74,.80,.82), gh * .55); a = max(a, gh * .5);
     float3 fl = sF.sample(smooth_,uv,level(0.)).rgb * g * infront * ghost; c += fl; a = max(a, max(fl.r,fl.b)); }
   c += bl; a = max(a, clamp(max(bl.r,max(bl.g,bl.b)),0.,1.));
   a = max(a, clamp(max(em.r,max(em.g,em.b)),0.,1.));

@@ -5,6 +5,7 @@
 #include <unordered_map>
 #include "app.hpp"
 #include "place.hpp"
+#include "rhythm.hpp"
 
 namespace {
 struct Eye { float vp[16], eye[4], sun[4]; };
@@ -17,7 +18,7 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
 @implementation MFPicture {
     mf *app; id<MTLCommandQueue> queue; id<MTLRenderPipelineState> solid, shell, glow, blur, last, ink; id<MTLDepthStencilState> writes, reads; dispatch_semaphore_t free;
     id<MTLTexture> tC, tN, tE, tD, sN, sF, sD, q0, q1, r0, r1; draw::Place spot; std::unordered_map<int, Loaded> meshes; id<MTLBuffer> flat[3][2]; int turn; draw::Still still;
-    std::atomic<bool> ready; NSString *wrong;
+    std::atomic<bool> ready; NSString *wrong; draw::Rhythm rhythm;
 }
 
 - (nullable instancetype)initWithApp:(mf *)a {
@@ -91,12 +92,14 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
     memcpy(to.contents, p.v.data(), n); [e setRenderPipelineState:ink]; [e setVertexBuffer:to offset:0 atIndex:0]; [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:p.v.size()];
 }
 
-- (void)drawIn:(CAMetalLayer *)layer after:(double)dt {
+- (void)drawIn:(CAMetalLayer *)layer at:(double)moment {
+    if (!rhythm.beat(moment)) return;
+    bool heavy; const double dt = std::min(rhythm.since(heavy), 0.1);
     if (!ready || app->stage.covered || layer.drawableSize.width < 8 || layer.drawableSize.height < 8) { std::lock_guard<std::recursive_timed_mutex> l(app->m); app->tick(dt); return; }
     if (dispatch_semaphore_wait(free, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC))) return;
     id<CAMetalDrawable> out = [layer nextDrawable]; if (!out) { dispatch_semaphore_signal(free); return; }
     id<MTLCommandBuffer> b = [queue commandBuffer]; turn = (turn + 1) % 3;
-    { std::lock_guard<std::recursive_timed_mutex> l(app->m); app->tick(dt); still.take(app->stage); }        // drawn from a copy, so that no button waits for the picture
+    { std::lock_guard<std::recursive_timed_mutex> l(app->m); if (heavy) app->stage.lighter(); app->tick(dt); still.take(app->stage); }        // drawn from a copy, so that no button waits for the picture
     {
         const draw::Still &s = still; const int W = int(out.texture.width), H = int(out.texture.height);
         const bool shows = s.shows && spot.find(s.items, s.cam.vp, W, H, std::min(1.0, s.scale() * s.W / W)); if (shows) [self engine:s into:b];

@@ -4,6 +4,7 @@
 #include <condition_variable>
 #include "../../../../../phone/app.hpp"
 #include "../../../../../phone/gles.hpp"
+#include "../../../../../phone/rhythm.hpp"
 #if __has_include(<aaudio/AAudio.h>)
 #include <aaudio/AAudio.h>
 #define SPEAKER 1
@@ -60,7 +61,7 @@ private:
 Speaker& speaker() { static Speaker one; return one; }
 
 draw::Gles& picture() { static draw::Gles one; return one; }
-std::chrono::steady_clock::time_point drawn;
+draw::Rhythm rhythm;
 std::string rendererName;
 
 Build buildFrom(JNIEnv* e, jdoubleArray a) { Build b{}; e->GetDoubleArrayRegion(a, 0, MF_BUILD, b.data()); return b; }
@@ -106,9 +107,10 @@ FN(jintArray, quiz) { int q[MQ_STATE]; mf_quiz(app(), q); const jintArray a = e-
 FN(void, speaker, jboolean on) { if (on) speaker().start(); else speaker().stop(); }
 FN(jintArray, speakerFacts) { int q[8]; speaker().facts(q); const jintArray a = e->NewIntArray(8); e->SetIntArrayRegion(a, 0, 8, reinterpret_cast<const jint*>(q)); return a; }
 FN(void, pump, jint frames) { std::vector<float> a(960); while (frames > 0) { const int n = std::min<int>(frames, 480); mf_audio(app(), a.data(), n); frames -= n; } }
-FN(jstring, pictureMake) { drawn = {}; const bool ok = picture().make(); const std::string name = picture().name(); { const Lock l(app()->m); rendererName = ok ? name : name + ", which failed: " + picture().error; } return say(e, ok ? "" : picture().error); }
-FN(void, pictureDraw, jint w, jint h) { const auto t = std::chrono::steady_clock::now(); const double dt = drawn.time_since_epoch().count() ? std::chrono::duration<double>(t - drawn).count() : 0.016; drawn = t;
-    static draw::Still still; { const Lock l(app()->m); app()->tick(std::min(dt, 0.1)); still.take(app()->stage); } picture().frame(still, w, h); }
+FN(jstring, pictureMake) { const bool ok = picture().make(); const std::string name = picture().name(); { const Lock l(app()->m); rendererName = ok ? name : name + ", which failed: " + picture().error; } return say(e, ok ? "" : picture().error); }
+FN(jboolean, beat, jlong nanos) { return rhythm.beat(static_cast<double>(nanos) / 1e9); }
+FN(void, pictureDraw, jint w, jint h) { bool heavy; const double dt = std::min(rhythm.since(heavy), 0.1);
+    static draw::Still still; { const Lock l(app()->m); if (heavy) app()->stage.lighter(); app()->tick(dt); still.take(app()->stage); } picture().frame(still, w, h); }
 FN(void, tick, jdouble dt) { mf_tick(app(), dt); }
 FN(jstring, pictureName) { const Lock l(app()->m); return say(e, rendererName); }
 

@@ -6,6 +6,7 @@
 //   check shot --out x.ppm   draws one picture with OpenGL ES off screen (needs EGL; compiled with -DMANIFOLD_GL)
 #include <cstring>
 #include "app.hpp"
+#include "rhythm.hpp"
 #ifdef MANIFOLD_GL
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -35,6 +36,22 @@ static int model() {
     return 0;
 }
 
+// A minute on a phone with this display, where a picture takes so many seconds to draw: how many are shown in the last ten seconds, and how
+// many of those a start late. Being told to make it lighter helps by a tenth.
+static std::pair<int, int> minute(double hz, double needs) {
+    draw::Rhythm r; double free = 0, from = -1, last = 0; int shown = 0, late = 0; std::vector<double> steps;
+    for (int k = 1; k < 60 * hz; ++k) {
+        const double at = k / hz; if (from >= 0 && free < at) { bool heavy; const double dt = r.since(heavy); if (heavy) needs *= 0.9; free = std::max(free, from) + needs; from = -1; if (at > 50) { ++shown; steps.push_back(dt); } }
+        last = at; if (r.beat(at)) from = at;
+    }
+    if (!steps.empty()) { auto s = steps; std::sort(s.begin(), s.end()); for (double d : steps) late += d > s[s.size() / 2] * 1.4; } OK(last > 59, "a minute"); return {shown, late};
+}
+static void rhythm() {
+    for (const auto& [hz, needs, least, most] : {std::tuple{120.0, 0.004, 1190, 1205}, std::tuple{120.0, 0.010, 590, 605}, std::tuple{60.0, 0.010, 590, 605}, std::tuple{60.0, 0.024, 560, 605}, std::tuple{90.0, 0.014, 850, 905}, std::tuple{144.0, 0.009, 710, 725}}) {
+        const auto [shown, late] = minute(hz, needs); OK(shown >= least && shown <= most && late * 20 <= shown, "%g Hz, %g ms: %d in ten seconds, %d late", hz, needs * 1000, shown, late);
+    }
+}
+
 static int app() {
     mf* a = mf_new(); double b[MF_BUILD]; float s[MF_STATE]; std::vector<float> out(1024 * 2); const auto id = [](const char* n) { for (size_t i = 0; i < garage().size(); ++i) if (garage()[i].id == n) return static_cast<int>(i); return -1; };
     float peak = 0; const auto run = [&](double secs) { for (int k = 0; k < secs * 60; ++k) { mf_audio(a, out.data(), 800); for (int i = 0; i < 1600; ++i) { OK(std::isfinite(out[i]), "sample"); peak = std::max(peak, std::fabs(out[i])); } mf_tick(a, 1 / 60.0); } mf_state(a, s, MF_STATE); };
@@ -56,7 +73,7 @@ static int app() {
     // The audio thread and the screen at the same time, while everything is being changed.
     std::atomic<bool> go{true}; std::thread play([&] { std::vector<float> o(512); while (go) mf_audio(a, o.data(), 256); }); std::thread see([&] { while (go) { const float* v; mf_ink(a, MF_SPECTRUM, -1, 300, 90, &v); mf_state(a, s, MF_STATE); std::this_thread::sleep_for(std::chrono::milliseconds(1)); } });
     for (int k = 0; k < 200; ++k) { const int e = k * 7 % mf_count(); mf_stock(a, e, b); mf_choose(a, e, b, k % 3); mf_tick(a, 0.016); b[P_MUFFLER] = k % 4; mf_build(a, b); mf_pedals(a, k % 2, 0); mf_view(a, k % 3); mf_tick(a, 0.016); std::this_thread::sleep_for(std::chrono::milliseconds(2)); } go = false; play.join(); see.join();
-    mf_free(a); std::puts(failed ? "failed" : "ok"); return failed ? 1 : 0;
+    mf_free(a); rhythm(); std::puts(failed ? "failed" : "ok"); return failed ? 1 : 0;
 }
 
 #ifdef MANIFOLD_GL
