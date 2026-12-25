@@ -3,7 +3,7 @@
 | Folder | What is in it |
 |---|---|
 | `core/` | The simulation, header-only C++17: `dsp`, `exhaust`, `engine`, `garage` (the engines), `studio` (microphones), `driver` (the demo). `host.hpp` holds the numbers every app and the simulation agree on, and `bridge.cpp` is the WebAssembly interface. |
-| `web/public/` | The app: plain JavaScript modules, no framework. `worklet.js` runs the simulation, `stage.js` and `model.js` draw the engine, `gl.js` renders. |
+| `web/public/` | The app: plain JavaScript modules, no framework. `worklet.js` runs the simulation. `model.js` builds the engine from its numbers, with `valves.js` for the valve gear and `pipes.js` for the exhaust, `stage.js` moves it and `gl.js` renders. |
 | `server/` | A small Go server for the built files. |
 | `apps/mac`, `apps/windows` | Windows around the same app. |
 | `apps/phone` | What both phone apps share, in C++: the engine's drawing, the camera, the instruments, the quiz, and `manifold.h`, the one interface to all of it. |
@@ -26,7 +26,7 @@ Then open http://localhost:18436.
 ## Test
 
 ```sh
-npm test                      # simulation, links, quiz
+npm test                      # simulation, links, quiz, the phones' drawing, parts that collide
 npx playwright install chromium && npm run test:ui
 cd server && go test ./...
 cd apps/mac && swift test     # also on Linux
@@ -72,4 +72,4 @@ Run `./manifold` to drive, `--list` for the engines, `--render 6 out.wav 30` to 
 
 ## Add an engine
 
-Copy an entry in `core/garage.hpp`, give it an `id` of its own and change the numbers. The drawing, the dyno, the quiz and the list follow. A well-known upgrade can go in `kits`; it appears next to the maps. Then `npm run build && npm test`, and `./manifold --test`.
+Copy an entry in `core/garage.hpp`, give it an `id` of its own and change the numbers. The drawing, the dyno, the quiz and the list follow. A well-known upgrade can go in `kits`; it appears next to the maps. Two valves a cylinder, pushrods and air cooling are set in the short lists at the end of the file. Then `npm run build && npm test`, and `./manifold --test`.
