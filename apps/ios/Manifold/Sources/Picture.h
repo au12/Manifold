@@ -15,5 +15,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property(readonly) BOOL drawing;
 /// The display starts a new picture at this moment, in seconds. Moves the engine on to it and draws it. Call from one thread only.
 - (void)drawIn:(CAMetalLayer *)layer at:(double)moment;
+/// Waits until everything asked for so far has been drawn.
+- (void)finish;
 @end
 NS_ASSUME_NONNULL_END

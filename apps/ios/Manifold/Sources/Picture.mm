@@ -114,4 +114,5 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
     }
     dispatch_semaphore_t f = free; [b addCompletedHandler:^(id<MTLCommandBuffer>) { dispatch_semaphore_signal(f); }]; [b presentDrawable:out]; [b commit];
 }
+- (void)finish { for (int i = 0; i < 3; ++i) dispatch_semaphore_wait(free, DISPATCH_TIME_FOREVER); for (int i = 0; i < 3; ++i) dispatch_semaphore_signal(free); }
 @end

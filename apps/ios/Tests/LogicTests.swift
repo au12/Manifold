@@ -1,3 +1,4 @@
+import Metal
 import SwiftUI
 import XCTest
 @testable import Manifold
@@ -49,5 +50,35 @@ import XCTest
             XCTAssertLessThan(best, 15, name)
         } }
     }
+    /// The engine as Metal draws it: whole, its exhaust, and taken apart. The shaders are a translation by hand and the phone
+    /// itself compiles them, so nothing else says whether they work. With SCREENS set to a folder the pictures are kept there.
+    func testTheEngineIsDrawn() throws {
+        let m = try machine(); guard let p = MFPicture(app: m.core) else { throw XCTSkip("This Mac has no Metal.") }
+        let late = Date(timeIntervalSinceNow: 120); while !p.drawing, p.trouble.isEmpty, Date() < late { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05)) }
+        XCTAssertEqual(p.trouble, ""); XCTAssertTrue(p.drawing, "the shaders were never ready")
+        let w = 768, h = 1280, sheet = Sheet(); sheet.device = p.device; sheet.pixelFormat = .bgra8Unorm; sheet.framebufferOnly = false; sheet.drawableSize = CGSize(width: w, height: h)
+        let c = try XCTUnwrap(m.garage["vw-cc"]); mf_set(m.core, Int32(MF_DETAIL), 1); m.choose(c, start: 2); m.fit(try XCTUnwrap(c.presets.first { $0.name == "Race" })); mf_layout(m.core, Double(w) / 2, Double(h) / 2, 2, 0, 0, Double(w) / 2, Double(h) / 2); m.press(0, 1)
+        for (view, name) in ["engine", "exhaust", "apart"].enumerated() {
+            m.look(Int32(view)); run(m, 2.5); let from = Date(); p.draw(in: sheet, at: CACurrentMediaTime()); p.finish(); let took = Date().timeIntervalSince(from), px = try pixels(try XCTUnwrap(sheet.last, name).texture)
+            // Above the rev counter there is nothing but the engine: how much of that isn't the floor, and how much glows.
+            var some = 0, hot = 0, all = 0
+            for y in h * 12 / 100..<h * 42 / 100 { for x in w * 15 / 100..<w * 80 / 100 { let i = (y * w + x) * 4, b = Int(px[i]), g = Int(px[i + 1]), r = Int(px[i + 2]); all += 1; if abs(r - 15) > 12 || abs(g - 19) > 12 || abs(b - 21) > 12 { some += 1 }; if r > 200, b < 120 { hot += 1 } } }
+            print("SCREEN metal \(name): \(some * 100 / all)% engine, \(hot * 100 / all)% red hot, drawn in \(String(format: "%.2f", took)) s by \(p.name)")
+            if let to = ProcessInfo.processInfo.environment["SCREENS"] { try picture(px, w, h).write(to: URL(fileURLWithPath: to).appendingPathComponent("metal-\(name).png")) }
+            XCTAssertGreaterThan(some * 100, all * 20, "\(name): the engine is missing"); XCTAssertGreaterThan(hot * 100, all, "\(name): nothing glows")
+        }
+    }
+    private func pixels(_ t: MTLTexture) throws -> [UInt8] {
+        let row = t.width * 4, to = try XCTUnwrap(t.device.makeBuffer(length: row * t.height)), q = try XCTUnwrap(t.device.makeCommandQueue()), b = try XCTUnwrap(q.makeCommandBuffer()), e = try XCTUnwrap(b.makeBlitCommandEncoder())
+        e.copy(from: t, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0), sourceSize: MTLSize(width: t.width, height: t.height, depth: 1), to: to, destinationOffset: 0, destinationBytesPerRow: row, destinationBytesPerImage: row * t.height)
+        e.endEncoding(); b.commit(); b.waitUntilCompleted(); XCTAssertNil(b.error); return [UInt8](UnsafeRawBufferPointer(start: to.contents(), count: row * t.height))
+    }
+    private func picture(_ px: [UInt8], _ w: Int, _ h: Int) throws -> Data {
+        let d = try XCTUnwrap(CGDataProvider(data: Data(px) as CFData)), how = CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+        let i = try XCTUnwrap(CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: how, provider: d, decode: nil, shouldInterpolate: false, intent: .defaultIntent)); return try XCTUnwrap(UIImage(cgImage: i).pngData())
+    }
     func testACrashIsReadable() { let t = Crash.frames(Data(#"{"callStacks":[{"threadAttributed":true,"callStackRootFrames":[{"binaryName":"libsystem","offsetIntoBinaryTextSegment":12,"subFrames":[{"binaryName":"Manifold","offsetIntoBinaryTextSegment":99999999}]}]}]}"#.utf8)); XCTAssertTrue(t.hasPrefix("libsystem +12\nManifold +99999999"), t) }
 }
+
+/// Something for the engine to be drawn on that remembers its last picture.
+private final class Sheet: CAMetalLayer { var last: CAMetalDrawable?; override func nextDrawable() -> CAMetalDrawable? { last = super.nextDrawable(); return last } }
