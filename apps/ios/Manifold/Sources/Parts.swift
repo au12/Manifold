@@ -23,8 +23,12 @@ struct Instrument: View { let m: Machine, what: Int
     init<T: BinaryInteger>(_ m: Machine, _ what: T) { self.m = m; self.what = Int(what) }
     var body: some View { let beat = m.beat; Canvas { g, s in _ = beat; Pen.ink(g, s, m.core, what, -1) }.accessibilityHidden(true) }
 }
-/// The small drawing that stands for an engine: its block from the front, and a mark where each cylinder fires.
-struct Emblem: View { let m: Machine, engine: Int, side: CGFloat; var body: some View { Canvas { g, s in Pen.ink(g, s, m.core, MF_EMBLEM, engine) }.frame(width: side, height: side).accessibilityHidden(true) } }
+/// The picture that stands for an engine: its own model, drawn once by tools/portraits.mjs when the app is built.
+struct Portrait: View { let id: String
+    private static let kept = NSCache<NSString, UIImage>()
+    static func picture(_ id: String) -> UIImage? { if let i = kept.object(forKey: id as NSString) { return i }; guard let u = Bundle.main.url(forResource: id, withExtension: "png", subdirectory: "portraits"), let i = UIImage(contentsOfFile: u.path) else { return nil }; kept.setObject(i, forKey: id as NSString); return i }
+    var body: some View { Color.clear.aspectRatio(1.5, contentMode: .fit).overlay { if let i = Self.picture(id) { Image(uiImage: i).resizable().interpolation(.high) } }.accessibilityHidden(true) }
+}
 
 /// The m from icon.svg, small, for the header.
 struct Mark: View { let side: CGFloat

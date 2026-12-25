@@ -68,7 +68,7 @@ jobs:
           tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           "$tools/aapt2" dump badging "Manifold-$v.apk" | grep -E "^package|native-code|uses-permission"
           "$tools/apksigner" verify --print-certs "Manifold-$v.apk" | grep -o "CN=[^,]*" | head -1
-          for f in assets/phone.json lib/arm64-v8a/libmanifold.so lib/armeabi-v7a/libmanifold.so lib/x86_64/libmanifold.so; do unzip -l "Manifold-$v.apk" | grep -q "$f" || { echo "::error::$f is not in the app"; exit 1; }; done
+          for f in assets/phone.json assets/portraits/vw-cc.png lib/arm64-v8a/libmanifold.so lib/armeabi-v7a/libmanifold.so lib/x86_64/libmanifold.so; do unzip -l "Manifold-$v.apk" | grep -q "$f" || { echo "::error::$f is not in the app"; exit 1; }; done
       - uses: actions/upload-artifact@v7
         with:
           name: Manifold-android

@@ -5,3 +5,4 @@
 !web
 !server
 !tools/build-web.mjs
+!tools/portraits.mjs

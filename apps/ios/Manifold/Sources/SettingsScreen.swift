@@ -57,7 +57,7 @@ private struct BuildsPage: View { let m: Machine
     var body: some View { let cars = m.store.builds().compactMap { m.garage[$0] }.sorted { $0.index < $1.index }
         Text("What you change on an engine is kept with that engine, on this device.").words()
         if cars.isEmpty { Now(color: C.quiet, title: "Every engine is stock", text: "Tap Build under the engine to change its exhaust, its tune or its cam.") }
-        else { Card { ForEach(cars) { c in if c.id != cars[0].id { Rule() }; Button { m.choose(c) } label: { HStack(spacing: 14) { Emblem(m: m, engine: c.index, side: 40); VStack(alignment: .leading) { Text(c.short).item(); let k = c.changes(m.store.build(c)); Text(k == 1 ? "One change" : "\(k) changes").small() }; Spacer() }.padding(.horizontal, 16).padding(.vertical, 10) }.buttonStyle(Quiet()) } }
+        else { Card { ForEach(cars) { c in if c.id != cars[0].id { Rule() }; Button { m.choose(c) } label: { HStack(spacing: 14) { Portrait(id: c.id).frame(width: 60); VStack(alignment: .leading) { Text(c.short).item(); let k = c.changes(m.store.build(c)); Text(k == 1 ? "One change" : "\(k) changes").small() }; Spacer() }.padding(.horizontal, 16).padding(.vertical, 10) }.buttonStyle(Quiet()) } }
             Danger(title: "Put every engine back to stock", text: "This forgets the builds of \(cars.count) \(cars.count == 1 ? "engine" : "engines"). Favourites and quiz scores stay.", action: "Back to stock") { m.forgetBuilds(); m.say("Every engine is stock again") } }
     }
 }

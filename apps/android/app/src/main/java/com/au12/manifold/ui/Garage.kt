@@ -65,16 +65,18 @@ import kotlinx.coroutines.delay
         if (found.isEmpty()) Column(Modifier.fillMaxWidth().padding(top = 60.dp, start = 30.dp, end = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(if (family == STARRED && text.isEmpty()) "No favourites yet" else "No engine matches", style = T.head); Text(if (family == STARRED && text.isEmpty()) "Tap the star on an engine to keep it here." else "Try a maker, a layout such as V8, or a code such as 2JZ.", Modifier.padding(top = 6.dp), style = T.body) }
         LazyVerticalGrid(GridCells.Adaptive(164.dp), Modifier.fillMaxSize(), at, PaddingValues(14.dp, 4.dp, 14.dp, 14.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             for (f in m.garage.families) { val own = found.filter { it.family == f }; if (own.isEmpty()) continue
-                item(span = { GridItemSpan(maxLineSpan) }, key = "f $f") { Text(f, Modifier.padding(top = 10.dp, bottom = 2.dp), style = T.strong, color = C.soft) }
+                item(span = { GridItemSpan(maxLineSpan) }, key = "f $f") { Row(Modifier.padding(top = 16.dp, bottom = 2.dp), Arrangement.spacedBy(8.dp)) { Text(f, Modifier.alignByBaseline(), style = T.strong); Text("${own.size}", Modifier.alignByBaseline(), style = T.small) } }
                 items(own, key = { it.id }) { c -> CarCard(m, c, c.id in builds) } }
         }
     }
 }
 private const val STARRED = "*"
 @Composable private fun CarCard(m: Machine, c: Car, built: Boolean) { val on = c.id == m.car.id; val starred = c.id in m.favourites
-    Column(Modifier.fillMaxWidth().height(156.dp).clip(Round).background(if (on) C.iron3 else C.iron).border(if (on) 2.dp else 1.dp, if (on) C.chalk else C.line, Round).clickable(role = Role.Button) { m.buzz.click(); m.choose(c) }.semantics { selected = on; contentDescription = c.name }.padding(12.dp)) {
-        Row(Modifier.fillMaxWidth()) { Emblem(c.index, 74.dp); Spacer(Modifier.weight(1f)); if (built) Icon(Icons.Outlined.Build, "Changed from stock", Modifier.padding(top = 2.dp, end = 2.dp).size(18.dp), C.soft); Icon(if (starred) Icons.Rounded.Star else Icons.Outlined.StarBorder, if (starred) "Not a favourite any more" else "Add to favourites", Modifier.offset(8.dp, (-8).dp).clip(Small).clickable { m.favourite(c) }.padding(10.dp).size(22.dp), if (starred) C.chalk else C.quiet) }
-        Spacer(Modifier.weight(1f)); Text(c.short, style = T.item, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = T.small.lineHeight * 1.12f); Text(c.facts, Modifier.padding(top = 3.dp), style = T.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Box(Modifier.fillMaxWidth().clip(Round).background(if (on) C.iron3 else C.iron).border(if (on) 2.dp else 1.dp, if (on) C.chalk else C.line, Round).clickable(role = Role.Button) { m.buzz.click(); m.choose(c) }.semantics { selected = on; contentDescription = c.name }) {
+        Column { Portrait(c, Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 26.dp, bottom = 10.dp))
+            Column(Modifier.padding(start = 14.dp, end = 10.dp, bottom = 13.dp)) { Text(c.short, style = T.item, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(c.facts, Modifier.padding(top = 2.dp), style = T.label, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
+        if (built) Icon(Icons.Outlined.Build, "Changed from stock", Modifier.padding(12.dp).size(18.dp), C.soft)
+        Icon(if (starred) Icons.Rounded.Star else Icons.Outlined.StarBorder, if (starred) "Not a favourite any more" else "Add to favourites", Modifier.align(Alignment.TopEnd).clip(Small).clickable { m.favourite(c) }.padding(12.dp).size(22.dp), if (starred) C.chalk else C.quiet)
     }
 }
 

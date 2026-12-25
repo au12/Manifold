@@ -28,6 +28,10 @@ targets:
       # The engines and what the garage can change, made from core/ by tools/build-phone.mjs.
       - path: ../../build/phone/assets/phone.json
         buildPhase: resources
+      # The picture of each engine, drawn from the same model by tools/portraits.mjs.
+      - path: ../../build/phone/assets/portraits
+        type: folder
+        buildPhase: resources
     info:
       path: Manifold/Info.plist
       properties:

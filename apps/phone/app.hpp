@@ -146,7 +146,7 @@ struct mf {
             case MF_SPECTRUM: tools.spectrum(x, garage()[engine], heardLast(8192), rpm * pace); break;
             case MF_FINGERPRINT: tools.fingerprint(x, garage()[engine], heardLast(8192 + 4096), rpm); break;
             case MF_STRIP: tools.strip(x, garage()[engine], pipes, s, stage, pace < 0.3, point); break;
-            case MF_DYNO_SHEET: sheet(x); break; case MF_EMBLEM: draw::Instruments::emblem(x, e, -1, draw::CHALK); break; case MF_EMBLEM_LIVE: draw::Instruments::emblem(x, e, running ? stage.deg : -1, draw::CHALK); break; case MF_SHOW: walked(x); break;
+            case MF_DYNO_SHEET: sheet(x); break; case MF_SHOW: walked(x); break;
             default: break;
         }
     }

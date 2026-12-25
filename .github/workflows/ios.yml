@@ -76,7 +76,7 @@ jobs:
           grep -E "error:|warning: .*(deprecated|unused)|BUILD (SUCCEEDED|FAILED)" build.log | sort -u | head -40 || true
           grep -q "BUILD SUCCEEDED" build.log
           mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Manifold.app Payload/
-          for f in phone.json Barlow-Medium.ttf Assets.car PrivacyInfo.xcprivacy; do [ -e "Payload/Manifold.app/$f" ] || { echo "::error::$f is not in the app"; exit 1; }; done
+          for f in phone.json portraits/vw-cc.png Barlow-Medium.ttf Assets.car PrivacyInfo.xcprivacy; do [ -e "Payload/Manifold.app/$f" ] || { echo "::error::$f is not in the app"; exit 1; }; done
           zip -qr "Manifold-$v-unsigned.ipa" Payload; ls -la Manifold-*.ipa
       - uses: actions/upload-artifact@v7
         with:

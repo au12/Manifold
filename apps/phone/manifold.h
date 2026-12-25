@@ -17,7 +17,7 @@ enum { MF_VOLUME = 3, MF_MIC = 4, MF_PACE = 5, MF_TUNNEL = 6, MF_TRACTION = 8,
 enum { MF_RPM, MF_GEAR, MF_SPEED, MF_FLAGS, MF_HP, MF_NM, MF_BOOST, MF_MAP, MF_EGT, MF_PEDAL, MF_BRAKE, MF_THROTTLE, MF_HEAT, MF_GLOW, MF_STROBE, MF_FPS, MF_QUALITY, MF_LOAD, MF_HZ,
        MF_POPS, MF_TOO_FAST, MF_RECORDING, MF_REDLINE, MF_TOP, MF_CAR_X, MF_LEVER_NOW, MF_DEMO_NOW, MF_MIC_NOW, MF_HUM, MF_ON, MF_PEAK, MF_LEVEL, MF_DYNO, MF_DEG, MF_SLIP, MF_ESC_LIT, MF_STATE };                  /* esc lit: the light on the ESC button, which flickers while it holds the throttle back */
 /* drawings for mf_ink */
-enum { MF_ORDER, MF_PRESSURE, MF_SPECTRUM, MF_FINGERPRINT, MF_STRIP, MF_DYNO_SHEET, MF_EMBLEM, MF_EMBLEM_LIVE, MF_SHOW };                 /* MF_SHOW: the page of the walk through the simulation that is open. It moves on by itself, and needs a picture every frame */
+enum { MF_ORDER, MF_PRESSURE, MF_SPECTRUM, MF_FINGERPRINT, MF_STRIP, MF_DYNO_SHEET, MF_SHOW };                 /* MF_SHOW: the page of the walk through the simulation that is open. It moves on by itself, and needs a picture every frame */
 /* words for mf_text */
 enum { MF_HINT, MF_NOTE, MF_DYNO_POWER, MF_DYNO_LOUD, MF_QUIZ_HINT, MF_QUIZ_VERDICT, MF_QUIZ_SHARE, MF_QUIZ_MARKS, MF_SHOW_ENGINE, MF_SHOW_HEAD, MF_SHOW_TEXT, MF_SHOW_SMALL, MF_SHOW_BUTTON, MF_SHOW_OTHER, MF_SHOW_OFF, MF_SHOW_ON, MF_VALUE = 1000 };  /* MF_VALUE + a build number: that setting, as people say it. MF_SHOW_HEAD and on: of the page given as the value */
 /* what mf_quiz fills in */
