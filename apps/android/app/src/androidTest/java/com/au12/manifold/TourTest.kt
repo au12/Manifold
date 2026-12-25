@@ -30,12 +30,14 @@ class TourTest {
     /** Presses near the top of a pedal and holds it there; the picture is taken while it is down. */
     private fun hold(says: String, ms: Long, during: () -> Unit = {}) { val r = middle(says); val t = Thread { shell("input swipe ${r.centerX()} ${r.top + r.height() / 4} ${r.centerX()} ${r.top + r.height() / 5} $ms") }; t.start(); Thread.sleep(ms * 3 / 5); during(); t.join() }
     private fun shot(name: String) = run { var b: Bitmap? = null; for (i in 0 until 10) { b = ui.takeScreenshot(); if (b != null) break; Thread.sleep(1000) }; b!! }.let { b -> File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+    /** Whether the engine is on a picture: light lines in the middle of the upper half, where nothing else stands. A driver that can't do what the renderer asks leaves a black box there, without an error. */
+    private fun drawn(name: String) { val b = android.graphics.BitmapFactory.decodeFile(File(dir, "$name.png").path); var n = 0; for (y in b.height / 6 until b.height * 9 / 20) for (x in b.width / 4 until b.width * 3 / 4) if (android.graphics.Color.green(b.getPixel(x, y)) > 110) n++; assertTrue("the engine is drawn on $name: $n light pixels", n > 500) }
     private fun <T> machine(read: (Machine) -> T): T { var v: T? = null; inst.runOnMainSync { v = read(MainActivity.machine(app)) }; return v!! }
 
     @Test fun tour() {
         app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); machine { m -> m.setting { mph = true; detail = 2 }; m.openTour(); Trace.set(true) }
         find("Follow the air"); Thread.sleep(3000); shot("00-tour"); machine { it.tour(3) }; Thread.sleep(3500); shot("00-tour-fire"); machine { it.tour(7) }; Thread.sleep(2500); shot("00-tour-live"); tap("Close"); machine { if (it.on) it.ignition() }
-        find("Start the engine"); Thread.sleep(3000); shot("01-cold"); tap("Start the engine", 5000); assertTrue("it runs", machine { it.on }); shot("02-idle")
+        find("Start the engine"); Thread.sleep(3000); shot("01-cold"); tap("Start the engine", 5000); assertTrue("it runs", machine { it.on }); shot("02-idle"); drawn("02-idle")
         hold("Gas", 5000) { shot("03-gas") }; assertTrue("it revved", machine { it[S.POPS] >= 0 })
         tap("D"); hold("Gas", 8000) { shot("04-drive") }; assertTrue("it moved", machine { it[S.SPEED] > 3 }); tap("N")
         tap("View: engine", "View: exhaust", 2500); shot("05-exhaust"); tap("View: exhaust", "View: taken apart", 2500); shot("06-apart"); tap("View: taken apart", "View: engine")
@@ -44,7 +46,7 @@ class TourTest {
         tap(machine { it.car.name } + ". Choose an engine", "Surprise me"); shot("12-garage"); machine { it.choose(it.garage["mazda-787b"] ?: it.garage.cars[5]) }; Thread.sleep(4000); hold("Gas", 2500) { shot("13-another") }
         tap("Guess the engine", "Easy ten"); shot("14-quiz"); machine { it.quizBegin(0) }; Thread.sleep(3500); shot("15-question"); machine { it.quizAnswer(it.ear(Q.ANSWER)) }; Thread.sleep(2500); shot("16-answer"); machine { it.quizLeave(true) }; Thread.sleep(800)
         tap("Settings", "Help and support"); shot("17-settings"); tap("Help and support", "Check everything"); tap("Check everything", 3000); shot("18-help"); machine { it.page = Page.DRIVE }; find("Gas")
-        ui.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90); Thread.sleep(3500); shot("19-sideways"); hold("Gas", 2500) { shot("20-sideways-gas") }; ui.setRotation(android.app.UiAutomation.ROTATION_FREEZE_0); Thread.sleep(1500)
+        ui.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90); Thread.sleep(3500); shot("19-sideways"); drawn("19-sideways"); hold("Gas", 2500) { shot("20-sideways-gas") }; ui.setRotation(android.app.UiAutomation.ROTATION_FREEZE_0); Thread.sleep(1500)
         File(dir, "report.md").writeText(Report.summary(Report.check(Report.facts(app, MainActivity.machine(app))), Report.about(MainActivity.machine(app)), Crash.last(app), Report.exits(app), Trace.troubles(), Trace.recent())); File(dir, "record.txt").writeText(Trace.recent().joinToString("\n"))
         assertTrue("nothing crashed", Crash.last(app) == null)
     }

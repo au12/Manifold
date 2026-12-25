@@ -117,16 +117,17 @@ private:
         start(); clear(fShell, 2); use(shell); view(); if (s.ghost() > 0.01) for (const Item& it : s.items) if (it.layer == Layer::Shell) { one("id", it.id / 255.0); draw(it); }
 
         // What turns, at each of the picture's moments, inked and added up
+        // A new sum is written, not blended with 0 times what new memory holds: that can be no number at all, and stays. And it is the constant colour that fades the old one, because the Android emulator's driver gets the constant alpha wrong for half floats.
         if (s.moments > 1) {
-            const std::array<int, 6> here{spot.x, spot.y, spot.w, spot.h, w, h}; const float fresh = here == summed && deep ? static_cast<float>(s.fresh) : 1; summed = here; glBlendColor(0, 0, 0, 1 - fresh);
+            const std::array<int, 6> here{spot.x, spot.y, spot.w, spot.h, w, h}; const float fresh = here == summed && deep ? static_cast<float>(s.fresh) : 1; summed = here; const float kept = 1 - fresh; glBlendColor(kept, kept, kept, kept);
             const int rim = Place::rim(s.line()); Place::Reach turning{}; const auto only = [&](int m) { const auto r = spot.pixels(turning, m); glScissor(r[0], r[1], r[2], r[3]); };
             for (int k = 0; k < s.moments; ++k) {
                 start(); if (k) { turning = Place::reach(s.quick[k], vp); glEnable(GL_SCISSOR_TEST); only(rim * 2); }        // only where something turns
                 clear(fKept, 3); glBindFramebuffer(GL_READ_FRAMEBUFFER, to[fSolid]); glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
                 glBindFramebuffer(GL_FRAMEBUFFER, to[fKept]); solids(s.quick[k]); gas(s.quick[k], fKeptLight, kD);
-                glBindFramebuffer(GL_FRAMEBUFFER, to[fSum]); if (k) only(rim); glDisable(GL_DEPTH_TEST); glEnable(GL_BLEND); glBlendFunc(GL_ONE, k ? GL_ONE : GL_CONSTANT_ALPHA); inked(moment, s, {{"tC", kC}, {"tN", kN}, {"tE", kE}, {"tD", kD}, {"sD", sD}}); one("share", fresh / static_cast<float>(s.moments)); one("flash", s.flash); glDrawArrays(GL_TRIANGLES, 0, 3);
+                glBindFramebuffer(GL_FRAMEBUFFER, to[fSum]); if (k) only(rim); glDisable(GL_DEPTH_TEST); if (k || kept > 0) glEnable(GL_BLEND); else glDisable(GL_BLEND); glBlendFunc(GL_ONE, k ? GL_ONE : GL_CONSTANT_COLOR); inked(moment, s, {{"tC", kC}, {"tN", kN}, {"tE", kE}, {"tD", kD}, {"sD", sD}}); one("share", fresh / static_cast<float>(s.moments)); one("flash", s.flash); glDrawArrays(GL_TRIANGLES, 0, 3);
             }
-            glDisable(GL_SCISSOR_TEST); glBindFramebuffer(GL_FRAMEBUFFER, to[fLight]); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA); use(merge); part(); int unit = 0;
+            glDisable(GL_SCISSOR_TEST); glBindFramebuffer(GL_FRAMEBUFFER, to[fLight]); glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA); use(merge); part(); int unit = 0;
             for (auto [name, t] : {std::pair<const char*, int>{"mC", mC}, {"mE", mE}}) { glActiveTexture(GL_TEXTURE0 + static_cast<GLenum>(unit)); glBindTexture(GL_TEXTURE_2D, tex[t]); glUniform1i(at(name), unit++); } glDrawArrays(GL_TRIANGLES, 0, 3);
         } else summed = {};
 

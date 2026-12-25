@@ -416,7 +416,7 @@ export class Renderer {
 
     // What turns, at each of the picture's moments, inked and added up
     if (many) {
-      const fresh = this.old === r && this.deep !== gl.RGBA8 ? opt.fresh ?? 1 : 1; this.old = r; gl.blendColor(0, 0, 0, 1 - fresh);
+      const fresh = this.old === r && this.deep !== gl.RGBA8 ? opt.fresh ?? 1 : 1, kept = 1 - fresh; this.old = r; gl.blendColor(kept, kept, kept, kept);
       // After the first moment only the place where something turns is touched. An outline is worked out from the pixels round it, so a wider rim is drawn than is added up.
       const rim = Math.ceil(opt.line) + 1; let at; const only = (m) => { const [x0, y0, x1, y1] = at, l = Math.max(0, Math.floor((x0 * 0.5 + 0.5) * iw) - m), b = Math.max(0, Math.floor((y0 * 0.5 + 0.5) * ih) - m); gl.scissor(l, b, Math.max(0, Math.min(iw, Math.ceil((x1 * 0.5 + 0.5) * iw) + m) - l), Math.max(0, Math.min(ih, Math.ceil((y1 * 0.5 + 0.5) * ih) + m) - b)); };
       for (let k = 0; k < n; k++) {
@@ -424,9 +424,9 @@ export class Renderer {
         if (k) { at = this.reach(items, vp, true); gl.enable(gl.SCISSOR_TEST); only(rim * 2); }
         clear(this.f.kept, 3); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.f.solid); gl.blitFramebuffer(0, 0, iw, ih, 0, 0, iw, ih, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
         gl.bindFramebuffer(gl.FRAMEBUFFER, this.f.kept); solids(true); this.gas(items, view, vp, this.f.keptLight, T.kd);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, this.f.sum); if (k) only(rim); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, k ? gl.ONE : gl.CONSTANT_ALPHA); u = this.inked(MOMENT, opt, r, false, { tC: T.kc, tN: T.kn, tE: T.ke, tD: T.kd, sD: T.sd }); gl.uniform1f(u.share, fresh / n); gl.uniform1f(u.flash, opt.flash ?? 1); quad();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.f.sum); if (k) only(rim); gl.disable(gl.DEPTH_TEST); if (k || kept) gl.enable(gl.BLEND); else gl.disable(gl.BLEND); gl.blendFunc(gl.ONE, k ? gl.ONE : gl.CONSTANT_COLOR); u = this.inked(MOMENT, opt, r, false, { tC: T.kc, tN: T.kn, tE: T.ke, tD: T.kd, sD: T.sd }); gl.uniform1f(u.share, fresh / n); gl.uniform1f(u.flash, opt.flash ?? 1); quad();
       }
-      gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, this.f.light); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(this.merge.p); u = this.merge.u; gl.uniform2f(u.part, iw / this.tw, ih / this.th); [T.mc, T.me].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); }); gl.uniform1i(u.mC, 0); gl.uniform1i(u.mE, 1); quad();
+      gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, this.f.light); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(this.merge.p); u = this.merge.u; gl.uniform2f(u.part, iw / this.tw, ih / this.th); [T.mc, T.me].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); }); gl.uniform1i(u.mC, 0); gl.uniform1i(u.mE, 1); quad();
     } else this.old = null;
 
     // glow, smeared at a quarter and an eighth of the size
