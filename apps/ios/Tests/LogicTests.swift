@@ -54,6 +54,11 @@ import XCTest
     }
 
     private func first(_ f: Report.Facts) -> String { Report.summary(Report.check(f), [], crash: nil, troubles: [], newest: []).components(separatedBy: "\n")[2] }
+    /// Reduce Motion makes the picture calm until you say otherwise, and nothing else changes that.
+    func testThePhonesReduceMotionCountsUntilYouChoose() throws {
+        let m = try machine(); XCTAssertFalse(m.store.calm); m.setting { $0.still = true }; m.setting { $0.volume = 0.5 }; XCTAssertTrue(m.store.calm)
+        m.setting { $0.calm = false }; XCTAssertFalse(m.store.calm); m.setting { $0.still = false }; m.setting { $0.calm = true }; XCTAssertTrue(m.store.calm)
+    }
     func testTheReportNamesTheCause() {
         XCTAssertEqual(first(.init()), "Everything checked is working."); XCTAssertTrue(first(.init(speaker: .silent)).hasPrefix("Sound: This device gave the app no loudspeaker")); XCTAssertTrue(first(.init(moving: false)).contains("stopped")); XCTAssertTrue(first(.init(volume: 0)).contains("all the way down")); XCTAssertTrue(first(.init(media: 0)).contains("volume is off"))
         XCTAssertTrue(first(.init(load: 0.95)).contains("too much")); XCTAssertTrue(first(.init(pictureTrouble: "no such function")).hasPrefix("Picture: The graphics chip refused")); XCTAssertTrue(first(.init(free: 1000)).contains("nearly full"))

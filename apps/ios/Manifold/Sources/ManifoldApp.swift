@@ -29,7 +29,8 @@ struct Root: View { let m: Machine; @State private var parcel: Parcel?; @State p
         .coordinateSpace(.named("whole")).preferredColorScheme(.dark).statusBarHidden(false).persistentSystemOverlays(.hidden).defersSystemGestures(on: .bottom).dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .sheet(item: $parcel) { Share(things: $0.things).presentationDetents([.medium, .large]) }
         .onChange(of: owed) { _, now in if now, let u = m.collect() { share([u]) } }
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true; if beat == nil { beat = Beat(m) }; lean.start(m); mf_set(m.core, Int32(MF_CALM), m.store.calm || calm ? 1 : 0) }
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true; if beat == nil { beat = Beat(m) }; lean.start(m) }
+        .onChange(of: calm, initial: true) { _, less in m.setting { $0.still = less } }
     }
     /// You are back, and there is a recording that ended when you left.
     private var owed: Bool { m.kept != nil && m.page != .tour && !m.paused && phase == .active }

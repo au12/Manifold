@@ -30,7 +30,7 @@ private struct Home: View { let m: Machine, open: (Sub) -> Void
     }
 }
 private struct SoundPage: View { let m: Machine
-    var body: some View { let s = m.store
+    var body: some View { let _ = m.settings; let s = m.store
         Text("Every sound is worked out as you listen: there are no recordings in the app.").words()
         Now(color: m.on ? C.good : C.quiet, title: m.on ? "Playing" : "The engine is off", text: "Built-in speakers can't play the lowest notes, which is where a V8 lives. Headphones or a speaker make the biggest difference of anything here.")
         Card { VStack(alignment: .leading, spacing: 0) { Text("Volume").item(); Slide(value: s.volume, name: "Volume") { v in m.setting { $0.volume = v } }; Text("On top of the device's own volume.").small() }.padding(.horizontal, 16).padding(.vertical, 11); Rule()
@@ -38,7 +38,7 @@ private struct SoundPage: View { let m: Machine
     }
 }
 private struct PicturePage: View { let m: Machine
-    var body: some View { let s = m.store
+    var body: some View { let _ = m.settings; let s = m.store
         Text("The engine is drawn from the same numbers the sound is made from.").words()
         Now(color: Screen.trouble.isEmpty ? C.good : C.red, title: Screen.trouble.isEmpty ? "Drawing \(Int(m[MF_FPS])) times a second" : "No picture", text: Screen.trouble.isEmpty ? "Left on automatic, detail drops when the device gets warm and comes back when it can." : Screen.trouble)
         Card { Picker_(title: "Detail", options: ["Automatic", "High", "Low"], chosen: s.detail) { v in m.setting { $0.detail = v }; m.say("Saved") }; Rule()
@@ -48,13 +48,13 @@ private struct PicturePage: View { let m: Machine
     }
 }
 private struct DrivingPage: View { let m: Machine
-    var body: some View { let s = m.store
+    var body: some View { let _ = m.settings; let s = m.store
         Text("Hold a pedal and slide up to press harder. N revs freely, D drives and shifts by itself, and M leaves the shifting to you. ESC, above the gas, eases the throttle so that the tyres don't spin.").words()
         Card { Picker_(title: "Units", options: ["Kilometres, Nm, bar", "Miles, lb-ft, psi"], chosen: s.mph ? 1 : 0) { v in m.setting { $0.mph = v == 1 }; m.say("Saved") }; Rule(); Picker_(title: "Gas pedal", options: ["On the right", "On the left"], chosen: s.lefty ? 1 : 0) { v in m.setting { $0.lefty = v == 1 }; m.say("Saved") } }
     }
 }
 private struct BuildsPage: View { let m: Machine
-    var body: some View { let cars = m.store.builds().compactMap { m.garage[$0] }.sorted { $0.index < $1.index }
+    var body: some View { let _ = m.settings; let cars = m.store.builds().compactMap { m.garage[$0] }.sorted { $0.index < $1.index }
         Text("What you change on an engine is kept with that engine, on this device.").words()
         if cars.isEmpty { Now(color: C.quiet, title: "Every engine is stock", text: "Tap Build under the engine to change its exhaust, its tune or its cam.") }
         else { Card { ForEach(cars) { c in if c.id != cars[0].id { Rule() }; Button { m.choose(c) } label: { HStack(spacing: 14) { Portrait(id: c.id).frame(width: 60); VStack(alignment: .leading) { Text(c.short).item(); let k = c.changes(m.store.build(c)); Text(k == 1 ? "One change" : "\(k) changes").small() }; Spacer() }.padding(.horizontal, 16).padding(.vertical, 10) }.buttonStyle(Quiet()) } }

@@ -5,14 +5,16 @@ final class Store {
     private let d: UserDefaults
     init(_ d: UserDefaults) {
         self.d = d; let region = Locale.current.region?.identifier ?? ""
-        d.register(defaults: ["mph": ["US", "GB", "LR", "MM"].contains(region), "volume": 0.8, "traction": true, "haptics": true, "tilt": true, "calm": false, "slowed": false, "lefty": false, "detail": 0])
+        d.register(defaults: ["mph": ["US", "GB", "LR", "MM"].contains(region), "volume": 0.8, "traction": true, "haptics": true, "tilt": true, "slowed": false, "lefty": false, "detail": 0])
     }
     var mph: Bool { get { d.bool(forKey: "mph") } set { d.set(newValue, forKey: "mph") } }
     var volume: Double { get { d.double(forKey: "volume") } set { d.set(newValue, forKey: "volume") } }
     var traction: Bool { get { d.bool(forKey: "traction") } set { d.set(newValue, forKey: "traction") } }
     var haptics: Bool { get { d.bool(forKey: "haptics") } set { d.set(newValue, forKey: "haptics") } }
     var tilt: Bool { get { d.bool(forKey: "tilt") } set { d.set(newValue, forKey: "tilt") } }
-    var calm: Bool { get { d.bool(forKey: "calm") } set { d.set(newValue, forKey: "calm") } }
+    /// The phone itself asks for less motion. That is what counts until you choose for yourself.
+    var still = false
+    var calm: Bool { get { d.object(forKey: "calm") == nil ? still : d.bool(forKey: "calm") } set { d.set(newValue, forKey: "calm") } }
     var slowed: Bool { get { d.bool(forKey: "slowed") } set { d.set(newValue, forKey: "slowed") } }
     var lefty: Bool { get { d.bool(forKey: "lefty") } set { d.set(newValue, forKey: "lefty") } }
     /// Whether the walk through the simulation has opened by itself.
