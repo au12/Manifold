@@ -14,7 +14,7 @@ export const niceTop = (red) => { const s = red > 12000 ? 2000 : red <= 2400 ? 2
 export const follow = (v, from = 2.2, gain = 0.55) => (v < from ? v : from + gain * Math.log(v / from));
 
 // How fast a turbo's wheel turns, in radians a second: 250 to 2,400 turns, as in core/engine.hpp. Under the timing light, slow enough to be seen turning.
-const whirl = (rpm, spool, pace, lamp) => { const r = 2 + 40 * spool; return lamp ? 3 + 1.4 * Math.log(Math.max(1, r / 3)) : TURN * (250 * clamp(rpm / 500) + 2150 * spool) * pace; };
+const whirl = (rpm, spool, turns, pace, lamp) => { const r = 2 + 40 * spool; return lamp ? 3 + 1.4 * Math.log(Math.max(1, r / 3)) : TURN * Math.max(250 * clamp(rpm / 500), turns) * pace; };
 
 // Without WebGL 2 the sound, the rev counter and everything else still work; only the engine is not drawn.
 function blank(canvas) {
@@ -87,7 +87,7 @@ export class Stage {
     const lamp = this.lamp && !slow, seen = lamp ? follow(rps) : rps; this.strobe = seen > 0.1 ? rps / seen : 1; this.moved = seen * 360 * dt;
     // Its angle is the simulation's own. It is approached, not jumped to, so messages that come early or late do not shake it. In slow motion it hurries on to it, because waiting for it would look like an engine that stands still.
     if (snap && !lamp) { const back = slow ? cyc / 16 : cyc / 2; let e = (snap[S.crank] + rpm * 6 * pace * Math.min(age, 0.05) - this.deg - this.moved) % cyc; if (e > cyc - back) e -= cyc; else if (e < -back) e += cyc; this.moved = Math.max(0, this.moved + e * ease(dt, 6)); }
-    this.deg = (this.deg + this.moved) % (cyc * 6); this.turned += this.moved; this.speed = seen * 360; this.spool += dt * (snap ? whirl(rpm, snap[S.spool], pace, lamp) : 0);
+    this.deg = (this.deg + this.moved) % (cyc * 6); this.turned += this.moved; this.speed = seen * 360; this.spool += dt * (snap ? whirl(rpm, snap[S.spool], snap[S.wheel], pace, lamp) : 0);
     this.load = mix(this.load, on ? Math.max(0.08, clamp((snap[S.map] - 0.25) / (0.8 + this.boost))) : 0, k); this.heat = mix(this.heat, snap ? clamp(snap[S.heat] * 0.95 + (on ? 0.06 : 0)) : 0, ease(dt, 1.6));
     const torque = snap ? clamp(snap[S.nm] / (spec.litres * 100 * (1 + this.boost)), -1, 1.4) : 0;
     for (let left = Math.min(dt, 0.1); left > 0; left -= 0.008) {             // small steps, or a slow frame would throw the engine off its mounts
@@ -98,7 +98,7 @@ export class Stage {
     this.lit = mix(this.lit, on ? 1 : rpm > 20 ? 0.35 + 0.35 * Math.sin(this.deg * RAD * 1.5) ** 2 : 0, ease(dt, on ? 5 : 9)); this.flare = Math.max(0, this.flare - dt * 5);
     this.explode = clamp(this.explode + (this.view === 'apart' ? dt : -dt) / 1.1); this.reveal = mix(this.reveal, this.revealTo, ease(dt, 7)); this.aim(dt);
     if (this.reveal > 0.004) {
-      const st = this.pose; st.deg = this.deg; st.heat = this.heat; st.load = this.load; st.fuel = this.fuel; st.late = this.late; st.spool = this.spool; st.explode = this.explode; st.rock = this.rock; st.calm = this.calm; st.throttle = snap ? snap[S.throttle] : 0; st.vent = snap ? snap[S.vent] : 0; st.blow = snap ? snap[S.spool] : 0;
+      const st = this.pose; st.deg = this.deg; st.heat = this.heat; st.load = this.load; st.fuel = this.fuel; st.late = this.late; st.spool = this.spool; st.explode = this.explode; st.rock = this.rock; st.calm = this.calm; st.throttle = snap ? snap[S.throttle] : 0; st.pulley = snap ? snap[S.pulley] || 1 : 1; st.vent = snap ? snap[S.vent] : 0; st.blow = snap ? snap[S.spool] : 0;
       st.gas = snap; st.pipe = snap && slow ? snap.subarray(S.pipe, S.pipe + 96) : null; st.by = this.moved; st.at = this.moments(dt); st.fresh = this.opt.fresh; m.update(st, Math.min(dt, 0.05));      // the simulation's own gas, and in slow motion its own waves
       let g = 0; for (const f of m.flash) if (f > g) g = f; this.glow = mix(this.glow, Math.min(1, g), ease(dt, 22));
     } else this.glow *= 0.9;

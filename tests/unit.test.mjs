@@ -16,8 +16,8 @@ const run = (x, secs) => { let peak = 0; for (let i = 0; i < secs * 375; i++) { 
 const all = (x) => new Float32Array(x.memory.buffer, x.fo_snapshot(), 1324).slice();
 const drawing = (x, i) => { const f = all(x), m = new EngineModel({ mesh: (g) => ({ g, free() {} }) }, engines[i]); m.crossAt = f[S.cross]; m.exhaust(Array.from({ length: f[S.sections] }, (_, k) => { const [len, dia, part, valved] = f.subarray(S.section + k * 4); return { len, dia, part, valved }; }), { pipe: 1, tip: 1 }); return m; };
 
-test('sixty-one engines, each with what the screen needs', () => {
-  assert.equal(engines.length, 61);
+test('sixty-two engines, each with what the screen needs', () => {
+  assert.equal(engines.length, 62);
   for (const e of engines) { assert.match(e.id, /^[a-z0-9-]+$/); assert.ok(e.name && e.code && e.years && e.note && e.hp > 0 && e.scale > 0, e.id); assert.ok(e.levels.every((l) => l > 0 && Number.isFinite(l)), e.id); assert.ok(e.note.length < 190, `${e.id} note is ${e.note.length} long`); assert.doesNotMatch(e.note, /—/); }
 });
 test('every engine has a portrait of its own, and the image is built with the tool that draws it', async () => {

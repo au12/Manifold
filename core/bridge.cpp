@@ -60,7 +60,7 @@ EXPORT(fo_json) const char* fo_json(int i) {
     const double shown = s.kind == Kind::Rotary ? s.litres * 1e-3 / (n / 3.0) : s.litres * 1e-3 / n, bore = std::cbrt(4 * shown * s.boreStroke / PI);
     num("bore", bore); num("stroke", bore / s.boreStroke); num("rod", bore / s.boreStroke * s.rodRatio); num("compression", s.compression);
     num("evo", s.evo); num("evc", s.evc); num("ivo", s.ivo); num("ivc", s.ivc); num("camRpm", s.camRpm); num("gears", s.propeller ? 0 : s.gears); num("mass", s.mass); num("propeller", s.propeller); num("blades", s.propBlades); num("propGear", s.propGear);
-    num("headerDia", s.headerDia); num("runner", s.runnerLen);
+    if (s.blown == Blown::Roots) num("drive", s.rotors.ratio); num("headerDia", s.headerDia); num("runner", s.runnerLen);
     o += "\"exhaust\":{"; num("fixed", s.line.fixed); num("cats", s.line.cats && !s.line.fixed); num("resonator", s.line.resonator && !s.line.fixed); num("valve", s.line.valve); num("cross", s.line.cross);
     bool muff = !s.line.fixed; for (auto& p : s.exhaust) muff = muff || p.part == Part::Muffler;
     num("muffler", muff); o.back() = '}'; o += ",";

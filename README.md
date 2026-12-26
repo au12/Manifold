@@ -21,7 +21,7 @@
 |---|---|
 | ![Exhaust parts with pressure waves in slow motion](docs/screenshots/desktop-exhaust.jpg) | ![Pops and burble settings](docs/screenshots/desktop-tune.jpg) |
 | ![The engine taken apart](docs/screenshots/desktop-apart.jpg) | ![Guess the engine](docs/screenshots/desktop-quiz.jpg) |
-| ![Choosing from 61 engines](docs/screenshots/desktop-engines.jpg) | ![Settings](docs/screenshots/desktop-settings.jpg) |
+| ![Choosing from 62 engines](docs/screenshots/desktop-engines.jpg) | ![Settings](docs/screenshots/desktop-settings.jpg) |
 
 | | | | |
 |---|---|---|---|

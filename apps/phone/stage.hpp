@@ -149,7 +149,7 @@ public:
         // Its angle is the simulation's own. It is approached, not jumped to, so news that comes early or late does not shake it. In slow motion it hurries on to it, because waiting for it would look like an engine that stands still.
         if (s && !slowed) { const double back = slow ? cyc / 16 : cyc / 2, e = std::fmod(s[snap::crank] + rpm * 6 * pace * std::min(age, 0.05) - deg - moved, cyc); moved = std::max(0.0, moved + (e > cyc - back ? e - cyc : e < -back ? e + cyc : e) * ease(dt, 6)); }
         deg = std::fmod(deg + moved, cyc * 6); turned += moved; speed = seen * 360; needle = s ? mix(needle, rpm, ease(dt, 38)) : 0;      // the needle glides between two snapshots
-        spool += dt * (s ? whirl(rpm, s[snap::spool], pace, slowed) : 0);
+        spool += dt * (s ? whirl(rpm, s[snap::spool], s[snap::wheel], pace, slowed) : 0);
         load = mix(load, on ? std::max(0.08, clamp((s[snap::map] - 0.25) / (0.8 + boost))) : 0, k); heat = mix(heat, s ? clamp(s[snap::heat] * 0.95 + (on ? 0.06 : 0)) : 0, ease(dt, 1.6));
         const double torque = s ? clamp(s[snap::nm] / (spec.litres * 100 * (1 + boost)), -1, 1.4) : 0;
         for (double left = std::min(dt, 0.1); left > 0; left -= 0.008) {                       // small steps, or a slow frame would throw the engine off its mounts
@@ -159,7 +159,7 @@ public:
         // The light over the engine comes up as it catches, and flickers with every compression while the starter turns it.
         lit = mix(lit, on ? 1 : rpm > 20 ? 0.35 + 0.35 * std::pow(std::fabs(std::sin(deg * RAD * 1.5)), 2) : 0, ease(dt, on ? 5 : 9));
         explode = clamp(explode + (view == View::Apart ? dt : -dt) / 1.1); reveal = mix(reveal, revealTo, ease(dt, 7)); flare = std::max(0.0, flare - dt * 5); aim(dt);
-        Pose st; st.deg = deg; st.heat = heat; st.load = load; st.fuel = fuel; st.late = late; st.spool = spool; st.explode = explode; st.rock = rock; st.calm = calm; st.throttle = s ? s[snap::throttle] : 0; st.vent = s ? s[snap::vent] : 0; st.blow = s ? s[snap::spool] : 0;
+        Pose st; st.deg = deg; st.heat = heat; st.load = load; st.fuel = fuel; st.late = late; st.spool = spool; st.explode = explode; st.rock = rock; st.calm = calm; st.throttle = s ? s[snap::throttle] : 0; st.pulley = s && s[snap::pulley] > 0 ? s[snap::pulley] : 1; st.vent = s ? s[snap::vent] : 0; st.blow = s ? s[snap::spool] : 0;
         st.gas = s; st.pipe = s && slow ? s + snap::pipe : nullptr; st.by = moved; st.at = moments(dt); st.fresh = fresh;     // the simulation's own gas, and in slow motion its own waves
         m.update(st, std::min(dt, 0.05));
         double g = 0; for (double f : m.flash) g = std::max(g, f);
@@ -183,7 +183,7 @@ private:
     static double ease(double dt, double rate) { return 1 - std::exp(-dt * rate); }
     static double follow(double v, double from = 2.2, double gain = 0.55) { return v < from ? v : from + gain * std::log(v / from); }                       // the real speed while it is low, and above that ever less of it
     // How fast a turbo's wheel turns, in radians a second: 250 to 2,400 turns, as in core/engine.hpp. Under the timing light, slow enough to be seen turning.
-    static double whirl(double rpm, double spool, double pace, bool lamp) { return lamp ? 3 + 1.4 * std::log(std::max(1.0, (2 + 40 * spool) / 3)) : TURN * (250 * clamp(rpm / 500) + 2150 * spool) * pace; }
+    static double whirl(double rpm, double spool, double turns, double pace, bool lamp) { return lamp ? 3 + 1.4 * std::log(std::max(1.0, (2 + 40 * spool) / 3)) : TURN * std::max(250 * clamp(rpm / 500), turns) * pace; }
     static double clock() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
     static double chance() { static uint32_t s = 0x9E3779B9u; s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s * (1.0 / 4294967296.0); }
 

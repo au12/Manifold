@@ -13,7 +13,7 @@ public:
     void fit() {
         m.plate = {}; m.boost = nullptr; m.breath.clear(); if (!m.mouth.there) return;
         const Look& s = m.s; const V3 p = m.mouth.p, d = m.mouth.d, turn = m.mouth.turn, P = mad(p, d, length); const bool front = !m.cold.empty() && d.x < 0, bends = len(turn) > 0; out = front ? V3{-0.55, 0, 0} : mad(m.mouth.out, d, 0.35);
-        if (s.blown == Blown::Roots && open) return scoop(p);
+        if (s.blown == Blown::Roots && open && d.y == 1) return scoop(p);
         if (length > 0) {                                                                // a diesel has none: its fuel steers it
             const double w = r + B * 0.05, e = B * 0.035; put("throttle", Geo().lathe({{r, 0}, {w, 0}, {w, 0}, {w, e}, {w, e}, {r * 1.08, e}, {r * 1.08, length - e}, {w, length - e}, {w, length - e}, {w, length}, {w, length}, {r, length}}, 24), facing(p, d), Style().shell());
             plate(mad(p, d, length / 2), d, across(d), r, {0});

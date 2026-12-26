@@ -9,7 +9,7 @@ export function fitIntake(m, parts) {
   const { p, d, turn } = mouth, front = cold.length > 0 && d[0] < 0, open = parts.intake === 1, r = B * (open ? 0.180 : 0.155), long = s.diesel ? 0 : B * 0.36, P = mad(p, d, long), out = front ? [-0.55, 0, 0] : mad(mouth.out, d, 0.35);
   const put = (name, g, at, o) => { const it = m.add(name, m.mesh(g), at, { out, air: true, ...o }); m.exhaustItems.push(it); return it; }, here = frame([0, 0, 0], X, Y, Z), size = B * (m.place.length && m.place.length < 3 ? 0.8 : 1);
   const filter = (at, d, x, from) => put(open ? 'filter' : 'airbox', open ? cone(size, r) : box(size), facing(at, d, x), { color: open ? STEEL : DARK, rough: open ? 0.9 : 0.75, from });
-  if (s.blown === 'roots' && open) return scoop(m, p, put);
+  if (s.blown === 'roots' && open && d[1] === 1) return scoop(m, p, put);
   if (long) {                                                                  // a diesel has none: its fuel steers it
     const w = r + B * 0.05, e = B * 0.035; put('throttle', new Geo().lathe([[r, 0], [w, 0], [w, 0], [w, e], [w, e], [r * 1.08, e], [r * 1.08, long - e], [w, long - e], [w, long - e], [w, long], [w, long], [r, long]], 24), facing(p, d), { layer: 'shell' });
     plate(m, put, mad(p, d, long / 2), d, across(d), r, [0]);
