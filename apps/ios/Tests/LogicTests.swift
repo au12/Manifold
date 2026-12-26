@@ -157,6 +157,11 @@ import XCTest
         let d = try XCTUnwrap(CGDataProvider(data: Data(px) as CFData)), how = CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
         let i = try XCTUnwrap(CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: how, provider: d, decode: nil, shouldInterpolate: false, intent: .defaultIntent)); return try XCTUnwrap(UIImage(cgImage: i).pngData())
     }
+    /// Settings speaks of a crash until you have looked, and of the next one again.
+    func testACrashIsToldOnce() throws {
+        let was = Crash.last; defer { if let was { Crash.keep(was) } else { Crash.forget() } }; let s = try machine().store
+        Crash.keep("one, signal 11\nManifold +1"); XCTAssertEqual(Crash.name, "one, signal 11"); XCTAssertNotEqual(Crash.name, s.crashSeen); s.crashSeen = Crash.name; XCTAssertEqual(Crash.name, s.crashSeen); Crash.keep("two\nManifold +1"); XCTAssertNotEqual(Crash.name, s.crashSeen)
+    }
     func testACrashIsReadable() { let t = Crash.frames(Data(#"{"callStacks":[{"threadAttributed":true,"callStackRootFrames":[{"binaryName":"libsystem","offsetIntoBinaryTextSegment":12,"subFrames":[{"binaryName":"Manifold","offsetIntoBinaryTextSegment":99999999}]}]}]}"#.utf8)); XCTAssertTrue(t.hasPrefix("libsystem +12\nManifold +99999999"), t) }
 }
 

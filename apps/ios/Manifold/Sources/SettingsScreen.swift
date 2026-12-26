@@ -21,7 +21,7 @@ struct SettingsScreen: View { let m: Machine, share: ([Any]) -> Void; @State pri
 
 private struct Home: View { let m: Machine, open: (Sub) -> Void
     var body: some View { let s = m.store, n = s.builds().count
-        if Crash.last != nil { Notice(title: "Manifold closed by itself last time", text: "Make a report so it can be fixed.") { open(.help) } }
+        if let crash = Crash.name, crash != s.crashSeen { Notice(title: "Manifold closed by itself last time", text: "Make a report so it can be fixed.") { s.crashSeen = crash; open(.help) } }
         if s.volume < 0.02 { Notice(title: "The volume is all the way down", text: "Turn it up under Sound.") { open(.sound) } }
         SetGroup(name: "Hear and see") { NavRow(icon: "speaker.wave.2", title: "Sound", status: "Volume \(Int(s.volume * 100))%, vibration \(s.haptics ? "on" : "off")") { open(.sound) }; Rule(); NavRow(icon: "cube.transparent", title: "Picture", status: ["Detail adjusts itself", "High detail", "Low detail"][min(2, max(0, s.detail))]) { open(.picture) } }
         SetGroup(name: "Drive") { NavRow(icon: "gauge.with.needle", title: "Driving", status: "\(s.mph ? "Miles" : "Kilometres"), gas on the \(s.lefty ? "left" : "right")") { open(.driving) }; Rule(); NavRow(icon: "wrench.and.screwdriver", title: "Your builds", status: n == 0 ? "Every engine is stock" : n == 1 ? "One engine changed from stock" : "\(n) engines changed from stock") { open(.builds) } }
