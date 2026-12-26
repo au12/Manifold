@@ -467,7 +467,7 @@ private:
     double air = 1, hush = 1, warm = 1, calm = 0.2, rush = 0, rushRef = 1, exDull = 1, exBright = 1, inDull = 1, inBright = 1;     // flow noise, see stepExhaust()
     const double kEddy = lpCoef(700), kDrift = lpCoef(150), swirl = 0.08 * std::sqrt(3 * (2 - kEddy) / kEddy);      // whirls: how quick, how slow, how strong
     double churn = 0;                             // how strong right now
-    double heat = 0.4, torqueLP = 0, peakTorque = 100;
+    double heat = 0.4, torqueLP = 0, peakTorque = 100, hits = 0;      // hits: the share of the last cycles that fired, if the engine misses some on purpose
     bool   ignition = false;
     bool   firstFuel = false;
     double catchT = 0, starter = 0, fuelCut = 0, limitHold = 0, limitCut = 0, limitSum = 0;
@@ -949,7 +949,8 @@ private:
         // Water and methanol boil off in the charge while there is boost, and carry its heat away.
         const double wet = spec.water ? smooth01(boost / 0.5e5) : 0;
         chargeT = 315 + 17e-5 * std::max(0.0, boost - stock.boostBar * 1e5) - (parts.intake ? 5 : 0) - 20 * wet;   // the factory intercooler falls behind
-        double load = clampd(exFlow / exFlowRef, 0, 1);
+        // Most of what a hit-and-miss engine pumps through its exhaust is air, so only the cycles that fire heat it.
+        double load = spec.hitMiss ? clampd(hits * r / red, 0, 1) : clampd(exFlow / exFlowRef, 0, 1);
         heat += (load - heat) * DT * 1.2;
     }
     // The throttle shuts on pipes full of air under pressure, and it has to go somewhere: that opens the blow-off valve. True in the step it does.
@@ -1130,7 +1131,7 @@ private:
                 seat += running * (0.6 + 0.8 * thr) * (1 + 0.25 * camNoise.bi());
         }
         valveTicks(c, a);
-        if (spec.hitMiss && c.lastPh > 0 && c.lastPh < FULL && ph >= FULL) c.propped = govern(c.propped);
+        if (spec.hitMiss && c.lastPh > 0 && c.lastPh < FULL && ph >= FULL) { hits += ((c.propped ? 0 : 1) - hits) * 0.2; c.propped = govern(c.propped); }      // propped until now: this cycle didn't fire
         c.lastPh = ph;
 
         compress(c, spec.kind == Kind::Rotary ? volume(a) : volumeNow(c), ph, dTheta, PATM, torque, knock); note(c, a);

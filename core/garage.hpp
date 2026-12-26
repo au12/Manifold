@@ -199,7 +199,7 @@ static std::vector<EngineSpec> makeEngines() {
     });
     // Gears and weight are Toyota's own; fifth and sixth run on a final drive of their own.
     add("gr-yaris", "Threes to fives", "Toyota GR Yaris", "Toyota GR Yaris", "G16E-GTS", "2024-today", "1.6 turbo triple, four-wheel drive",
-        "Three cylinders fire every 240 degrees, a slower beat than any four's, and that is the growl. The turbo sits right on the head and swaps the bark for a whoosh.", [](EngineSpec& s) {
+        "Three cylinders fire every 240 degrees, a slower beat than any four's: that is the growl. A turbo right on the head swaps the bark for a whoosh.", [](EngineSpec& s) {
         s.direct = true; s.hp = 276;
         fires(s, {1, 2, 3}, {0.17, 0.12, 0.18});
         s.litres = 1.618; s.boreStroke = 0.975; s.compression = 10.5; s.idle = 850; s.redline = 7000; s.inertia = 0.19; s.breath = 0.72; cams(s, 126, 376, 346, 588); s.burnVar = 0.045;
@@ -372,7 +372,7 @@ static std::vector<EngineSpec> makeEngines() {
     });
     // Bore, stroke and power of the 4.9 that won Le Mans in 1971. The gears are the short tail's Le Mans set, 15:29, 21:29, 24:23 and 32:23 on 8:37.
     add("porsche-917", "Racing", "Porsche 917", "Porsche 917 K (Le Mans 1971)", "Type 912 4.9", "1969-1971", "4.9 air-cooled flat-twelve",
-        "Twelve air-cooled cylinders lie six a side, and each six breathes out through one short open pipe. Together they fire six times a turn: a howl with a hard edge.", [](EngineSpec& s) {
+        "Twelve air-cooled cylinders, six a side, with one short open pipe for each six. Together they fire six times a turn: a howl with a hard edge.", [](EngineSpec& s) {
         s.hp = 592;
         vee(s, 180, Numbering::Split); fires(s, {1, 9, 5, 12, 3, 8, 6, 10, 2, 7, 4, 11}, {0.58, 0.56, 0.54, 0.55, 0.57, 0.59});
         s.litres = 4.907; s.boreStroke = 1.222; s.compression = 10.5; s.idle = 1300; s.redline = 8700; s.inertia = 0.21; s.breath = 1.2; cams(s, 110, 396, 324, 612); s.burnVar = 0.055; s.friction = 1.2;
@@ -382,7 +382,7 @@ static std::vector<EngineSpec> makeEngines() {
     });
     // The stroke, the power and the rear axle are known; the speeds in the lower gears are estimates.
     add("bugatti-35b", "Racing", "Bugatti Type 35B", "Bugatti Type 35B", "2.3 straight-eight", "1927-1930", "2.3 supercharged straight-eight",
-        "Eight small cylinders in a row, a crank on ball and roller bearings, a blower on gears and one straight pipe to the tail. People say it sounds like tearing calico.", [](EngineSpec& s) {
+        "Eight small cylinders in a row, a blower on gears and one straight pipe to the tail. People say it sounds like tearing calico.", [](EngineSpec& s) {
         s.hp = 138;
         fires(s, {1, 5, 2, 6, 3, 7, 4, 8}, {0.30, 0.24, 0.20, 0.17, 0.18, 0.21, 0.25, 0.31});
         s.litres = 2.262; s.boreStroke = 0.6; s.compression = 6.5; s.idle = 850; s.redline = 5500; s.inertia = 0.26; s.breath = 0.95; cams(s, 118, 384, 340, 592); s.burnVar = 0.07; s.rodRatio = 1.9;
@@ -391,7 +391,7 @@ static std::vector<EngineSpec> makeEngines() {
         s.inLevel = 0.42; s.mechLevel = 0.30; s.gearWhine = 0.5; car(s, 830, 0.78, 0.35, 0.65); topSpeeds(s, {76, 106, 147, 197}); s.squeal = 0.4; s.block = {{700, 1600, 3200}}; s.pedalTime = 0.2;
     });
     add("brm-v16", "Racing", "BRM V16", "BRM Type 15 V16", "1.5 V16 supercharged", "1950-1955", "1.5 V16, 12,000 rpm",
-        "Sixteen cylinders of 93 cc, a stub for each, and a two-stage blower on gears. Its pressure grows with the square of the revs: a fifth of the power at 6,000, three quarters at 9,000.", [](EngineSpec& s) {
+        "Sixteen cylinders of 93 cc and a stub for each. The blower wakes up with the revs: a fifth of the power at 6,000, three quarters at 9,000.", [](EngineSpec& s) {
         s.hp = 585;
         vee(s, 135, Numbering::Split); fires(s, {1, 10, 6, 13, 2, 16, 5, 11, 8, 15, 3, 12, 7, 9, 4, 14}, {0.14});
         for (size_t i = 0; i < s.cyl.size(); ++i) s.cyl[i].bank = s.order[i] - 1;
@@ -402,7 +402,7 @@ static std::vector<EngineSpec> makeEngines() {
     });
     // One gear and a clutch that slips: that is all a dragster has. Its slicks and its wing hold it down with several times its weight.
     add("top-fuel", "Racing", "Top Fuel dragster", "Top Fuel dragster", "500 Hemi on nitro", "today", "8.2 blown nitro V8, 11,000 hp",
-        "Nitromethane brings its own oxygen, so each cylinder burns many times the fuel a petrol engine could. It is still burning as the valve opens: that is the crack, and the flame.", [](EngineSpec& s) {
+        "Nitromethane brings its own oxygen, so it can burn many times the fuel. It still burns as the valve opens: that is the crack, and the flame.", [](EngineSpec& s) {
         s.hp = 11000;
         vee(s, 90, Numbering::Alternate); fires(s, {1, 8, 4, 3, 6, 5, 7, 2}, {0.12});
         for (size_t i = 0; i < s.cyl.size(); ++i) s.cyl[i].bank = s.order[i] - 1;
@@ -435,7 +435,7 @@ static std::vector<EngineSpec> makeEngines() {
     });
     // Two rows of eight that are 15 degrees apart make a bank, and two of those stand at 90 degrees. Firing order as Bugatti's.
     add("bugatti-chiron", "V10 and up", "Bugatti Chiron", "Bugatti Chiron", "8.0 W16", "2016-2022", "8.0 W16, four turbos, 1,479 hp",
-        "Two narrow banks of eight, each with a pair of turbos. Sixteen pulses every two turns blur into one deep hum, and you hear as much air going in as gas coming out.", [](EngineSpec& s) {
+        "Two narrow banks of eight, each with two turbos. Eight pulses a turn blur into one deep hum, and you hear as much air going in as gas coming out.", [](EngineSpec& s) {
         s.direct = true; s.hp = 1479;
         vee(s, 90, Numbering::Split); s.narrow = 15; fires(s, {1, 14, 9, 4, 7, 12, 15, 6, 13, 8, 3, 16, 11, 2, 5, 10}, {0.24, 0.30, 0.20, 0.26, 0.20, 0.26, 0.24, 0.30});
         s.litres = 7.993; s.boreStroke = 1.0; s.compression = 9.0; s.idle = 700; s.redline = 6700; s.inertia = 0.62; s.breath = 1.0; cams(s, 124, 378, 344, 590);
@@ -582,7 +582,7 @@ static std::vector<EngineSpec> makeEngines() {
         car(s, 190, 0.24, 0.12, 0.85); topSpeeds(s, {104, 136, 163, 187, 208, 227, 246}); s.squeal = 0.4; s.block = {{1600, 3400, 5600}}; s.pedalTime = 0.1;
     });
     add("ninja-h2", "Bikes", "Kawasaki Ninja H2", "Kawasaki Ninja H2", "998 supercharged", "2015-2018", "1.0 supercharged four that chirps",
-        "Gears spin a wheel as wide as your palm nine times faster than the crank. Shut the throttle, and a valve lets the packed air out of the airbox in quick puffs: the chirp.", [](EngineSpec& s) {
+        "Gears spin a palm-sized wheel nine times faster than the crank. Shut the throttle, and a valve lets the packed air out in quick puffs: the chirp.", [](EngineSpec& s) {
         s.hp = 197;
         fires(s, {1, 2, 4, 3}, {0.430, 0.436, 0.438, 0.428});
         s.litres = 0.998; s.boreStroke = 1.382; s.compression = 8.5; s.rodRatio = 2.0; s.idle = 1200; s.redline = 14000; s.inertia = 0.046; s.breath = 0.95; cams(s, 122, 380, 342, 598); s.friction = 1.4;
@@ -592,7 +592,7 @@ static std::vector<EngineSpec> makeEngines() {
     });
     // Overall gear ratios, 4,610 turns of the crank to the mile in top and the weight are from Cycle World's road test.
     add("kawasaki-h1", "Bikes", "Kawasaki H1 500", "Kawasaki H1 Mach III", "500 two-stroke triple", "1969-1975", "500 cc two-stroke triple",
-        "A two-stroke fires on every turn, so three cylinders beat like a six. Each has an exhaust of its own, tuned to one speed: below 5,500 it burbles, and then it goes.", [](EngineSpec& s) {
+        "A two-stroke fires on every turn, so three cylinders beat like a six. Each has a pipe tuned to one speed: below 5,500 it burbles, then it goes.", [](EngineSpec& s) {
         s.hp = 60;
         s.kind = Kind::TwoStroke; fires(s, {1, 2, 3}, {0.20, 0.205, 0.202}, {}, false, 360);
         for (size_t i = 0; i < s.cyl.size(); ++i) s.cyl[i].bank = s.order[i] - 1;
@@ -674,7 +674,7 @@ static std::vector<EngineSpec> makeEngines() {
     });
     // Firing order from Detroit Diesel's own tune-up sheet, for an engine that turns to the right. The angle of the V is an estimate.
     add("detroit-8v71", "Heavy and odd", "Detroit 8V-71", "Detroit Diesel 8V-71 truck", "8V-71N two-stroke diesel", "1957-1995", "9.3 two-stroke diesel V8, 318 hp",
-        "A two-stroke fires on every turn, so at 2,100 rpm it sounds like 4,200. A blower on gears pushes air in at the foot of each cylinder and screams along.", [](EngineSpec& s) {
+        "A two-stroke fires on every turn, so at 2,100 rpm it sounds like 4,200. The blower that feeds its cylinders from below screams along.", [](EngineSpec& s) {
         s.hp = 318;
         s.kind = Kind::TwoStroke; s.uniflow = true; s.diesel = true; vee(s, 63.5, Numbering::Split); fires(s, {1, 7, 3, 8, 4, 6, 2, 5}, {0.22, 0.17, 0.17, 0.22}, {26.5, 63.5, 26.5, 63.5, 26.5, 63.5, 26.5, 63.5}, false, 360);
         s.litres = 9.3; s.boreStroke = 0.85; s.compression = 18.7; s.rodRatio = 2.0; s.idle = 520; s.redline = 2250; s.inertia = 5.5; s.evo = 98; s.evc = 236; s.ivo = 132; s.ivc = 228; s.burnVar = 0.05; s.friction = 1.2;
@@ -682,8 +682,8 @@ static std::vector<EngineSpec> makeEngines() {
         s.inLevel = 0.42; s.mechLevel = 0.55; car(s, 15000, 7, 0.45, 0.4); topSpeeds(s, {9, 12, 16, 22, 29, 38, 50, 66, 86, 110}); s.squeal = 0.6; s.block = {{640, 1480, 2800}}; s.pedalTime = 0.25;
     });
     // Bore, stroke, speed and flywheels as listed for the 1909 Type T, one of the few that stood upright.
-    add("hit-and-miss", "Heavy and odd", "Hit-and-miss engine", "Fairbanks-Morse Type T farm engine", "2 hp upright", "1909", "1.2 L single, fires when it has to",
-        "Its governor props the exhaust valve open once it runs fast enough, so it coasts and puffs. Slow down, and it fires once. The gas sets the speed, the brake is the work.", [](EngineSpec& s) {
+    add("hit-and-miss", "Heavy and odd", "Hit-and-miss engine", "Fairbanks-Morse farm engine", "Type T, 2 hp", "1909", "1.2 L single, fires when it has to",
+        "When it runs fast enough it props its exhaust valve open and coasts. Slower, it fires once. The gas sets the speed, and the brake is the work.", [](EngineSpec& s) {
         s.hp = 2;
         s.hitMiss = s.byHand = true; fires(s, {1}, {0.12});
         s.litres = 1.236; s.boreStroke = 0.667; s.compression = 4.2; s.idle = 280; s.redline = 420; s.inertia = 5.0; s.breath = 0.55; cams(s, 134, 372, 368, 566); s.burnVar = 0.10; s.friction = 0.45; s.rodRatio = 2.3;
