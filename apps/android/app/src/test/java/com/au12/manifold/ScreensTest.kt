@@ -115,9 +115,14 @@ class ScreensTest {
     /** Slow motion, close up: the thin blue front of a flame, which is in no other picture here, and hardly anything of the engine behind the instruments. */
     @Test @Config(qualifiers = "w393dp-h852dp-port-xhdpi") fun theFlameCloseUp() {
         open(); tap("Start the engine"); go(2.0); m.pace(0.005); Core.drag(-150.0, 0.0); Core.pinch(9.0); go(2.0)
-        var n = 0; while (m[S.DEG] % 180 !in 6f..14f && n++ < 400) step(); assertTrue("a cylinder fires, 200 times slower", n < 400); val w = root.width; val h = root.height; val px = Bench.picture(w, h); shot("phone-4-fire"); val words = rule.onNodeWithText("rpm").getBoundsInRoot().top.value * root.resources.displayMetrics.density
-        var blue = 0; var under = 0; for (y in 0 until h) for (x in 0 until w) { val c = px[y * w + x]; val r = c shr 16 and 255; val g = c shr 8 and 255; val b = c and 255; if (b > 150 && g * 100 < b * 62 && r * 100 < b * 50) blue++; if (y > words && maxOf(r, g, b) > 80) under++ }
-        println("close up: $blue pixels of blue flame, $under light ones behind the instruments"); assertTrue("the flame has its blue front: $blue pixels", blue > w * h / 500); assertTrue("$under light pixels behind the instruments", under < w * h / 500); m.pace(1.0)
+        // Not every cylinder that fires is in the picture, so all four have their turn.
+        val seen = mutableListOf<Int>(); val w = root.width; val h = root.height; val words = rule.onNodeWithText("rpm").getBoundsInRoot().top.value * root.resources.displayMetrics.density; var under = 0
+        repeat(4) {
+            val early = { m[S.DEG] % 180 in 6f..14f }; var n = 0; while (early() && n++ < 400) step(); while (!early() && n++ < 400) step(); assertTrue("a cylinder fires, 200 times slower", n < 400); val px = Bench.picture(w, h); var blue = 0
+            for (y in 0 until h) for (x in 0 until w) { val c = px[y * w + x]; val r = c shr 16 and 255; val g = c shr 8 and 255; val b = c and 255; if (b > 150 && g * 100 < b * 62 && r * 100 < b * 50) blue++; if (y > words && maxOf(r, g, b) > 80) under++ }
+            seen += blue; if (blue == seen.max()) shot("phone-4-fire")
+        }
+        println("close up: $seen pixels of blue flame, cylinder by cylinder, $under light ones behind the instruments"); assertTrue("the flame has its blue front: $seen pixels", seen.max() > w * h / 500); assertTrue("$under light pixels behind the instruments", under < w * h / 500); m.pace(1.0)
     }
     /** The controls and the Build panel slide in, and the engine makes room for them. It goes straight to its new place, without growing or shrinking too far on the way, also when the panel is shut before it has arrived. */
     private fun straight() {

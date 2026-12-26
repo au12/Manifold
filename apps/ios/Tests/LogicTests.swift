@@ -118,12 +118,17 @@ import XCTest
             if let to = ProcessInfo.processInfo.environment["SCREENS"] { try picture(px, w, h).write(to: URL(fileURLWithPath: to).appendingPathComponent("metal-\(name).png")) }
             XCTAssertGreaterThan(some * 100, all * 20, "\(name): the engine is missing"); XCTAssertGreaterThan(hot * 100, all, "\(name): nothing glows")
         }
-        // In slow motion, close up: the thin blue front of a flame, which is in no picture at full speed.
-        m.press(0, 0); m.look(0); run(m, 3); m.setPace(0.005); mf_drag(m.core, -150, 0); mf_pinch(m.core, 9); run(m, 2); var n = 0
-        while !(6...14).contains(Double(m[MF_DEG]).truncatingRemainder(dividingBy: 180)), n < 400 { run(m, 0.05); n += 1 }
-        XCTAssertLessThan(n, 400, "a cylinder fires, 200 times slower"); p.draw(in: sheet, at: CACurrentMediaTime(), for: 1 / 60); p.finish(); let px = try pixels(try XCTUnwrap(sheet.last, "fire").texture); var blue = 0
-        for i in stride(from: 0, to: px.count, by: 4) { let b = Int(px[i]), g = Int(px[i + 1]), r = Int(px[i + 2]); if b > 150, g * 100 < b * 62, r * 100 < b * 50 { blue += 1 } }
-        print("SCREEN metal fire: \(blue) pixels of blue flame"); if let to = ProcessInfo.processInfo.environment["SCREENS"] { try picture(px, w, h).write(to: URL(fileURLWithPath: to).appendingPathComponent("metal-fire.png")) }
+        // In slow motion, close up: the thin blue front of a flame, which is in no picture at full speed. It has to idle again first: while the revs fall, its fuel is cut and nothing burns.
+        // Not every cylinder that fires is in the picture, so all four have their turn.
+        m.press(0, 0); m.look(0); run(m, 8); XCTAssertLessThan(m[MF_RPM], 1200, "it idles"); m.setPace(0.005); mf_drag(m.core, -150, 0); mf_pinch(m.core, 9); run(m, 2); var blue = -1, best = [UInt8](), seen = [Int]()
+        for _ in 0..<4 {
+            func early() -> Bool { (6...14).contains(Double(m[MF_DEG]).truncatingRemainder(dividingBy: 180)) }
+            var n = 0; while early(), n < 400 { run(m, 0.05); n += 1 }; while !early(), n < 400 { run(m, 0.05); n += 1 }; XCTAssertLessThan(n, 400, "a cylinder fires, 200 times slower")
+            p.draw(in: sheet, at: CACurrentMediaTime(), for: 1 / 60); p.finish(); let px = try pixels(try XCTUnwrap(sheet.last, "fire").texture); var here = 0
+            for i in stride(from: 0, to: px.count, by: 4) { let b = Int(px[i]), g = Int(px[i + 1]), r = Int(px[i + 2]); if b > 150, g * 100 < b * 62, r * 100 < b * 50 { here += 1 } }
+            seen.append(here); if here > blue { blue = here; best = px }
+        }
+        print("SCREEN metal fire: \(seen) pixels of blue flame, cylinder by cylinder"); if let to = ProcessInfo.processInfo.environment["SCREENS"] { try picture(best, w, h).write(to: URL(fileURLWithPath: to).appendingPathComponent("metal-fire.png")) }
         XCTAssertGreaterThan(blue, w * h / 500, "the flame has no blue front")
     }
     private func pixels(_ t: MTLTexture) throws -> [UInt8] {
