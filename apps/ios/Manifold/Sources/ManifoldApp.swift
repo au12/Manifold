@@ -12,7 +12,16 @@ import SwiftUI
 
 /// The engine behind, the controls over it, and the pages that cover both.
 struct Root: View { let m: Machine; @State private var parcel: Parcel?; @State private var lean = Lean(); @State private var beat: Beat?; @State private var stage = Stage(); @State private var turned = CGSize.zero; @State private var zoomed = 1.0; @Environment(\.accessibilityReduceMotion) private var calm; @Environment(\.displayScale) private var scale; @Environment(\.scenePhase) private var phase
+    // In two halves, because one long chain can be too much for the compiler.
     var body: some View {
+        everything
+        .onChange(of: owed) { _, now in if now, let u = m.collect() { share([u]) } }
+        .onChange(of: m.settings) { if m.store.tilt { lean.start(m) } else { lean.stop() } }
+        .onChange(of: lit, initial: true) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
+        .onAppear { if beat == nil { beat = Beat(m) }; lean.start(m) }
+        .onChange(of: calm, initial: true) { _, less in m.setting { $0.still = less } }
+    }
+    private var everything: some View {
         GeometryReader { whole in
             ZStack(alignment: .top) {
                 C.floor.ignoresSafeArea(); Screen(app: m.core).ignoresSafeArea()
@@ -28,11 +37,6 @@ struct Root: View { let m: Machine; @State private var parcel: Parcel?; @State p
         }
         .coordinateSpace(.named("whole")).preferredColorScheme(.dark).statusBarHidden(false).persistentSystemOverlays(.hidden).defersSystemGestures(on: .bottom).dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .sheet(item: $parcel) { Share(things: $0.things).presentationDetents([.medium, .large]) }
-        .onChange(of: owed) { _, now in if now, let u = m.collect() { share([u]) } }
-        .onChange(of: m.settings) { if m.store.tilt { lean.start(m) } else { lean.stop() } }
-        .onChange(of: lit, initial: true) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
-        .onAppear { if beat == nil { beat = Beat(m) }; lean.start(m) }
-        .onChange(of: calm, initial: true) { _, less in m.setting { $0.still = less } }
     }
     /// The screen stays on while there is something to see or hear.
     private var lit: Bool { !m.paused && (m.on || m.recording || m.page == .tour) }
