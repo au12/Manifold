@@ -26,9 +26,9 @@ Manifold for Android phones and tablets, and for iPhone and iPad. They are nativ
 
 Along the bottom: **Build** changes the exhaust and the engine, the next button walks round behind the tailpipes or takes the engine apart, then where you **listen** from, **slow** motion, a **demo** drive, and **record**, which ends by offering the WAV file to share.
 
-**How the sound is made** opens by itself the first time, and is in Settings later. Swipe or press Next to follow one breath of air until it is sound.
+**How the sound is made** opens by itself the first time, and is in Settings later. Swipe or press Next to follow one cylinder through intake, compression, combustion and exhaust, until its pulses are a note. On the last page the gas is yours, and the muffler comes off.
 
-<img src="screenshots/app-tour.jpg" width="300" alt="Step 3 on a phone: the charge of a Ferrari 458 burning, with its pressure and temperature">
+<img src="screenshots/app-tour.jpg" width="300" alt="Combustion on a phone: the flame in a Ferrari 458, with its pressure and temperature">
 
 ## What is kept, and what leaves the phone
 

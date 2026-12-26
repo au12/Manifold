@@ -97,6 +97,7 @@ FN(void, dyno) { mf_dyno(app()); }
 FN(jboolean, record, jstring path) { return mf_record(app(), text(e, path).c_str()) != 0; }
 FN(jdouble, recordStop) { return mf_record_stop(app()); }
 FN(void, show, jint page) { mf_show(app(), page); }
+FN(jint, showMuffler, jint off) { return mf_show_muffler(app(), off); }
 FN(void, quizBegin, jint mode, jstring today) { mf_quiz_begin(app(), mode, text(e, today).c_str()); }
 FN(void, quizAnswer, jint engine) { mf_quiz_answer(app(), engine); }
 FN(void, quizHint) { mf_quiz_hint(app()); }

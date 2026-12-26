@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -25,10 +26,10 @@ import kotlin.math.abs
 
 private const val PAGES = Machine.LIVE + 1
 
-/** The walk through the simulation, from air to sound. `core/show.hpp` draws it and has the words. As TourScreen.swift, and as tour.js on the web. */
+/** The walk through the simulation. `core/show.hpp` draws it and has the words. As TourScreen.swift, and as tour.js on the web. */
 @Composable fun TourScreen(m: Machine) = BoxWithConstraints(Modifier.fillMaxSize().background(C.floor).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }) {
     val beside = maxWidth > maxHeight; val flat = maxHeight.flat; val wide = maxWidth
-    val picture: @Composable (Modifier) -> Unit = { at -> Instrument(m, Core.SHOW, at.pointerInput(Unit) { var far = 0f; detectHorizontalDragGestures({ far = 0f }, { if (abs(far) > 48.dp.toPx()) m.tour(m.tour + if (far < 0) 1 else -1) }) { _, d -> far += d } }) }
+    val picture: @Composable (Modifier) -> Unit = { at -> Instrument(m, Core.SHOW, at.clipToBounds().pointerInput(Unit) { var far = 0f; detectHorizontalDragGestures({ far = 0f }, { if (abs(far) > 48.dp.toPx()) m.tour(m.tour + if (far < 0) 1 else -1) }) { _, d -> far += d } }) }
     val inside = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = if (beside && !flat) 32.dp else 16.dp, vertical = if (flat) 8.dp else 14.dp)
     if (beside) Row(inside, Arrangement.spacedBy(if (flat) 14.dp else 40.dp)) {
         picture(Modifier.weight(1f).fillMaxHeight())
@@ -44,16 +45,18 @@ private const val PAGES = Machine.LIVE + 1
 }
 /** Every page's words lie on one place, so nothing moves when one follows the other. */
 @Composable private fun Words(m: Machine, flat: Boolean) = Box { for (i in 0 until PAGES) {
-    val now = i == m.tour; val say = remember(m.car.id, i) { listOf(Core.SHOW_HEAD, Core.SHOW_TEXT, Core.SHOW_SUM).map { Core.text(it, i.toDouble()) } }
+    val now = i == m.tour; val live = i == Machine.LIVE; val say = remember(m.car.id, i, m.canUnmuffle) { listOf(Core.SHOW_HEAD, if (live && !m.canUnmuffle) Core.SHOW_OTHER else Core.SHOW_TEXT, Core.SHOW_SMALL).map { Core.text(it, i.toDouble()) } }
     Column(if (now) Modifier else Modifier.alpha(0f).clearAndSetSemantics { }) {
-        Text(if (i == 0) remember(m.car.id) { Core.text(Core.SHOW_ENGINE, 0.0) } else "Step $i of ${PAGES - 1}", Modifier.padding(end = 48.dp), style = T.small, maxLines = 1)
+        Text(say[2].ifEmpty { remember(m.car.id) { Core.text(Core.SHOW_ENGINE, 0.0) } }, Modifier.padding(end = 48.dp), style = T.small, maxLines = 1)
         Text(say[0], Modifier.padding(end = if (i == 0 && !flat) 44.dp else 0.dp, bottom = 4.dp).semantics { heading() }, style = if (flat) T.title.copy(fontSize = 21.sp, lineHeight = 25.sp) else T.title); Text(say[1], style = if (flat) T.body.copy(fontSize = 13.5.sp, lineHeight = 17.5.sp) else T.body)
-        if (say[2].isNotEmpty()) Text(say[2], Modifier.padding(top = 6.dp), style = T.small, color = C.chalk)
-        if (i == Machine.LIVE) { val at = Modifier.padding(top = if (flat) 6.dp else 10.dp).height(if (flat) 44.dp else 52.dp).width(190.dp); if (now) Held("Hold the gas", at) { m.pedals(if (it) 1.0 else 0.0, 0.0) } else Spacer(at) }
+        if (live) Row(Modifier.padding(top = if (flat) 6.dp else 10.dp).height(if (flat) 44.dp else 52.dp).widthIn(max = 380.dp).fillMaxWidth(), Arrangement.spacedBy(8.dp)) { if (now) {
+            Held("Hold the gas", Modifier.weight(1f).fillMaxHeight()) { m.pedals(if (it) 1.0 else 0.0, 0.0) }
+            if (m.canUnmuffle) Plain(Core.text(if (m.unmuffled) Core.SHOW_ON else Core.SHOW_OFF, i.toDouble()), { m.muffler(!m.unmuffled) }, Modifier.weight(1.25f).fillMaxHeight()) else Spacer(Modifier.weight(1.25f))
+        } }
     }
 } }
 @Composable private fun Buttons(m: Machine, dots: Boolean) = Row(Modifier.widthIn(max = 620.dp).fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { val at = m.tour
     Plain(if (at == 0) "Skip" else "Back", { if (at == 0) m.leaveTour() else m.tour(at - 1) })
     if (dots) Row(Modifier.clearAndSetSemantics { }, Arrangement.spacedBy(7.dp)) { for (i in 0 until PAGES) Box(Modifier.size(7.dp).clip(CircleShape).background(if (i == at) C.chalk else C.line2)) }
-    Plain(when (at) { 0 -> "Follow the air"; Machine.LIVE -> "Start driving"; else -> "Next" }, { if (at == Machine.LIVE) m.leaveTour() else m.tour(at + 1) }, on = true)
+    Plain(remember(at) { Core.text(Core.SHOW_BUTTON, at.toDouble()) }, { if (at == Machine.LIVE) m.leaveTour() else m.tour(at + 1) }, on = true)
 }

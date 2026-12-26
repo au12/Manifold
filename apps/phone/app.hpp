@@ -157,7 +157,7 @@ struct mf {
             case MF_NOTE: { const double hz = have ? last.v[0] / 60 * draw::perTurn(e) * pace : 0; return hz > 16 ? "Fires at " + commas(hz) + " Hz, " + draw::noteOf(hz) : ""; }
             case MF_QUIZ_HINT: { if (game.phase == quiz::Menu || !game.hinted) return ""; const EngineSpec& a = garage()[game.now().answer]; return quiz::layoutName(a) + ", " + (a.blown == Blown::None ? "no turbo" : a.blown == Blown::Turbo ? "turbocharged" : "supercharged") + (a.diesel ? ", diesel" : "") + ", revs to " + commas(a.redline) + "."; }
             case MF_QUIZ_VERDICT: return game.verdict(); case MF_QUIZ_SHARE: return game.share(); case MF_QUIZ_MARKS: return game.marks;
-            case MF_SHOW_ENGINE: { const int q = Show::follows(engine); return (q == engine ? "" : "Shown on the ") + garage()[q].name; } case MF_SHOW_HEAD: case MF_SHOW_TEXT: case MF_SHOW_SUM: return Show::say(Show::follows(engine), static_cast<int>(v), what - MF_SHOW_HEAD);
+            case MF_SHOW_ENGINE: { const int q = Show::follows(engine); return (q == engine ? "" : "Shown on the ") + garage()[q].name; } case MF_SHOW_HEAD: case MF_SHOW_TEXT: case MF_SHOW_SMALL: case MF_SHOW_BUTTON: case MF_SHOW_OTHER: case MF_SHOW_OFF: case MF_SHOW_ON: return Show::say(Show::follows(engine), static_cast<int>(v), what - MF_SHOW_HEAD);
             default: return what >= MF_VALUE ? say(what - MF_VALUE, v) : "";
         }
     }
@@ -167,11 +167,20 @@ struct mf {
     void walk(int page) {
         if (page < 0) {
             if (walking < 0) return;
-            walking = -1; show.close(); gas = 0; param(P_HOLD, 0); param(P_WATCH, 0); param(P_VOLUME, volume); param(P_PACE, pace); param(P_MIC, mic); param(P_TUNNEL, tunnel); if (lever == 2) lever = 0; param(P_AUTOMATIC, lever == 1); choose(engine, build, page < -1 ? 2 : 0); return;
+            walking = -1; bare = false; show.close(); gas = 0; param(P_HOLD, 0); param(P_WATCH, 0); param(P_VOLUME, volume); param(P_PACE, pace); param(P_MIC, mic); param(P_TUNNEL, tunnel); if (lever == 2) lever = 0; param(P_AUTOMATIC, lever == 1); choose(engine, build, page < -1 ? 2 : 0); return;
         }
-        const bool opens = walking < 0; walking = std::min(page, Show::PAGES - 1); if (!opens) return;
+        if (page != walking && bare) muffler(0);
+        const bool opens = walking < 0, starts = walking == Show::Title && page == Show::Idle; walking = std::min(page, Show::PAGES - 1); if (starts) { gas = 0; led = false; param(P_HOLD, 0); param(P_PACE, 1); param(P_VOLUME, volume); joins(1); } if (!opens) return;
         demo = false; gas = brake = 0; walkAt = Clock::now(); const int q = Show::follows(engine); show.open(q, LEVELS[q]);
-        param(P_VOLUME, 0); param(P_MIC, 0); param(P_TUNNEL, 0); param(P_AUTOMATIC, 0); param(P_DRIVER, 0); param(P_WATCH, 1); ++gen; Order o; o.what = Order::Choose; o.engine = q; o.start = 2; o.build = q == engine ? build : stockBuild(garage()[q]); o.gen = gen; send(o);
+        param(P_VOLUME, 0); param(P_MIC, 0); param(P_TUNNEL, 0); param(P_AUTOMATIC, 0); param(P_DRIVER, 0); param(P_WATCH, 1); joins(2);
+    }
+    // The engine that is heard: started from cold (1) or running already (2).
+    Build walkBuild() const { const int q = Show::follows(engine); return q == engine ? build : stockBuild(garage()[q]); }
+    void joins(int start) { ++gen; Order o; o.what = Order::Choose; o.engine = Show::follows(engine); o.start = start; o.build = walkBuild(); o.gen = gen; send(o); }
+    // Its muffler, off (1) or as it was (0). Says whether there is one to take off.
+    int muffler(int off) {
+        Build b = walkBuild(); const Parts p = partsOf(b); if (!Show::muffled(Show::follows(engine)) || p.muffler == 3 || p.exit == 2) return 0;
+        if (off >= 0 && walking >= 0 && bare != (off > 0)) { bare = off > 0; if (bare) b[P_MUFFLER] = 3; Order o; o.what = Order::Fit; o.build = b; send(o); } return 1;
     }
     void walked(draw::Sheet& x) {
         if (walking < 0) return;
@@ -204,7 +213,7 @@ private:
     std::mutex post, news; std::vector<Order> orders; Mail mail; std::array<float, Host::INSIDE> inner{}; bool innerNew = false; std::array<std::atomic<float>, RING> ring{}; std::atomic<uint32_t> at{0}; std::atomic<float> level{0};
     // everyone else's
     Clock::time_point ticked; int engine = 0, gen = 0, lever = 0, mic = 0, gear = 0, pops = 0, tooFast = 0, seen = -1; unsigned point = 0; double pace = 1, volume = 0.8, peak = 0; bool demo = false, mph = false, tunnel = false, running = false, revved = false, qrev = false, have = false; Mail last; std::vector<PipeSpec> pipes;
-    Show show; int walking = -1; bool led = false; Clock::time_point walkAt; std::array<float, Host::INSIDE> feeding{};
+    Show show; int walking = -1; bool led = false, bare = false; Clock::time_point walkAt; std::array<float, Host::INSIDE> feeding{};
 
     void send(const Order& o) { std::lock_guard<std::mutex> l(post); orders.push_back(o); }
     void param(int id, double v) { Order o; o.what = Order::Set; o.id = id; o.v = v; send(o); }
