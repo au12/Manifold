@@ -165,7 +165,7 @@ await step('settings: every page opens, and what you change is kept', async () =
 });
 
 // What stands on the screen, and that no two of them touch, hang over the edge or stand behind a phone's camera. A size can say what the phone takes: left, right, top, bottom.
-const SIZES = [[1920, 1080], [1440, 900], [1320, 840], [1024, 700], [860, 560], [1180, 820], [820, 1180], [600, 900], [412, 915], [390, 844], [360, 640], [844, 390], [740, 360], [667, 375]];
+const SIZES = [[1920, 1080], [1440, 900], [1320, 840], [1024, 700], [860, 560], [1400, 480], [1180, 820], [820, 1180], [600, 900], [412, 915], [390, 844], [360, 640], [844, 390], [740, 360], [667, 375]];
 const SMALL = [[360, 560], [320, 568], [320, 693, [0, 0, 44, 30]], [932, 430, [59, 59, 0, 21]], [844, 390, [47, 47, 0, 21]], [693, 320, [44, 44, 0, 21]], [800, 280], [640, 360], [640, 300], [568, 320]];         // browsers with bars of their own, phones with a camera at one end, and the smallest there are
 const sized = async (p, [width, height, [left, right, top, bottom] = [0, 0, 0, 0]]) => { await p.setViewportSize({ width, height }); p.cdp ||= await p.context().newCDPSession(p); await p.cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left, right, top, bottom } }); await get(p, () => window.manifold.layout()); return `${width} by ${height}${left ? ' beside a camera' : ''}`; };
 const touching = (p) => get(p, () => {

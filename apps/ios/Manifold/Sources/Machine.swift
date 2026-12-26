@@ -162,18 +162,19 @@ enum Panel { case none, build, listen, slow }
     func ear<T: BinaryInteger>(_ q: T) -> Int { Int(quiz[Int(q)]) }
     /// 0 nothing yet, 1 asking, 2 answered, 3 finished.
     var asked: Int { ear(MQ_PHASE) }; var quizMode: Int { quizMode_ }
+    @ObservationIgnored private var day = ""      // whose five they are, also when midnight comes before the last answer
     func today() -> String { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f.string(from: Date()) }
     private func heard() { var q = [Int32](repeating: 0, count: Int(MQ_STATE)); mf_quiz(core, &q); quiz = q }
     func openQuiz() { if panel != .none { open(panel) }; if pace != 1 { setPace(1) }; page = .quiz; buzz.click() }
     /// Two fingers can press Close and a round in one go: once the quiz is closed, none starts.
-    func quizBegin(_ mode: Int) { guard page == .quiz else { return }; awake = true; quizMode_ = mode; best = false; mf_quiz_begin(core, Int32(mode), today()); heard(); buzz.thump() }
+    func quizBegin(_ mode: Int) { guard page == .quiz else { return }; awake = true; quizMode_ = mode; best = false; day = today(); mf_quiz_begin(core, Int32(mode), day); heard(); buzz.thump() }
     func quizAnswer(_ e: Int) { mf_quiz_answer(core, Int32(e)); heard(); if ear(MQ_PICKED) == ear(MQ_ANSWER) { buzz.yes() } else { buzz.no() } }
     func quizHint() { mf_quiz_hint(core); heard(); buzz.click() }
     func quizReplay() { mf_quiz_replay(core); buzz.click() }
     func quizRev(_ v: Double) { buzz.touching = v > 0; if asked == 2 { mf_pedals(core, v, 0) } else { mf_quiz_rev(core, v > 0 ? 1 : 0) } }
     func quizNext() {
         mf_quiz_next(core); heard(); buzz.click(); guard asked == 3 else { return }
-        best = store.score(quizMode, quizMode == 3 ? ear(MQ_RIGHT) : ear(MQ_SCORE)); if quizMode == 0 { store.daily = (today(), text(MF_QUIZ_MARKS)) }; Trace.log("quiz", "finished, \(ear(MQ_RIGHT)) of \(ear(MQ_SIZE))")
+        best = store.score(quizMode, quizMode == 3 ? ear(MQ_RIGHT) : ear(MQ_SCORE)); if quizMode == 0 { store.daily = (day, text(MF_QUIZ_MARKS)) }; Trace.log("quiz", "finished, \(ear(MQ_RIGHT)) of \(ear(MQ_SIZE))")
     }
     /// Back to the quiz's first page, or out of it.
     func quizLeave(_ all: Bool) { if asked != 0 { mf_quiz_end(core, Int32(car.index), build); heard() }; if all { page = .drive }; pops = -1 }
