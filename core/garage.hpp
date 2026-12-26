@@ -88,7 +88,7 @@ static std::vector<EngineSpec> makeEngines() {
         turbo(s, 1.4, 1.35, Valve::BlowOff, 1.2); s.wakes = 1.4; s.vents = true; s.inLevel = 0.40; car(s, 1585, 0.62, 0.22, 0.95); gears(s, 1.96, 3.266, {3.827, 2.36, 1.685, 1.312, 1, 0.793});
     });
     add("skyline-r34", "Sixes", "Skyline GT-R R34", "Nissan Skyline GT-R (R34)", "RB26DETT", "1999-2002", "2.6 twin-turbo six",
-        "Twin turbos, one per three cylinders, and six throttles. Lift off and the air chops back through the compressors: the flutter.", [](EngineSpec& s) {
+        "Twin turbos, one per three cylinders, and six throttles. Lift off and the valves flutter as the boost gets out.", [](EngineSpec& s) {
         s.hp = 330;
         fires(s, {1, 5, 3, 6, 2, 4}, {0.24, 0.14, 0.22, 0.26, 0.16, 0.24});
         s.litres = 2.57; s.boreStroke = 1.17; s.compression = 8.5; s.idle = 950; s.redline = 8000; s.inertia = 0.20; s.breath = 1.1; cams(s, 122, 382, 340, 596);
@@ -139,7 +139,7 @@ static std::vector<EngineSpec> makeEngines() {
                    {{"cat", 2}, {"intake", 1}}}};
     });
     add("evo-ix", "Fives and fours", "Mitsubishi Evo IX", "Mitsubishi Lancer Evolution IX", "4G63T", "2005-2007", "2.0 turbo four with flutter",
-        "An iron-block four at high boost. Hard, flat and angry, with compressor surge when you lift.", [](EngineSpec& s) {
+        "An iron-block four at high boost. Hard, flat and angry, with flutter when you lift.", [](EngineSpec& s) {
         s.hp = 286;
         fires(s, {1, 3, 4, 2}, {0.34, 0.27, 0.29, 0.36});
         s.litres = 2.0; s.boreStroke = 0.966; s.compression = 8.8; s.idle = 850; s.redline = 7300; s.inertia = 0.18; cams(s, 120, 384, 338, 598); s.burnVar = 0.05;

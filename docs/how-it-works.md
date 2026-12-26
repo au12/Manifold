@@ -25,7 +25,7 @@ So the burble of an American V8 is not an effect. Its firing order gives each ba
 | Lumpy idle | Exhaust leaks back into the intake while both valves are open, and the next charge burns badly |
 | Pops on the overrun | Unburnt fuel lights in the hot pipe, or a charge is lit so late that it finishes there |
 | Brap between gears | A full charge lit 60 to 90 degrees late during a dual-clutch shift |
-| Flutter | Air chopping back through the compressor when the throttle shuts |
+| Flutter | The spring of the blow-off valve barely holds the pressure, so it opens and shuts about 15 times a second as it lets go |
 | Turbo whistle | The compressor wheel, never perfectly even, pushing the air once a turn, and its blades cutting it. The wheel has weight, so it spools up, and runs on after you lift |
 | Blow-off | You lift, the throttle shuts, and the compressed air tears out through a small valve |
 | Turbo rasp | Blade tips going faster than sound, on a big wheel at high boost |

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Full flutter sounds like light flutter, only more so.** Same pitch, but each puff hits harder, the valve closes further in between, and it lingers a little longer. It replaces the deep one of 2.5.0. The Skyline R34, the Audi Quattro S1, the Evo IX and the F40 have it from the factory.
+- **The page about lifting off** in How the sound is made shows the valve as it flutters.
+
 ## v2.5.0 — 2026-12-25
 
 Turbos and superchargers sound like the real ones now, a supercharged Mini joins, every engine has its own picture, and the look at how the sound is made is told anew. Version 2.4.1 was skipped: what was meant for it is in here.

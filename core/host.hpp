@@ -122,7 +122,7 @@ public:
                                t.map, t.boost, e.soundSpeed(), static_cast<double>(ns), t.throttle, static_cast<double>(t.running), studio.pace, held, e.spec.cyl[0].headerLen, e.spec.headerDia};
         for (size_t i = 0; i < sizeof head / sizeof *head; ++i) o[i] = static_cast<float>(head[i]);
         o[29] = static_cast<float>(picked);
-        { const Engine::Forced q = e.forced(); const double b[] = {q.spin, q.turns, q.phase, q.flow, q.vent, q.chop, q.shut, q.behind, q.loud, q.ratio}; for (size_t i = 0; i < sizeof b / sizeof *b; ++i) o[BOOST_AT + i] = static_cast<float>(b[i]); }
+        { const Engine::Forced q = e.forced(); const double b[] = {q.spin, q.turns, q.phase, q.flow, q.vent, q.shut, q.behind, q.loud, q.ratio}; for (size_t i = 0; i < sizeof b / sizeof *b; ++i) o[BOOST_AT + i] = static_cast<float>(b[i]); }
         for (int i = 0; i < nc; ++i) o[CYL_AT + i] = static_cast<float>(e.cylPressure(i) * 1e-5);
         double whole = 0; for (int k = 0; k < ns; ++k) { const PipeSpec& p = f.pipes[k]; whole += p.len; o[SEC_AT + k * 3] = static_cast<float>(p.len); o[SEC_AT + k * 3 + 1] = static_cast<float>(p.dia); o[SEC_AT + k * 3 + 2] = static_cast<float>(p.part); }
         const double first = e.spec.cyl[0].headerLen; whole += first;                              // evenly along the way from the valve to the open end, in kPa
