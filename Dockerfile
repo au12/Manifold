@@ -6,7 +6,7 @@ WORKDIR /src
 COPY VERSION ./
 COPY core core
 COPY web web
-COPY tools/build-web.mjs tools/
+COPY tools/build-web.mjs tools/portraits.mjs tools/
 ARG VERSION=
 RUN VERSION="$VERSION" node tools/build-web.mjs
 

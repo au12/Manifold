@@ -51,7 +51,7 @@ import kotlinx.coroutines.delay
     var text by rememberSaveable { mutableStateOf("") }; var family by rememberSaveable { mutableStateOf("") }; val builds = remember { m.store.builds() }; val focus = LocalFocusManager.current
     val found = remember(text, family, if (family == STARRED) m.favourites else null) { m.garage.find(text).filter { family.isEmpty() || it.family == family || family == STARRED && it.id in m.favourites } }
     val at = rememberLazyGridState(); LaunchedEffect(text, family) { at.scrollToItem(0) }
-    LaunchedEffect(Unit) { if (text.isEmpty() && family.isEmpty()) { var n = 0; for (f in m.garage.families) { n++; val own = m.garage.cars.filter { it.family == f }; val k = own.indexOfFirst { it.id == m.car.id }; if (k >= 0) { at.scrollToItem((n + k - 3).coerceAtLeast(0)); break }; n += own.size } } }
+    LaunchedEffect(Unit) { if (text.isEmpty() && family.isEmpty()) { var n = 0; for (f in m.garage.families) { n++; val own = m.garage.cars.filter { it.family == f }; val k = own.indexOfFirst { it.id == m.car.id }; if (k >= 0) { val i = n + k; at.scrollToItem(i); val seen = at.layoutInfo; seen.visibleItemsInfo.find { it.index == i }?.let { at.scrollToItem(i, -((seen.viewportSize.height - it.size.height) / 2).coerceAtLeast(0)) }; break }; n += own.size } } }
     Column(Modifier.fillMaxSize().background(C.floor).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Row(Modifier.weight(1f).height(48.dp).clip(Small).background(C.iron).border(1.dp, C.line, Small).padding(horizontal = 13.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -63,18 +63,20 @@ import kotlinx.coroutines.delay
         }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp).padding(bottom = 8.dp), Arrangement.spacedBy(8.dp)) { Chip("All", family.isEmpty()) { family = "" }; Chip("Favourites", family == STARRED) { family = STARRED }; m.garage.families.forEach { f -> Chip(f, family == f) { family = f } } }
         if (found.isEmpty()) Column(Modifier.fillMaxWidth().padding(top = 60.dp, start = 30.dp, end = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(if (family == STARRED && text.isEmpty()) "No favourites yet" else "No engine matches", style = T.head); Text(if (family == STARRED && text.isEmpty()) "Tap the star on an engine to keep it here." else "Try a maker, a layout such as V8, or a code such as 2JZ.", Modifier.padding(top = 6.dp), style = T.body) }
-        LazyVerticalGrid(GridCells.Adaptive(164.dp), Modifier.fillMaxSize(), at, PaddingValues(14.dp, 4.dp, 14.dp, 14.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyVerticalGrid(GridCells.Adaptive(148.dp), Modifier.fillMaxSize(), at, PaddingValues(14.dp, 4.dp, 14.dp, 14.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             for (f in m.garage.families) { val own = found.filter { it.family == f }; if (own.isEmpty()) continue
-                item(span = { GridItemSpan(maxLineSpan) }, key = "f $f") { Text(f, Modifier.padding(top = 10.dp, bottom = 2.dp), style = T.strong, color = C.soft) }
+                item(span = { GridItemSpan(maxLineSpan) }, key = "f $f") { Row(Modifier.padding(top = 16.dp, bottom = 2.dp), Arrangement.spacedBy(8.dp)) { Text(f, Modifier.alignByBaseline(), style = T.strong); Text("${own.size}", Modifier.alignByBaseline(), style = T.small) } }
                 items(own, key = { it.id }) { c -> CarCard(m, c, c.id in builds) } }
         }
     }
 }
 private const val STARRED = "*"
 @Composable private fun CarCard(m: Machine, c: Car, built: Boolean) { val on = c.id == m.car.id; val starred = c.id in m.favourites
-    Column(Modifier.fillMaxWidth().height(156.dp).clip(Round).background(if (on) C.iron3 else C.iron).border(if (on) 2.dp else 1.dp, if (on) C.chalk else C.line, Round).clickable(role = Role.Button) { m.buzz.click(); m.choose(c) }.semantics { selected = on; contentDescription = c.name }.padding(12.dp)) {
-        Row(Modifier.fillMaxWidth()) { Emblem(c.index, 74.dp); Spacer(Modifier.weight(1f)); if (built) Icon(Icons.Outlined.Build, "Changed from stock", Modifier.padding(top = 2.dp, end = 2.dp).size(18.dp), C.soft); Icon(if (starred) Icons.Rounded.Star else Icons.Outlined.StarBorder, if (starred) "Not a favourite any more" else "Add to favourites", Modifier.offset(8.dp, (-8).dp).clip(Small).clickable { m.favourite(c) }.padding(10.dp).size(22.dp), if (starred) C.chalk else C.quiet) }
-        Spacer(Modifier.weight(1f)); Text(c.short, style = T.item, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = T.small.lineHeight * 1.12f); Text(c.facts, Modifier.padding(top = 3.dp), style = T.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Box(Modifier.fillMaxWidth().clip(Round).background(if (on) C.iron3 else C.iron).border(if (on) 2.dp else 1.dp, if (on) C.chalk else C.line, Round).clickable(role = Role.Button) { m.buzz.click(); m.choose(c) }.semantics { selected = on; contentDescription = c.name }) {
+        Column { Portrait(c, Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 26.dp, bottom = 10.dp))
+            Column(Modifier.padding(start = 14.dp, end = 10.dp, bottom = 13.dp)) { Text(c.short, style = T.item, maxLines = 2, overflow = TextOverflow.Ellipsis); Text(c.facts, Modifier.padding(top = 2.dp), style = T.label, maxLines = 2, overflow = TextOverflow.Ellipsis) } }
+        if (built) Icon(Icons.Outlined.Build, "Changed from stock", Modifier.padding(12.dp).size(18.dp), C.soft)
+        Icon(if (starred) Icons.Rounded.Star else Icons.Outlined.StarBorder, if (starred) "Not a favourite any more" else "Add to favourites", Modifier.align(Alignment.TopEnd).clip(Small).clickable { m.favourite(c) }.padding(12.dp).size(22.dp), if (starred) C.chalk else C.quiet)
     }
 }
 
@@ -90,7 +92,7 @@ private const val STARRED = "*"
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 14.dp)) {
             Kits(m, if (tab == 0) c.presets else c.maps, tab == 1)
             if (tab == 1) { Text("Power, against stock (dashed)", Modifier.padding(14.dp, 14.dp, 14.dp, 6.dp), style = T.small); val runs by remember { derivedStateOf { m.beat; m[S.DYNO] } }; val pen = rememberPen()
-                androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(130.dp).padding(horizontal = 14.dp)) { runs; with(pen) { play(Core.ink(Core.DYNO_SHEET, -1, (size.width / density).toDouble(), (size.height / density).toDouble())) } } }
+                androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(130.dp).padding(horizontal = 14.dp)) { runs; with(pen) { play(Core.ink(Core.DYNO_SHEET, (size.width / density).toDouble(), (size.height / density).toDouble())) } } }
             (if (tab == 0) c.exhaust else c.tune).filter { it.shown(m.build) }.forEach { s -> SectionRows(m, s) }
         }
         Row(Modifier.background(C.iron).padding(12.dp, 8.dp).windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)), Arrangement.spacedBy(8.dp)) {

@@ -1,11 +1,12 @@
 // Builds the web app into dist/: compiles the simulation to WebAssembly, measures every engine's
-// level, writes the engine list, and lists the files the app keeps on the device for offline use.
+// level, writes the engine list, draws each engine's portrait, and lists the files the app keeps on the device for offline use.
 //   node tools/build-web.mjs [--skip-wasm] [--docs]     --docs also rewrites docs/engines.md
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { draw, H, W } from './portraits.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'dist'), gen = join(root, 'build', 'web');
@@ -40,6 +41,8 @@ rmSync(out, { recursive: true, force: true });
 cpSync(join(root, 'web', 'public'), out, { recursive: true });
 cpSync(wasmFile, join(out, 'engine.wasm'));
 writeFileSync(join(out, 'engines.json'), JSON.stringify(engines));
+console.log(`Drawing ${engines.length} engines for the garage, ${W} by ${H}`); mkdirSync(join(out, 'portraits'));
+engines.forEach((e, i) => writeFileSync(join(out, 'portraits', `${e.id}.png`), draw(x, i, e)));
 writeFileSync(join(out, 'version.json'), JSON.stringify({ version }));
 
 const files = [];

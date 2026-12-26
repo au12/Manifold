@@ -4,6 +4,8 @@
 
 ### Changed
 
+- **A new engine list.** Every engine has its own picture, drawn from the model you see running: a V8 looks like a V8, a rotary like a rotary, with its own turbos, carburettors and exhaust, and the paint the real one is known for. The cards have more room, each group says how many it holds, and the list opens at the engine you have.
+- **The arrows for the next and previous engine stay put.** They used to move with the length of the engine's name. Now you can keep pressing in one spot.
 - **The air in the cylinders never stands still.** It streams in past the valve, winds up into a spiral and keeps turning while the piston turns around at the bottom. As the piston squeezes it flat, it spins faster.
 - **Spark and fire are clearer, most of all in slow motion.** The spark comes first and lights up the plug, the valves and the piston. The flame starts as a crisp, folded sheet of blue, and golden tongues with dark gaps between them follow. What is left streams to the exhaust valve in streaks, and its pattern no longer jumps when that valve opens.
 - **Zoom in on the fire.** Zooming in now goes to the cylinders that face you, and up to three times closer, so you can watch the air curl and the flame spread. Until now it went to the middle of everything, and the cylinders slid off the screen. Slow motion reminds you of it. The engine fades out behind the instruments meanwhile, so you can still read them.

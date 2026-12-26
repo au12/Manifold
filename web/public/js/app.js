@@ -42,7 +42,7 @@ const app = {
     const e = this.engine, seen = new Set(), order = e.cyl.map((c) => c.num).filter((n) => !seen.has(n) && seen.add(n)); this.title(); $('#blurb').textContent = e.note; this.deck.n.about.replaceChildren(el('b', {}, e.name), ` ${e.note}`); const fires = order.length > 1 ? order.join('-') : '', chart = this.deck.in.order; write(this.deck.note.order, fires); flag(this.deck.n.inst, 'data-long', order.length > 5); chart.title = (fires && `Firing order ${fires}. `) + (this.chartSays ??= chart.title);
     this.stage.words = place($('#blurb')); document.title = `${e.short} - Manifold`; const s = this.bench?.(this.index, e, this.build); this.sections = s ? this.pipeKey(s) : ''; this.stage.load3d(e, s ? this.pipes(s) : [], this.build.parts, s?.[S.cross]); this.tuned(); this.presets(); this.deck.strip.set(this.stage.sections, groupsFor(e, this.build.parts)); this.deck.tell();
   },
-  title() { const e = this.engine, long = this.free >= 1180; write($('#car'), long ? e.name : e.short); $('#name').title = `${e.name}. Choose another engine (C)`; write($('#code'), [e.code, layoutName(e), long && e.years].filter(Boolean).join(' \u00b7 ')); },
+  title() { const e = this.engine, long = this.free >= 1540; write($('#car'), long ? e.name : e.short); $('#name').title = `${e.name}. Choose another engine (C)`; write($('#code'), [e.code, layoutName(e), long && e.years].filter(Boolean).join(' \u00b7 ')); },
   // The pipes in a snapshot, and a word that is different when they are.
   pipes(s) { const out = []; for (let k = 0, o = S.section; k < s[S.sections]; k++, o += 4) out.push({ len: s[o], dia: s[o + 1], part: s[o + 2], valved: s[o + 3] }); return out; },
   pipeKey(s) { let key = `${s[S.cross]} ${Object.values((this.stock || this.build).parts)}`; for (let k = 0, o = S.section; k < s[S.sections]; k++, o += 4) key += `|${s[o].toFixed(3)},${s[o + 1].toFixed(3)},${s[o + 2]}`; return key; },
@@ -112,7 +112,7 @@ const app = {
   layout() {
     if (!this.deck) return; const W = innerWidth, H = innerHeight, B = document.body, css = getComputedStyle(B), inset = (k) => parseFloat(css.getPropertyValue(k)) || 0, left = inset('--l'), wide = W - left - inset('--r');        // a phone on its side has its camera at one end
     const flat = H < 520 && W > H, open = this.garage.open, side = flat || (W >= 760 && W > H), panel = open && side ? (flat ? 360 : 420) : 0, free = this.free = wide - panel, fit = flat ? 'flat' : free < 850 ? 'tall' : free < 1180 ? 'mid' : free < 1700 ? 'wide' : 'vast', bare = open && (!side || free < 640);
-    this.small = W <= 640 || H <= 520; B.style.setProperty('--panel', `${panel}px`); B.style.setProperty('--free', `${free}px`); B.classList.toggle('side', side); B.classList.toggle('short', H < 720); B.classList.toggle('tiny', fit === 'tall' && H - inset('--t') - inset('--b') < 680); B.classList.toggle('tight', flat && wide < 836); B.classList.toggle('tighter', flat && wide < 662); B.classList.toggle('bare', bare); this.deck.arrange(fit); this.title(); this.garage.toggleFoot();
+    this.small = W <= 640 || H <= 520; B.style.setProperty('--panel', `${panel}px`); B.style.setProperty('--free', `${free}px`); B.classList.toggle('side', side); B.classList.toggle('small', this.small); B.classList.toggle('short', H < 720); B.classList.toggle('tiny', fit === 'tall' && H - inset('--t') - inset('--b') < 680); B.classList.toggle('tight', flat && wide < 836); B.classList.toggle('tighter', flat && wide < 662); B.classList.toggle('bare', bare); this.deck.arrange(fit); this.title(); this.garage.toggleFoot();
     this.stage.words = place($('#blurb')); this.stage.size(W, H, devicePixelRatio || 1, this.area ? this.area() : this.room(W, H, left, free, fit, bare)); this.tour.size();
   },
   // The part of the window nothing stands on: the engine goes there.
@@ -121,7 +121,7 @@ const app = {
     const box = (s) => place($(s)), top = box('#bar')?.bottom || 0; if (this.quiz.on) return this.quiz.room(W, H); if (bare && B.contains('side')) return { x, y: top, w: free, h: H - top - 10 };
     if (fit === 'flat' && !this.started) return { x, y: top, w: free * 0.56, h: H - top - 10 };
     // What opens above the tools leaves the engine little room below the dials, and it comes up to where they were.
-    if (fit === 'flat' && this.deck.card) { const c = box('#card'), mid = (c.left + c.right) / 2, w = 2 * Math.min(mid - (box('#next') || box('#name')).right, box('#more').left - mid) - 16; return { x: mid - w / 2, y: 4, w, h: c.top - 10 }; }
+    if (fit === 'flat' && this.deck.card) { const c = box('#card'), mid = (c.left + c.right) / 2, w = 2 * Math.min(mid - Math.max(box('#next')?.right || 0, box('#name')?.right || 0), box('#more').left - mid) - 16; return { x: mid - w / 2, y: 4, w, h: c.top - 10 }; }
     if (fit === 'flat') { const a = box(settings.lefty ? '#right' : '#left'), z = box(settings.lefty ? '#left' : '#right'); return { x: a.right + 6, y: top, w: z.left - a.right - 12, h: box('#tools').top - top - 26 }; }
     const low = box(!this.started ? '#welcome' : bare ? '#drawer' : '#deck'), y = top + 4; return { x, y, w: free, h: Math.max(120, (low?.top ?? H) - y - 6) };
   },

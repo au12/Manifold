@@ -29,7 +29,7 @@ await shot('desktop-fire', { id: 'integra-type-r', scale: 2, act: all(js(() => {
 await shot('desktop-tune', { id: 'golf-gti', act: all(press('#b-garage', '#drawer .seg >> text=Engine', '#drawer >> text=Pops and bangs'), gas(0.8)), wait: 4500 });
 await shot('desktop-apart', { id: 'bmw-435i', act: all(js(() => window.manifold.view('apart')), gas(0.5)), wait: 5500 });
 await shot('desktop-quiz', { w: 1280, h: 800, act: press('#tab-quiz', 'text=Easy ten'), wait: 6000 });
-await shot('desktop-engines', { w: 1280, h: 800, act: press('#name'), wait: 900 });
+await shot('desktop-engines', { w: 1280, h: 800, id: 'ferrari-458', act: press('#name'), wait: 900 });
 await shot('desktop-settings', { w: 1280, h: 800, workers: 'allow', act: all((p) => p.waitForFunction(() => navigator.serviceWorker.controller), press('#b-settings')), wait: 700 });
 await shot('desktop-tour', { w: 1280, h: 800, id: 'ferrari-458', act: js(() => { const a = window.manifold; a.tour.open(); a.tour.go(4); }), wait: 0, until: () => { const s = window.manifold.tour.told; return s && s[10] > 0.25 && s[10] < 0.5; } });
 await shot('mobile-drive', { w: 390, h: 844, phone: true, id: 'porsche-gt3', act: all(js(() => window.manifold.setLever(1)), gas(1)), wait: 5200 });

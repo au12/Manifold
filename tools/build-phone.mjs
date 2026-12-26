@@ -2,8 +2,9 @@
 //   shaders.hpp  the web's own shaders, for the OpenGL ES side
 //   levels.hpp   every engine's loudness and dyno scale, as measured by build-web.mjs
 //   assets/phone.json   the engines and the garage's choices, in words: read by both apps, nothing in it is typed for them
+//   assets/portraits/    the picture of each engine on its card, drawn by build-web.mjs
 //   node tools/build-phone.mjs          run npm run build first; it reads dist/engines.json
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 globalThis.addEventListener ||= () => {};                  // the web files expect a window
@@ -33,5 +34,6 @@ const list = engines.map((e) => {
   };
 });
 mkdirSync(join(out, 'assets'), { recursive: true });
+rmSync(join(out, 'assets/portraits'), { recursive: true, force: true }); cpSync(join(root, 'dist', 'portraits'), join(out, 'assets/portraits'), { recursive: true });
 writeFileSync(join(out, 'assets/phone.json'), JSON.stringify({ engines: list }));
 console.log(`build/phone/: ${list.length} engines, phone.json ${(JSON.stringify(list).length / 1024).toFixed(0)} KB`);

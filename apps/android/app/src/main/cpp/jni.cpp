@@ -91,7 +91,7 @@ FN(void, fling) { mf_fling(app()); }
 FN(void, pinch, jdouble k) { mf_pinch(app(), k); }
 FN(void, tilt, jdouble x, jdouble y) { mf_tilt(app(), x, y); }
 FN(void, state, jdouble at, jfloatArray out) { float s[MF_STATE]; if (mf_state(app(), at, s, MF_STATE)) e->SetFloatArrayRegion(out, 0, std::min<jsize>(MF_STATE, e->GetArrayLength(out)), s); }
-FN(jfloatArray, ink, jint what, jint engine, jdouble w, jdouble h) { const float* v = nullptr; const int n = mf_ink(app(), what, engine, w, h, &v); const jfloatArray a = e->NewFloatArray(n); e->SetFloatArrayRegion(a, 0, n, v); return a; }
+FN(jfloatArray, ink, jint what, jdouble w, jdouble h) { const float* v = nullptr; const int n = mf_ink(app(), what, w, h, &v); const jfloatArray a = e->NewFloatArray(n); e->SetFloatArrayRegion(a, 0, n, v); return a; }
 FN(jstring, text, jint what, jdouble v) { return say(e, mf_text(app(), what, v)); }
 FN(void, dyno) { mf_dyno(app()); }
 FN(jboolean, record, jstring path) { return mf_record(app(), text(e, path).c_str()) != 0; }

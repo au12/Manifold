@@ -13,17 +13,17 @@ struct GarageScreen: View { let m: Machine; @State private var text = ""; @State
             }.padding(.horizontal, 14).padding(.vertical, 8)
             ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { Chip(text: "All", on: family.isEmpty) { family = "" }; Chip(text: "Favourites", on: family == Self.starred) { family = Self.starred }; ForEach(m.garage.families, id: \.self) { f in Chip(text: f, on: family == f) { family = f } } }.padding(.horizontal, 14) }.padding(.bottom, 8)
             if found.isEmpty { VStack(spacing: 6) { Text(none ? "No favourites yet" : "No engine matches").head(); Text(none ? "Tap the star on an engine to keep it here." : "Try a maker, a layout such as V8, or a code such as 2JZ.").words().multilineTextAlignment(.center) }.padding(.horizontal, 30).padding(.top, 60); Spacer() }
-            else { ScrollViewReader { at in ScrollView { LazyVGrid(columns: [GridItem(.adaptive(minimum: 164), spacing: 10)], alignment: .leading, spacing: 10) { ForEach(m.garage.families, id: \.self) { f in let own = found.filter { $0.family == f }; if !own.isEmpty { SwiftUI.Section { ForEach(own) { c in CarCard(m: m, c: c, built: built.contains(c.id)).id(c.id) } } header: { Text(f).strong(C.soft).padding(.top, 10) } } } }.padding(.horizontal, 14).padding(.bottom, 20) }
+            else { ScrollViewReader { at in ScrollView { LazyVGrid(columns: [GridItem(.adaptive(minimum: 148), spacing: 10)], alignment: .leading, spacing: 10) { ForEach(m.garage.families, id: \.self) { f in let own = found.filter { $0.family == f }; if !own.isEmpty { SwiftUI.Section { ForEach(own) { c in CarCard(m: m, c: c, built: built.contains(c.id)).id(c.id) } } header: { HStack(alignment: .firstTextBaseline, spacing: 8) { Text(f).strong(); Text("\(own.count)").small() }.padding(.top, 16) } } } }.padding(.horizontal, 14).padding(.bottom, 20) }
                 .scrollDismissesKeyboard(.immediately).onAppear { at.scrollTo(m.car.id, anchor: .center) } } }
         }.background(C.floor.ignoresSafeArea()).onAppear { built = m.store.builds() } }
 }
 private struct CarCard: View { let m: Machine, c: Car, built: Bool
     var body: some View { let on = c.id == m.car.id, starred = m.favourites.contains(c.id)
         ZStack(alignment: .topTrailing) {
-            Button { m.buzz.click(); m.choose(c) } label: { VStack(alignment: .leading, spacing: 3) { Emblem(m: m, engine: c.index, side: 74); Spacer(minLength: 4); Text(c.short).item().lineLimit(2).multilineTextAlignment(.leading); Text(c.facts).label().lineLimit(1) }.padding(12).frame(maxWidth: .infinity, alignment: .leading).frame(height: 156)
+            Button { m.buzz.click(); m.choose(c) } label: { VStack(alignment: .leading, spacing: 2) { Portrait(id: c.id).padding(EdgeInsets(top: 26, leading: 4, bottom: 8, trailing: 4)); Text(c.short).item().lineLimit(2); Text(c.facts).label().lineLimit(2) }.padding(EdgeInsets(top: 0, leading: 14, bottom: 13, trailing: 14)).frame(maxWidth: .infinity, alignment: .leading)
                 .background(on ? C.iron3 : C.iron, in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(on ? C.chalk : C.line, lineWidth: on ? 2 : 1)) }.buttonStyle(Quiet()).accessibilityLabel(c.name).accessibilityAddTraits(on ? .isSelected : [])
-            HStack(spacing: 0) { if built { Image(systemName: "wrench.fill").font(.system(size: 13)).foregroundStyle(C.soft).accessibilityLabel("Changed from stock") }
-            Button { m.favourite(c) } label: { Image(systemName: starred ? "star.fill" : "star").font(.system(size: 17)).foregroundStyle(starred ? C.chalk : C.quiet).frame(width: 46, height: 46) }.buttonStyle(Quiet()).accessibilityLabel(starred ? "Not a favourite any more" : "Add to favourites") }
+            if built { Image(systemName: "wrench.fill").font(.system(size: 13)).foregroundStyle(C.soft).padding(13).frame(maxWidth: .infinity, alignment: .leading).allowsHitTesting(false).accessibilityLabel("Changed from stock") }
+            Button { m.favourite(c) } label: { Image(systemName: starred ? "star.fill" : "star").font(.system(size: 17)).foregroundStyle(starred ? C.chalk : C.quiet).frame(width: 46, height: 46) }.buttonStyle(Quiet()).accessibilityLabel(starred ? "Not a favourite any more" : "Add to favourites")
         } }
 }
 
@@ -37,7 +37,7 @@ struct BuildPanel: View { let m: Machine; @State private var tab = 0
             ScrollView { VStack(alignment: .leading, spacing: 0) {
                 let kits = tab == 0 ? c.presets : c.maps, chosen = kits.firstIndex { $0.fits(m.build) }
                 ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { ForEach(Array(kits.enumerated()), id: \.offset) { i, k in if tab == 0 { Chip(text: k.name, on: i == chosen) { m.fit(k) } } else { Choice(name: k.name, text: k.text, on: i == chosen) { m.fit(k) } } } }.fixedSize(horizontal: false, vertical: true).padding(.horizontal, 14).padding(.vertical, 6) }
-                if tab == 1 { Text("Power, against stock (dashed)").small().padding(EdgeInsets(top: 12, leading: 14, bottom: 6, trailing: 14)); let runs = m.dynoRuns; Canvas { g, s in _ = runs; Pen.ink(g, s, m.core, MF_DYNO_SHEET, -1) }.id(runs).frame(height: 130).padding(.horizontal, 14) }
+                if tab == 1 { Text("Power, against stock (dashed)").small().padding(EdgeInsets(top: 12, leading: 14, bottom: 6, trailing: 14)); let runs = m.dynoRuns; Canvas { g, s in _ = runs; Pen.ink(g, s, m.core, MF_DYNO_SHEET) }.id(runs).frame(height: 130).padding(.horizontal, 14) }
                 ForEach(Array((tab == 0 ? c.exhaust : c.tune).filter { $0.shown(m.build) }.enumerated()), id: \.element.title) { _, s in SectionRows(m: m, s: s) }
             }.padding(.bottom, 14) }
             HStack(spacing: 8) { if m.on { RevBar(text: "Hold to rev") { m.press(0, $0) } } else { Plain(text: "Start the engine", height: 56) { m.ignition() } }; if changed { HoldButton(text: m.stock ? "Stock" : "Hold for stock") { m.compare($0) }.frame(width: 132) } }.padding(.horizontal, 12).padding(.vertical, 8)

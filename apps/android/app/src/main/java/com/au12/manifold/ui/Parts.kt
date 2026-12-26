@@ -1,5 +1,6 @@
 package com.au12.manifold.ui
 
+import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,6 +49,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
@@ -60,8 +64,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
+import com.au12.manifold.Car
 import com.au12.manifold.Core
 import com.au12.manifold.Machine
 import com.au12.manifold.R
@@ -91,12 +97,13 @@ private fun face(c: android.content.Context, id: Int) = runCatching { ResourcesC
 /** An instrument that moves with the engine: drawn again every time [Machine.beat] counts up. */
 @Composable fun Instrument(m: Machine, what: Int, modifier: Modifier) {
     val pen = rememberPen()
-    Canvas(modifier) { m.beat; with(pen) { play(Core.ink(what, -1, (size.width / density).toDouble(), (size.height / density).toDouble())) } }
+    Canvas(modifier) { m.beat; with(pen) { play(Core.ink(what, (size.width / density).toDouble(), (size.height / density).toDouble())) } }
 }
-/** The small drawing that stands for an engine: its block from the front, and a mark where each cylinder fires. */
-@Composable fun Emblem(engine: Int, side: Dp, modifier: Modifier = Modifier) {
-    val pen = rememberPen(); val v = remember(engine, side) { Core.ink(Core.EMBLEM, engine, side.value.toDouble(), side.value.toDouble()) }
-    Canvas(modifier.size(side)) { with(pen) { play(v) } }
+private val portraits = android.util.LruCache<String, androidx.compose.ui.graphics.ImageBitmap>(40)           // some 14 MB, so that scrolling back is free
+/** The picture that stands for an engine: its own model, drawn once by tools/portraits.mjs when the app is built. */
+@Composable fun Portrait(c: Car, modifier: Modifier = Modifier) {
+    val assets = LocalContext.current.assets; val picture = remember(c.id) { portraits[c.id] ?: runCatching { assets.open("portraits/${c.id}.png").use { BitmapFactory.decodeStream(it).asImageBitmap() } }.getOrNull()?.also { portraits.put(c.id, it) } }
+    Canvas(modifier.aspectRatio(1.5f)) { if (picture != null) drawImage(picture, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.High) }
 }
 
 /** The m from icon.svg, small, for the header. */

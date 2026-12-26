@@ -20,7 +20,7 @@ import XCTest
     }
     func testTheWalkThroughTheSimulation() throws {
         let m = try machine(); m.openTour(); run(m, 1); XCTAssertEqual(m.page, .tour); m.leaveTour(); run(m, 0.5); XCTAssertTrue(m.store.toured); XCTAssertFalse(m.on, "skipped, it stays off")
-        m.openTour(); for i in 1...Machine.live { m.turn(to: i); var v: UnsafePointer<Float>?; for _ in 0..<20 { run(m, 0.05); XCTAssertGreaterThan(mf_ink(m.core, Int32(MF_SHOW), 0, 360, 420, &v), 200) }; XCTAssertFalse(m.text(MF_SHOW_HEAD, Double(i)).isEmpty) }
+        m.openTour(); for i in 1...Machine.live { m.turn(to: i); var v: UnsafePointer<Float>?; for _ in 0..<20 { run(m, 0.05); XCTAssertGreaterThan(mf_ink(m.core, Int32(MF_SHOW), 360, 420, &v), 200) }; XCTAssertFalse(m.text(MF_SHOW_HEAD, Double(i)).isEmpty) }
         m.press(0, 1); run(m, 1.5); XCTAssertGreaterThan(m.rpm, 3500); XCTAssertTrue(m.canUnmuffle); m.muffler(off: true); run(m, 0.5); XCTAssertTrue(m.unmuffled); XCTAssertGreaterThan(m.rpm, 3500); m.leaveTour(); run(m, 1.5); XCTAssertTrue(m.on); XCTAssertLessThan(m.rpm, 2000); XCTAssertEqual(m.page, .drive)
     }
     /// It is on from the start, and the light on its button shows when it steps in.

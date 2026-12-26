@@ -20,7 +20,7 @@ object Core {
     external fun pinch(k: Double)
     external fun tilt(x: Double, y: Double)
     external fun state(at: Double, out: FloatArray)
-    external fun ink(what: Int, engine: Int, w: Double, h: Double): FloatArray
+    external fun ink(what: Int, w: Double, h: Double): FloatArray
     external fun text(what: Int, v: Double): String
     external fun dyno()
     external fun record(path: String): Boolean
@@ -51,7 +51,7 @@ object Core {
     const val DEMO = 100; const val LEVER = 101; const val MPH = 102; const val CALM = 103; const val DETAIL = 104; const val POINT = 105; const val COVERED = 106; const val SLOWED = 107
 
     /** Drawings for [ink]. */
-    const val ORDER = 0; const val PRESSURE = 1; const val SPECTRUM = 2; const val FINGERPRINT = 3; const val STRIP = 4; const val DYNO_SHEET = 5; const val EMBLEM = 6; const val EMBLEM_LIVE = 7; const val SHOW = 8
+    const val ORDER = 0; const val PRESSURE = 1; const val SPECTRUM = 2; const val FINGERPRINT = 3; const val STRIP = 4; const val DYNO_SHEET = 5; const val SHOW = 6
 
     /** Words for [text]. */
     const val HINT = 0; const val NOTE = 1; const val DYNO_POWER = 2; const val DYNO_LOUD = 3; const val QUIZ_HINT = 4; const val QUIZ_VERDICT = 5; const val QUIZ_SHARE = 6; const val QUIZ_MARKS = 7; const val SHOW_ENGINE = 8; const val SHOW_HEAD = 9; const val SHOW_TEXT = 10; const val SHOW_SMALL = 11; const val SHOW_BUTTON = 12; const val SHOW_OTHER = 13; const val SHOW_OFF = 14; const val SHOW_ON = 15; const val VALUE = 1000

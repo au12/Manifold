@@ -139,14 +139,14 @@ struct mf {
     struct { double from = -1e9, seen = -1e9; bool lit(double t, bool on, bool busy, bool calm) { if (!on) seen = -1e9; else if (busy) { if (t - seen > 0.35) from = t; seen = t; } return t - seen < 0.35 && (calm || std::fmod(t - from, 0.22) < 0.12); } } esc;
 
     // ---- drawings and words -------------------------------------------------------------------------------------
-    void ink(draw::Sheet& x, int what, int which) {
-        const EngineSpec& e = garage()[which >= 0 && which < static_cast<int>(garage().size()) ? which : engine]; const float* s = have ? last.v.data() : nullptr; const double rpm = s ? s[draw::snap::rpm] : 0;
+    void ink(draw::Sheet& x, int what) {
+        const float* s = have ? last.v.data() : nullptr; const double rpm = s ? s[draw::snap::rpm] : 0;
         switch (what) {
             case MF_ORDER: tools.order.draw(x, garage()[engine], s, tools.turned, stage.speed, stage.load); break; case MF_PRESSURE: if (s) peak = tools.pressure(x, garage()[engine], s, stage.speed); break;
             case MF_SPECTRUM: tools.spectrum(x, garage()[engine], heardLast(8192), rpm * pace); break;
             case MF_FINGERPRINT: tools.fingerprint(x, garage()[engine], heardLast(8192 + 4096), rpm); break;
             case MF_STRIP: tools.strip(x, garage()[engine], pipes, s, stage, pace < 0.3, point); break;
-            case MF_DYNO_SHEET: sheet(x); break; case MF_EMBLEM: draw::Instruments::emblem(x, e, -1, draw::CHALK); break; case MF_EMBLEM_LIVE: draw::Instruments::emblem(x, e, running ? stage.deg : -1, draw::CHALK); break; case MF_SHOW: walked(x); break;
+            case MF_DYNO_SHEET: sheet(x); break; case MF_SHOW: walked(x); break;
             default: break;
         }
     }

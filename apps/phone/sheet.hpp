@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // The instruments as drawing orders: firing order, cylinder pressure, spectrum, fingerprint, exhaust strip, dyno
-// sheet and the small emblem of each engine. Swift and Kotlin only play the orders back on their own canvas, so a
+// sheet. Swift and Kotlin only play the orders back on their own canvas, so a
 // curve is worked out once. After web/public/js/panels.js. Change both together.
 #pragma once
 #include <complex>
@@ -178,17 +178,6 @@ public:
             if (q.valved && s) { const double z = (1 - s[snap::valve]) * PI / 2, m = X0 + l / 2; x.line({{m - std::cos(z) * r * 0.55, y - std::sin(z) * r * 0.55}, {m + std::cos(z) * r * 0.55, y + std::sin(z) * r * 0.55}}, 2, rgb(143, 195, 217)); }
             X0 += l; ++j;
         }
-    }
-
-    // An engine's emblem: the block seen from its end, inside a ring with a mark where each cylinder fires.
-    static void emblem(Sheet& x, const EngineSpec& e, double at, Ink c) {
-        const P2 m{x.w / 2, x.h / 2}; const double R = std::min(x.w, x.h) / 2 - 1.5, cyc = cycleOf(e); std::vector<P2> ring; for (int k = 0; k <= 48; ++k) ring.push_back({m.x + std::cos(k * TURN / 48) * R, m.y + std::sin(k * TURN / 48) * R}); x.line(ring, 1, c.fade(0.22));
-        for (auto& q : e.cyl) { const double a = q.fireDeg / cyc * TURN - PI / 2; double near = 1; if (at >= 0) { near = std::fmod(at - q.fireDeg + cyc, cyc) / cyc; } const bool lit = at >= 0 && near < 0.12; x.line({{m.x + std::cos(a) * R, m.y + std::sin(a) * R}, {m.x + std::cos(a) * R * 0.80, m.y + std::sin(a) * R * 0.80}}, 2, lit ? hot(0.95 - near * 3) : c.fade(0.85)); }
-        if (e.kind == Kind::Rotary) { std::vector<P2> p; for (int k = 0; k <= 36; ++k) { const double a = k * TURN / 36, r = R * (0.40 + 0.09 * std::cos(3 * a)); p.push_back({m.x + std::sin(a) * r, m.y - std::cos(a) * r}); } x.line(p, 1.6, c); std::vector<P2> o; for (int k = 0; k <= 20; ++k) o.push_back({m.x + std::cos(k * TURN / 20) * R * 0.12, m.y + std::sin(k * TURN / 20) * R * 0.12}); x.line(o, 1.4, c); return; }
-        std::vector<double> dirs; const int n = static_cast<int>(e.cyl.size()); if (e.layout == Layout::Radial) for (int k = 0; k < n; ++k) dirs.push_back(k * 360.0 / n); else if (e.layout == Layout::Flat) dirs = {-90, 90}; else if (e.layout == Layout::V) dirs = {-e.bankAngle / 2, e.bankAngle / 2}; else dirs = {0};
-        const double off = e.layout == Layout::Radial || e.layout == Layout::Flat ? 0 : R * 0.34, w = R * (e.layout == Layout::Radial ? 0.13 : 0.21), l0 = R * 0.24, l1 = R * (e.layout == Layout::Flat || e.layout == Layout::Radial ? 0.68 : 0.98);
-        for (double d : dirs) { const double a = d * RAD; const P2 u{std::sin(a), -std::cos(a)}, v{std::cos(a), std::sin(a)}; const auto p = [&](double r, double k) { return P2{m.x + u.x * r + v.x * k, m.y + off + u.y * r + v.y * k}; }; x.line({p(l0, -w), p(l1, -w), p(l1, w), p(l0, w)}, 1.6, c); const double z = mix(l0, l1, 0.62); x.line({p(z, -w), p(z, w)}, 1.6, c); x.line({p(z, 0), p(0, 0)}, 1.4, c); }
-        std::vector<P2> o; for (int k = 0; k <= 20; ++k) o.push_back({m.x + std::cos(k * TURN / 20) * R * 0.13, m.y + off + std::sin(k * TURN / 20) * R * 0.13}); x.line(o, 1.6, c);
     }
 
 private:
