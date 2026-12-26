@@ -15,6 +15,10 @@ on:
         type: choice
         options: [macos-26, macos-26-intel]
         default: macos-26
+      quick:
+        description: Leave out the slow screen tests (Chrome, iPhone, Android). Only when they passed on nearly the same code
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -90,6 +94,7 @@ jobs:
       - name: The server
         run: cd server && go vet ./... && go test ./...
       - name: The real interface in Chrome, desktop and phone sizes
+        if: ${{ !inputs.quick }}
         env:
           CHROME: /usr/bin/google-chrome        # already on GitHub's machines; Playwright's own lags behind new Ubuntu versions
         run: npm run test:ui
@@ -177,6 +182,7 @@ jobs:
     if: needs.version.outputs.release == 'true'
     uses: ./.github/workflows/android.yml
     with:
+      quick: ${{ inputs.quick == true }}
       version: ${{ needs.version.outputs.version }}
     secrets: inherit
 
@@ -187,13 +193,15 @@ jobs:
     if: needs.version.outputs.release == 'true'
     uses: ./.github/workflows/ios.yml
     with:
+      quick: ${{ inputs.quick == true }}
       version: ${{ needs.version.outputs.version }}
     secrets: inherit
 
   release:
     name: GitHub release
     needs: [version, image, windows, mac, android, ios]
-    if: needs.version.outputs.release == 'true'
+    # Said one by one: after a quick run, which skips the iPhone tests, GitHub would skip this too.
+    if: ${{ !cancelled() && needs.version.outputs.release == 'true' && needs.image.result == 'success' && needs.windows.result == 'success' && needs.mac.result == 'success' && needs.android.result == 'success' && needs.ios.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

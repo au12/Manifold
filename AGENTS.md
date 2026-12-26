@@ -58,6 +58,8 @@ A fork of [Meenic/firing-order](https://github.com/Meenic/firing-order). It foll
 
 A commit on `main` that changes `VERSION`, with a `## vX.Y.Z` entry in `CHANGELOG.md`, is a release. `build.yml` does the rest: image, Windows, Mac, Android, iPhone, TestFlight, tag, GitHub release. TestFlight only warns when it fails.
 
+When only something small changed since every test passed, a quick run takes half the time: put `[skip ci]` in the body of the release commit and start `build.yml` by hand on `main` with `quick` and `mac_runner=macos-26-intel`. It leaves out the screen tests in Chrome, on Android and on iPhone, so run the first two in the chat before. Without it every release runs them all.
+
 ## Open, for Adam
 
 - Whether the quiz should keep household scores (needs storage on the server).

@@ -8,6 +8,10 @@ on:
       version:
         type: string
         required: true
+      quick:
+        description: Build without the tests
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -49,6 +53,7 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-36
       - name: Tests on this computer, with the real simulation, and lint
+        if: ${{ !inputs.quick }}
         working-directory: apps/android
         run: |
           sudo apt-get install -y -qq libegl-dev libgles-dev > /dev/null

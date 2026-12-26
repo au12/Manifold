@@ -24,13 +24,18 @@ on:
       testflight:
         type: boolean
         default: true
+      quick:
+        description: Build and upload without the tests
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
-  build:
-    name: Test and build the iPhone and iPad app
+  test:
+    name: Test the iPhone and iPad app
+    if: ${{ !inputs.quick }}
     # Intel Macs: GitHub's Apple silicon ones are often all taken. Same image and Xcode.
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 60
@@ -67,6 +72,29 @@ jobs:
         if: always()
         continue-on-error: true        # a release never waits for a picture
         run: python3 -m pip install --break-system-packages pillow > /dev/null && python3 tools/print-pictures.py "$RUNNER_TEMP/screens"
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: logs-ios
+          path: apps/ios/*.log
+
+  build:
+    name: Build the iPhone and iPad app
+    needs: test
+    if: ${{ !cancelled() && needs.test.result != 'failure' }}       # after the tests, or at once in a quick run
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: The engines and shaders, as the web app has them
+        run: |
+          python3 -m pip install --break-system-packages ziglang==0.17.1
+          node tools/build-web.mjs && node tools/build-phone.mjs
+      - name: Project
+        run: apps/ios/tools/generate.sh
       - name: Build
         working-directory: apps/ios
         run: |
@@ -86,15 +114,15 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: logs-ios
+          name: logs-ios-build
           path: apps/ios/*.log
 
   # Xcode makes the certificate and profile itself with the App Store Connect API key (Admin role). Skipped without the
   # APPLE_* secrets; a failed upload warns and never blocks a release.
   testflight:
     name: TestFlight
-    needs: build
-    if: inputs.testflight
+    needs: test
+    if: ${{ !cancelled() && inputs.testflight && needs.test.result != 'failure' }}
     continue-on-error: true
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 45
