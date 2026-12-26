@@ -68,9 +68,11 @@ fragment float4 GAS(Mid in [[stage_in]], constant Eye &from [[buffer(1)]], const
     float v = .5; if (sharp > .01) v = mix(.5, strand(stir(float3(a.x*1.2+a.y*.6, a.z*1.2-a.y*.5, vu*g[6].w) + float3(0.,0.,air.z) + plug.w, .30, 0., 4)), sharp);
     e = (BLUE*air.x*(.16+1.5*v*v*v) + flame(fire.y*(.70+.35*v))*fire.x*(.22+1.6*v*v*v)) * f;
   } else if (kind > 2.5) {
-    float3 l = vw - eye, m = part.model[3].xyz - eye, a = normalize(l); float s = dot(m,l)/dot(l,l), free = far < s ? 0. : 1.; if (s > 1.) return float4(0);
+    float3 l = vw - eye, m = part.model[3].xyz - eye, a = normalize(l); float s = dot(m,l)/dot(l,l), free = smoothstep(0.,.6,(far-s)*length(l)/length(part.model[0].xyz)); if (s > 1.) return float4(0);
     m = (l*s - m) / length(part.model[0].xyz); l = normalize(part.model[1].xyz - a*dot(part.model[1].xyz,a) + 1e-5); float2 q = float2(dot(m,cross(l,a)), dot(m,l)); float r = length(q), f = 0.;
-    for (float i = 0.; i < 6.; i++) { float h = plug.w*7.1 + i*2.4, j = .35 + .6*fract(sin(plug.w*12.9+i*78.2)*437.58); float2 b = spin(q, h); if (b.x > 0. && b.x < j) f += .011 / (.010 + abs(b.y - b.x*(.26*sin(b.x*12.+h*3.)+.12*sin(b.x*31.+h*5.)))) * (1.-b.x/j); }
+    float now = floor(plug.w), go = plug.w - now;                        // six arcs, which writhe and give way to the next six
+    for (float i = 0.; i < 12.; i++) { bool next = i > 5.5; float k = next ? i-6. : i, w = next ? (now > 95.5 ? 0. : now+1.) : now, t = next ? go-1. : go, h = w*7.1 + k*2.4, j = .35 + .6*fract(sin(w*12.9+k*78.2)*437.58); float2 b = spin(q, h);
+      if (b.x > 0. && b.x < j) f += min(1.,1.6*(1.-abs(t))) * .011 / (.010 + abs(b.y - b.x*(.26*sin(b.x*12.+h*3.+t*1.6)+.12*sin(b.x*31.+h*5.-t*2.3)))) * (1.-b.x/j); }
     e = ((float3(.74,.70,1.)*min(f,1.4) + float3(.95,.92,1.)*exp(-r*r*90.)*1.5)*free + float3(.32,.24,.95)*exp(-r*r*7.)*(.30+.35*free)) * air.x * (1.-smoothstep(.7,1.,r)); bright = min(e.b,1.)*(.2+.8*free);
   } else {
     float3 a = part.model[0].xyz, b = part.model[1].xyz, c = part.model[2].xyz, w = 1. / float3(dot(a,a),dot(b,b),dot(c,c)), h = eye - part.model[3].xyz, l = vw - eye, q = float3(dot(h,a),dot(h,b),dot(h,c))*w, d = float3(dot(l,a),dot(l,b),dot(l,c))*w;

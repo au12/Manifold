@@ -159,6 +159,6 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
         /** The last page of the walk, where the gas is yours. */
         const val LIVE = 7
         val MICS = listOf("Outside" to "Behind the car, where the exhaust is.", "Engine bay" to "Hood up: valves, gears, belts and the intake.", "Cabin" to "From the driver's seat, through glass and carpet.", "Roadside" to "Beside the road. The car goes past by itself, and the pitch falls as it does.")
-        val DETENTS = listOf(1.0, 0.5, 0.1, 0.02, 0.005)
+        val DETENTS = listOf(1.0, 0.5, 0.1, 0.02, 0.005, 0.001)
     }
 }
