@@ -4,7 +4,7 @@
 
 ### Added
 
-- **Mini Cooper S R53, the supercharged one of 2006.** Its small Roots blower turns twice as fast as the crank and screams near the redline. It has its own gearing, weight and exhaust, and the blower hangs low on the front of the engine, where it does in the car.
+- **Mini Cooper S R53, the supercharged one of 2006.** Its small Roots blower turns twice as fast as the crank and screams near the redline. Its pitch and the second voice above it match a real one. It has its own gearing, weight and exhaust, and the blower hangs low on the front of the engine, where it does in the car.
 
 ### Changed
 

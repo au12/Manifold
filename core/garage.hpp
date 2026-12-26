@@ -152,7 +152,7 @@ static std::vector<EngineSpec> makeEngines() {
         fires(s, {1, 3, 4, 2}, {0.34, 0.27, 0.27, 0.34});
         s.litres = 1.598; s.boreStroke = 0.897; s.compression = 8.3; s.idle = 800; s.redline = 6950; s.inertia = 0.17; cams(s, 126, 374, 348, 584);
         s.headerDia = 0.038; s.line.dia = 0.057; s.line.tip = 0.075; s.line.quiet = 1.0; s.steep = 1.05; s.crackle = 0.15; s.popWindow = 0.8; s.exLevel = 0.85;
-        s.blown = Blown::Roots; s.boostBar = 0.7; s.rotors = {Rotors::Roots, 2.06, 6, {{1, 0.60, 0.32, 0.14, 0.06, 0, 0, 0, 0}}, 0.14, 30, 0.07}; s.whistle = 1.7; s.inLevel = 0.42;
+        s.blown = Blown::Roots; s.boostBar = 0.7; s.rotors = {Rotors::Roots, 2.06, 6, {{1, 0.50, 0.32, 0.20, 0.06, 0, 0, 0, 0}}, 0.14, 30, 0.07}; s.rotors.pair = {{0.45, 0.12, 0.20}}; s.whistle = 1.7; s.inLevel = 0.42;
         car(s, 1215, 0.70, 0.2, 0.85); topSpeeds(s, {62, 102, 140, 172, 207, 253});
     });
     add("honda-s2000", "Fives and fours", "Honda S2000", "Honda S2000 (AP1)", "F20C", "1999-2003", "2.0 four, VTEC, 9,000 rpm",
