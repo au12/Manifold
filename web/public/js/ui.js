@@ -96,10 +96,11 @@ export function revBar(text, on, key) {
 }
 
 export function sheet(title, body, kind, foot) { const d = $('#sheet'), key = d.open && d.contains(document.activeElement); if ($('#toast', d)) document.body.append($('#toast')); d.className = kind || ''; d.replaceChildren(el('div', { class: 'head' }, ...[title].flat().map((t) => (typeof t === 'string' ? el('h2', { tabIndex: -1 }, t) : t)), el('button', { class: 'tile', 'aria-label': 'Close', html: icon.close, onclick: () => d.close() })), el('div', { class: 'body' }, body), ...(foot ? [foot] : [])); if (!d.open) d.showModal(); else if (key) $('.head h2', d)?.focus({ preventScroll: true }); return d; }
+// Gives a file to the person, and says whether they took it. A browser doesn't tell; the Mac's own window does, by calling saved().
 export async function saveFile(blob, name) {
   const mac = window.webkit?.messageHandlers?.save;
-  if (mac) { const b = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); mac.postMessage({ name, data: btoa(s) }); return; }
-  const a = el('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+  if (mac) { const b = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return new Promise((ok) => { window.saved = ok; mac.postMessage({ name, data: btoa(s) }); }); }
+  const a = el('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); return true;
 }
 
 // An engine's portrait: its own model, drawn once by tools/portraits.mjs when the app is built.

@@ -113,13 +113,20 @@ const app = {
   setPace(p) { this.pace = p; this.applySettings(); this.deck.refresh?.(); this.deck.tell(); },
   async record() {
     if (!this.started) return; const b = $('#b-record'); if (!this.recording) { this.recording = performance.now(); this.sound.record(); flag(b, 'aria-pressed', true); return; }
-    this.recording = 0; flag(b, 'aria-pressed', false); write(this.deck.words.record, 'Record'); const w = await this.sound.stopRecording(); await saveFile(w, `manifold-${this.engine.id}-${new Date().toISOString().slice(0, 19).replaceAll(':', '')}.wav`); toast('Recording saved');
+    this.recording = 0; flag(b, 'aria-pressed', false); write(this.deck.words.record, 'Record'); const w = await this.sound.stopRecording(), name = `manifold-${this.engine.id}-${new Date().toISOString().slice(0, 19).replaceAll(':', '')}.wav`;
+    const save = async () => { if (await saveFile(w, name)) toast('Recording saved'); else toast('Recording not saved', ['Save it', save]); }; await save();
   },
   applySettings() {
     const s = settings, d = this.sound, q = this.quiz.on; d.set('volume', q && this.quiz.phase !== 'ask' && this.quiz.phase !== 'told' ? 0 : s.volume); d.set('mic', q ? 0 : s.mic); d.set('tunnel', s.tunnel && !q); d.set('traction', s.traction); d.set('automatic', this.lever === 1 && !q); d.set('pace', q ? 1 : this.pace); d.set('driver', this.driver());
     this.stage.calm = !s.shake || matchMedia('(prefers-reduced-motion: reduce)').matches; this.stage.lamp = s.slowed; this.stage.fixed = s.detail === 'high' ? 1 : s.detail === 'low' ? 0.5 : 0; this.deck.tell();
   },
   async awake() { if (!settings.awake || document.hidden || this.lock) return; try { this.lock = await navigator.wakeLock?.request('screen'); this.lock?.addEventListener('release', () => { this.lock = null; }); } catch { /* battery saver */ } },
+
+  // The Mac's menu. It doesn't reach through the quiz, the walk or an open window, except to end a recording and to leave the quiz.
+  menu(what) {
+    if (!this.t || (!(what === 'record' && this.recording) && (this.tour.on || $('dialog[open]') || (this.quiz.on && what !== 'quiz')))) return;
+    ({ start: () => this.ignition(), next: () => this.step(1), previous: () => this.step(-1), engines: () => pick(this), build: () => { if (this.started) $('#b-garage').click(); }, quiz: () => this.tab(this.quiz.on ? 'drive' : 'quiz'), record: () => this.record(), settings: () => openSettings(this) })[what]?.();
+  },
 
   // ---- where everything stands. The page is measured here and nowhere else -----------------------------------------------
   layout() {
