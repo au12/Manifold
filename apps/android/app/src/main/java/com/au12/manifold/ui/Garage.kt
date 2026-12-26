@@ -81,14 +81,14 @@ private const val STARRED = "*"
 }
 
 /** Exhaust and tune. The exhaust side shows the pipes from below while you change them, and the gas stays within reach. */
-@Composable fun BuildPanel(m: Machine, modifier: Modifier) {
+@Composable fun BuildPanel(m: Machine, modifier: Modifier, low: Boolean = false) {
     var tab by rememberSaveable { mutableIntStateOf(0) }; val c = m.car
     LaunchedEffect(m.build, c) { delay(450); m.settled() }
     LaunchedEffect(tab) { Core.view(if (tab == 0) 1 else 0); Core.set(Core.POINT, 0.0) }
     Column(modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).background(C.iron)) {
         Row(Modifier.padding(12.dp, 10.dp, 12.dp, 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Segments(listOf(0 to "Exhaust", 1 to "Engine"), tab, Modifier.weight(1f), 48.dp) { m.buzz.click(); tab = it }; if (c.changes(m.build) > 0) IconPress(Icons.Outlined.RestartAlt, "Back to stock", { m.reset() }); IconPress(Icons.Outlined.Close, "Done", { m.open(Panel.BUILD) }) }
         Measured(m)
-        if (tab == 0) Instrument(m, Core.STRIP, Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 12.dp))
+        if (tab == 0 && !low) Instrument(m, Core.STRIP, Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 12.dp))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 14.dp)) {
             Kits(m, if (tab == 0) c.presets else c.maps, tab == 1)
             if (tab == 1) { Text("Power, against stock (dashed)", Modifier.padding(14.dp, 14.dp, 14.dp, 6.dp), style = T.small); val runs by remember { derivedStateOf { m.beat; m[S.DYNO] } }; val pen = rememberPen()

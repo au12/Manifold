@@ -75,15 +75,17 @@ import kotlin.math.roundToInt
 
 fun commas(v: Number) = "%,d".format(Locale.US, v.toDouble().let { Math.round(it) })
 
-/** A phone on its side. */
+/** Too low for the upright layout. */
 val Dp.flat get() = this < 520.dp
+/** A phone on its side. Half of a split screen is low as well, but too narrow for what stands side by side there. */
+fun flat(wide: Dp, high: Dp) = high.flat && wide >= 540.dp
 
 /** Keeps the engine out from under the controls: it is drawn in the space between [top] and [bottom], left of [right], or where the [dials] are on a phone on its side. */
 class Stage { var top by mutableFloatStateOf(0f); var bottom by mutableFloatStateOf(0f); var right by mutableFloatStateOf(0f); var dials by mutableStateOf(Rect.Zero)
     /** The size of the whole screen and the engine's place on it, in dp: width, height, then x, y, width and height. */
     fun room(panel: Panel, size: IntSize, density: Float): List<Double> {
         val d = density.toDouble(); val w = size.width / d; val h = size.height / d
-        if (h.dp.flat && (panel == Panel.LISTEN || panel == Panel.SLOW)) return listOf(w, h, dials.left / d, 0.0, dials.width / d, (bottom / d).coerceAtLeast(80.0))
+        if (flat(w.dp, h.dp) && (panel == Panel.LISTEN || panel == Panel.SLOW)) return listOf(w, h, dials.left / d, 0.0, dials.width / d, (bottom / d).coerceAtLeast(80.0))
         val low = (if (bottom > top) bottom / d else h) - if (panel == Panel.BUILD) 14 else 0; return listOf(w, h, 0.0, top / d, if (right > 0) right / d else w, (low - top / d).coerceAtLeast(80.0))
     }
 }
@@ -101,18 +103,18 @@ fun Modifier.turnable(): Modifier = pointerInput(Unit) {
 }
 
 @Composable fun DriveScreen(m: Machine, stage: Stage, onShare: (java.io.File) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
-    val flat = maxHeight.flat; val wide = !flat && maxWidth >= 700.dp; val short = maxHeight < 720.dp
+    val flat = flat(maxWidth, maxHeight); val low = !flat && maxHeight.flat; val wide = !flat && maxWidth >= 700.dp; val short = maxHeight < 720.dp
     val side = !flat && maxWidth >= 1000.dp && maxWidth > maxHeight
     Header(m, Modifier.align(Alignment.TopCenter).below(stage), flat && m.awake, stage)
-    if (!m.awake) Starter(m, Modifier.align(Alignment.BottomCenter).above(stage), flat)
+    if (!m.awake) Starter(m, Modifier.align(Alignment.BottomCenter).above(stage), flat, low)
     val build = m.awake && m.panel == Panel.BUILD; val beside = flat || maxWidth >= 1000.dp; val high = maxHeight
     Sliding(build, beside, Modifier.align(if (beside) Alignment.CenterEnd else Alignment.BottomCenter), stage) { mark ->
-        BuildPanel(m, if (beside) Modifier.fillMaxHeight().width(if (flat) 400.dp else 460.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical)).then(mark) else mark.fillMaxWidth().height(high * if (short) 0.58f else 0.62f))
+        BuildPanel(m, if (beside) Modifier.fillMaxHeight().width(if (flat) 400.dp else 460.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical)).then(mark) else mark.fillMaxWidth().height(high * if (low) 0.7f else if (short) 0.58f else 0.62f), low)
     }
     // On its side a phone has the pedals at the corners and the engine between them: what counts is the top of the tools, and nothing covers the name above.
     val name = with(LocalDensity.current) { stage.top.toDp() }
     Sliding(m.awake && !build, false, Modifier.align(Alignment.BottomCenter), stage) { mark ->
-        if (flat) FlatControls(m, Modifier.height(minOf(high * 0.80f, high - name)), mark, onShare) else if (side) SideControls(m, mark, onShare) else TallControls(m, mark, wide, short, onShare)
+        if (flat) FlatControls(m, Modifier.height(minOf(high * 0.80f, high - name)), mark, onShare) else if (side) SideControls(m, mark, onShare) else TallControls(m, mark, wide, short, low, onShare)
     }
 }
 /** Something that slides in, from below or from the side. The engine is told where what [content] marks will stand, not where it is on its way there, and so goes straight to its own new place. What leaves is underneath, so a finger never lands on it. */
@@ -135,10 +137,10 @@ fun Modifier.turnable(): Modifier = pointerInput(Unit) {
 }
 
 /** Before anything runs there is one button. The engine behind it is cold and dark until it is pressed. */
-@Composable private fun Starter(m: Machine, modifier: Modifier, flat: Boolean) = Column(modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(bottom = if (flat) 12.dp else 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-    StartButton(m, if (flat) 104.dp else 148.dp) { m.start() }
-    if (!flat) Text("${m.garage.cars.size} engines, simulated from the crankshaft out. No recordings: you hear gas leaving cylinders.", Modifier.padding(top = 22.dp).widthIn(max = 320.dp), style = T.body, textAlign = TextAlign.Center)
-    Plain("How the sound is made", { m.openTour() }, Modifier.padding(top = if (flat) 10.dp else 16.dp))
+@Composable private fun Starter(m: Machine, modifier: Modifier, flat: Boolean, low: Boolean) = Column(modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(bottom = if (flat || low) 12.dp else 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    StartButton(m, if (flat || low) 104.dp else 148.dp) { m.start() }
+    if (!flat) Text("${m.garage.cars.size} engines, simulated from the crankshaft out. No recordings: you hear gas leaving cylinders.", Modifier.padding(top = if (low) 12.dp else 22.dp).widthIn(max = 320.dp), style = T.body, textAlign = TextAlign.Center)
+    Plain("How the sound is made", { m.openTour() }, Modifier.padding(top = if (flat || low) 10.dp else 16.dp))
 }
 @Composable fun StartButton(m: Machine, side: Dp, onClick: () -> Unit) {
     val big = side > 90.dp; val name = if (m.on) "Stop" else "Start"
@@ -149,15 +151,16 @@ fun Modifier.turnable(): Modifier = pointerInput(Unit) {
 }
 
 // ---- the controls on an upright phone, and on a tablet ----------------------------------------------------------------
-@Composable private fun TallControls(m: Machine, mark: Modifier, wide: Boolean, short: Boolean, onShare: (java.io.File) -> Unit) {
-    val tall = if (short) 148.dp else 190.dp; val leftGas = m.settings.let { m.store.lefty }
+@Composable private fun TallControls(m: Machine, mark: Modifier, wide: Boolean, short: Boolean, low: Boolean, onShare: (java.io.File) -> Unit) {
+    val tall = if (low) 132.dp else if (short) 148.dp else 190.dp; val leftGas = m.settings.let { m.store.lefty }
     Column(mark.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = 12.dp).padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Hint(m); PanelOr(m) { if (wide) WideInstruments(m) else Cluster(m, if (short) 88.dp else 104.dp) }
+        Hint(m); if (!low) PanelOr(m) { if (wide) WideInstruments(m) else Cluster(m, if (short) 88.dp else 104.dp) }
         Spacer(Modifier.height(8.dp)); Tools(m, Modifier.widthIn(max = 560.dp).fillMaxWidth(), onShare); Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth().height(tall), verticalAlignment = Alignment.Bottom) {
+        if (low && m.panel != Panel.NONE) PanelOr(m, true) {}      // no room for both
+        else Row(Modifier.fillMaxWidth().height(tall), verticalAlignment = Alignment.Bottom) {
             val gas: @Composable () -> Unit = { Foot(m, true, Modifier.width(if (wide) 132.dp else 108.dp).fillMaxHeight()) }; val brake: @Composable () -> Unit = { Foot(m, false, Modifier.width(if (wide) 132.dp else 100.dp).fillMaxHeight()) }
             if (leftGas) gas() else brake()
-            Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp), Arrangement.SpaceBetween, Alignment.CenterHorizontally) { Lever(m, Modifier.widthIn(max = 260.dp).fillMaxWidth()); StartButton(m, if (short) 72.dp else 88.dp) { m.ignition() }; if (!short) Text(if (m.on) commas(m.car.redline) + " redline" else "Ignition off", style = T.label, maxLines = 1) }
+            Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp), Arrangement.SpaceBetween, Alignment.CenterHorizontally) { Lever(m, Modifier.widthIn(max = 260.dp).fillMaxWidth()); StartButton(m, if (low) 60.dp else if (short) 72.dp else 88.dp) { m.ignition() }; if (!short) Text(if (m.on) commas(m.car.redline) + " redline" else "Ignition off", style = T.label, maxLines = 1) }
             if (leftGas) brake() else gas()
         }
     }
