@@ -67,12 +67,21 @@ const app = {
     const on = (id, f) => { $(id).onclick = f; }; on('#prev', () => this.step(-1)); on('#next', () => this.step(1)); on('#name', () => pick(this)); on('#b-settings', () => openSettings(this)); on('#tab-quiz', () => this.tab('quiz'));
     on('#start', () => this.ignition()); on('#up', () => this.shift(1)); on('#down', () => this.shift(-1)); on('#b-garage', () => (this.garage.open ? this.garage.hide() : this.garage.show())); on('#b-view', () => { const v = ['engine', 'exhaust', 'apart']; this.view(v[(v.indexOf(this.stage.view) + 1) % 3]); });
     on('#b-mic', () => this.deck.open('listen')); on('#b-pace', () => { if (this.pace < 1) { this.setPace(1); if (this.deck.card === 'slow') this.deck.shut(); } else { this.setPace(this.slowly()); if (this.deck.card !== 'slow') this.deck.open('slow'); } }); on('#b-demo', () => this.setDemo(!this.demo)); on('#b-record', () => this.record());
-    addEventListener('keydown', (e) => this.key(e)); addEventListener('keyup', (e) => { this.keys.delete(e.code); if (this.tour.on) this.tour.key(e, false); if (this.quiz.on) this.quiz.key(e, false); }); addEventListener('blur', () => { this.keys.clear(); this.ped.gas = this.ped.brake = this.tour.gas = 0; if (this.quiz.on) this.quiz.key({ code: 'KeyW' }, false); });
+    const letGo = () => { this.keys.clear(); this.ped.gas = this.ped.brake = this.tour.gas = 0; if (this.quiz.on) this.quiz.key({ code: 'KeyW' }, false); };
+    addEventListener('keydown', (e) => this.key(e)); addEventListener('keyup', (e) => { if (e.key === 'Meta') letGo(); this.keys.delete(e.code); if (this.tour.on) this.tour.key(e, false); if (this.quiz.on) this.quiz.key(e, false); }); addEventListener('blur', letGo); this.fingers();       // a Mac does not say when a letter is let go while Command is down
     // A button pressed with the mouse or a finger gives the keys back, or the space bar would press it again instead of working the clutch. One reached with Tab keeps them.
     addEventListener('click', (e) => { if (e.detail && !$('dialog[open]')) document.activeElement?.blur(); }, true); addEventListener('pointerup', (e) => { if (e.target.type === 'range') setTimeout(() => e.target.blur()); });
     addEventListener('resize', () => this.layout()); addEventListener('hashchange', () => { const s = fromLink(location.hash, this.engines); if (s) { if (this.quiz.on) this.tab('drive'); this.engine = s.engine; this.build = s.build; this.show(); this.play('cold'); if (this.garage.open) this.garage.draw(); } });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.sound.set('throttle', 0); if (this.sound.ctx) this.sound.ctx.suspend(); } else { this.sound.resume(); this.awake(); this.t = performance.now(); } });
     for (const n of ['pointerdown', 'keydown']) addEventListener(n, () => { if (this.started) this.sound.resume(); }, { passive: true }); addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); this.install = e; }); $('#sheet').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+  },
+  // Browsers make a click only for a finger that is alone on the screen. With a thumb on the gas, the button under another finger is pressed here.
+  fingers() {
+    const down = new Map(); let mine = null;
+    addEventListener('pointerdown', (e) => { mine = null; if (e.pointerType !== 'touch') return; if (e.isPrimary) down.clear(); down.set(e.pointerId, { b: e.target.closest('button'), x: e.clientX, y: e.clientY }); if (down.size > 1) for (const f of down.values()) f.many = true; }, true);
+    addEventListener('pointercancel', (e) => down.delete(e.pointerId), true);
+    addEventListener('pointerup', (e) => { const f = down.get(e.pointerId); down.delete(e.pointerId); if (f?.many && f.b && Math.hypot(e.clientX - f.x, e.clientY - f.y) < 24) { mine = f.b; f.b.click(); } }, true);
+    addEventListener('click', (e) => { if (e.isTrusted && e.detail && mine?.contains(e.target)) { mine = null; e.preventDefault(); e.stopImmediatePropagation(); } }, true);       // should a browser make one after all, it doesn't count twice
   },
   key(e) {
     if (e.ctrlKey || e.metaKey || e.altKey || $('dialog[open]')) return; const t = e.target, c = e.code; if (t.matches?.('input, select, textarea') && !(t.type === 'range' && !c.startsWith('Arrow'))) return; if (t.matches?.('button, a, summary') && (c === 'Enter' || c === 'Space')) return;
@@ -82,6 +91,8 @@ const app = {
   },
   pad() {
     const p = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null; if (!p) return null; const b = (i) => p.buttons[i]?.value || 0, hit = (i) => { const d = b(i) > 0.5, was = this.padWas?.[i]; (this.padWas ||= {})[i] = d; return d && !was; };
+    // In the quiz the trigger revs the engine and nothing else answers. What is held there is not pressed anew when it closes.
+    if (this.quiz.on) { for (const i of [0, 1, 3, 4, 5]) hit(i); const v = ['ask', 'told'].includes(this.quiz.phase) && b(7) > 0.05 ? b(7) : 0; if (v !== (this.padRev || 0)) { this.padRev = v; this.quizRev(v); this.quiz.rev?.show(v); } return null; }
     if (hit(5)) this.shift(1); if (hit(4)) this.shift(-1); if (hit(0)) this.ignition(); if (hit(1)) this.setEsc(!settings.traction); if (hit(3)) $('#b-pace').click(); const o = { gas: b(7), brake: b(6), clutch: b(2) }; if (o.gas > 0.05 || o.brake > 0.05) this.takeOver(); return o;
   },
   press(name, v, touch) { this.ped[name] = v; if (touch !== undefined) this.touch = touch; if (v > 0) this.takeOver(); },
