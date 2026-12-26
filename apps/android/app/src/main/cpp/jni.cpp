@@ -5,6 +5,7 @@
 #include "../../../../../phone/app.hpp"
 #include "../../../../../phone/gles.hpp"
 #include "../../../../../phone/rhythm.hpp"
+#include "ahead.hpp"
 #if __has_include(<aaudio/AAudio.h>)
 #include <aaudio/AAudio.h>
 #define SPEAKER 1
@@ -15,22 +16,23 @@ namespace {
 mf* app() { static mf* one = mf_new(); return one; }
 using Lock = std::lock_guard<std::recursive_timed_mutex>;
 
-// Plays the simulation. A phone's sound path goes away when headphones are plugged in or a call begins, so one thread
+// Plays the simulation, which is worked out ahead of time (ahead.hpp). A phone's sound path goes away when headphones are plugged in or a call begins, so one thread
 // looks after it: opens it, opens it again, and where there is no loudspeaker at all keeps the engine turning in silence.
 class Speaker {
 public:
     void start() { std::lock_guard<std::mutex> l(m); if (on) return; on = true; keeper = std::thread([this] { keep(); }); }
     void stop() { { std::lock_guard<std::mutex> l(m); if (!on) return; on = false; } wake.notify_all(); keeper.join(); }
-    // state: 0 off, 1 playing, 2 silent; rate, frames in a burst, frames held, underruns, times reopened, frames made
-    void facts(int* o) { o[0] = on ? (silent ? 2 : 1) : 0; o[1] = rate; o[2] = burst; o[3] = held; o[4] = under; o[5] = reopened; o[6] = static_cast<int>(made & 0x7FFFFFFF); o[7] = lastError; }
+    // state: 0 off, 1 playing, 2 silent; rate, frames in a burst, frames held, underruns, times reopened, frames made, the last error, whether Android was asked for a fast core
+    void facts(int* o) { o[0] = on ? (silent ? 2 : 1) : 0; o[1] = rate; o[2] = burst; o[3] = held + ahead.reserve(); o[4] = under + ahead.missed(); o[5] = reopened; o[6] = static_cast<int>(made & 0x7FFFFFFF); o[7] = lastError; o[8] = ahead.hurried(); }
 private:
     std::mutex m; std::condition_variable wake; std::thread keeper; std::atomic<bool> on{false}, silent{false}, broken{false};
     std::atomic<int> rate{0}, burst{0}, held{0}, under{0}, reopened{0}, lastError{0}; std::atomic<uint32_t> made{0};
+    Ahead ahead{[](float* out, int n) { mf_audio(app(), out, n); }};
     bool nap(int ms) { std::unique_lock<std::mutex> l(m); wake.wait_for(l, std::chrono::milliseconds(ms), [this] { return !on || broken; }); return on; }
 #ifdef SPEAKER
     AAudioStream* stream = nullptr;
     static aaudio_data_callback_result_t play(AAudioStream* s, void* me, void* out, int32_t n) {
-        auto* q = static_cast<Speaker*>(me); mf_audio(app(), static_cast<float*>(out), n); q->made += static_cast<uint32_t>(n);
+        auto* q = static_cast<Speaker*>(me); q->ahead.read(static_cast<float*>(out), n); q->made += static_cast<uint32_t>(n);
         const int x = AAudioStream_getXRunCount(s);                       // it stuttered: hold a little more from now on
         if (x > q->under) { q->under = x; q->held = AAudioStream_setBufferSizeInFrames(s, std::min(AAudioStream_getBufferSizeInFrames(s) + q->burst, AAudioStream_getBufferCapacityInFrames(s))); }
         return AAUDIO_CALLBACK_RESULT_CONTINUE;
@@ -42,9 +44,9 @@ private:
         AAudioStreamBuilder_setUsage(b, AAUDIO_USAGE_GAME); AAudioStreamBuilder_setContentType(b, AAUDIO_CONTENT_TYPE_MUSIC); AAudioStreamBuilder_setDataCallback(b, play, this); AAudioStreamBuilder_setErrorCallback(b, lost, this);
         broken = false; under = 0; aaudio_result_t r = AAudioStreamBuilder_openStream(b, &stream); AAudioStreamBuilder_delete(b); if (r != AAUDIO_OK) { lastError = r; stream = nullptr; return false; }
         rate = AAudioStream_getSampleRate(stream); burst = std::max(1, AAudioStream_getFramesPerBurst(stream)); held = AAudioStream_setBufferSizeInFrames(stream, std::max(burst * 3, 384));
-        r = AAudioStream_requestStart(stream); if (r != AAUDIO_OK) { lastError = r; close(); return false; } return true;
+        ahead.start(burst); r = AAudioStream_requestStart(stream); if (r != AAUDIO_OK) { lastError = r; close(); return false; } return true;
     }
-    void close() { if (!stream) return; AAudioStream_requestStop(stream); AAudioStream_close(stream); stream = nullptr; }
+    void close() { if (!stream) return; AAudioStream_requestStop(stream); AAudioStream_close(stream); stream = nullptr; ahead.stop(); }
 #else
     bool open() { return false; } void close() {}
 #endif
@@ -53,7 +55,7 @@ private:
         while (on) {
             if (broken) { close(); broken = false; ++reopened; if (!nap(120)) break; silent = !open(); was = made; still = 0; }
             else if (!silent) { if (!nap(250)) break; if (broken) continue; const uint32_t n = made; still = n == was ? still + 1 : 0; was = n; if (still >= 6) { close(); silent = true; } }
-            else { auto due = Clock::now(); for (int k = 0; k < 1500 && on; ++k) { mf_audio(app(), nowhere.data(), 480); made += 480; due = std::max(due + std::chrono::milliseconds(10), Clock::now()); std::this_thread::sleep_until(due); } if (on && open()) { silent = false; was = made; still = 0; ++reopened; } }
+            else { ahead.start(480); auto due = Clock::now(); for (int k = 0; k < 1500 && on; ++k) { ahead.read(nowhere.data(), 480); made += 480; due = std::max(due + std::chrono::milliseconds(10), Clock::now()); std::this_thread::sleep_until(due); } ahead.stop(); if (on && open()) { silent = false; was = made; still = 0; ++reopened; } }
         }
         close(); silent = false;
     }
@@ -108,7 +110,7 @@ FN(void, quizRev, jboolean down) { mf_quiz_rev(app(), down); }
 FN(void, quizEnd, jint engine, jdoubleArray b) { const Build q = buildFrom(e, b); mf_quiz_end(app(), engine, q.data()); }
 FN(jintArray, quiz) { int q[MQ_STATE]; mf_quiz(app(), q); const jintArray a = e->NewIntArray(MQ_STATE); e->SetIntArrayRegion(a, 0, MQ_STATE, reinterpret_cast<const jint*>(q)); return a; }
 FN(void, speaker, jboolean on) { if (on) speaker().start(); else speaker().stop(); }
-FN(jintArray, speakerFacts) { int q[8]; speaker().facts(q); const jintArray a = e->NewIntArray(8); e->SetIntArrayRegion(a, 0, 8, reinterpret_cast<const jint*>(q)); return a; }
+FN(jintArray, speakerFacts) { int q[9]; speaker().facts(q); const jintArray a = e->NewIntArray(9); e->SetIntArrayRegion(a, 0, 9, reinterpret_cast<const jint*>(q)); return a; }
 FN(void, pump, jint frames) { std::vector<float> a(960); while (frames > 0) { const int n = std::min<int>(frames, 480); mf_audio(app(), a.data(), n); frames -= n; } }
 FN(jstring, pictureMake) { const bool ok = picture().make(); const std::string name = picture().name(); { const Lock l(app()->m); rendererName = ok ? name : name + ", which failed: " + picture().error; } return say(e, ok ? "" : picture().error); }
 FN(jboolean, beat, jlong nanos) { return rhythm.beat(static_cast<double>(nanos) / 1e9); }

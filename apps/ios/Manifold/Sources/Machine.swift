@@ -64,7 +64,7 @@ enum Panel { case none, build, listen, slow }
     init(garage: Garage, store: Store, tapes: URL) {
         self.garage = garage; self.store = store; self.tapes = tapes; core = mf_new()!; speaker = Speaker(core); let c = garage[store.last] ?? garage["vw-cc"] ?? garage.cars[0]; car = c; build = store.build(c); favourites = store.favourites
         applySettings(); mf_choose(core, Int32(c.index), build, 0); Trace.log("engine", "\(c.id), \(c.changes(build)) changes from stock")
-        speaker.onPause = { [weak self] why in MainActor.assumeIsolated { self?.pause(why) } }; speaker.onResume = { [weak self] in MainActor.assumeIsolated { self?.resume() } }
+        speaker.onPause = { [weak self] why in MainActor.assumeIsolated { self?.pause(why) } }; speaker.onResume = { [weak self] in MainActor.assumeIsolated { self?.resume() } }; speaker.onRoute = { [weak self] in MainActor.assumeIsolated { self?.applySettings() } }
     }
 
     /// Once a frame: reads the simulation and passes on what the hands should feel. `at` is the screen's own time in seconds: the instruments move by it.
@@ -184,7 +184,7 @@ enum Panel { case none, build, listen, slow }
     func setting(_ change: (Store) -> Void) { change(store); applySettings(); settings += 1 }
     private func applySettings() {
         func s<T: BinaryInteger>(_ k: T, _ v: Double) { mf_set(core, Int32(k), v) }
-        s(MF_VOLUME, store.volume); s(MF_MPH, store.mph ? 1 : 0); s(MF_CALM, store.calm ? 1 : 0); s(MF_SLOWED, store.slowed ? 1 : 0); s(MF_DETAIL, Double(store.detail)); s(MF_TRACTION, store.traction ? 1 : 0); if !store.tilt { mf_tilt(core, 0, 0) }; if buzz.on != store.haptics { buzz.on = store.haptics }
+        s(MF_VOLUME, store.volume); s(MF_MPH, store.mph ? 1 : 0); s(MF_CALM, store.calm ? 1 : 0); s(MF_SLOWED, store.slowed ? 1 : 0); s(MF_DETAIL, Double(store.detail)); s(MF_TRACTION, store.traction ? 1 : 0); s(MF_SMALL, store.fuller && speaker.own ? 1 : 0); if !store.tilt { mf_tilt(core, 0, 0) }; if buzz.on != store.haptics { buzz.on = store.haptics }
     }
     func forgetBuilds() { store.forgetBuilds(); build = car.stock; mf_build(core, build); settings += 1 }
     func say(_ t: String) { toast = t; toastAt = frames }

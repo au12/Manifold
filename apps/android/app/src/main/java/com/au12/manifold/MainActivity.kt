@@ -10,6 +10,8 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.media.AudioAttributes
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.opengl.GLSurfaceView
@@ -62,15 +64,21 @@ class MainActivity : ComponentActivity() {
         .setOnAudioFocusChangeListener { if (it == AudioManager.AUDIOFOCUS_LOSS || it == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) pause("another app") else if (it == AudioManager.AUDIOFOCUS_GAIN) resume() }.build() }
     private val unplugged = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = pause("headphones out") }
 
+    /** The phone's own speaker plays when nothing else that can is connected. Told once at the start, and whenever something is plugged in or out. */
+    private val outputs = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(d: Array<out AudioDeviceInfo>) = look(); override fun onAudioDevicesRemoved(d: Array<out AudioDeviceInfo>) = look()
+        fun look() { machine.ownSpeaker = getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_OUTPUTS).none { it.type in ELSEWHERE } }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0)); volumeControlStream = AudioManager.STREAM_MUSIC; window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         machine = machine(this); val m = machine
         setContent { ManifoldTheme { App(m, paused, ::resume, ::share) { AndroidView({ c -> EngineView(c).also { screen = it } }, Modifier.fillMaxSize(), onRelease = { screen = null }) } } }
     }
-    override fun onStart() { super.onStart(); visible = true; Trace.log("app") { "shown" }; registerReceiver(unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), RECEIVER_NOT_EXPORTED); getSystemService(AudioManager::class.java).requestAudioFocus(focus); if (!paused) Core.speaker(true); lean(true) }
+    override fun onStart() { super.onStart(); visible = true; Trace.log("app") { "shown" }; registerReceiver(unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), RECEIVER_NOT_EXPORTED); getSystemService(AudioManager::class.java).requestAudioFocus(focus); getSystemService(AudioManager::class.java).registerAudioDeviceCallback(outputs, null); if (!paused) Core.speaker(true); lean(true) }
     override fun onStop() {
-        super.onStop(); visible = false; Trace.log("app") { "hidden" }; unregisterReceiver(unplugged); lean(false); machine.pedals(0.0, 0.0); if (machine.recording) machine.record(); Core.speaker(false); getSystemService(AudioManager::class.java).abandonAudioFocusRequest(focus); Trace.flush()
+        super.onStop(); visible = false; Trace.log("app") { "hidden" }; unregisterReceiver(unplugged); getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(outputs); lean(false); machine.pedals(0.0, 0.0); if (machine.recording) machine.record(); Core.speaker(false); getSystemService(AudioManager::class.java).abandonAudioFocusRequest(focus); Trace.flush()
     }
     override fun onResume() { super.onResume(); screen?.onResume() }
     override fun onPause() { super.onPause(); screen?.onPause() }
@@ -113,6 +121,8 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        private val ELSEWHERE = setOf(AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_LINE_ANALOG, AudioDeviceInfo.TYPE_LINE_DIGITAL, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER,
+            AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_ACCESSORY, AudioDeviceInfo.TYPE_DOCK, AudioDeviceInfo.TYPE_HDMI, AudioDeviceInfo.TYPE_HDMI_ARC, AudioDeviceInfo.TYPE_HDMI_EARC, AudioDeviceInfo.TYPE_HEARING_AID, AudioDeviceInfo.TYPE_AUX_LINE, AudioDeviceInfo.TYPE_BUS)
         /** One for the life of the process: turning the phone or coming back to the app doesn't stop the engine. */
         private var made: Machine? = null
         fun machine(c: Context): Machine = made ?: run {

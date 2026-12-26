@@ -10,6 +10,8 @@ class Store(private val p: SharedPreferences) {
     var mph by flag("mph", Locale.getDefault().country in setOf("US", "GB", "LR", "MM"))
     var volume by number("volume", 0.8f)
     var traction by flag("traction", true)
+    /** Makes the low notes heard on the phone's own loudspeaker, which can't play them. */
+    var fuller by flag("fuller", true)
     var haptics by flag("haptics", true)
     var tilt by flag("tilt", true)
     var calm by flag("calm", false)

@@ -7,6 +7,9 @@ final class Speaker {
     private(set) var state = State.off, rate = 0.0, wait = 0.0, reopened = 0, lastError = ""
     /// Another app took the sound, or the headphones came out.
     var onPause: (String) -> Void = { _ in }, onResume: () -> Void = {}
+    /// Whether the sound comes out of the phone itself, not out of headphones, a car or another speaker.
+    private(set) var own = true
+    var onRoute: () -> Void = {}
     private let app: OpaquePointer; private var engine: AVAudioEngine?, silence: DispatchSourceTimer?, wanted = false
     private let count = UnsafeMutablePointer<UInt32>.allocate(capacity: 1)
     var made: UInt32 { count.pointee }
@@ -17,18 +20,19 @@ final class Speaker {
             guard let self, let raw = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return }
             if raw == AVAudioSession.InterruptionType.began.rawValue { if self.wanted { self.onPause("another app") } } else if (n.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0) & AVAudioSession.InterruptionOptions.shouldResume.rawValue != 0 { self.onResume() }
         }
-        c.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] n in if n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue, self?.wanted == true { self?.onPause("headphones out") } }
+        c.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] n in if n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue, self?.wanted == true { self?.onPause("headphones out") }; self?.look() }
         c.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: .main) { [weak self] _ in self?.again("the sound path changed") }
         c.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in self?.again("the sound service restarted") }
     }
     func start() { guard !wanted else { return }; wanted = true; open() }
     func stop() { wanted = false; close(); state = .off; try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
 
+    private func look() { let to = AVAudioSession.sharedInstance().currentRoute.outputs, mine = to.isEmpty || to.allSatisfy { $0.portType == .builtInSpeaker || $0.portType == .builtInReceiver }; if mine != own { own = mine; Trace.log("sound", mine ? "through the phone's own speaker" : "through headphones or another speaker"); onRoute() } }
     private func again(_ why: String) { guard wanted else { return }; reopened += 1; Trace.log("sound", why); close(); open() }
     private func close() { engine?.stop(); engine = nil; silence?.cancel(); silence = nil }
     private func open() {
         do {
-            let s = AVAudioSession.sharedInstance(); try s.setCategory(.playback, mode: .default); try? s.setPreferredSampleRate(48000); try? s.setPreferredIOBufferDuration(0.006); try s.setActive(true)
+            let s = AVAudioSession.sharedInstance(); try s.setCategory(.playback, mode: .default); try? s.setPreferredSampleRate(48000); try? s.setPreferredIOBufferDuration(0.006); try s.setActive(true); look()
             guard s.outputNumberOfChannels > 0, let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48000, channels: 2, interleaved: true) else { throw CocoaError(.featureUnsupported) }
             let app = app, count = count
             let source = AVAudioSourceNode(format: format) { _, _, frames, list in if let to = list.pointee.mBuffers.mData { mf_audio(app, to.assumingMemoryBound(to: Float.self), Int32(frames)) }; count.pointee &+= frames; return noErr }
