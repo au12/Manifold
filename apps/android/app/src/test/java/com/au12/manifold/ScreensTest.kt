@@ -112,6 +112,14 @@ class ScreensTest {
         rule.runOnUiThread { m.page = Page.DRIVE; m.choose(m.garage["ferrari-458"]!!); m.openTour(); m.tour(4) }; watch(2.5); shot("app-tour"); rule.runOnUiThread { m.leaveTour() }; go()          // the engine outlives this test
     }
     @Test @Config(qualifiers = "w800dp-h360dp-land-xhdpi") fun albumSideways() { open(); tap("Start the engine"); car("ford-mustang-gt".takeIf { m.garage[it] != null } ?: "ferrari-458", 1, 1.0, 7.0); shot("app-sideways") }
+    /** The fart engine has hints and a Build menu of its own. */
+    private fun cushion(size: String) {
+        open(); tap("Start the engine"); car("fart", 0, 0.0, 2.0); rule.runOnUiThread { m.pedals(0.0, 1.0) }; go(0.4); sees("Holding it in"); go(4.0); sees("This was a mistake. Let go of the brake"); shot("$size-17-holding")
+        rule.runOnUiThread { m.pedals(1.0, 0.0) }; go(3.0); shot("$size-17-letting-go"); assertTrue(m[S.RPM] > 4000); rule.runOnUiThread { m.pedals(0.0, 0.0) }; go(1.0)
+        tap("Exhaust and engine"); tapText("Engine"); sees("Loose seal"); press("Bathtub"); go(1.0); sees("Lunch"); assertTrue(m.car.changes(m.build) > 0); shot("$size-17-build"); rule.runOnUiThread { m.reset() }; tap("Done")
+    }
+    @Test @Config(qualifiers = "w393dp-h852dp-port-xhdpi") fun theCushion() = cushion("phone")
+    @Test @Config(qualifiers = "w800dp-h360dp-land-xhdpi") fun theCushionSideways() = cushion("sideways")
     /** Slow motion, close up: the thin blue front of a flame, which is in no other picture here, and hardly anything of the engine behind the instruments. */
     @Test @Config(qualifiers = "w393dp-h852dp-port-xhdpi") fun theFlameCloseUp() {
         open(); tap("Start the engine"); go(2.0); m.pace(0.005); Core.drag(-150.0, 0.0); Core.pinch(9.0); go(2.0)
