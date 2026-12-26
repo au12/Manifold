@@ -18,6 +18,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Process
 import android.os.VibratorManager
+import android.provider.Settings
 import android.view.Choreographer
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -74,7 +75,7 @@ class MainActivity : ComponentActivity() {
             ManifoldTheme { App(m, m.paused, ::resume, ::share) { AndroidView({ c -> EngineView(c).also { screen = it } }, Modifier.fillMaxSize(), onRelease = { screen = null }) } }
         }
     }
-    override fun onStart() { super.onStart(); visible = true; Trace.log("app") { "shown" }; registerReceiver(unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), RECEIVER_NOT_EXPORTED); if (machine.on && !machine.paused && !ask()) pause("another app has the sound"); if (!machine.paused) Core.speaker(true); lean(true) }
+    override fun onStart() { super.onStart(); visible = true; machine.setting { still = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }; Trace.log("app") { "shown" }; registerReceiver(unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), RECEIVER_NOT_EXPORTED); if (machine.on && !machine.paused && !ask()) pause("another app has the sound"); if (!machine.paused) Core.speaker(true); lean(true) }
     override fun onStop() {
         super.onStop(); visible = false; Trace.log("app") { "hidden" }; unregisterReceiver(unplugged); lean(false); lift(); if (machine.recording) machine.kept = machine.record(); Core.speaker(false); getSystemService(AudioManager::class.java).abandonAudioFocusRequest(focus); Trace.flush()
     }
@@ -160,7 +161,7 @@ class MainActivity : ComponentActivity() {
             // The cover only listens. That is enough to keep a touch from what is below, and if it took them, a finger that shakes could never press Go on.
             Column(Modifier.fillMaxSize().background(C.floor.copy(alpha = 0.88f)).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }.padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) { Text("Paused", style = T.title); Text("Another app took the sound, or your headphones came out.", Modifier.padding(top = 6.dp, bottom = 20.dp), style = T.body); Plain("Go on", onResume, on = true, icon = Icons.Outlined.PlayArrow) }
         }
-        m.toast?.let { t -> LaunchedEffect(t) { delay(2200); m.toast = null }; Text(t, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 70.dp).clip(Round).background(C.chalk).padding(18.dp, 11.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = T.item, color = C.floor) }
+        m.toast?.let { t -> LaunchedEffect(t) { delay(2200); m.toast = null }; Text(t, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 70.dp).padding(horizontal = 16.dp).clip(Round).background(C.chalk).padding(18.dp, 11.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = T.item, color = C.floor) }
     }
 }
 

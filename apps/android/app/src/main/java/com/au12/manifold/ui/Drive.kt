@@ -16,6 +16,7 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -55,10 +57,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -102,14 +106,17 @@ fun Modifier.turnable(): Modifier = pointerInput(Unit) {
     }
 }
 
-@Composable fun DriveScreen(m: Machine, stage: Stage, onShare: (java.io.File) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+/** Text grows with the phone's setting, up to [most] times: what stands on a button of one size has no room for more. */
+@Composable fun AtMost(most: Float, content: @Composable () -> Unit) { val d = LocalDensity.current; CompositionLocalProvider(LocalDensity provides if (d.fontScale > most) Density(d.density, most) else d, content = content) }
+@Composable fun DriveScreen(m: Machine, stage: Stage, onShare: (java.io.File) -> Unit) { val own = LocalDensity.current; AtMost(1.15f) { Cockpit(m, stage, own, onShare) } }
+@Composable private fun Cockpit(m: Machine, stage: Stage, own: Density, onShare: (java.io.File) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val flat = flat(maxWidth, maxHeight); val low = !flat && maxHeight.flat; val wide = !flat && maxWidth >= 700.dp; val short = maxHeight < 720.dp
     val side = !flat && maxWidth >= 1000.dp && maxWidth > maxHeight
     Header(m, Modifier.align(Alignment.TopCenter).below(stage), flat && m.awake, stage)
-    if (!m.awake) Starter(m, Modifier.align(Alignment.BottomCenter).above(stage), flat, low)
+    if (!m.awake) Starter(m, if (flat) Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End)).width(minOf(360.dp, maxWidth * 0.46f)).onRight(stage) else Modifier.align(Alignment.BottomCenter).above(stage), flat, low)
     val build = m.awake && m.panel == Panel.BUILD; val beside = flat || maxWidth >= 1000.dp; val high = maxHeight
     Sliding(build, beside, Modifier.align(if (beside) Alignment.CenterEnd else Alignment.BottomCenter), stage) { mark ->
-        BuildPanel(m, if (beside) Modifier.fillMaxHeight().width(if (flat) 400.dp else 460.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical)).then(mark) else mark.fillMaxWidth().height(high * if (low) 0.7f else if (short) 0.58f else 0.62f), low)
+        CompositionLocalProvider(LocalDensity provides own) { AtMost(1.4f) { BuildPanel(m, if (beside) Modifier.fillMaxHeight().width(if (flat) 400.dp else 460.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical)).then(mark) else mark.fillMaxWidth().height(high * if (low) 0.7f else if (short) 0.58f else 0.62f), low) } }
     }
     // On its side a phone has the pedals at the corners and the engine between them: what counts is the top of the tools, and nothing covers the name above.
     val name = with(LocalDensity.current) { stage.top.toDp() }
@@ -139,7 +146,7 @@ fun Modifier.turnable(): Modifier = pointerInput(Unit) {
 /** Before anything runs there is one button. The engine behind it is cold and dark until it is pressed. */
 @Composable private fun Starter(m: Machine, modifier: Modifier, flat: Boolean, low: Boolean) = Column(modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(bottom = if (flat || low) 12.dp else 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
     StartButton(m, if (flat || low) 104.dp else 148.dp) { m.start() }
-    if (!flat) Text("${m.garage.cars.size} engines, simulated from the crankshaft out. No recordings: you hear gas leaving cylinders.", Modifier.padding(top = if (low) 12.dp else 22.dp).widthIn(max = 320.dp), style = T.body, textAlign = TextAlign.Center)
+    Text("${m.garage.cars.size} engines, simulated from the crankshaft out. No recordings: you hear gas leaving cylinders.", Modifier.padding(top = if (flat || low) 12.dp else 22.dp).widthIn(max = 320.dp), style = T.body, textAlign = TextAlign.Center)
     Plain("How the sound is made", { m.openTour() }, Modifier.padding(top = if (flat || low) 10.dp else 16.dp))
 }
 @Composable fun StartButton(m: Machine, side: Dp, onClick: () -> Unit) {
@@ -188,7 +195,7 @@ private val feet = FloatArray(2)
 private fun press(m: Machine, gas: Boolean, v: Float) { val i = if (gas) 0 else 1; if (v > 0 && feet[i] == 0f) m.buzz.tick(); feet[i] = v; m.buzz.touching = feet[0] > 0 || feet[1] > 0; m.pedals(feet[0].toDouble(), feet[1].toDouble()) }
 
 @Composable private fun Lever(m: Machine, modifier: Modifier) = Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-    if (m.car.gears > 0) { Segments(listOf(0 to "N", 1 to "D", 2 to "M"), if (m.byItself) -1 else m.lever, Modifier.fillMaxWidth(), 48.dp) { m.lever(it) }; Text(if (m.byItself) "Drives by itself" else listOf("Neutral, revs freely", "Shifts by itself", "You shift")[m.lever.coerceIn(0, 2)], Modifier.padding(top = 5.dp), style = T.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    if (m.car.gears > 0) { Segments(listOf(0 to "N", 1 to "D", 2 to "M"), if (m.byItself) -1 else m.lever, Modifier.fillMaxWidth(), 48.dp) { m.lever(it) }; Text(if (m.byItself) "Drives by itself" else listOf("Neutral, revs freely", "Shifts by itself", "You shift")[m.lever.coerceIn(0, 2)], Modifier.padding(top = 5.dp), style = T.label, maxLines = 1, softWrap = false, autoSize = shrink(12, 0.7f)) }
 }
 @Composable private fun Hint(m: Machine) = Box(Modifier.heightIn(min = 26.dp).widthIn(max = 520.dp).padding(bottom = 4.dp), Alignment.Center) { Text(m.hint, style = T.body.copy(fontSize = T.small.fontSize), textAlign = TextAlign.Center, maxLines = 2, color = C.soft) }
 
@@ -203,8 +210,8 @@ private fun press(m: Machine, gas: Boolean, v: Float) { val i = if (gas) 0 else 
     Tool(if (m.recording) Icons.Outlined.StopCircle else Icons.Outlined.FiberManualRecord, if (m.recording) "%d:%02d".format(Locale.US, secs / 60, secs % 60) else "Record", m.recording, if (m.recording) "Stop recording and share it" else "Record the sound") { m.record()?.let(onShare) }
 }
 fun speed(p: Double) = if (p > 0.45) "Half" else "1/${(1 / p).roundToInt()}"
-@Composable private fun RowScope.Tool(icon: ImageVector, name: String, on: Boolean, says: String, onClick: () -> Unit) = Press(onClick, Modifier.weight(1f).height(58.dp).semantics { contentDescription = says }, on) {
-    Column(Modifier.padding(horizontal = 1.dp), horizontalAlignment = Alignment.CenterHorizontally) { Icon(icon, null, Modifier.size(22.dp), if (on) C.floor else C.chalk); Text(name, Modifier.padding(top = 2.dp), style = T.label, color = if (on) C.floor else C.soft, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) }
+@Composable private fun RowScope.Tool(icon: ImageVector, name: String, on: Boolean, says: String, onClick: () -> Unit) = Press(onClick, Modifier.weight(1f).height(58.dp).semantics { contentDescription = says; stateDescription = if (on) "$name, on" else name }, on) {
+    Column(Modifier.padding(horizontal = 1.dp), horizontalAlignment = Alignment.CenterHorizontally) { Icon(icon, null, Modifier.size(22.dp), if (on) C.floor else C.chalk); Text(name, Modifier.padding(top = 2.dp), style = T.label, color = if (on) C.floor else C.soft, maxLines = 1, softWrap = false, autoSize = shrink(12, 0.7f)) }
 }
 
 // ---- the instruments --------------------------------------------------------------------------------------------------------
@@ -268,7 +275,7 @@ private fun orderOf(m: Machine) = if (m.car.order.isEmpty()) "Every firing" else
     Column(Modifier.padding(12.dp), Arrangement.spacedBy(9.dp)) {
         Segments(Machine.MICS.mapIndexed { i, (n, _) -> i to n }, m.mic, Modifier.fillMaxWidth()) { m.mic(it) }
         if (!brief) Text(Machine.MICS[m.mic].second, style = T.small, color = C.soft, maxLines = 2)
-        Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.AutoMirrored.Outlined.VolumeUp, null, Modifier.size(20.dp), C.quiet); Slide(m.settings.let { m.store.volume }, { v -> m.setting { volume = v } }, modifier = Modifier.weight(1f).padding(horizontal = 6.dp), name = "Volume"); Text("Tunnel", Modifier.padding(horizontal = 8.dp), style = T.item); Flip(m.tunnel) { m.tunnel(it) } }
+        Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.AutoMirrored.Outlined.VolumeUp, null, Modifier.size(20.dp), C.quiet); Slide(m.settings.let { m.store.volume }, { v -> m.setting { volume = v } }, modifier = Modifier.weight(1f).padding(horizontal = 6.dp), name = "Volume"); Row(Modifier.clip(Small).toggleable(m.tunnel, role = Role.Switch) { m.tunnel(it) }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) { Text("Tunnel", Modifier.padding(horizontal = 8.dp), style = T.item); Flip(m.tunnel) } }
     }
 }
 @Composable private fun SlowPanel(m: Machine, brief: Boolean) = Card(Modifier.widthIn(max = 520.dp)) {

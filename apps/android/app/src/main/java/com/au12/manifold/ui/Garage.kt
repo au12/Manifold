@@ -11,7 +11,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -79,7 +81,7 @@ private const val STARRED = "*"
 @Composable private fun CarCard(m: Machine, c: Car, built: Boolean) { val on = c.id == m.car.id; val starred = c.id in m.favourites
     Box(Modifier.fillMaxWidth().clip(Round).background(if (on) C.iron3 else C.iron).border(if (on) 2.dp else 1.dp, if (on) C.chalk else C.line, Round).clickable(role = Role.Button) { m.buzz.click(); m.choose(c) }.semantics { selected = on; contentDescription = c.name }) {
         Column { Portrait(c, Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 26.dp, bottom = 10.dp))
-            Column(Modifier.padding(start = 14.dp, end = 10.dp, bottom = 13.dp)) { Text(c.short, style = T.item, maxLines = 2, overflow = TextOverflow.Ellipsis); Text(c.facts, Modifier.padding(top = 2.dp), style = T.label, maxLines = 2, overflow = TextOverflow.Ellipsis) } }
+            Column(Modifier.padding(start = 14.dp, end = 10.dp, bottom = 13.dp)) { Text(c.short, style = T.item, maxLines = 2, overflow = TextOverflow.Ellipsis); Text(c.facts, Modifier.padding(top = 2.dp), style = T.label, color = if (on) C.soft else C.quiet, maxLines = 2, overflow = TextOverflow.Ellipsis) } }
         if (built) Icon(Icons.Outlined.Build, "Changed from stock", Modifier.padding(12.dp).size(18.dp), C.soft)
         Icon(if (starred) Icons.Rounded.Star else Icons.Outlined.StarBorder, if (starred) "Not a favourite any more" else "Add to favourites", Modifier.align(Alignment.TopEnd).clip(Small).clickable { m.favourite(c) }.padding(12.dp).size(22.dp), if (starred) C.chalk else C.quiet)
     }
@@ -122,7 +124,7 @@ private const val STARRED = "*"
 @Composable private fun Kits(m: Machine, kits: List<Kit>, cards: Boolean) { val chosen = kits.indexOfFirst { it.fits(m.build) }
     Shelf(kits.size, chosen, Modifier.padding(vertical = 6.dp)) { i -> val k = kits[i]; if (!cards) Chip(k.name, i == chosen) { m.fit(k) } else Choice(k.name, k.text, i == chosen) { m.fit(k) } }
 }
-@Composable private fun Choice(name: String, text: String, on: Boolean, onClick: () -> Unit) = Column(Modifier.width(168.dp).fillMaxHeight().heightIn(min = 74.dp).plate(on).clickable(role = Role.RadioButton, onClick = onClick).padding(12.dp, 10.dp)) { Text(name, style = T.item, color = if (on) C.floor else C.chalk); if (text.isNotEmpty()) Text(text, Modifier.padding(top = 2.dp), style = T.small, color = if (on) C.iron3 else C.quiet) }
+@Composable private fun Choice(name: String, text: String, on: Boolean, onClick: () -> Unit) = Column(Modifier.width(168.dp).fillMaxHeight().heightIn(min = 74.dp).plate(on).selectable(on, role = Role.RadioButton, onClick = onClick).padding(12.dp, 10.dp)) { Text(name, style = T.item, color = if (on) C.floor else C.chalk); if (text.isNotEmpty()) Text(text, Modifier.padding(top = 2.dp), style = T.small, color = if (on) C.iron3 else C.quiet) }
 
 @Composable private fun SectionRows(m: Machine, s: Section) = Column(Modifier.padding(top = 16.dp)) {
     Text(s.title, Modifier.padding(horizontal = 14.dp).padding(bottom = 6.dp), style = T.strong)
@@ -130,7 +132,7 @@ private const val STARRED = "*"
         when (r.kind) {
             "pick" -> Shelf(r.options.size, r.options.indexOfFirst { it.v == m.build[r.id] }) { i -> val o = r.options[i]; Choice(o.name, o.text, m.build[r.id] == o.v) { touch(); m.buzz.click(); m.change(r.id, o.v) } }
             "seg" -> Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) { if (r.label != s.title) Text(r.label, Modifier.padding(bottom = 5.dp), style = T.item); Segments(r.options.map { it.v to it.name }, m.build[r.id], Modifier.fillMaxWidth()) { touch(); m.buzz.click(); m.change(r.id, it) }; if (r.hint.isNotEmpty()) Text(r.hint, Modifier.padding(top = 5.dp), style = T.small) }
-            "flip" -> Row(Modifier.fillMaxWidth().clickable { m.buzz.click(); m.change(r.id, if (m.build[r.id] > 0) 0.0 else r.on) }.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f).padding(end = 12.dp)) { Text(r.label, style = T.item); if (r.hint.isNotEmpty()) Text(r.hint, style = T.small) }; Flip(m.build[r.id] > 0) { m.buzz.click(); m.change(r.id, if (it) r.on else 0.0) } }
+            "flip" -> Row(Modifier.fillMaxWidth().toggleable(m.build[r.id] > 0, role = Role.Switch) { m.buzz.click(); m.change(r.id, if (it) r.on else 0.0) }.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f).padding(end = 12.dp)) { Text(r.label, style = T.item); if (r.hint.isNotEmpty()) Text(r.hint, style = T.small) }; Flip(m.build[r.id] > 0) }
             else -> SlideRow(m, r, touch)
         }
     }

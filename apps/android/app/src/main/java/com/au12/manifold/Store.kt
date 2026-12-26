@@ -12,7 +12,9 @@ class Store(private val p: SharedPreferences) {
     var traction by flag("traction", true)
     var haptics by flag("haptics", true)
     var tilt by flag("tilt", true)
-    var calm by flag("calm", false)
+    /** The phone asks for less motion. That decides until you do. */
+    var still = false
+    var calm by Kept({ p.getBoolean("calm", still) }, { v -> p.edit { putBoolean("calm", v) } })
     var slowed by flag("slowed", false)
     var lefty by flag("lefty", false)
     /** Whether the walk through the simulation has opened by itself. */

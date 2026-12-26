@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -128,14 +129,14 @@ const val REPO = "https://github.com/au12/Manifold"
     Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(C.iron3), Alignment.Center) { Icon(icon, null, Modifier.size(21.dp), C.chalk) }; Spacer(Modifier.width(14.dp))
     Column(Modifier.weight(1f)) { Text(title, style = T.item); Row(verticalAlignment = Alignment.CenterVertically) { if (dot != null) { Dot(dot); Spacer(Modifier.width(7.dp)) }; Text(status, style = T.small) } }; Icon(Icons.Outlined.ChevronRight, null, Modifier.size(20.dp), C.quiet)
 }
-@Composable private fun SwitchRow(title: String, text: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(Modifier.fillMaxWidth().clickable { onChange(!on) }.padding(16.dp, 11.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f).padding(end = 14.dp)) { Text(title, style = T.item); Text(text, style = T.small) }; Flip(on, onChange) }
+@Composable private fun SwitchRow(title: String, text: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange).padding(16.dp, 11.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f).padding(end = 14.dp)) { Text(title, style = T.item); Text(text, style = T.small) }; Flip(on) }
 @Composable private fun Labelled(title: String, text: String, content: @Composable () -> Unit) = Column(Modifier.padding(16.dp, 11.dp)) { Text(title, style = T.item); content(); Text(text, style = T.small) }
 @Composable private fun Picker(title: String, options: List<String>, chosen: Int, onPick: (Int) -> Unit) { var open by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().clickable(role = Role.DropdownList) { open = true }.heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(title, style = T.item); Text(options[chosen], style = T.small) }
         Box { Icon(Icons.Outlined.UnfoldMore, null, Modifier.size(20.dp), C.quiet); DropdownMenu(open, { open = false }, containerColor = C.iron2) { options.forEachIndexed { i, o -> DropdownMenuItem({ Text(o, style = T.item) }, { open = false; onPick(i) }, trailingIcon = { if (i == chosen) Icon(Icons.Outlined.Check, null, Modifier.size(18.dp), C.chalk) }) } } } }
 }
 @Composable private fun Danger(title: String, text: String, action: String, onYes: () -> Unit) { var ask by remember { mutableStateOf(false) }
-    Card { if (!ask) Text(title, Modifier.fillMaxWidth().clickable { ask = true }.padding(16.dp), style = T.item, color = Color(0xFFFF8A6B)) else Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) { Text(text, style = T.body); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.weight(1f).height(48.dp).clip(Small).background(C.red).clickable(role = Role.Button) { ask = false; onYes() }, Alignment.Center) { Text(action, style = T.button) }; Plain("Keep", { ask = false }, Modifier.weight(1f)) } } }
+    Card { if (!ask) Text(title, Modifier.fillMaxWidth().clickable { ask = true }.padding(16.dp), style = T.item, color = Color(0xFFFF8A6B)) else Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) { Text(text, style = T.body); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.weight(1f).height(48.dp).clip(Small).background(Color(0xFFB8371B)).clickable(role = Role.Button) { ask = false; onYes() }, Alignment.Center) { Text(action, style = T.button) }; Plain("Keep", { ask = false }, Modifier.weight(1f)) } } }
 }
 @Composable private fun Fact(k: String, v: String) = Row(Modifier.fillMaxWidth().padding(16.dp, 13.dp)) { Text(k, Modifier.padding(end = 16.dp), style = T.item); Text(v, Modifier.weight(1f), style = T.body, textAlign = androidx.compose.ui.text.style.TextAlign.End) }
 private fun browse(c: Context, url: String) = runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }.onFailure { Trace.trouble("link", "no browser could open it") }
