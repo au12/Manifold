@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // For the loudspeaker in a phone, and only for that: headphones, cars and other speakers get the sound as it is, and so do recordings.
 // It is a few millimetres wide and plays next to nothing under 300 Hz, where a big engine has most of its sound. What is left of a V8
-// is its hiss, and the deep notes it can't play make it rattle. An ear that hears the overtones of a deep note hears the note as well,
+// is roughness and hiss, and the deep notes it can't play make it rattle. An ear that hears the overtones of a deep note hears the note as well,
 // so this makes overtones of what lies too deep, puts them where the loudspeaker does play, and leaves the deep notes themselves out.
 #pragma once
 #include "../../core/dsp.hpp"
@@ -20,7 +20,8 @@ public:
             power += (low * low > power ? 0.002 : 0.0004) * (low * low - power); const double size = std::sqrt(power) + 1e-5;
             // Bent by as much whatever its level, or a quiet engine would have none and a loud one would buzz. Bent more one way than the other, for even and odd overtones.
             const double x = low / size, bent = size * std::tanh(1.4 * x + 0.7);
-            const double over = upTo[1].run(upTo[0].run(from.run(bent)));
+            // The note itself stays out of it (0.7 is how much of it the curve lets through), or it would meet the other half of the sound upside down and vanish.
+            const double over = upTo[1].run(upTo[0].run(from.run(bent - 0.7 * low)));
             double l = cut[0][1].run(cut[0][0].run(L)) + MUCH * over, r = cut[1][1].run(cut[1][0].run(R)) + MUCH * over;
             l = L + (l - L) * mix; r = R + (r - R) * mix;
             a[2 * i] = static_cast<float>(soft(l)); a[2 * i + 1] = static_cast<float>(soft(r));

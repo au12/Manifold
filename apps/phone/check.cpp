@@ -232,12 +232,14 @@ static double note(const std::vector<float>& a, double hz) { double c = 0, s = 0
 static int sound() {
 #ifdef __linux__
     {   // The maker is stopped dead for a while, as if its core had been taken away.
-        std::atomic<bool> stuck{false}; double ph = 0; Ahead a([&](float* o, int n) { while (stuck) std::this_thread::sleep_for(std::chrono::milliseconds(1)); for (int i = 0; i < n; ++i) o[2 * i] = o[2 * i + 1] = static_cast<float>(0.5 * std::sin(ph += 0.02)); });
+        std::atomic<bool> stuck{false}; double ph = 0; Ahead a([&](float* o, int n, int) { while (stuck) std::this_thread::sleep_for(std::chrono::milliseconds(1)); for (int i = 0; i < n; ++i) o[2 * i] = o[2 * i + 1] = static_cast<float>(0.5 * std::sin(ph += 0.02)); });
         float b[384], was = 0, step = 0, loud = 0; const auto hear = [&](int pieces, int ms) { loud = 0; for (int k = 0; k < pieces; ++k) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); a.read(b, 192); for (int i = 0; i < 192; ++i) { step = std::max(step, std::fabs(b[2 * i] - was)); was = b[2 * i]; loud = std::max(loud, std::fabs(was)); } } };
         a.start(192); hear(60, 2); OK(loud > 0.45, "it plays: %.2f", loud); const int before = a.reserve(); OK(a.missed() == 0, "%d gaps while nothing was wrong", a.missed());
         stuck = true; hear(60, 0); OK(a.missed() == 1, "one gap, not %d", a.missed()); hear(10, 0); OK(loud < 0.001, "silence, not a held note: %.3f", loud);
         stuck = false; hear(150, 2); OK(loud > 0.45, "it comes back: %.2f", loud); OK(step < 0.03, "without a click: a step of %.3f", step); OK(a.reserve() > before, "and keeps more from then on: %d after %d frames", a.reserve(), before); a.stop();
-        a.start(192); hear(60, 2); OK(loud > 0.45, "and starts again: %.2f", loud);
+        a.start(192); hear(60, 2); OK(loud > 0.45, "and starts again: %.2f", loud); a.stop();
+        const int kept = a.reserve(); for (int k = 0; k < 12; ++k) { a.start(192); hear(4, 1); a.stop(); } OK(a.reserve() == kept, "starting isn't a shortage: %d after %d", a.reserve(), kept);
+        std::vector<float> big(2 * 6000); a.start(192); loud = 0; for (int k = 0; k < 40; ++k) { std::this_thread::sleep_for(std::chrono::milliseconds(3)); a.read(big.data(), 6000); for (const float y : big) loud = std::max(loud, std::fabs(y)); } OK(loud > 0.45, "a phone that asks for more at once than is kept gets it: %.2f", loud);
     }
 #endif
     const auto wave = [](std::vector<std::pair<double, double>> notes) { std::vector<float> a(48000); for (size_t i = 0; i < a.size() / 2; ++i) { double y = 0; for (auto [hz, much] : notes) y += much * std::sin(2 * PI * hz * static_cast<double>(i) / 48000); a[2 * i] = a[2 * i + 1] = static_cast<float>(y); } return a; };
@@ -246,6 +248,7 @@ static int sound() {
         const auto deep = heard(wave({{80, much}}), true); const double over = note(deep, 320) + note(deep, 400) + note(deep, 480);
         OK(note(deep, 80) < 0.2 * much, "80 Hz are left out: %.4f of %.2f", note(deep, 80), much); OK(over > 0.1 * much, "and heard by their overtones: %.4f of %.2f", over, much);
     }
+    const auto firing = heard(wave({{200, 0.3}}), true); OK(note(firing, 200) > 0.7 * 0.3, "a note at the edge doesn't cancel itself out: %.3f of 0.3", note(firing, 200));
     const auto high = heard(wave({{2500, 0.2}}), true); OK(std::fabs(note(high, 2500) - 0.2) < 0.01, "a turbo's whistle stays as it is: %.3f", note(high, 2500));
     const auto same = wave({{80, 0.3}, {900, 0.2}}); OK(heard(same, false) == same, "with headphones nothing changes");
     for (const float y : heard(wave({{60, 0.6}, {600, 0.6}}), true)) if (std::fabs(y) > 1) { OK(false, "too loud: %.2f", y); break; }

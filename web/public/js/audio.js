@@ -21,8 +21,8 @@ export class Sound {
     if (this.ctx) return this.resume();
     if (navigator.audioSession) { try { navigator.audioSession.type = 'playback'; } catch { /* older Safari */ } }   // plays with the iPhone's ring switch off
     const AC = window.AudioContext || window.webkitAudioContext;
-    // A phone moves work between slow and fast cores, and a big engine on a slow one comes late now and then: there the browser holds 80 ms ready, or it would crackle.
-    const latencyHint = matchMedia('(pointer: coarse)').matches ? 0.08 : 'interactive';
+    // A phone moves work between slow and fast cores, and a big engine on a slow one comes late now and then: there the browser holds 80 ms ready, or it would crackle. Without https the sound comes in chunks that are made ahead anyway.
+    const latencyHint = window.isSecureContext && matchMedia('(pointer: coarse)').matches ? 0.08 : 'interactive';
     try { this.ctx = new AC({ sampleRate: 48000, latencyHint }); } catch { this.ctx = new AC(); }
     this.ctx.resume();
     this.gain = this.ctx.createGain(); this.scope = this.ctx.createAnalyser(); this.scope.fftSize = 8192; this.scope.smoothingTimeConstant = 0.55;

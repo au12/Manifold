@@ -27,7 +27,7 @@ public:
 private:
     std::mutex m; std::condition_variable wake; std::thread keeper; std::atomic<bool> on{false}, silent{false}, broken{false};
     std::atomic<int> rate{0}, burst{0}, held{0}, under{0}, reopened{0}, lastError{0}; std::atomic<uint32_t> made{0};
-    Ahead ahead{[](float* out, int n) { mf_audio(app(), out, n); }};
+    Ahead ahead{[](float* out, int n, int waiting) { app()->lead = waiting; mf_audio(app(), out, n); }};
     bool nap(int ms) { std::unique_lock<std::mutex> l(m); wake.wait_for(l, std::chrono::milliseconds(ms), [this] { return !on || broken; }); return on; }
 #ifdef SPEAKER
     AAudioStream* stream = nullptr;
