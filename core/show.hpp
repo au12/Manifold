@@ -310,7 +310,10 @@ private:
         const double small = clampd(k0 * 0.075, 12, 14), names = 1 - z;
         if (page == Intake && k0 > 75 && w / 2 - 0.70 * k0 > 78 && cy - (R + 0.56) * k0 > 34) { const auto name = [&](const char* t, double px, double pyy, int al, Rgb c) { const Pt p = P(px, pyy); words(t, p.x, p.y, small, al, c); }; name("intake valve", -0.70, -R - 0.56, 1, SOFT); name("exhaust valve", 0.70, -R - 0.56, -1, SOFT); name("spark plug", 0, -R - 0.68, 0, SOFT); name("piston", 0, py + 0.27, 0, FLOOR); }
         else if (names > 0.02 && k0 > 72) { Pt m; double half, nx, ny; way(1, 1, m, half, nx, ny); const double Y = P(0, m.y + half).y + small + 5; words("intake", P(-1.20, 0).x, Y, small, -1, COLD, names); words("exhaust", P(1.20, 0).x, Y, small, 1, hot(0.68), names); }
-        if (page == Combustion && z > 0.8) { const char* t = sp > 0 ? "spark" : lit && xb > 0.01 && xb < 0.55 ? "flame front" : ""; if (*t) { const Pt p = P(0, py + 0.265); if (k > 150) words(t, p.x, p.y, 14, 0, FLOOR); } }
+        if (page == Combustion && z > 0.8) { const char* t = sp > 0 ? "spark" : lit && xb > 0.01 && xb < 0.55 ? "flame front" : "";
+            // A key to the colour, on a strip of its own: standing on the piston, the bare words named the piston.
+            if (*t && k > 150) { const Pt p = P(0, py + 0.265); const double wide = sp > 0 ? 68 : 106, from = p.x - wide / 2; box(from, p.y - 15, wide, 22, FLOOR, 0.9); line({Pt{from + 8, p.y - 4}, Pt{from + 22, p.y - 4}}, 3, sp > 0 ? VIOLET : Rgb{0.42, 0.62, 1}); words(t, from + 28, p.y, 14, -1, CHALK); }
+        }
     }
     // The middle of the intake (-1) or exhaust (1) port, t from the valve outwards.
     void way(int q, double t, Pt& m, double& half, double& nx, double& ny) const {
