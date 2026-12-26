@@ -1555,7 +1555,6 @@ private:
                     jetLp += (0.45 + 0.40 * p) * (n - jetLp);
                     puff = (jetHp.hp(jetLp) * (0.55 + 0.45 * first) + 0.8 * plume.run(n, 2200 + 4400 * p, 0.35)) * p * std::pow(bovGust, 0.6) * (parts.intake || spec.vents || spec.bov != stock.bov ? 3.2 : 0.6);      // a factory valve lets the air back into the intake, so less of it gets out
                 } else {
-                    puff = 0;                                                    // no valve, or it was just taken off
                     // Compressor surge, "stu-tu-tu": the air chops back through the wheel, and each time the blades sing a short note, lower as the shaft slows down.
                     const double t = vented();
                     bovPhase += (22 - 5 * t) * DT; bovPhase -= std::floor(bovPhase);
