@@ -43,6 +43,7 @@ EXPORT(fo_show_news) float* fo_show_news() { return insides; }                  
 EXPORT(fo_show_feed) void fo_show_feed() { show().feed(insides); }
 // Returns how many numbers the orders take, how slow and at how many rpm the engine that is heard should run, and where the orders are, and whether it is to be silent.
 EXPORT(fo_show_draw) const double* fo_show_draw(int page, double dt, double w, double h) { static double r[5]; Show& s = show(); s.draw(page, dt, w, h); r[0] = static_cast<double>(s.v.size()); r[1] = s.wantPace(); r[2] = s.wantHold(); r[4] = s.silent(); r[3] = static_cast<double>(reinterpret_cast<uintptr_t>(s.v.data())); return r; }
+EXPORT(fo_show_muffled) int fo_show_muffled(int engine) { return Show::muffled(engine); }
 EXPORT(fo_show_say) const char* fo_show_say(int engine, int page, int what) { text = Show::say(engine, page, what); return text.c_str(); }
 
 // The engine list as JSON, read once by tools/build-web.mjs.
