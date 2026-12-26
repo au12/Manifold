@@ -43,10 +43,10 @@ abstract class Screens {
     protected lateinit var m: Machine; protected lateinit var root: View; private var engine by mutableStateOf<ImageBitmap?>(null)
     init { System.loadLibrary("manifold") }
 
-    /** The whole app, or with a [stage] only the engine's own screen, which then says where it wants the engine. */
+    /** The whole app, or with a [stage] only the engine's own screen, which then says where it wants the engine. The simulation outlives a test, so whatever the last one had open is shut. */
     protected fun open(stage: Stage? = null) {
         val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("s", 0).edit().clear().commit()
-        m = Machine(Garage(app.assets.open("phone.json").bufferedReader().readText()), Store(app.getSharedPreferences("s", 0)), app.cacheDir, Buzz(null)); m.choose(m.garage["vw-cc"]!!, 0); m.mic(0); m.lever(0); Core.set(Core.LEVER, 0.0); m.pace(1.0); m.setting { detail = 1 }; m.reset()
+        m = Machine(Garage(app.assets.open("phone.json").bufferedReader().readText()), Store(app.getSharedPreferences("s", 0)), app.cacheDir, Buzz(null)); if (m.asked != 0) m.quizLeave(true); Core.show(-1); Core.set(Core.COVERED, 0.0); m.choose(m.garage["vw-cc"]!!, 0); m.mic(0); m.lever(0); Core.set(Core.LEVER, 0.0); m.pace(1.0); m.setting { detail = 1 }; m.reset()
         rule.setContent { CompositionLocalProvider(LocalInspectionMode provides true) { ManifoldTheme { root = LocalView.current.rootView; if (stage != null) DriveScreen(m, stage) {} else App(m, false, {}, {}) { engine?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) } } } } }; rule.mainClock.autoAdvance = false; go()
     }
     protected fun turn() { Snapshot.sendApplyNotifications(); rule.mainClock.advanceTimeBy(50); shadowOf(Looper.getMainLooper()).idle() }
