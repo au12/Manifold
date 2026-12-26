@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v2.5.1 — 2026-12-26
+
+Twelve new engines, from a Bugatti Chiron to a farm engine of 1909. The static on Android is dealt with at its likely cause, big engines sound fuller on a phone's own speaker, and every app is steadier and easier to use.
 
 ### Added
 

@@ -2,6 +2,7 @@
 
 ## Shipped
 
+- **2.5.1:** twelve new engines, 74 in all, sound on phones that is worked out ahead of time, fuller sound from a phone's own speaker, and a round of fixes to every app.
 - **2.5.0:** turbo spool and supercharger whine from their own wheels and rotors, a 2006 Mini Cooper S, an engine list with a picture of every engine, a clearer walk from combustion to sound, livelier air and fire, and a fart engine that has been taken seriously.
 - **2.4.0:** sound, revs and speed like the real cars, the engine at its real speed, air, spark and fire in the cylinders, ESC, a look at how the sound is made, and one cockpit for every app.
 - **2.3.0:** native Android, iPhone and iPad apps that need no server.
