@@ -27,6 +27,7 @@ int  mf_state(mf* a, double at, float* out, int room) { if (room < MF_STATE) ret
 int  mf_ink(mf* a, int what, int engine, double w, double h, const float** out) { static thread_local draw::Sheet s; s.begin(w, h); if (w > 4 && h > 4) { Lock l(a->m); a->ink(s, what, engine); } *out = s.v.data(); return static_cast<int>(s.v.size()); }
 const char* mf_text(mf* a, int what, double v) { static thread_local std::string s; Lock l(a->m); s = a->text(what, v); return s.c_str(); }
 void mf_show(mf* a, int page) { Lock l(a->m); a->walk(page); }
+int  mf_show_muffler(mf* a, int off) { Lock l(a->m); return a->muffler(off); }
 void mf_dyno(mf* a) { Lock l(a->m); a->measure(); }
 int  mf_record(mf* a, const char* path) { Lock l(a->m); return a->tape.start(path); }
 double mf_record_stop(mf* a) { Lock l(a->m); return a->tape.stop(); }

@@ -1,8 +1,8 @@
 # How it makes sound
 
-**See it in the app:** press How the sound is made, on the start screen or in Settings. It follows one breath of air through a cylinder and the pipe until it is sound, up to 250 times slower than real, drawn from the simulation while it runs.
+**See it in the app:** press How the sound is made, on the start screen or in Settings. You hear the engine first, then follow one cylinder through its four strokes, up to 500 times slower than real, and ride the pressure pulse down the exhaust until it is sound. On the last page you can take the muffler off while it runs. All of it is drawn from the simulation, and the wave on the screen is the one that goes to your speakers.
 
-![The tour: a cylinder as its spark plug lights the charge, with the pressure in it](screenshots/desktop-tour.jpg)
+![The tour: the flame spreading from the spark plug, with the pressure in the cylinder](screenshots/desktop-tour.jpg)
 
 The simulation runs 96,000 steps a second. In each step:
 
