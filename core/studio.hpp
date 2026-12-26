@@ -142,7 +142,7 @@ public:
 
 private:
     static constexpr int TAPS = 47;
-    double fir[TAPS]{}, hist[6][TAPS * 2]{};
+    double fir[TAPS]{}, hist[TAPS * 2][6]{};          // the six signals side by side, so a processor can work on several at once
     int pos = 0;
     double t0[6]{}, t1[6]{}, tapeAt = 0, wetT = 0;
     Delay fdn[4], ground[2], tun[4], slap[2], air[2], tip[2], front, yard[2], ahead[2];
@@ -169,14 +169,12 @@ private:
         for (int k = 0; k < 2; ++k) {
             double a, b, c, d; e.step(a, b, c, d);
             const double x[6] = {a, b, c, d, e.road, e.puff};
-            for (int q = 0; q < 6; ++q) hist[q][pos] = hist[q][pos + TAPS] = x[q];     // written twice, so a window never wraps
+            for (int q = 0; q < 6; ++q) hist[pos][q] = hist[pos + TAPS][q] = x[q];     // written twice, so a window never wraps
             if (++pos == TAPS) pos = 0;
         }
-        for (int q = 0; q < 6; ++q) {
-            const double* h = hist[q] + pos; double y = 0;
-            for (int i = 0; i < TAPS; ++i) y += fir[i] * h[i];
-            s[q] = y;
-        }
+        double y[6]{};
+        for (int i = 0; i < TAPS; ++i) { const double f = fir[i], *h = hist[pos + i]; for (int q = 0; q < 6; ++q) y[q] += f * h[q]; }
+        for (int q = 0; q < 6; ++q) s[q] = y[q];
     }
 
     // Standing by the road. The engine end arrives first, the tailpipes leave last, and the

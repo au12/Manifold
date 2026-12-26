@@ -17,7 +17,7 @@ const run = promisify(execFile), cxx = process.env.CXX || 'c++', obj = (f) => jo
 await Promise.all(['check.cpp', 'manifold.cpp'].map((f) => run(cxx, ['-std=c++17', '-O2', '-Wall', '-Wextra', '-Werror', ...(gl ? ['-DMANIFOLD_GL'] : []), '-I', join(root, 'build/phone'), '-c', join(root, 'apps/phone', f), '-o', obj(f)])));
 await run(cxx, [obj('check.cpp'), obj('manifold.cpp'), '-o', exe, ...(gl ? ['-lEGL', '-lGLESv2'] : []), '-lpthread']);
 const check = (...a) => run(exe, a, { maxBuffer: 1 << 28 }).then((r) => r.stdout), DAYS = ['2026-01-31', '2026-12-25', '2027-02-28', '2028-02-29', '2030-07-04'];
-const model = check('model'), stand = check('stand'), turn = check('turn'), app = check('app'), order = check('order'), days = DAYS.map((d) => check('quiz', d)), shots = gl ? ['vw-cc', 'mazda-787b'].map((e) => check('shot', '--engine', e, '--d', '1', '--secs', '2')) : []; for (const p of [model, stand, turn, app, order, ...days, ...shots]) p.catch(() => {});
+const model = check('model'), stand = check('stand'), turn = check('turn'), app = check('app'), sound = check('sound'), order = check('order'), days = DAYS.map((d) => check('quiz', d)), shots = gl ? ['vw-cc', 'mazda-787b'].map((e) => check('shot', '--engine', e, '--d', '1', '--secs', '2')) : []; for (const p of [model, stand, turn, app, sound, order, ...days, ...shots]) p.catch(() => {});
 
 // A snapshot made up in the same way as in check.cpp, with a cylinder's gas at its most varied.
 const madeUp = (S, crank, cyc) => {
@@ -128,6 +128,7 @@ test('today\'s five are the same five', async () => {
   for (const [i, day] of DAYS.entries()) assert.equal((await days[i]).trim(), makeRound(engines, 5, false, rng(seedOf(`firing-order ${day}`))).map((q) => [q.answer, ...q.options].map((e) => e.id).join(' ')).join('\n'), day);
 });
 test('the app starts, drives, records, measures and plays the quiz', async () => { const out = await app; assert.match(out, /\nok\n$/, out); });
+test('a phone that is late with the sound fades instead of cracking, and its own loudspeaker gets the overtones of what it can\'t play', async () => { const out = await sound; assert.match(out, /^ok\n$/, out); });
 test('it draws a picture with OpenGL ES', { skip: !gl && 'no EGL here' }, async () => { for (const p of shots) assert.match(await p, /bright pixels/); });
 test('the iPhone\'s shaders have the web\'s numbers', async () => {
   const { SHADERS } = await import('../web/public/js/gl.js'), msl = readFileSync(join(root, 'apps/ios/Manifold/Sources/Shaders.h'), 'utf8'), numbers = (t) => (t.replace(/#version.*/, '').match(/(?<![\w.])(?:\d*\.\d+|\d+\.(?!\d))/g) || []).map(Number);

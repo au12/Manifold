@@ -38,6 +38,7 @@ Your settings, favourites, builds and best scores stay on the phone. Nothing is 
 
 Settings, Help and support has the same three things as the web app: **Check everything**, **Share the report** and **Debug mode**. See [Reports](troubleshooting.md#reports).
 
-- **It sounds thin.** A phone's speaker can't play the lowest notes, which is where a V8 lives. Headphones or a speaker make the biggest difference of anything.
+- **It crackles (Android).** The phone is late with the sound. The app keeps more of it ready each time that happens, so it should stop within seconds. If it doesn't, close other apps and switch off battery saver. **Check everything** says how often it happened and how hard the phone works.
+- **It sounds thin.** A phone's speaker can't play the lowest notes, which is where a V8 lives. Fuller phone speaker in Settings, Sound lets you hear them by their overtones. Headphones or a speaker still make the biggest difference of anything.
 - **It paused by itself.** Another app took the sound, or the headphones came out. Tap Go on.
 - **The picture gets coarser when the phone is warm.** It lowers its detail to keep up, and brings it back. Settings, Picture can hold it high or low.

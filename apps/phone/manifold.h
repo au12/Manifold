@@ -12,7 +12,7 @@ enum { MF_BUILD = 60 };                              /* a build: parts at 20 to 
 
 /* settings for mf_set; the first ones are core/host.hpp's own numbers */
 enum { MF_VOLUME = 3, MF_MIC = 4, MF_PACE = 5, MF_TUNNEL = 6, MF_TRACTION = 8,
-       MF_DEMO = 100, MF_LEVER, MF_MPH, MF_CALM, MF_DETAIL, MF_POINT, MF_COVERED, MF_SLOWED };       /* lever: 0 neutral, 1 automatic, 2 manual; detail: 0 automatic, 1 high, 2 low; point: parts to outline, as bits; covered: another screen lies over the engine, so nothing is drawn; slowed: a fast engine is drawn slower than it turns, so an eye can follow it */
+       MF_DEMO = 100, MF_LEVER, MF_MPH, MF_CALM, MF_DETAIL, MF_POINT, MF_COVERED, MF_SLOWED, MF_SMALL };       /* lever: 0 neutral, 1 automatic, 2 manual; detail: 0 automatic, 1 high, 2 low; point: parts to outline, as bits; covered: another screen lies over the engine, so nothing is drawn; slowed: a fast engine is drawn slower than it turns, so an eye can follow it; small: it plays through the little loudspeaker of a phone (voice.hpp) */
 /* what mf_state fills in */
 enum { MF_RPM, MF_GEAR, MF_SPEED, MF_FLAGS, MF_HP, MF_NM, MF_BOOST, MF_MAP, MF_EGT, MF_PEDAL, MF_BRAKE, MF_THROTTLE, MF_HEAT, MF_GLOW, MF_STROBE, MF_FPS, MF_QUALITY, MF_LOAD, MF_HZ,
        MF_POPS, MF_TOO_FAST, MF_RECORDING, MF_REDLINE, MF_TOP, MF_CAR_X, MF_LEVER_NOW, MF_DEMO_NOW, MF_MIC_NOW, MF_HUM, MF_ON, MF_PEAK, MF_LEVEL, MF_DYNO, MF_DEG, MF_SLIP, MF_ESC_LIT, MF_STATE };                  /* esc lit: the light on the ESC button, which flickers while it holds the throttle back */

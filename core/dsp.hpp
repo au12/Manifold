@@ -61,6 +61,10 @@ struct Biquad {
         double w = 2 * PI * f / sr, al = std::sin(w) / (2 * q), a0 = 1 + al, c = std::cos(w);
         b1 = (1 - c) / a0; b0 = b2 = b1 / 2; a1 = -2 * c / a0; a2 = (1 - al) / a0;
     }
+    void highpass(double f, double q, double sr) {
+        double w = 2 * PI * f / sr, al = std::sin(w) / (2 * q), a0 = 1 + al, c = std::cos(w);
+        b1 = -(1 + c) / a0; b0 = b2 = -b1 / 2; a1 = -2 * c / a0; a2 = (1 - al) / a0;
+    }
     double run(double x) {
         double y = b0 * x + z1 + 1e-24;
         z1 = b1 * x - a1 * y + z2;
@@ -80,8 +84,10 @@ struct Delay {
     void clear() { std::fill(buf.begin(), buf.end(), 0.0f); }
     void write(double x) { buf[w & mask] = static_cast<float>(x + 1e-18); ++w; }
     double read(double d) const {                                   // d >= 1
-        size_t i = static_cast<size_t>(d);
-        double f = d - static_cast<double>(i);
+        const size_t i = static_cast<size_t>(d);
+        return read(i, d - static_cast<double>(i));
+    }
+    double read(size_t i, double f) const {                         // whole samples, and the part of one
         return buf[(w - i) & mask] * (1 - f) + buf[(w - i - 1) & mask] * f;
     }
 };
@@ -98,21 +104,26 @@ struct Pipe {
     double g = 1;                   // broadband loss
     double steep = 0, shF = 0;      // wave steepening (loud peaks travel faster)
     double outF = 0, outB = 0;      // what arrives at the far end / the engine end
+    double was = 0, way = 1, part = 0; size_t whole = 1;      // the last speed, and the way in samples it made
 
     void init(double len, double area, double c, double rho, double lossHz, double gain, double steepness) {
         S = area; Z = rho * c / S; Y = 1 / Z;
-        D = std::max(3.0, len / c * SR);
+        D = std::max(3.0, len / c * SR); was = 0;
         fwd.init(D * 1.5 + 8); bwd.init(D * 1.5 + 8);
         lossF.set(lossHz); lossB.set(lossHz);
         g = gain; steep = steepness;
     }
     void arrive(double speed) {     // speed: relative speed of sound (hot gas is faster)
-        double d = D / speed;
+        if (speed != was) {         // it changes far less often than this is asked: a phone's small cores take twenty times as long to divide as to add
+            was = speed; way = D / speed; const double d = std::max(1.0, way); whole = static_cast<size_t>(d); part = d - static_cast<double>(whole);
+        }
         // Finite-amplitude waves: crests catch up with troughs and form shock fronts.
-        double k = clampd(outF * 8.9e-6 * steep, -0.14, 0.14);
-        shF += 0.25 * (k - shF);
-        outF = lossF.lp(fwd.read(std::max(1.0, d * (1 - shF)))) * g;
-        outB = lossB.lp(bwd.read(std::max(1.0, d))) * g;
+        if (steep != 0) {
+            const double k = clampd(outF * 8.9e-6 * steep, -0.14, 0.14);
+            shF += 0.25 * (k - shF);
+            outF = lossF.lp(fwd.read(std::max(1.0, way * (1 - shF)))) * g;
+        } else outF = lossF.lp(fwd.read(whole, part)) * g;
+        outB = lossB.lp(bwd.read(whole, part)) * g;
     }
     void send(double inF, double inB) { fwd.write(inF); bwd.write(inB); }
     // Pressure right now at a point along the pipe: 0 = engine end, 1 = far end.
