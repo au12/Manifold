@@ -1357,7 +1357,8 @@ private:
         if (b.popEnv < 0.02) {
             const double unit = Vd * 1.2;
             const double f = b.fuel / unit;
-            if (f > 0.15 && heat > 0.12 && rng.uni() < DT * std::min(f, 4.0) * 2.5 * (0.2 + std::min(1.5, spec.crackle)) * (lagging ? 1.6 : 1)
+            // How often it pops depends on how much of that there is in all, not on how many pipes it is spread over: sixteen stubs don't pop sixteen times as often.
+            if (f > 0.15 && heat > 0.12 && rng.uni() < DT * std::min(f, 4.0) * 2.5 * (0.2 + std::min(1.5, spec.crackle)) * (lagging ? 1.6 : 1) * std::min(1.0, 2.0 / static_cast<double>(banks.size()))
                 && (spec.carburettor || spec.kind == Kind::Rotary || rng.uni() < popSpeed())) {
                 const double luck = rng.uni();
                 b.popAmp = std::min(f, 3.0) * (0.15 + 1.1 * luck * luck) * unit * 55000; banged = 1;

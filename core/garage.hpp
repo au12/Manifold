@@ -397,7 +397,7 @@ static std::vector<EngineSpec> makeEngines() {
         for (size_t i = 0; i < s.cyl.size(); ++i) s.cyl[i].bank = s.order[i] - 1;
         s.litres = 1.488; s.boreStroke = 1.026; s.compression = 7.5; s.idle = 2200; s.redline = 12000; s.inertia = 0.075; s.breath = 1.25; cams(s, 108, 398, 324, 612); s.burnVar = 0.06; s.friction = 1.4; s.rodRatio = 2.0;
         s.headerDia = 0.030; s.line.fixed = true; s.exhaust = {{0.16, 0.032, 16000, 0.99, 0, Part::Tip}};
-        s.steep = 1.4; s.crackle = 0.4; s.popWindow = 1.5; s.carburettor = true; s.sparkCut = true; s.exNoise = 0.5; s.blown = Blown::Roots; s.boostBar = 3.6; s.rotors = {Rotors::Wheel, 4.0, 12}; s.rotors.full = 0.76; s.rotors.bypass = false; s.whistle = 0.8;
+        s.steep = 1.4; s.crackle = 0.15; s.popLoud = 0.7; s.popWindow = 1.5; s.carburettor = true; s.sparkCut = true; s.exNoise = 0.5; s.blown = Blown::Roots; s.boostBar = 3.6; s.rotors = {Rotors::Wheel, 4.0, 12}; s.rotors.full = 0.76; s.rotors.bypass = false; s.whistle = 0.8;
         s.runnerLen = 0.12; s.plenum = 2.5; s.inLevel = 0.42; s.mechLevel = 0.22; s.gearWhine = 0.8; car(s, 860, 0.85, 0.22, 0.9); topSpeeds(s, {118, 164, 212, 258, 300}); s.squeal = 0.6; s.block = {{1100, 2500, 4600}}; s.pedalTime = 0.14;
     });
     // One gear and a clutch that slips: that is all a dragster has. Its slicks and its wing hold it down with several times its weight.
@@ -408,7 +408,7 @@ static std::vector<EngineSpec> makeEngines() {
         for (size_t i = 0; i < s.cyl.size(); ++i) s.cyl[i].bank = s.order[i] - 1;
         s.litres = 8.19; s.boreStroke = 0.93; s.compression = 6.5; s.idle = 2300; s.redline = 8400; s.inertia = 0.75; s.breath = 1.15; cams(s, 108, 396, 326, 608); s.burnVar = 0.12; s.burnDur = 78; s.friction = 1.4;
         s.headerDia = 0.068; s.line.fixed = true; s.exhaust = {{0.34, 0.070, 14000, 0.99, 0, Part::Tip}};
-        s.steep = 1.5; s.exNoise = 0.8; s.crackle = 0.7; s.popWindow = 1.5; s.carburettor = true; s.sparkCut = true; s.blown = Blown::Roots; s.boostBar = 3.6; s.rotors = {Rotors::Roots, 1.5, 6, {{1, 0.55, 0.45, 0.30, 0.20, 0.12, 0.08, 0.05, 0}}, 0.22, 48, 0.14, false}; s.whistle = 1.2;
+        s.steep = 1.5; s.exNoise = 0.8; s.crackle = 0.4; s.popWindow = 1.5; s.carburettor = true; s.sparkCut = true; s.blown = Blown::Roots; s.boostBar = 3.6; s.rotors = {Rotors::Roots, 1.5, 6, {{1, 0.55, 0.45, 0.30, 0.20, 0.12, 0.08, 0.05, 0}}, 0.22, 48, 0.14, false}; s.whistle = 1.2;
         s.inLevel = 0.45; s.bare = 1; car(s, 1060, 1.5, 0.1, 5.4); s.rolling = 0.02; gears(s, 3.45, 3.2, {1}); s.squeal = 0.3; s.pedalTime = 0.1;
     });
     add("aventador", "V10 and up", "Lambo Aventador", "Lamborghini Aventador", "L539 6.5", "2011-2022", "6.5 V12, single-clutch box",
@@ -578,7 +578,7 @@ static std::vector<EngineSpec> makeEngines() {
         for (size_t i = 0; i < s.cyl.size(); ++i) s.cyl[i].bank = s.order[i] - 1;
         s.litres = 0.2456; s.boreStroke = 1.323; s.compression = 11; s.idle = 4200; s.redline = 18500; s.inertia = 0.0042; s.breath = 1.3; cams(s, 112, 394, 326, 612); s.burnVar = 0.05; s.burnDur = 58; s.friction = 1.6; s.rodRatio = 2.1;
         s.headerDia = 0.023; s.line.fixed = true; s.exhaust = {{0.16, 0.030, 15000, 0.99, 0, Part::Chamber}, {0.14, 0.041, 15000, 0.99, 0, Part::Chamber}, {0.12, 0.053, 15000, 0.99, 0, Part::Tip}};
-        s.steep = 1.35; s.exNoise = 0.7; s.crackle = 0.25; s.popWindow = 1; s.carburettor = true; s.sparkCut = true; s.runnerLen = 0.09; s.plenum = 1.2; s.ductLen = 0.08; s.inLevel = 0.5; s.mechLevel = 0.24; s.gearWhine = 0.4;
+        s.steep = 1.35; s.exNoise = 0.7; s.crackle = 0.25; s.popLoud = 0.7; s.popWindow = 1; s.carburettor = true; s.sparkCut = true; s.runnerLen = 0.09; s.plenum = 1.2; s.ductLen = 0.08; s.inLevel = 0.5; s.mechLevel = 0.24; s.gearWhine = 0.4;
         car(s, 190, 0.24, 0.12, 0.85); topSpeeds(s, {104, 136, 163, 187, 208, 227, 246}); s.squeal = 0.4; s.block = {{1600, 3400, 5600}}; s.pedalTime = 0.1;
     });
     add("ninja-h2", "Bikes", "Kawasaki Ninja H2", "Kawasaki Ninja H2", "998 supercharged", "2015-2018", "1.0 supercharged four that chirps",
