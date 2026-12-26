@@ -103,6 +103,9 @@ static void turning() {
         double least = 1e9, most = 0, step = 0; Seat now = second; for (int k = 0; k < 180; ++k) { const Seat n = seat(t, 1 / 60.0); step = std::max(step, std::max(std::fabs(n.w - now.w) / now.w, std::hypot(n.x - now.x, n.y - now.y) / 400)); now = n; least = std::min(least, n.w); most = std::max(most, n.w); if (iphone && k == 40) { const Seat before = seat(t); t.canvas(to.w, to.h); OK(same(before, seat(t), true), "%s: the engine stays where it is when the picture is cut to the screen", name); } }
         OK(same(goal, now, true) && least > std::min(was.w, goal.w) * 0.95 && most < std::max(was.w, goal.w) * 1.05 && step < 0.09, "%s, %d: from %g to %g points wide, on the way %g to %g, at most %g at once; it ends at %g,%g and should at %g,%g", name, how, was.w, goal.w, least, most, step, now.x, now.y, goal.x, goal.y);
     }
+    // Zoomed in, the engine fades out behind the instruments. They stand on the screen, so many points from its middle, whatever the size of the picture.
+    const auto dark = [](const draw::Stage& t, double y) { const auto& v = t.over.v; const double at = -2 * y / t.H; for (size_t k = 0; k + 5 < v.size(); k += 6) if (at < v[k].y && at >= v[k + 2].y) return draw::mix(v[k].a, v[k + 2].a, (v[k].y - at) / (v[k].y - v[k + 2].y)); return 0.0; };
+    for (const Way& w : {one, other}) { draw::Stage fits, wide; for (draw::Stage* t : {&fits, &wide}) { fresh(*t, w); t->pinch(30); if (t == &wide) t->canvas(900, 900); seat(*t); } for (double y = -w.h / 2 + 1; y < w.h / 2; y += 6) OK(std::fabs(dark(fits, y) - dark(wide, y)) < 2, "%g by %g, %g points from the middle: %g, and %g on a larger picture", w.w, w.h, y, dark(fits, y), dark(wide, y)); }
 }
 
 // The camera while a phone is turned and turned back, for tests/phone.test.mjs: the web's has to go the same way.
