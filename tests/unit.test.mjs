@@ -49,6 +49,7 @@ test('the K04 is offered on the first-generation EA888 and on nothing else', asy
   const { TUNES, exhaustRows, presetsFor, tuneRows } = await js('garage.js'), K04 = /\bK0?4\b/i;
   for (const e of engines) {
     const maps = TUNES(e).map(([name, text]) => `${name}: ${text}`).filter((t) => K04.test(t)).length, said = K04.test(JSON.stringify([e, presetsFor(e), exhaustRows(e), tuneRows(e)]));
+    if (/EA888/.test(e.code) && e.code !== 'EA888 Gen 1') assert.equal(e.kits.length, 0, `${e.id} has a kit, whatever it is called`);
     assert.equal(maps, e.code === 'EA888 Gen 1' ? 2 : 0, `${e.id}, ${e.code}: ${maps} K04 maps`); assert.equal(said, e.code === 'EA888 Gen 1', `${e.id}, ${e.code}`);
   }
   assert.ok(engines.some((e) => e.code === 'EA888 Gen 1') && engines.some((e) => e.code === 'EA888 Gen 3'), 'both generations are in the list');
