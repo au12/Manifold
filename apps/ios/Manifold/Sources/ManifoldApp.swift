@@ -11,8 +11,17 @@ import SwiftUI
 }
 
 /// The engine behind, the controls over it, and the pages that cover both.
-struct Root: View { let m: Machine; @State private var parcel: Parcel?; @State private var lean = Lean(); @State private var beat: Beat?; @State private var stage = Stage(); @State private var turned = CGSize.zero; @State private var zoomed = 1.0; @Environment(\.accessibilityReduceMotion) private var calm; @Environment(\.displayScale) private var scale
+struct Root: View { let m: Machine; @State private var parcel: Parcel?; @State private var lean = Lean(); @State private var beat: Beat?; @State private var stage = Stage(); @State private var turned = CGSize.zero; @State private var zoomed = 1.0; @Environment(\.accessibilityReduceMotion) private var calm; @Environment(\.displayScale) private var scale; @Environment(\.scenePhase) private var phase
+    // In two halves, because one long chain can be too much for the compiler.
     var body: some View {
+        everything
+        .onChange(of: owed) { _, now in if now, let u = m.collect() { share([u]) } }
+        .onChange(of: m.settings) { if m.store.tilt { lean.start(m) } else { lean.stop() } }
+        .onChange(of: lit, initial: true) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
+        .onAppear { if beat == nil { beat = Beat(m) }; lean.start(m) }
+        .onChange(of: calm, initial: true) { _, less in m.setting { $0.still = less } }
+    }
+    private var everything: some View {
         GeometryReader { whole in
             ZStack(alignment: .top) {
                 C.floor.ignoresSafeArea(); Screen(app: m.core).ignoresSafeArea()
@@ -21,15 +30,18 @@ struct Root: View { let m: Machine; @State private var parcel: Parcel?; @State p
                 if m.page == .garage { GarageScreen(m: m).transition(.opacity) }
                 if m.page == .settings { SettingsScreen(m: m, share: share).transition(.opacity) }
                 if m.page == .tour { TourScreen(m: m).transition(.opacity) }
-                if m.paused { VStack(spacing: 6) { Text("Paused").title(); Text("Another app took the sound, or your headphones came out.").words().multilineTextAlignment(.center); Plain(text: "Go on", on: true, icon: "play.fill") { m.resume() }.frame(width: 180).padding(.top, 14) }.padding(32).frame(maxWidth: .infinity, maxHeight: .infinity).background(C.floor.opacity(0.88).ignoresSafeArea()) }
+                if m.paused { VStack(spacing: 6) { Text("Paused").title(); Text("Another app took the sound, or your headphones came out.").words().multilineTextAlignment(.center); Plain(text: "Go on", on: true, icon: "play.fill") { m.resume() }.frame(width: 180).padding(.top, 14) }.padding(32).frame(maxWidth: .infinity, maxHeight: .infinity).background(C.floor.opacity(0.88).ignoresSafeArea()).accessibilityElement(children: .contain).accessibilityAddTraits(.isModal) }
                 if let t = m.toast { Text(t).item(C.floor).padding(.horizontal, 18).padding(.vertical, 11).background(C.chalk, in: RoundedRectangle(cornerRadius: 16)).padding(.top, 70).transition(.opacity).allowsHitTesting(false) }
             }.animation(.easeOut(duration: 0.18), value: m.page).animation(.easeOut(duration: 0.18), value: m.toast)
             .onChange(of: stage.room(m, whole.size, whole.safeAreaInsets), initial: true) { _, r in if r[0] > 1, r[1] > 1 { mf_layout(m.core, r[0], r[1], scale, r[2], r[3], r[4], r[5]) } }
         }
         .coordinateSpace(.named("whole")).preferredColorScheme(.dark).statusBarHidden(false).persistentSystemOverlays(.hidden).defersSystemGestures(on: .bottom).dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .sheet(item: $parcel) { Share(things: $0.things).presentationDetents([.medium, .large]) }
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true; if beat == nil { beat = Beat(m) }; lean.start(m); mf_set(m.core, Int32(MF_CALM), m.store.calm || calm ? 1 : 0) }
     }
+    /// The screen stays on while there is something to see or hear.
+    private var lit: Bool { !m.paused && (m.on || m.recording || m.page == .tour) }
+    /// You are back, and there is a recording that ended when you left.
+    private var owed: Bool { m.kept != nil && m.page != .tour && !m.paused && phase == .active }
     private func share(_ things: [Any]) { parcel = Parcel(things: things) }
     private var turn: some Gesture { DragGesture(minimumDistance: 3).onChanged { d in mf_drag(m.core, d.translation.width - turned.width, d.translation.height - turned.height); turned = d.translation }.onEnded { _ in turned = .zero; mf_fling(m.core) } }
     private var pinch: some Gesture { MagnifyGesture().onChanged { p in mf_pinch(m.core, p.magnification / zoomed); zoomed = p.magnification }.onEnded { _ in zoomed = 1 } }

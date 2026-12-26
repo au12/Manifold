@@ -77,6 +77,8 @@ enum Report {
 final class Crash: NSObject, MXMetricManagerSubscriber {
     static let shared = Crash(); private static var file: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("last-crash.txt") }
     static var last: String? { try? String(contentsOf: file, encoding: .utf8) }
+    /// Which crash it is: its first line has the time and the cause.
+    static var name: String? { last?.components(separatedBy: "\n").first }
     static func forget() { try? FileManager.default.removeItem(at: file) }
     static func keep(_ t: String) { try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true); try? t.write(to: file, atomically: true, encoding: .utf8) }
     func watch() {

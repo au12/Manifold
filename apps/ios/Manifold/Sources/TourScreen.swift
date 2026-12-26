@@ -14,7 +14,7 @@ struct TourScreen: View { let m: Machine
         }.padding(.horizontal, side).padding(.vertical, flat ? 8 : 14)
     }.background(C.floor.ignoresSafeArea()) }
     private var picture: some View { Instrument(m, MF_SHOW).frame(maxWidth: .infinity, maxHeight: .infinity).clipped().contentShape(Rectangle()).gesture(DragGesture(minimumDistance: 20).onEnded { d in if abs(d.translation.width) > 48 { m.turn(to: m.tour + (d.translation.width < 0 ? 1 : -1)) } }) }
-    private var close: some View { IconPress(icon: "xmark", name: "Close") { m.leaveTour() }.scaleEffect(0.84, anchor: .topTrailing) }
+    private var close: some View { IconPress(icon: "xmark", name: "Close", side: 44) { m.leaveTour() } }
 }
 /// Every page's words lie on one place, so nothing moves when one follows the other.
 private struct TourWords: View { let m: Machine, flat: Bool
@@ -29,8 +29,8 @@ private struct TourWords: View { let m: Machine, flat: Bool
 }
 private struct TourButtons: View { let m: Machine, dots: Bool
     var body: some View { let at = m.tour
-        HStack { Plain(text: at == 0 ? "Skip" : "Back") { if at == 0 { m.leaveTour() } else { m.turn(to: at - 1) } }.fixedSize(); Spacer(minLength: 6)
-            if at == Machine.live && dots { Plain(text: m.text(MF_SHOW_LEAVE, Double(at))) { m.leaveTour() }.fixedSize(); Spacer(minLength: 6) }
-            else if dots { HStack(spacing: 7) { ForEach(at < Machine.live ? 0..<Machine.boost : Machine.boost..<Machine.pages, id: \.self) { i in Circle().fill(i == at ? C.chalk : C.line2).frame(width: 7, height: 7) } }.accessibilityHidden(true); Spacer(minLength: 6) }
+        HStack(spacing: 0) { Plain(text: at == 0 ? "Skip" : "Back") { if at == 0 { m.leaveTour() } else { m.turn(to: at - 1) } }.fixedSize(); Spacer(minLength: 8)
+            if at == Machine.live && dots { Plain(text: m.text(MF_SHOW_LEAVE, Double(at))) { m.leaveTour() }.fixedSize(); Spacer(minLength: 8) }
+            else if dots { HStack(spacing: 5) { ForEach(at < Machine.live ? 0..<Machine.boost : Machine.boost..<Machine.pages, id: \.self) { i in Circle().fill(i == at ? C.chalk : C.line2).frame(width: 7, height: 7) } }.accessibilityHidden(true); Spacer(minLength: 8) }
             Plain(text: m.text(MF_SHOW_BUTTON, Double(at)), on: true) { if at == Machine.pages - 1 { m.leaveTour() } else { m.turn(to: at + 1) } }.fixedSize() } }
 }
