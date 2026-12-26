@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -119,6 +120,24 @@ func handler(files map[string]*file) http.Handler {
 	})
 }
 
+// serve answers until stop is done, then lets the downloads that are under way finish. Docker waits ten seconds before it kills.
+func serve(stop context.Context, l net.Listener, h http.Handler) error {
+	s := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 120 * time.Second, MaxHeaderBytes: 16 << 10}
+	quiet := make(chan struct{})
+	go func() {
+		defer close(quiet)
+		<-stop.Done()
+		c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = s.Shutdown(c)
+	}()
+	if err := s.Serve(l); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	<-quiet // Serve returns as soon as Shutdown begins
+	return nil
+}
+
 func main() {
 	dir := flag.String("dir", "/app", "folder with the built app")
 	port := flag.String("port", "18436", "port to listen on")
@@ -139,17 +158,14 @@ func main() {
 	if err != nil {
 		log.Fatalf("Could not read the app: %v", err)
 	}
-	s := &http.Server{Addr: ":" + *port, Handler: handler(files), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 120 * time.Second, MaxHeaderBytes: 16 << 10}
+	l, err := net.Listen("tcp", ":"+*port)
+	if err != nil {
+		log.Fatal(err)
+	}
 	stop, done := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer done()
-	go func() {
-		<-stop.Done()
-		c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = s.Shutdown(c)
-	}()
 	log.Printf("Manifold is at http://localhost:%s (%d files). Put it behind https to install it on a phone.", *port, len(files))
-	if err := s.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+	if err := serve(stop, l, handler(files)); err != nil {
 		log.Fatal(err)
 	}
 }
