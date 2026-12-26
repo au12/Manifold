@@ -262,7 +262,7 @@ static std::vector<EngineSpec> makeEngines() {
         vee(s, 90, Numbering::Alternate); fires(s, {1, 8, 4, 3, 6, 5, 7, 2}, {0.44, 0.50, 0.40, 0.55, 0.48, 0.43, 0.58, 0.46});
         s.litres = 6.2; s.boreStroke = 1.14; s.compression = 9.5; s.idle = 720; s.redline = 6200; s.inertia = 0.70; cams(s, 120, 382, 342, 594); s.burnVar = 0.05;
         s.headerDia = 0.046; s.line.dia = 0.070; s.line.tip = 0.100; s.line.cross = 1; s.line.crossMix = 0.5; s.line.quiet = 0.5; s.line.valve = true; s.crackle = 0.28; s.popWindow = 1.2; s.brap = 0.3; s.steep = 1.0;
-        s.blown = Blown::Roots; s.boostBar = 0.8; s.rotors = {Rotors::Screw, 2.36, 5, {{1, 0.30, 0.75, 0.65, 0.30, 0.28, 0.12, 0.09, 0.08}}, 0.12, 35, 0.06}; s.whistle = 1.5; s.inLevel = 0.46; car(s, 2095, 0.86, 0.1, 0.95); gears(s, 2.24, 2.62, {4.714, 3.143, 2.106, 1.667, 1.285, 1, 0.839, 0.667});
+        s.blown = Blown::Roots; s.boostBar = 0.8; s.rotors = {Rotors::Screw, 2.36, 5, {{1, 0.30, 0.75, 0.65, 0.30, 0.28, 0.12, 0.09, 0.08}}, 0.12, 35, 0.06}; s.whistle = 1.2; s.inLevel = 0.46; car(s, 2095, 0.86, 0.1, 0.95); gears(s, 2.24, 2.62, {4.714, 3.143, 2.106, 1.667, 1.285, 1, 0.839, 0.667});
     });
     add("mustang-69", "V8", "Mustang Mach 1 '69", "Ford Mustang Mach 1 (1969)", "428 Cobra Jet", "1969-1970", "7.0 big-block, dual glasspacks",
         "Seven litres, a big cam and carburettors. At idle exhaust leaks back into the intake, so it lopes and never beats the same way twice.", [](EngineSpec& s) {
