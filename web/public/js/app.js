@@ -77,12 +77,12 @@ const app = {
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.sound.set('throttle', 0); if (this.sound.ctx) this.sound.ctx.suspend(); } else { this.sound.resume(); this.awake(); this.t = performance.now(); } });
     for (const n of ['pointerdown', 'keydown']) addEventListener(n, () => { if (this.started) this.sound.resume(); }, { passive: true }); addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); this.install = e; }); $('#sheet').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
   },
-  // Browsers make a click only for a finger that is alone on the screen. With a thumb on the gas, the button under another finger is pressed here.
+  // Browsers make a click only for a finger that is alone on the screen. With a thumb on the gas, the button under another finger is pressed here, if it is still there when the finger is lifted.
   fingers() {
     const down = new Map(); let mine = null;
-    addEventListener('pointerdown', (e) => { mine = null; if (e.pointerType !== 'touch') return; if (e.isPrimary) down.clear(); down.set(e.pointerId, { b: e.target.closest('button'), x: e.clientX, y: e.clientY }); if (down.size > 1) for (const f of down.values()) f.many = true; }, true);
+    addEventListener('pointerdown', (e) => { mine = null; if (e.pointerType !== 'touch') return; if (e.isPrimary) down.clear(); down.set(e.pointerId, { b: e.target.closest('button') }); if (down.size > 1) for (const f of down.values()) f.many = true; }, true);
     addEventListener('pointercancel', (e) => down.delete(e.pointerId), true);
-    addEventListener('pointerup', (e) => { const f = down.get(e.pointerId); down.delete(e.pointerId); if (f?.many && f.b && Math.hypot(e.clientX - f.x, e.clientY - f.y) < 24) { mine = f.b; f.b.click(); } }, true);
+    addEventListener('pointerup', (e) => { const f = down.get(e.pointerId); down.delete(e.pointerId); if (f?.many && f.b?.contains(document.elementFromPoint(e.clientX, e.clientY))) { mine = f.b; f.b.click(); } }, true);
     addEventListener('click', (e) => { if (e.isTrusted && e.detail && mine?.contains(e.target)) { mine = null; e.preventDefault(); e.stopImmediatePropagation(); } }, true);       // should a browser make one after all, it doesn't count twice
   },
   key(e) {
