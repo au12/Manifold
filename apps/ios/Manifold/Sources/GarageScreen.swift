@@ -14,7 +14,8 @@ struct GarageScreen: View { let m: Machine; @State private var text = ""; @State
             ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { Chip(text: "All", on: family.isEmpty) { family = "" }; Chip(text: "Favourites", on: family == Self.starred) { family = Self.starred }; ForEach(m.garage.families, id: \.self) { f in Chip(text: f, on: family == f) { family = f } } }.padding(.horizontal, 14) }.padding(.bottom, 8)
             if found.isEmpty { VStack(spacing: 6) { Text(none ? "No favourites yet" : "No engine matches").head(); Text(none ? "Tap the star on an engine to keep it here." : "Try a maker, a layout such as V8, or a code such as 2JZ.").words().multilineTextAlignment(.center) }.padding(.horizontal, 30).padding(.top, 60); Spacer() }
             else { ScrollViewReader { at in ScrollView { LazyVGrid(columns: [GridItem(.adaptive(minimum: 148), spacing: 10)], alignment: .leading, spacing: 10) { ForEach(m.garage.families, id: \.self) { f in let own = found.filter { $0.family == f }; if !own.isEmpty { SwiftUI.Section { ForEach(own) { c in CarCard(m: m, c: c, built: built.contains(c.id)).id(c.id) } } header: { HStack(alignment: .firstTextBaseline, spacing: 8) { Text(f).strong(); Text("\(own.count)").small() }.padding(.top, 16) } } } }.padding(.horizontal, 14).padding(.bottom, 20) }
-                .scrollDismissesKeyboard(.immediately).onAppear { at.scrollTo(m.car.id, anchor: .center) } } }
+                .scrollDismissesKeyboard(.immediately).onAppear { at.scrollTo(m.car.id, anchor: .center) }
+                .task { try? await Task.sleep(nanoseconds: 40_000_000); at.scrollTo(m.car.id, anchor: .center) } } }      // the first call can come before the list has its size, and then nothing moves
         }.background(C.floor.ignoresSafeArea()).onAppear { built = m.store.builds() } }
 }
 private struct CarCard: View { let m: Machine, c: Car, built: Bool
