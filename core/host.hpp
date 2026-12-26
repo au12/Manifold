@@ -4,6 +4,7 @@
 // iPhone and Android apps through apps/phone. The numbers below must match web/public/js/audio.js.
 #pragma once
 #include <memory>
+#include <new>
 #include "garage.hpp"
 #include "studio.hpp"
 #include "driver.hpp"
@@ -71,7 +72,7 @@ public:
         if (held > 0) engine->hold(held);
         const double from = engine->inside(0).after, turn = engine->rpm() * 6 * studio.pace / RATE * (engine->cycleDeg() == 360 ? 2 : engine->cycleDeg() == 1080 ? 2.0 / 3 : 1);
         const double to = refit ? std::max(0.0, level - 0.12) : std::min(1.0, level + 0.03);
-        studio.render(*engine, audio, frames, level, to); level = to; if (refit && level <= 0) { refit = false; engine->fit(parts); }
+        studio.render(*engine, audio, frames, level, to); level = to; if (broken(frames)) mend(); if (refit && level <= 0) { refit = false; engine->fit(parts); }
         if (watch) for (int i = 0; i < frames; ++i) {
             const float y = 0.5f * (audio[2 * i] + audio[2 * i + 1]); low = std::min(low, y); high = std::max(high, y);
             if (++part == 96) { const float by = static_cast<float>(1 / std::max(0.05, studio.volume.load())); sent[played % HIST][0] = low * by; sent[played % HIST][1] = high * by; ++played; part = 0; low = 9; high = -9; }      // whatever the volume
@@ -136,6 +137,16 @@ public:
     }
 
 private:
+    // One number that isn't a number would stay in every filter and pipe it meets, and the sound would be gone for good. Then the engine and
+    // the microphones are built afresh, as they were set, and what you hear of it is a short gap.
+    bool broken(int frames) const { float all = 0; for (int i = 0; i < frames * 2; ++i) all += audio[i]; return !std::isfinite(all); }
+    void mend() {
+        const auto l = engine->levels(); const Telemetry t = engine->telemetry(); const int m = studio.mic; const double loud = studio.volume, slow = studio.pace; const bool far = studio.tunnel;
+        engine = std::make_unique<Engine>(garage()[picked], false); engine->setLevels(l[0], l[1], l[2], l[3]); engine->fit(parts); engine->retune(tune); engine->watched = watch; engine->alone = solo;
+        studio.~Studio(); new (&studio) Studio; studio.mic = m; studio.volume = loud; studio.pace = slow; studio.tunnel = far;
+        if (t.running || t.cranking) { engine->warmStart(); if (t.gear > 0 && !automatic && !mode) engine->shift(1); }
+        driver.reset(); level = 0; refit = false; std::fill(audio, audio + BLOCK * 2, 0.0f);
+    }
     AutoDriver driver;
     double throttle = 0, brake = 0, clutch = 0, level = 0;
     double held = 0; bool watch = false, solo = false, refit = false; int picked = 0; float heard[Engine::SCOPE]{}, sent[HIST][2]{}, low = 9, high = -9; int part = 0; unsigned played = 0;
