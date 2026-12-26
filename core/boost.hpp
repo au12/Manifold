@@ -12,7 +12,7 @@ struct Rotors {
     std::array<double, 9> tone{{1, 0.4, 0.2, 0.1, 0.05, 0, 0, 0, 0}};      // the pocket's note and its overtones
     double uneven = 0.1;                                 // how much one pocket differs from the next
     int    teeth = 30; double mesh = 0.08;               // the gears that keep the rotors apart, or a toothed belt
-    bool   bypass = true;                                // a valve that lets the air go round in a circle while there is vacuum behind the throttle
+    bool   bypass = true;                                // a valve that lets the air go round in a circle while there is vacuum behind the throttle. Vacuum works it, or the computer does at the same moments
 };
 
 // One turn, as a table.

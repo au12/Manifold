@@ -12,7 +12,7 @@ namespace draw {
 
 // Named places in a snapshot, see Host::snapshot().
 namespace snap { enum { rpm, throttle, pedal, brake, clutch, map, boost, kmh, kw, nm, slip, g, gear, flags, valve, egt, crank, cycle, seconds, carX, distance, doppler, cyls, headers, banks, sections, cross, events, load, heat, spool, redline,
-                       cyl = 32, header = 80, section = 176, pipe = 224, pv = 320, event = 500, intake = 596, vent = 644, spark, gas = 700, notes = 784 }; }
+                       cyl = 32, header = 80, section = 176, pipe = 224, pv = 320, event = 500, intake = 596, vent = 644, spark, wheel, pulley, gas = 700, notes = 784 }; }
 
 constexpr V3 STEEL{0.46, 0.49, 0.50}, ALLOY{0.62, 0.64, 0.63}, DARK{0.20, 0.22, 0.235}, IRON{0.30, 0.31, 0.32}, BRASS{0.66, 0.56, 0.38}, COLD{0.30, 0.37, 0.41}, TITAN{0.50, 0.49, 0.53}, RUST{0.40, 0.33, 0.29};
 
@@ -57,7 +57,7 @@ struct Style {
 // At speed an engine turns more than once from one picture to the next. So a picture is made of several moments, the way a camera with its
 // shutter open makes it: by is how far the crank came since the last picture (below 0: work it out), and at at which parts of that way it is
 // looked at, the last being 1, where it is now. fresh: how much of the light is from this picture, 1 is all of it.
-struct Pose { double deg = 0, heat = 0, load = 0, fuel = 0, late = 0, spool = 0, explode = 0, rock = 0, throttle = -1, vent = 0, blow = 0, by = -1, fresh = 1; std::vector<double> at{1}; const float* gas = nullptr; const float* pipe = nullptr; bool calm = false; };
+struct Pose { double deg = 0, heat = 0, load = 0, fuel = 0, late = 0, spool = 0, explode = 0, rock = 0, throttle = -1, pulley = 1, vent = 0, blow = 0, by = -1, fresh = 1; std::vector<double> at{1}; const float* gas = nullptr; const float* pipe = nullptr; bool calm = false; };
 
 // The engine as valves.hpp and pipes.hpp see it: where its cylinders stand, how big it is, and the parts so far.
 struct Body {
@@ -66,7 +66,7 @@ struct Body {
     struct Port { V3 p, d; Place c; };
     struct Tip { Item* it; V3 p, x, y, z; double r; int bank; double life = 0, size = 0; };
     struct Section { PipeSpec q; V3 a, b; double r; Item* it; Wave* wave; int bank, j; };
-    struct Turning { Item* it; double rate; V3 at; };
+    struct Turning { Item* it; double rate; V3 at; bool belt; };
     struct Log { Item* it; Wave* wave; std::vector<int> from; };
     struct Wheel { Item* it; V3 at; };
     struct Mouth { V3 p, d, turn, out; double reach = 0; bool there = false; };                  // where the plenum breathes in, which way, and where the pipe bends to
@@ -103,8 +103,8 @@ struct Body {
     static void blow(Tip& t, double l, double w) { t.it->home = frame(t.p, t.x * w, t.y * l, t.z * w); }
     M4 still() const { return frame({}, A, Y, S); }
     static M4 here() { return frame({}, X, Y, Z); }
-    // A part that turns with the crank, rate times as fast, about a line along it through at.
-    void turns(Item* it, double rate, V3 where = {}) { it->quick = true; turning.push_back({it, rate, where}); }
+    // A part that turns with the crank, rate times as fast, about a line along it through at. On a belt it goes faster still with a smaller pulley.
+    void turns(Item* it, double rate, V3 where = {}, bool belt = false) { it->quick = true; turning.push_back({it, rate, where, belt}); }
     // A point beside a cylinder: up the bore, out of its exhaust side, x along the crank.
     V3 by(const Place& c, double up, double out, double x = 0) const { return c.o + (A * x + (c.u * up + c.ex * out)); }
     double phase(double deg, double fire) const { const double a = std::fmod(deg - fire, s.cycle()); return a < 0 ? a + s.cycle() : a; }

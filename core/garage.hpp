@@ -80,12 +80,12 @@ static std::vector<EngineSpec> makeEngines() {
         s.inLevel = 0.62; car(s, 1570, 0.66, 0.2, 0.95); gears(s, 2.03, 3.62, {4.23, 2.53, 1.67, 1.23, 1, 0.83});
     });
     add("supra-mk4", "Sixes", "Toyota Supra", "Toyota Supra RZ (A80)", "2JZ-GTE", "1993-2002", "3.0 six, big single turbo",
-        "A closed-deck iron six with one large turbo: slow to wake, then a deep, clean howl and a long blow-off.", [](EngineSpec& s) {
+        "A closed-deck iron six with one large turbo in place of the factory pair: slow to wake, then a deep, clean howl and a long blow-off.", [](EngineSpec& s) {
         s.hp = 600;
         fires(s, {1, 5, 3, 6, 2, 4}, {0.52, 0.47, 0.42, 0.44, 0.45, 0.50});
         s.litres = 3.0; s.boreStroke = 1.0; s.compression = 8.8; s.idle = 820; s.redline = 7800; s.inertia = 0.32;
         s.headerDia = 0.044; s.line.dia = 0.089; s.line.tip = 0.110; s.line.quiet = 0.65; s.line.cats = false; s.crackle = 0.35; s.popWindow = 1.2; s.sparkCut = true; s.exNoise = 1.2;
-        turbo(s, 1.4, 1.35, Valve::BlowOff, 1.2); s.inLevel = 0.40; car(s, 1585, 0.62, 0.22, 0.95); gears(s, 1.96, 3.266, {3.827, 2.36, 1.685, 1.312, 1, 0.793});
+        turbo(s, 1.4, 1.35, Valve::BlowOff, 1.2); s.wakes = 1.4; s.inLevel = 0.40; car(s, 1585, 0.62, 0.22, 0.95); gears(s, 1.96, 3.266, {3.827, 2.36, 1.685, 1.312, 1, 0.793});
     });
     add("skyline-r34", "Sixes", "Skyline GT-R R34", "Nissan Skyline GT-R (R34)", "RB26DETT", "1999-2002", "2.6 twin-turbo six",
         "Twin turbos, one per three cylinders, and six throttles. Lift off and the air chops back through the compressors: the flutter.", [](EngineSpec& s) {
@@ -146,14 +146,14 @@ static std::vector<EngineSpec> makeEngines() {
         s.headerDia = 0.043; s.line.dia = 0.076; s.line.tip = 0.100; s.line.quiet = 0.9; s.steep = 1.15; s.crackle = 0.1; s.popWindow = 0.8;
         turbo(s, 1.4, 0.8, Valve::Flutter, 1.2); s.inLevel = 0.40; s.gearWhine = 0.15; car(s, 1485, 0.79, 0.2, 1.1); gears(s, 1.99, 4.583, {2.909, 1.944, 1.434, 1.1, 0.868, 0.693});
     });
-    add("mini-r53", "Fives and fours", "Mini Cooper S R53", "Mini Cooper S (R53)", "W11 1.6 supercharged", "2002-2006", "1.6 four, supercharger whine",
+    add("mini-r53", "Fives and fours", "Mini Cooper S R53", "Mini Cooper S (R53)", "W11 1.6 supercharged", "2005-2006", "1.6 four, supercharger whine",
         "A belt turns two rotors twice as fast as the engine, twelve gulps of air per turn of the crank: the whine. Lift, and a bypass opens and hushes it.", [](EngineSpec& s) {
         s.hp = 168;
         fires(s, {1, 3, 4, 2}, {0.34, 0.27, 0.27, 0.34});
         s.litres = 1.598; s.boreStroke = 0.897; s.compression = 8.3; s.idle = 800; s.redline = 6950; s.inertia = 0.17; cams(s, 126, 374, 348, 584);
         s.headerDia = 0.038; s.line.dia = 0.057; s.line.tip = 0.075; s.line.quiet = 1.0; s.steep = 1.05; s.crackle = 0.15; s.popWindow = 0.8; s.exLevel = 0.85;
-        s.blown = Blown::Roots; s.boostBar = 0.7; s.rotors = {Rotors::Roots, 2.06, 6, {{1, 0.42, 0.20, 0.10, 0.05, 0, 0, 0, 0}}, 0.10, 30, 0.07}; s.whistle = 2.0; s.inLevel = 0.42;
-        car(s, 1215, 0.70, 0.2, 0.85); topSpeeds(s, {55, 91, 129, 165, 199, 235});
+        s.blown = Blown::Roots; s.boostBar = 0.7; s.rotors = {Rotors::Roots, 2.06, 6, {{1, 0.60, 0.32, 0.14, 0.06, 0, 0, 0, 0}}, 0.14, 30, 0.07}; s.whistle = 1.7; s.inLevel = 0.42;
+        car(s, 1215, 0.70, 0.2, 0.85); topSpeeds(s, {62, 102, 140, 172, 207, 253});
     });
     add("honda-s2000", "Fives and fours", "Honda S2000", "Honda S2000 (AP1)", "F20C", "1999-2003", "2.0 four, VTEC, 9,000 rpm",
         "Two engines in one: at 6,000 rpm it switches to a second, wilder set of cam lobes and the note hardens at once.", [](EngineSpec& s) {
@@ -262,7 +262,7 @@ static std::vector<EngineSpec> makeEngines() {
         vee(s, 90, Numbering::Alternate); fires(s, {1, 8, 4, 3, 6, 5, 7, 2}, {0.44, 0.50, 0.40, 0.55, 0.48, 0.43, 0.58, 0.46});
         s.litres = 6.2; s.boreStroke = 1.14; s.compression = 9.5; s.idle = 720; s.redline = 6200; s.inertia = 0.70; cams(s, 120, 382, 342, 594); s.burnVar = 0.05;
         s.headerDia = 0.046; s.line.dia = 0.070; s.line.tip = 0.100; s.line.cross = 1; s.line.crossMix = 0.5; s.line.quiet = 0.5; s.line.valve = true; s.crackle = 0.28; s.popWindow = 1.2; s.brap = 0.3; s.steep = 1.0;
-        s.blown = Blown::Roots; s.boostBar = 0.8; s.rotors = {Rotors::Screw, 2.36, 3, {{1, 0.30, 0.75, 0.65, 0.30, 0.28, 0.12, 0.09, 0.08}}, 0.12, 35, 0.06}; s.whistle = 1.5; s.inLevel = 0.46; car(s, 2095, 0.86, 0.1, 0.95); gears(s, 2.24, 2.62, {4.714, 3.143, 2.106, 1.667, 1.285, 1, 0.839, 0.667});
+        s.blown = Blown::Roots; s.boostBar = 0.8; s.rotors = {Rotors::Screw, 2.36, 5, {{1, 0.30, 0.75, 0.65, 0.30, 0.28, 0.12, 0.09, 0.08}}, 0.12, 35, 0.06}; s.whistle = 1.5; s.inLevel = 0.46; car(s, 2095, 0.86, 0.1, 0.95); gears(s, 2.24, 2.62, {4.714, 3.143, 2.106, 1.667, 1.285, 1, 0.839, 0.667});
     });
     add("mustang-69", "V8", "Mustang Mach 1 '69", "Ford Mustang Mach 1 (1969)", "428 Cobra Jet", "1969-1970", "7.0 big-block, dual glasspacks",
         "Seven litres, a big cam and carburettors. At idle exhaust leaks back into the intake, so it lopes and never beats the same way twice.", [](EngineSpec& s) {
@@ -307,7 +307,7 @@ static std::vector<EngineSpec> makeEngines() {
         vee(s, 90, Numbering::Split); fires(s, {1, 5, 3, 7, 4, 8, 2, 6}, {0.44, 0.45, 0.43, 0.46, 0.44, 0.43, 0.46, 0.45});
         s.litres = 2.94; s.boreStroke = 1.18; s.compression = 7.7; s.idle = 1000; s.redline = 7800; s.inertia = 0.21; s.breath = 1.05; cams(s, 118, 384, 338, 598); s.burnVar = 0.055;
         s.headerDia = 0.040; rear(s, 0.070); s.line.cats = false; s.line.tip = 0.080; s.line.cross = 1; s.line.crossMix = 0.6; s.line.quiet = 0.25; s.steep = 1.3; s.crackle = 0.4; s.popWindow = 1.2;
-        turbo(s, 1.1, 1.3, Valve::Flutter, 1.2); s.turbos = 2; s.inLevel = 0.42; s.gearWhine = 0.25; car(s, 1310, 0.63, 0.22, 1); topSpeeds(s, {95, 152, 212, 270, 335});
+        turbo(s, 1.1, 1.3, Valve::Flutter, 1.2); s.turbos = 2; s.wakes = 1.25; s.inLevel = 0.42; s.gearWhine = 0.25; car(s, 1310, 0.63, 0.22, 1); topSpeeds(s, {95, 152, 212, 270, 335});
     });
     add("nascar", "Racing", "NASCAR Cup car", "NASCAR Cup Series stock car", "358 pushrod V8", "1990s-today", "5.9 V8, side pipes, 9,000 rpm",
         "Two valves, pushrods and 9,000 rpm. Both banks share one X-pipe, which irons the burble into a tearing drone.", [](EngineSpec& s) {
@@ -557,7 +557,7 @@ static std::vector<EngineSpec> makeEngines() {
         for (size_t i = 0; i < s.cyl.size(); ++i) s.cyl[i].bank = s.order[i] - 1;           // every cylinder has a "bank", and a stack, of its own
         s.litres = 27; s.boreStroke = 0.9; s.compression = 6.0; s.idle = 600; s.redline = 3000; s.inertia = 22; cams(s, 114, 384, 340, 598); s.burnVar = 0.10;
         s.headerDia = 0.062; s.line.fixed = true; s.exhaust = {{0.16, 0.066, 14000, 0.99, 0, Part::Tip}};
-        s.steep = 1.3; s.crackle = 0.4; s.popWindow = 2.5; s.carburettor = true; s.exNoise = 0.35; s.airHz = 1600; s.plenum = 14; s.runnerLen = 0.4; s.blown = Blown::Roots; s.boostBar = 0.6; s.rotors = {Rotors::Wheel, 9.09, 16}; s.whistle = 0.35;
+        s.steep = 1.3; s.crackle = 0.4; s.popWindow = 2.5; s.carburettor = true; s.exNoise = 0.35; s.airHz = 1600; s.plenum = 14; s.runnerLen = 0.4; s.blown = Blown::Roots; s.boostBar = 0.6; s.rotors = {Rotors::Wheel, 9.09, 16}; s.rotors.bypass = false; s.whistle = 0.35;
         s.inLevel = 0.25; s.mechLevel = 0.20; s.propeller = true; s.propGear = 0.477; s.propBlades = 4; s.propLevel = 0.5; s.block = {{600, 1300, 2600}}; s.pedalTime = 0.8;
     });
     add("wright-cyclone", "Heavy and odd", "Wright Cyclone", "Wright R-1820 Cyclone", "R-1820 radial", "1931-1950s", "30 L nine-cylinder radial",

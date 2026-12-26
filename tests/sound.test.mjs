@@ -34,8 +34,6 @@ const pull = (id, tune) => {
   return { note: standing(join(parts)), deep: tone(join(pulling))[0], shrill: tone(join(high))[1], rumble: tone(waiting)[0], idle, low: loud(parts[0]), top: loud(parts.at(-1)), lifted: loud(c.hear(0.3)), peak: c.peak };
 };
 const sounds = Object.fromEntries(['vw-cc', 'golf-gti', 'honda-s2000', 'mx5-na', 'bmw-435i', 'audi-rs3', 'bmw-m5-e60', 'corvette-c6', 'ferrari-458', 'street-triple'].map((id) => [id, pull(id)]));
-// A turbo at full boost whistles nearly the same note until you lift, as a real one does. That is no ring of the pipes, so they are heard without it.
-for (const id in sounds) if (engines.find((e) => e.id === id).blown === 'turbo') sounds[id].note = pull(id, { whistle: 0 }).note;
 test('no note stands still while the revs climb', () => {
   console.log(`# strongest standing note, dB: ${Object.entries(sounds).map(([id, s]) => `${id} ${s.note.toFixed(1)}`).join(', ')}`);
   for (const id in sounds) assert.ok(sounds[id].note < 6.9, `${id}: ${sounds[id].note.toFixed(1)} dB`);
@@ -72,17 +70,23 @@ test('a throttle that shuts under boost does not crack', () => {
 const near = (y, hz0) => { const p = spectrum(y, 0); let t = 0; for (let i = Math.floor(hz0 * 0.99 / hz); i <= hz0 * 1.01 / hz; i++) t += p[i]; return 10 * Math.log10(t + 1e-20); };
 const climb = (id, tune, share) => { const c = start(id, { flywheel: 8, ...tune }); c.set(MIC, 1); c.set(GAS, 1); c.until((s) => s[S.rpm] > c.e.redline * share, 12); return c; };
 test('every supercharger whines at the pitch of its own rotors', () => {
-  const orders = { 'mini-r53': 2.06 * 6, hellcat: 2.36 * 3, 'gasser-55': 1.15 * 6 }, got = {};
+  const orders = { 'mini-r53': 2.06 * 6, hellcat: 2.36 * 5, 'gasser-55': 1.15 * 6, spitfire: 9.09 }, got = {};
   for (const id in orders) { const [on, off] = [{}, { whistle: 0 }].map((tune) => { const c = climb(id, tune, 0.6), a = c.snap()[S.rpm], y = c.hear(N / RATE), rpm = (a + c.snap()[S.rpm]) / 2; return near(y, orders[id] * rpm / 60); }); got[id] = Number((on - off).toFixed(1)); }
   console.log(`# the note of the rotors above the engine without them, dB: ${JSON.stringify(got)}`); for (const id in got) assert.ok(got[id] > 6, `${id}: ${got[id]} dB`);
+});
+test('the Mini and the Hellcat do not whine alike', () => {
+  const colour = (id, order) => { const c = climb(id, {}, 0.6), a = c.snap()[S.rpm], y = c.hear(N / RATE), f = order * (a + c.snap()[S.rpm]) / 120, one = near(y, f); return [2, 3, 4].map((k) => near(y, f * k) - one); }, mini = colour('mini-r53', 2.06 * 6), cat = colour('hellcat', 2.36 * 5);
+  console.log(`# overtones 2, 3 and 4 against the note itself, dB: Mini ${mini.map((v) => v.toFixed(0))}, Hellcat ${cat.map((v) => v.toFixed(0))}`); assert.ok(mini[0] - mini[2] > cat[0] - cat[2] + 6, 'the screws are strong in the high overtones, the Roots in the low ones');
 });
 test('the whine goes when you lift, because the vacuum opens the bypass, and comes back with the gas', () => {
   const whine = (c) => { const a = c.snap()[S.rpm], y = c.hear(N / RATE); return near(y, 2.06 * 6 * (a + c.snap()[S.rpm]) / 120); }, c = climb('mini-r53', {}, 0.7), pulling = whine(c); c.set(GAS, 0); c.hear(0.25); const lifted = whine(c); c.set(GAS, 1); c.hear(0.3); const again = whine(c);
   assert.ok(pulling - lifted > 8 && again - lifted > 8, `${pulling.toFixed(1)} dB pulling, ${lifted.toFixed(1)} lifted, ${again.toFixed(1)} back on the gas`);
 });
-test('a turbo spools up, climbs with the revs and runs on after you lift', () => {
+test('a turbo spools up and runs on after you lift, and its note climbs and falls with the wheel', () => {
   for (const id of ['golf-gti', 'supra-mk4', 'nissan-gtr']) {
-    const c = start(id, { flywheel: 8 }), idle = c.snap()[S.spool]; c.set(GAS, 1); c.until((s) => s[S.rpm] > c.e.redline * 0.9, 12); const full = c.snap()[S.spool]; c.set(GAS, 0); c.hear(0.5); const half = c.snap(); c.hear(1.5); const later = c.snap()[S.spool];
+    const c = start(id, { flywheel: 8 }), idle = c.snap()[S.spool]; c.set(GAS, 1); c.until((s) => s[S.rpm] > c.e.redline * 0.9, 12); const full = c.snap()[S.spool]; c.set(GAS, 0); c.hear(0.5); const half = c.snap(); c.hear(1.5); const later = c.snap()[S.spool], low = start(id, { flywheel: 8 }), turns = []; low.set(MIC, 1); low.set(GAS, 1);
+    for (const share of [0.6, 0.9]) { low.until((s) => s[S.rpm] > low.e.redline * share, 12); turns.push(low.snap()[S.wheel]); } low.set(GAS, 0); low.hear(0.5); turns.push(low.snap()[S.wheel]);
+    assert.ok(turns[1] > turns[0] * 1.02 && turns[2] < turns[1] * 0.97 && turns[2] > turns[1] * 0.6, `${id}: ${turns.map((v) => v.toFixed(0))} turns a second at 60 % and 90 % of the redline, and half a second after the lift`);
     assert.ok(idle < 0.2 && full > 0.95 && half[S.spool] > 0.6 && half[S.spool] < full && later > 0.25 && later < half[S.spool], `${id}: ${[idle, full, half[S.spool], later].map((v) => v.toFixed(2))}`); assert.ok(half[S.boost] < 0.4 * c.e.tune.boost, `${id}: the boost is gone while the wheel still turns`);
   }
 });

@@ -8,7 +8,7 @@ Sixty-two, in the order the app lists them. This page is written from `core/gara
 |---|---|---|---|---|---|
 | BMW 435i | N55B30 | 2013-2016 | 306 hp | 7,000 | Six even pulses every two turns cancel the odd harmonics, so it hums where a V6 growls. One twin-scroll turbo smooths it further. |
 | BMW M3 (E46) | S54B32 | 2000-2006 | 338 hp | 8,000 | Six throttle bodies sit right at the ports, so you hear each cylinder inhale. Thin-wall headers add the metallic rasp above 5,000. |
-| Toyota Supra RZ (A80) | 2JZ-GTE | 1993-2002 | 600 hp | 7,800 | A closed-deck iron six with one large turbo: slow to wake, then a deep, clean howl and a long blow-off. |
+| Toyota Supra RZ (A80) | 2JZ-GTE | 1993-2002 | 600 hp | 7,800 | A closed-deck iron six with one large turbo in place of the factory pair: slow to wake, then a deep, clean howl and a long blow-off. |
 | Nissan Skyline GT-R (R34) | RB26DETT | 1999-2002 | 330 hp | 8,000 | Twin turbos, one per three cylinders, and six throttles. Lift off and the air chops back through the compressors: the flutter. |
 | Alfa Romeo 156 GTA | 3.2 Busso V6 | 2002-2005 | 247 hp | 7,000 | An even-firing 60-degree V6 with long, separate intake runners that sing. Two rows of three, a third apart. |
 | Nissan 350Z | VQ35DE | 2002-2006 | 287 hp | 6,600 | Two short, separate exhausts join late. The mismatch between them is the trombone rasp people love or hate. |
@@ -24,7 +24,7 @@ Sixty-two, in the order the app lists them. This page is written from `core/gara
 | Volkswagen Golf GTI (Mk7) | EA888 Gen 3 | 2013-2020 | 220 hp | 6,800 | Four pulses in two turns make a plain, buzzy note. The turbo mutes it, and the DSG's late spark puts a thud between gears. |
 | Volkswagen CC 2.0 TSI | EA888 Gen 1 | 2009-2012 | 200 hp | 6,800 | A small turbo bolted almost to the head wakes early and rounds off every pulse. What is left is a soft four-cylinder thrum under a clear whistle. |
 | Mitsubishi Lancer Evolution IX | 4G63T | 2005-2007 | 286 hp | 7,300 | An iron-block four at high boost. Hard, flat and angry, with compressor surge when you lift. |
-| Mini Cooper S (R53) | W11 1.6 supercharged | 2002-2006 | 168 hp | 6,950 | A belt turns two rotors twice as fast as the engine, twelve gulps of air per turn of the crank: the whine. Lift, and a bypass opens and hushes it. |
+| Mini Cooper S (R53) | W11 1.6 supercharged | 2005-2006 | 168 hp | 6,950 | A belt turns two rotors twice as fast as the engine, twelve gulps of air per turn of the crank: the whine. Lift, and a bypass opens and hushes it. |
 | Honda S2000 (AP1) | F20C | 1999-2003 | 240 hp | 9,000 | Two engines in one: at 6,000 rpm it switches to a second, wilder set of cam lobes and the note hardens at once. |
 | Honda Integra Type R (DC5) | K20A | 2001-2006 | 217 hp | 8,400 | Induction noise leads here: a short intake and big cams make it bark through the airbox past 5,800. |
 | Toyota Sprinter Trueno (AE86) | 4A-GE on throttle bodies | 1983-1987 | 160 hp | 8,000 | Open trumpets on each port: more intake than exhaust, and a cam that stumbles at idle. |

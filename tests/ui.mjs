@@ -96,7 +96,7 @@ await step('the wheel zooms in on the cylinders, as slow motion says', async () 
 });
 await step('the list: families, favourites and a surprise', async () => {
   const [p, c] = await plain(); await p.click('#name'); assert.equal(await p.locator('.car').count(), 62); await p.click('.chip:has-text("Bikes")'); const bikes = await p.locator('.car').count(); assert.ok(bikes > 5 && bikes < 20); await p.click('.star >> nth=0'); await p.click('.chip:has-text("Favourites")'); assert.equal(await p.locator('.car').count(), 1); await p.keyboard.press('Escape'); await p.click('#name'); await p.click('.chip:has-text("Favourites")'); assert.equal(await p.locator('.car').count(), 1); await p.click('text=Surprise me'); assert.ok(!await p.locator('#sheet').isVisible());
-  const was = await get(p, () => window.manifold.index); await p.click('#next'); await p.click('#next'); await p.click('#prev'); assert.equal(await get(p, () => window.manifold.index), (was + 1) % 61); await c.close();
+  const was = await get(p, () => window.manifold.index); await p.click('#next'); await p.click('#next'); await p.click('#prev'); assert.equal(await get(p, () => window.manifold.index), (was + 1) % 62); await c.close();
 });
 await step('every key on the help page does what it says', async () => {
   const [p, c] = await plain(); await p.keyboard.press('Enter'); await until(p, () => window.manifold.on); const is = async (k, f) => { await p.keyboard.press(k); await until(p, f).catch(async () => { throw new Error(`${k} should lead to ${String(f).replace('() => ', '')}, but ${await get(p, () => { const a = window.manifold; return JSON.stringify([a.lever, a.demo, a.on, a.pace, a.settings.mic, a.snap[0], a.snap[12]]); })}`); }); };

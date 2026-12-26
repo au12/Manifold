@@ -57,6 +57,7 @@ struct EngineSpec {
     Blown  blown = Blown::None;
     double boostBar = 0, spool = 1.0, whistle = 1.0;
     Valve  bov = Valve::None;
+    double wakes = 1;                            // how much more gas than usual the turbine wants before there is full boost
     int    turbos = 1;                           // they share the work, and never turn at quite the same speed
     Rotors rotors;                               // the supercharger, if it has one
 
@@ -173,6 +174,8 @@ public:
     double speed() const { return vel; }              // m/s
     double heatNow() const { return heat; }
     double spoolNow() const { return spec.blown == Blown::Turbo ? shaft : 0; }
+    double wheelNow() const { return spec.blown == Blown::Turbo ? spinning() * topSpin : 0; }                // turns a second of the turbo
+    double pulleyNow() const { return spec.blown == Blown::Roots ? pulley() : 1; }                             // how much faster than stock the supercharger is driven
     // How far the blow-off valve is open, 0..1: as much as you hear of it. A turbo that flutters has none.
     double ventNow() const {
         if (bovT <= 0 || spec.bov == Valve::Flutter) return 0;
@@ -412,7 +415,7 @@ private:
     double idleTrim = spec.diesel ? 0.15 : spec.kind == Kind::Rotary ? std::max(0.015, 0.0007 * (spec.evc - spec.ivo)) : 0.015;
     double pedal = 0, thr = 0, thrLP = 0, idleAir = 0, idleSpark = 1, rateLP = 0, lastRpm = 0, turning = 0, brake = 0;
     double gasTarget = 0, brakeTarget = 0, clutchTarget = 0, clutchPedal = 0, want = 0, alpha = 0, lastOmega = 0;
-    double shaft = 0, shut = 1, suck = PATM;      // how fast the turbo turns, 1 at full boost; how far the bypass is shut; pressure behind the throttle
+    double shaft = 0, laden = 0, shut = 1, suck = PATM;      // how fast the turbo turns, 1 at full boost; how much air it has to move on top, 1 at full power; how far the bypass is shut; pressure behind the throttle
     double pPlenum = PATM, boost = 0, turbo = 0, exFlow = 0, exFlowRef = 1, throttleFlow = 0;
     bool   plain = spec.flap || spec.plain;
     double loose = spec.plain ? 1 : 0;                             // how much of spec.bare is heard now
@@ -542,7 +545,7 @@ private:
         duct.init(spec.ductLen, wide, cIn, 1.19, parts.intake ? 9000 : 1800, parts.intake ? 0.85 : 0.7, 0);
         ductTip.set(clampd(0.18 * cIn / std::sqrt(wide / PI), 500, 6000));
         airbox = parts.intake ? 1.9 : 1;
-        const double box = parts.intake ? 14000 : spec.blown == Blown::Roots ? 5000 : 3800;      // and what the turbo sings into it
+        const double box = parts.intake ? 14000 : spec.blown == Blown::Roots ? 5000 : 5500;      // and what the turbo sings into it
         box1.set(box); box2.set(box);
     }
 
@@ -856,7 +859,7 @@ private:
             // The gas pushes the turbine with the cube of its flow, and a small wheel has to be spun up to a hundred
             // thousand revs and more: a second or so low down, a few tenths up high. Then the wastegate opens.
             // A bigger turbine needs more gas to turn, and so does more boost.
-            double drive = clampd(exFlow / (exFlowRef * turbine * std::sqrt(std::max(0.05, spec.boostBar) / std::max(0.05, stock.boostBar))), 0, 1.7);
+            double drive = clampd(exFlow / (exFlowRef * spec.wakes * turbine * std::sqrt(std::max(0.05, spec.boostBar) / std::max(0.05, stock.boostBar))), 0, 1.7);
             if (lagging) drive = std::max(drive, 0.72);
             const double gate = 0.4 + 0.6 * std::max(thr, lagging ? 0.6 : 0.0);
             const double tau = 1.1 * spec.spool * (0.72 + 0.28 * (line.back + 0.02) / stockBack);         // a freer exhaust spools sooner
@@ -866,18 +869,21 @@ private:
             // A compressor moves only so much air. Asked for more than its wheel is made for, it lets the boost sag.
             const double asked = exFlow / (1.3 * rushRef * turbine * turbine);
             boost = spec.boostBar * 1e5 * turbo * turbo * std::max(0.5, 1 - 0.4 * std::max(0.0, asked - 1));
-            if (lastThr - thrLP > 0.35 && boost > 0.22e5 && bovT <= 0 && spec.bov != Valve::None) {
+            if (lastThr - thrLP > 0.35 && boost > 0.22e5 && (bovT <= 0 || (spec.bov == Valve::Flutter && bovT < 0.6)) && spec.bov != Valve::None) {
                 // More pressure in the same pipes takes longer to escape, and does it louder. 1 at the factory boost.
                 bovGust = clampd(boost / (std::max(0.2, stock.boostBar) * 1e5), 1, 4);
                 bovT = spec.bov != Valve::Flutter ? 0.55 * std::sqrt(bovGust) : 0.95;
-                bovAmp = clampd(boost / (spec.boostBar * 1e5), 0, 1); bovPhase = 0;
+                bovAmp = clampd(boost / (spec.boostBar * 1e5), 0, 1);
                 if (spec.bov != Valve::Flutter) vent = 0.2 * turbo;
             }
             lastThr += (thrLP - lastThr) * DT * 9;
+            if (spec.bov == Valve::Flutter && thr > 0.3) bovAmp -= bovAmp * DT / 0.04;      // the throttle is open again, the air has somewhere to go
             // The shaft gains speed with the boost, but nothing brakes it when you lift: it runs on for seconds. A compressor whose air
             // chops back and forth is braked harder. What is still turning when you step on the gas again fills the pipes at once.
             if (thr > 0.3 && turbo < std::min(gate, shaft)) turbo += (std::min(gate, shaft) - turbo) * DT / 0.15;
             shaft = std::max(turbo, shaft - shaft * std::max(shaft, 0.25) * DT / (bovT > 0 && spec.bov == Valve::Flutter ? 1.1 : 2.4 * wheelDia() / 0.051));
+            // The same boost takes a faster wheel the more air there is to move. It has weight, so that comes quickly under power and goes slowly after it.
+            const double full = std::min(1.2, exFlow / rushRef); laden += (full - laden) * DT / (full > laden ? 0.15 : 2.5);
         } else if (spec.blown == Blown::Roots) {
             // The bypass is worked by the vacuum behind the throttle. While the engine sucks at a shut throttle it stands open: the air goes
             // round in a circle, and the rotors turn with no load. Step on it and the vacuum is gone, the valve shuts and the whine is there.
@@ -1456,8 +1462,7 @@ private:
         if (spec.blown == Blown::Turbo) {
             // Every pulse of the exhaust gives the turbine a little push.
             const double push = clampd((banks[0].join - banks[0].steady) / 3e4, -1, 1) * 0.004;
-            // The same boost takes a faster wheel the more air there is to move, so the note goes on climbing with the revs.
-            y = whistle(shaft * (0.72 + 0.28 * std::min(1.2, exFlow / rushRef)), topSpin, clampd(exFlow / rushRef, 0, 1.2), push);
+            y = whistle(spinning(), topSpin, clampd(exFlow / rushRef, 0, 1.2), push);
             if (bovT > 0) {
                 bovT -= DT;
                 const double n = rng.bi(); double nz = bovLp.lp(n); nz = bovHp.hp(nz);
@@ -1467,18 +1472,18 @@ private:
                 } else {
                     // Compressor surge, "stu-tu-tu": the air chops back through the wheel, and each time the blades sing a short note, lower as the shaft slows down.
                     const double t = 0.95 - bovT;
-                    bovPhase += (24 - 8 * t) * DT; bovPhase -= std::floor(bovPhase);
-                    const double chop = std::exp(-bovPhase * 5.5) * (1 - std::exp(-bovPhase * 60)), fade = bovAmp * std::exp(-t * 2.6);
-                    y += (nz * 1.1 + surge.run(n, 2.2 * shaft * topSpin, 0.18) * 1.5) * chop * fade;
+                    bovPhase += (22 - 5 * t) * DT; bovPhase -= std::floor(bovPhase);
+                    const double chop = std::exp(-bovPhase * 5.5) * (1 - std::exp(-bovPhase * 60)), fade = bovAmp * std::exp(-t * 1.6) * std::min(1.0, bovT / 0.08);
+                    y += (nz * 1.1 + surge.run(n, 2.2 * spinning() * topSpin, 0.18) * 1.5) * 2.5 * chop * fade;
                 }
             }
         } else if (spec.rotors.type == Rotors::Wheel) {
             const double r = rpm() / stock.redline;
-            y = whistle(r, stock.redline / 60 * spec.rotors.ratio, r * thr, 0);
+            y = whistle(r, stock.redline / 60 * spec.rotors.ratio * pulley(), r * thr, 0);
         } else {
             // Rotors on a belt: the pitch is tied to the crank. Each pocket that opens lets the boost burst back into it, so the whine follows
             // the boost. With the bypass open there is none, and only gears and a thin hum are left. A smaller pulley spins them faster.
-            const double turns = omega / (2 * PI) * spec.rotors.ratio * std::pow((1 + spec.boostBar) / (1 + stock.boostBar), 0.8);
+            const double turns = omega / (2 * PI) * spec.rotors.ratio * pulley();
             phBlower += turns * (1 + 0.004 * wob) * DT; phBlower -= std::floor(phBlower);
             const double r = clampd(rpm() / stock.redline, 0, 1.2), load = boost / std::max(0.2e5, stock.boostBar * 1e5);
             const double lvl = (0.05 + 0.95 * std::pow(clampd(load, 0, 3), 0.8)) * std::pow(r, 0.8) * (1 + 1.2 * gust);
@@ -1496,25 +1501,28 @@ private:
     double whistle(double spin, double top, double flow, double push) {
         double y = 0;
         const double speed = tipMach * spin, shocks = smooth01((speed - 1.2) / 0.3);
-        const double lvl = std::pow(spin, 1.7) * (0.45 + 0.55 * thr) * (0.35 + 0.65 * std::min(1.0, 1.3 * flow)) * spec.whistle * 1.05 / std::sqrt(spec.turbos);
+        const double lvl = std::pow(spin, 1.2) * (0.7 + 0.3 * thr) * (0.6 + 0.4 * std::min(1.0, 1.3 * flow)) * spec.whistle * 0.55 / std::sqrt(spec.turbos);
+        drift += 0.00002 * (rng.bi() - drift);      // two turbos share the work, but never quite evenly: they slide past each other, about 0.15 % apart
         for (int k = 0; k < spec.turbos; ++k) {
-            phTurbo[k] += spin * top * (1 + 0.012 * k + 0.05 * wob * (1 - k) + push) * DT; phTurbo[k] -= std::floor(phTurbo[k]);
+            phTurbo[k] += spin * top * (1 + 0.8 * drift * k + 0.05 * wob * (1 - k) + push) * DT; phTurbo[k] -= std::floor(phTurbo[k]);
             y += (sing(phTurbo[k]) * (1 - shocks) + saw(phTurbo[k]) * shocks) * lvl * (1 + (k ? -2.5 : 2.5) * gust);
         }
         // Air torn off at the blade tips: a rush whose pitch climbs with the wheel. Loudest when there is much boost and little flow yet,
         // the moment you step on it.
-        const double rush = std::pow(spin, 2.2) * (0.35 + 0.65 * thr) * (0.5 + 0.8 * flow + 1.2 * std::max(0.0, turbo - flow));
-        return y + hiss.run(rng.bi(), 500 + 2.6 * spin * top, 0.8) * rush * 1.7 * (0.4 + 0.6 * spec.whistle);
+        const double rush = std::pow(spin, 1.8) * (0.4 + 0.6 * thr) * (0.5 + 0.8 * flow + 1.2 * std::max(0.0, turbo - flow));
+        return y + hiss.run(rng.bi(), 500 + 2.6 * spin * top, 0.6) * rush * 3.4 * (0.4 + 0.6 * spec.whistle);
     }
     // The compressor follows from the power: so much air for so many horses, through a wheel just wide enough. Its rim has to run at a certain
     // speed to make the boost, so a small one whistles high and a truck's low.
+    double spinning() const { return shaft * (0.72 + 0.28 * laden); }                                       // 1 at full boost and full power
+    double pulley() const { return std::pow((1 + spec.boostBar) / (1 + stock.boostBar), 0.8); }            // more boost takes a smaller pulley
     double wheelDia() const { return 0.051 * std::sqrt(stock.hp * (stock.diesel ? 1.5 : 1) / 220 / stock.turbos * turbine); }
     void tuneWhistle() {
         const double rim = std::sqrt(2 * 1005 * 298 * 0.5 * (std::pow(1 + std::max(0.15, spec.boostBar), 0.2857) - 1) / (0.72 * 0.65));
         tipMach = rim / 346; topSpin = rim / (PI * wheelDia());
     }
     Turn sing, saw, song; Sweep hiss, surge; Pipe snout;
-    double gust = 0, topSpin = 2000, tipMach = 1;
+    double gust = 0, drift = 0, topSpin = 2000, tipMach = 1;
     double propSound() {
         if (muteExtras) return 0;
         const double n = rpm() / spec.redline;

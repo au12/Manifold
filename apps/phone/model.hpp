@@ -18,7 +18,7 @@ private:
     struct PistonRod { const Place* c; double longer, hang; Item *piston, *rod; }; std::vector<PistonRod> pistons;
     struct Wankel { double x, phase; Item* it; int r; }; std::vector<Wankel> wankel;
     struct Banked { double sign; std::vector<const Place*> list; V3 u, w; };
-    V3 plenum; double engineLow = 0, rotScale = 1, reach = 1, thick = 1, run = 0, deg = 0; bool begun = false; Pose st;
+    V3 plenum; double engineLow = 0, rotScale = 1, reach = 1, thick = 1, run = 0, more = 0, deg = 0; bool begun = false; Pose st;
 
     static double angle(double a) { return std::fabs(std::fmod(std::fmod(a + 540, 360) + 360, 360) - 180); }                    // between two directions, 0..180
     // Something round about the crank's axis, turned from {radius, place along x} pairs. What turns with the crank is drawn along x.
@@ -251,14 +251,14 @@ private:
     void blower() {
         const double l = span * 0.86, a = B * 0.27, y = blowerAt(), z0 = blowerZ(), q0 = lowBlower() ? -1 : 1, turned = lowBlower() ? PI / 2 : 0, rate = s.drive, small = a / 6, rc = B * 0.40; const V3 E{0, std::sin(turned), std::cos(turned)}, F{0, std::cos(turned), -std::sin(turned)}, fly = lowBlower() ? V3{0, 0, -0.6} : V3{0, 0.9, 0}; Outline lob, skin;
         for (int j = 0; j < 60; ++j) { const double t = j / 60.0 * TURN; const bool tip = j / 10 % 2 == 0; const double q = tip ? 7 : 5, big = tip ? a + small : a - small, f = tip ? -1 : 1, x = big * std::cos(t) + f * small * std::cos(q * t), z = big * std::sin(t) - small * std::sin(q * t), h = std::hypot(x, z), m = (h - B * 0.006) / h; lob.push_back({x * m, z * m}); }
-        for (int q : {-1, 1}) { Geo g; for (int j = 0; j < 8; ++j) { const double b = q * j * 0.13 + (q > 0 ? PI / 3 : 0) + turned; g.put(Geo().extrude(lob, -l / 2 + j * l / 8, -l / 2 + (j + 1) * l / 8, j == 0 || j == 7), frame({}, {0, std::sin(b), std::cos(b)}, {0, std::cos(b), -std::sin(b)}, X)); } turns(add("lobe", g.mesh(), still(), Style().color(ALLOY).rough(0.25).out(fly)), rate * q * q0, V3{0, y, z0} + E * (q * a)); }
+        for (int q : {-1, 1}) { Geo g; for (int j = 0; j < 8; ++j) { const double b = q * j * 0.13 + (q > 0 ? PI / 3 : 0) + turned; g.put(Geo().extrude(lob, -l / 2 + j * l / 8, -l / 2 + (j + 1) * l / 8, j == 0 || j == 7), frame({}, {0, std::sin(b), std::cos(b)}, {0, std::cos(b), -std::sin(b)}, X)); } turns(add("lobe", g.mesh(), still(), Style().color(ALLOY).rough(0.25).out(fly)), rate * q * q0, V3{0, y, z0} + E * (q * a), true); }
         for (int j = 0; j < 32; ++j) { const double t = (j + 0.5) / 32 * TURN; skin.push_back({(std::cos(t) > 0 ? a : -a) + std::cos(t) * rc, std::sin(t) * rc}); }
         shell("blower", Geo().extrude(skin, -l / 2 - B * 0.04, l / 2 + B * 0.04), frame({0, y, z0}, E, F, X * -1), fly);
         if (lowBlower()) add("duct", Geo().pipe({{0, y + B * 0.66, z0}, {0, D + B * 0.02, z0 - B * 0.08}, {0, D + B * 0.32, z0 - B * 0.46}}, B * 0.15, B * 0.2, 14).mesh(), here(), Style().color(COLD).rough(0.5).out(fly));
         // driven by a belt from the crank
         const double r0 = B * 0.40, r1 = r0 / rate, x0 = -back * (xEnd + B * 0.05), zc = z0 + E.z * a * q0, yc = y + E.y * a * q0, way = std::atan2(yc, zc), part = std::acos((r0 - r1) / std::hypot(zc, yc)); Geo p;
         const auto belt = [&](double e) { Outline o; for (int j = 0; j <= 20; ++j) { const double t = way + part + (PI - part) * j / 10; o.push_back({std::cos(t) * (r0 + e), std::sin(t) * (r0 + e)}); } for (int j = 0; j <= 10; ++j) { const double t = way - part + part * j / 5; o.push_back({zc + std::cos(t) * (r1 + e), yc + std::sin(t) * (r1 + e)}); } return o; };
-        round(p, x0 - B * 0.06, 1, {{0, 0}, {r1, 0}, {r1, 0}, {r1, B * 0.12}, {r1, B * 0.12}, {0, B * 0.12}}, 22).rod({x0, 0, 0}, {-l / 2, 0, 0}, B * 0.05, 12); turns(add("snout", p.mesh(), still(), Style().color(IRON).out(fly)), rate, {0, yc, zc});
+        round(p, x0 - B * 0.06, 1, {{0, 0}, {r1, 0}, {r1, 0}, {r1, B * 0.12}, {r1, B * 0.12}, {0, B * 0.12}}, 22).rod({x0, 0, 0}, {-l / 2, 0, 0}, B * 0.05, 12); turns(add("snout", p.mesh(), still(), Style().color(IRON).out(fly)), rate, {0, yc, zc}, true);
         add("belt", Geo().band(belt(B * 0.035), belt(B * 0.005), -B * 0.045, B * 0.045).mesh(), frame({x0, 0, 0}, Z, Y, X * -1), Style().color(DARK).rough(0.8).out({-0.5 * back, 0.2, 0}));
     }
 
@@ -319,14 +319,14 @@ public:
     // What only shines is averaged here over the moments of the picture; pose() moves what turns.
     void update(const Pose& now, double dt) {
         const double cyc = s.cycle(); const bool first = !begun; begun = true; st = now; at = st.at;
-        went = first ? 0 : st.by >= 0 ? st.by : st.deg - deg - std::round((st.deg - deg) / cyc) * cyc; deg = st.deg; run += (first ? st.deg : went) * RAD; time += dt; swept = std::fabs(went) / static_cast<double>(at.size()); fresh = st.fresh;
+        went = first ? 0 : st.by >= 0 ? st.by : st.deg - deg - std::round((st.deg - deg) / cyc) * cyc; deg = st.deg; run += (first ? st.deg : went) * RAD; more += went * RAD * (st.pulley - 1); time += dt; swept = std::fabs(went) / static_cast<double>(at.size()); fresh = st.fresh;
         readGas(*this, st, dt); shine(); moveLine(*this, st, dt); moveIntake(*this, st);
         each([&](Item& it) { if (!it.quick) stand(it); }); pose(static_cast<int>(at.size()) - 1);
     }
     // Everything that turns with the crank, where it is at one of the picture's moments.
     void pose(int k) {
-        const double back = went * (1 - at[k]), now = deg - back, turn = run - back * RAD;
-        for (auto& t : turning) { const double a = turn * t.rate, c = std::cos(a), q = std::sin(a); M4& m = t.it->home; set(m, 1, {S.x * q, c, S.z * q}); set(m, 2, {S.x * c, -q, S.z * c}); set(m, 3, t.at); }
+        const double back = went * (1 - at[k]), now = deg - back, turn = run - back * RAD, ahead = more - back * RAD * (st.pulley - 1);
+        for (auto& t : turning) { const double a = (t.belt ? turn + ahead : turn) * t.rate, c = std::cos(a), q = std::sin(a); M4& m = t.it->home; set(m, 1, {S.x * q, c, S.z * q}); set(m, 2, {S.x * c, -q, S.z * c}); set(m, 3, t.at); }
         if (s.kind == Kind::Rotary) turnRotors(now); else { movePistons(now); moveValves(*this, now); }
         turnWheels(*this, 1 - at[k]); each([&](Item& it) { if (it.quick) stand(it); });
     }
