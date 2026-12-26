@@ -96,7 +96,7 @@ struct RevBar: View { let text: String; let change: (Double) -> Void; @State pri
     }.modifier(Plate(down: v > 0, radius: 16)).modifier(Held(across: true) { v = $0; change($0) }).frame(height: 56).accessibilityElement(children: .ignore).accessibilityLabel(text).accessibilityAddTraits(.allowsDirectInteraction) }
 }
 struct HoldButton: View { let text: String; let change: (Bool) -> Void; @State private var on = false
-    var body: some View { Text(text).font(.custom("Barlow-SemiBold", size: 15)).foregroundStyle(on ? C.floor : C.chalk).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 10).frame(maxWidth: .infinity, maxHeight: .infinity).modifier(Plate(on: on, radius: 16)).modifier(Held { let d = $0 > 0; if d != on { on = d; change(d) } }).frame(height: 56).accessibilityElement(children: .ignore).accessibilityLabel(text) }
+    var body: some View { Text(text).font(.custom("Barlow-SemiBold", size: 15)).foregroundStyle(on ? C.floor : C.chalk).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 10).frame(maxWidth: .infinity, maxHeight: .infinity).modifier(Plate(on: on, radius: 16)).modifier(Held { let d = $0 > 0; if d != on { on = d; change(d) } }).frame(height: 56).accessibilityElement(children: .ignore).accessibilityLabel(text).accessibilityAddTraits(.allowsDirectInteraction) }
 }
 /// A slider in chalk. The system's own on iOS 26 is glass.
 struct Slide: View { let value: Double, name: String; let change: (Double) -> Void; @GestureState private var held = false

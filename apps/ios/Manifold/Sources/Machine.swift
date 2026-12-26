@@ -195,7 +195,7 @@ enum Panel { case none, build, listen, slow }
         s(MF_VOLUME, store.volume); s(MF_MPH, store.mph ? 1 : 0); s(MF_CALM, store.calm ? 1 : 0); s(MF_SLOWED, store.slowed ? 1 : 0); s(MF_DETAIL, Double(store.detail)); s(MF_TRACTION, store.traction ? 1 : 0); if !store.tilt { mf_tilt(core, 0, 0) }; if buzz.on != store.haptics { buzz.on = store.haptics }
     }
     func forgetBuilds() { store.forgetBuilds(); build = car.stock; mf_build(core, build); settings += 1 }
-    func say(_ t: String) { toast = t; toastAt = frames }
+    func say(_ t: String) { toast = t; toastAt = frames; UIAccessibility.post(notification: .announcement, argument: t) }
 
     // MARK: coming and going
     @ObservationIgnored private var visible = false

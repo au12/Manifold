@@ -112,7 +112,8 @@ private struct Tools: View { let m: Machine, share: ([Any]) -> Void
 }
 func speedName(_ p: Double) -> String { p > 0.45 ? "Half" : "1/\(Int((1 / p).rounded()))" }
 private struct Tool: View { let icon: String, name: String, on: Bool, says: String; let go: () -> Void
-    var body: some View { Button(action: go) { VStack(spacing: 4) { Image(systemName: icon).font(.system(size: 19, weight: .regular)).foregroundStyle(on ? C.floor : C.chalk).frame(height: 23); Text(name).label(on ? C.floor : C.soft).lineLimit(1).minimumScaleFactor(0.7) }.padding(.horizontal, 2).frame(maxWidth: .infinity).frame(height: 58) }.buttonStyle(PressStyle(on: on)).accessibilityLabel(says) }
+    var body: some View { Button(action: go) { VStack(spacing: 4) { Image(systemName: icon).font(.system(size: 19, weight: .regular)).foregroundStyle(on ? C.floor : C.chalk).frame(height: 23); Text(name).label(on ? C.floor : C.soft).lineLimit(1).minimumScaleFactor(0.7) }.padding(.horizontal, 2).frame(maxWidth: .infinity).frame(height: 58) }.buttonStyle(PressStyle(on: on))
+        .accessibilityLabel(says).accessibilityValue(name).accessibilityInputLabels([name, says]).accessibilityAddTraits(on ? .isSelected : []) }      // the name you see is what Voice Control listens for
 }
 
 // MARK: the instruments
