@@ -39,17 +39,17 @@ export class Sound {
         this.mode = 'worklet';
         this.ctx.audioWorklet.addModule(new URL('./worklet.js', import.meta.url)).then(() => {
           this.node = new AudioWorkletNode(this.ctx, 'manifold', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm } });
-          this.node.onprocessorerror = () => { trace('audio', 'processor stopped', 'error'); };
+          this.node.onprocessorerror = () => { trace('audio', 'processor stopped', 'error'); this.onDead?.(); };
           this.node.port.onmessage = hear; this.port = this.node.port; this.node.connect(this.gain);
         }).catch(no);
       } else {
         this.mode = 'worker';
-        this.port = new Worker(new URL('./worklet.js', import.meta.url)); this.port.onmessage = hear; this.port.onerror = (e) => no(new Error(e.message));
+        this.port = new Worker(new URL('./worklet.js', import.meta.url)); this.port.onmessage = hear; this.port.onerror = (e) => { no(new Error(e.message)); if (this.going) { this.going = false; trace('audio', 'worker stopped', 'error'); this.onDead?.(); } };
         this.port.postMessage({ wasm });
       }
     });
     this.ctx.onstatechange = () => trace('audio', 'state', this.ctx.state);
-    trace('audio', 'started', `${this.mode}, ${this.ctx.sampleRate} Hz`);
+    this.going = true; trace('audio', 'started', `${this.mode}, ${this.ctx.sampleRate} Hz`);
   }
   resume() { if (this.ctx && this.ctx.state !== 'running') return this.ctx.resume(); }
   get running() { return !!this.port; }

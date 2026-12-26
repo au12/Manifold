@@ -30,6 +30,7 @@ export async function checkup(app) {
   const s = app.sound, snap = s.snap, out = [], add = (...a) => out.push(a);
   if (!s.running) add('Sound', 'warn', 'Not started yet. Start the engine, then check again.');
   else if (s.ctx.state !== 'running') add('Sound', 'bad', `The browser has paused the sound (${s.ctx.state}). Tap Start.`);
+  else if (performance.now() - app.snapAt > 2000) add('Sound', 'bad', 'The simulation has stopped. Reload the page.');
   else add('Sound', 'ok', `Playing at ${(s.ctx.sampleRate / 1000).toFixed(1)} kHz.`);
   if (s.running) {
     const d = new Float32Array(2048); s.scope.getFloatTimeDomainData(d); const loud = Math.max(...d.map(Math.abs));

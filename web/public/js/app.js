@@ -8,7 +8,7 @@ import { layoutName, pick } from './picker.js';
 import { openSettings } from './settings.js';
 import { Tour } from './tour.js';
 import { settings, saveSettings, loadBuild, saveBuild, stockBuild, diff, last, toured, link, fromLink } from './state.js';
-import { $, el, flag, place, saveFile, toast, write } from './ui.js';
+import { $, el, flag, place, saveFile, sheet, toast, write } from './ui.js';
 import { Rhythm } from './rhythm.js';
 import { trace } from './debug.js';
 
@@ -19,7 +19,7 @@ const app = {
     this.engines = list; this.wasm = wasm; this.version = ver.version; this.bench = await bench(wasm).catch(() => null); this.core = this.bench?.core;
     const shared = fromLink(location.hash, list); this.engine = shared?.engine || list.find((e) => e.id === last.get()) || list.find((e) => e.id === 'vw-cc') || list[0]; this.build = shared?.build || loadBuild(this.engine);
     this.sheet = $('#sheet'); this.stage = new Stage($('#scene')); this.garage = new Garage(this); this.quiz = new Quiz(this); this.deck = new Deck(this); this.tour = new Tour(this);
-    document.body.classList.remove('loading'); this.wire(); this.layout(); this.show(); this.applySettings(); this.sound.onSnap = (s) => this.heard(s); this.sound.onInside = (m) => this.tour.hear(m); this.t = performance.now(); requestAnimationFrame((t) => this.frame(t));
+    document.body.classList.remove('loading'); this.wire(); this.layout(); this.show(); this.applySettings(); this.sound.onSnap = (s) => this.heard(s); this.sound.onInside = (m) => this.tour.hear(m); this.sound.onDead = () => this.died(); this.t = performance.now(); requestAnimationFrame((t) => this.frame(t));
     const go = $('#go'); go.disabled = false; go.classList.remove('crank'); $('#go b').textContent = 'Start'; $('#w-err').textContent = ''; go.onclick = () => this.begin(); if (shared) $('#w-text').textContent = `Someone sent you a ${this.engine.name}. Hear what they did to it.`; go.focus({ preventScroll: true }); $('#w-tour').hidden = !this.tour.able; $('#w-tour').onclick = () => this.tour.open(); if (!toured.get() && !location.hash) this.tour.open();
     if (this.stage.r.none) $('#w-err').textContent = 'This browser cannot draw the engine, because WebGL 2 is off or missing. You can still hear and drive it.';
     this.offline(); trace('app', 'ready', `${list.length} engines, version ${this.version}`);
@@ -27,9 +27,11 @@ const app = {
   // The first tap or key: browsers keep a page silent until then.
   async begin(quiet) {
     if (this.started || this.starting) return this.starting; const go = $('#go'), word = $('#go b'); go.disabled = true; go.classList.add('crank'); word.textContent = 'Turning'; let done; this.starting = new Promise((ok) => { done = ok; });
-    try { await this.sound.start(this.wasm.slice(0)); } catch (e) { trace('error', 'sound did not start', String(e.message)); $('#w-err').textContent = `The sound could not start: ${e.message}. Try another browser, or update this one.`; go.disabled = false; go.classList.remove('crank'); word.textContent = 'Try again'; this.starting = null; this.sound = Object.assign(new Sound(), { onSnap: this.sound.onSnap }); done(); return; }
+    try { await this.sound.start(this.wasm.slice(0)); } catch (e) { trace('error', 'sound did not start', String(e.message)); $('#w-err').textContent = 'The sound could not start. Check the connection and that a speaker is there, then try again, or use another browser.'; go.disabled = false; go.classList.remove('crank'); word.textContent = 'Retry'; this.starting = null; const { onSnap, onInside, onDead, ctx } = this.sound; ctx?.close().catch(() => {}); this.sound = Object.assign(new Sound(), { onSnap, onInside, onDead }); done(); return; }
     this.started = true; document.body.classList.add('live'); $('#welcome').remove(); this.sound.sent = {}; this.applySettings(); if (!quiet) this.play('cold'); this.awake(); this.layout(); done(); if (location.hash === '#quiz' && !quiet) this.tab('quiz');
   },
+  // The simulation ran into an error and is gone. Nobody has seen it happen by itself, so there is no clever way back, but nobody should sit there wondering.
+  died() { sheet('The sound stopped', el('div', {}, el('p', { class: 'says' }, 'The simulation ran into an error. Your builds and settings are kept.'), el('button', { class: 'main', onclick: () => location.reload() }, 'Start again')), 'narrow note'); },
   get index() { return this.engines.indexOf(this.engine); },
   get changes() { return diff(this.engine, this.build).n; },
 
