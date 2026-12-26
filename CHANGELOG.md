@@ -4,7 +4,7 @@
 
 ### Added
 
-- **The Fart Engine has been taken seriously.** Its exhaust now ends in a whoopee cushion, which fills, sags and flaps with the simulation, best seen in slow motion. The gas lets one out, and no two are alike. The brake holds it in, and the longer you hold, the worse it gets. Left alone, it rumbles and lets one slip now and then. Under Build it has a menu of its own: six maps, from In company to Bathtub, and sliders for lunch, tension and moisture. The demo gives a short recital.
+- **The Fart Engine has been taken seriously.** Its exhaust now ends in a whoopee cushion, which fills, sags and flaps with the simulation, best seen in slow motion. The gas lets one out, and no two are alike. The brake holds it in, and the longer you hold, the worse it gets. Left alone, it lets one slip now and then. Under Build it has a menu of its own: six maps, from Beans to Chili night, and sliders for lunch, tension and moisture. The demo gives a short recital.
 
 ### Changed
 

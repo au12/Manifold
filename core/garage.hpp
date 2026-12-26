@@ -566,14 +566,14 @@ static std::vector<EngineSpec> makeEngines() {
         s.litres = 0.10; s.compression = 7; s.idle = 1500; s.redline = 8000; s.inertia = 0.006; s.friction = 0.8; s.breath = 1.6; s.evo = 86; s.ivo = 116; s.burnVar = 0.25; s.burnDur = 60; s.flap = true;
         s.headerDia = 0.040; s.line.fixed = true; s.exhaust = {{0.10, 0.034, 2600, 0.90, 0, Part::Pipe}, {0.05, 0.045, 2600, 0.90, 0, Part::Tip}};
         s.crackle = 0.4; s.runnerLen = 0.12; s.plenum = 0.6; s.ductLen = 0.25; s.inLevel = 0; s.mechLevel = 0; car(s, 80, 0.66, 0.15, 0.7); topSpeeds(s, {12, 23, 40}); s.squeal = 0; s.pedalTime = 0.10;
-        // popLoud is lunch, popSharp tension, brap moisture and whistle the lack of one: see retune()
-        s.whistle = 0; s.brap = 0.1;
-        s.kits = {{"In company", "Tight and brief. Fooling nobody.", {{"popLoud", 0.35}, {"popSharp", 2.0}, {"brap", 0}}, {}},
-                  {"Beans", "More of it, for longer. Allow twenty minutes.", {{"popLoud", 2.3}, {"popSharp", 0.85}, {"brap", 0.25}}, {}},
-                  {"Tuba", "Low, slow and proud of it.", {{"popLoud", 1.6}, {"popSharp", 0.45}, {"brap", 0.1}}, {}},
-                  {"Loose seal", "Proceed with caution.", {{"popLoud", 1.3}, {"popSharp", 0.9}, {"brap", 1}}, {}},
-                  {"Bathtub", "The outlet is under water. So is the evidence.", {{"popLoud", 1.4}, {"water", 1}}, {}},
-                  {"Silent but deadly", "Nobody heard anything. Everybody knows.", {{"popLoud", 1.8}, {"whistle", 1}}, {}}};
+        // popLoud is lunch, popSharp tension, brap moisture: see retune()
+        s.popSharp = 0.6; s.brap = 0.1;
+        s.kits = {{"Beans", "More of it, for longer. Allow twenty minutes.", {{"popLoud", 2.3}, {"popSharp", 0.65}, {"brap", 0.25}}, {}},
+                  {"Tuba", "Low, slow and proud of it.", {{"popLoud", 1.6}, {"popSharp", 0.5}, {"brap", 0.1}}, {}},
+                  {"Loose seal", "Proceed with caution.", {{"popLoud", 1.3}, {"popSharp", 1.1}, {"brap", 1}}, {}},
+                  {"Motorboat", "Steady, brisk and going nowhere.", {{"popLoud", 2.0}, {"popSharp", 0.85}, {"brap", 0}}, {}},
+                  {"It was the chair", "One long creak. Nobody believes you.", {{"popLoud", 0.8}, {"popSharp", 0.3}, {"brap", 0.3}}, {}},
+                  {"Chili night", "All of it, and then some. Open a window.", {{"popLoud", 2.6}, {"popSharp", 1.1}, {"brap", 0.7}}, {}}};
     });
     // Where the parts sit under each car, metres of pipe: collector to catalyst, catalyst to resonator, resonator to silencer,
     // silencer to tip, and how many tailpipes share the gas of one bank. Estimates that follow from the wheelbase and from where the engine and the catalyst are. No two cars

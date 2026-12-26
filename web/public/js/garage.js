@@ -67,8 +67,7 @@ export function exhaustRows(e) {
 export function tuneRows(e) {
   const S = (...a) => slide(e, ...a), out = [], T = TUNE;
   if (e.flap) {                                                        // it needs no pops, and uses their numbers for its own: see retune() in engine.hpp
-    out.push(section('Gas', [S('popLoud', 'Lunch', 'How much there is to work with.'), { ...S('popSharp', 'Tension', 'Tight ones squeak. Loose ones flap.'), hide: [[T.whistle, [1]]] }, S('brap', 'Moisture', 'Best left low.')]));
-    out.push(section('Manners', [flip(T.water, 'In the bathtub', 'It leaves as bubbles. Nobody is fooled.'), flip(T.whistle, 'Silent but deadly', 'Too slack to flap. The gas is all still there.')]));
+    out.push(section('Gas', [S('popLoud', 'Lunch', 'How much there is to work with.'), S('popSharp', 'Tension', 'Tight ones hurry. Loose ones take their time.'), S('brap', 'Moisture', 'Best left low.')]));
     out.push(section('Limiter', [S('launch', 'Launch rpm', 'Hold brake and gas in first gear. It holds everything in until you let go of the brake.'), flip(T.softLimit, 'Soft rev limiter', 'Closes the throttle instead of cutting the spark. Quieter, no stutter.')]));
   } else if (!e.diesel) {
     out.push(section('Pops and burble', [flip(T.crackle, 'Pops when you lift', 'Unburnt fuel lighting up in the hot exhaust.', Math.max(0.5, e.tune.crackle)), ...[S('crackle', 'How many', 'A catalyst swallows some of these. Take it out for more.'), S('popLoud', 'How loud'), S('popSharp', 'Character', 'From a round thud to a dry crack.'), S('popWindow', 'How long after you lift'), S('popFrom', 'Only above')].map((r) => ({ ...r, hide: NOPOPS }))]));
@@ -87,7 +86,7 @@ const pct = (v) => (v < 0.005 ? 'Off' : `${Math.round(v * 100)}%`), rpm = (v) =>
 const SAYS = { popSharp: (v) => (v < 0.75 ? 'Thud' : v < 1.35 ? 'Natural' : 'Crack'), popWindow: (v) => `${v.toFixed(1)} s`, popFrom: (v, T) => rpm(v * T.redline), launch: (v, T) => rpm(T.idle + v * (T.redline - T.idle)), boost: bar, spool: (v) => (v < 0.55 ? 'Small, quick' : v < 1.1 ? 'Medium' : 'Big, laggy'), redline: rpm, idle: rpm, lope: (v) => (v < 0.02 ? 'Factory' : v < 0.4 ? 'Hot' : v < 0.75 ? 'Race' : 'Barely idles'), flywheel: times, finalDrive: times, pipe: wide, tip: wide };
 
 // The fart engine's own words for three of them.
-const LUNCH = { popLoud: (v) => (v < 0.6 ? 'Salad' : v < 1.3 ? 'Sandwich' : v < 2 ? 'Beans' : 'Buffet'), popSharp: (v) => (v < 0.75 ? 'Relaxed' : v < 1.35 ? 'Normal' : 'Clenched'), brap: (v) => (v < 0.2 ? 'Dry' : v < 0.6 ? 'Damp' : 'Regrettable') };
+const LUNCH = { popLoud: (v) => (v < 0.6 ? 'Salad' : v < 1.3 ? 'Sandwich' : v < 2 ? 'Beans' : 'Buffet'), popSharp: (v) => (v < 0.45 ? 'Relaxed' : v < 1.15 ? 'Normal' : 'Clenched'), brap: (v) => (v < 0.2 ? 'Dry' : v < 0.6 ? 'Damp' : 'Regrettable') };
 
 export class Garage {
   constructor(app) { this.app = app; this.box = $('#drawer'); this.tab = 'exhaust'; this.id = 0; }

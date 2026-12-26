@@ -261,7 +261,7 @@ private:
     std::string say(int k, double v) const {
         const auto pct = [&] { return v < 0.005 ? std::string("Off") : commas(v * 100) + "%"; }; const auto rpm = [](double r) { return commas(std::round(r / 10) * 10) + " rpm"; };
         if (garage()[engine].flap) switch (k) {                              // the fart engine's own words
-            case P_POPLOUD: return v < 0.6 ? "Salad" : v < 1.3 ? "Sandwich" : v < 2 ? "Beans" : "Buffet"; case P_POPSHARP: return v < 0.75 ? "Relaxed" : v < 1.35 ? "Normal" : "Clenched"; case P_BRAP: return v < 0.2 ? "Dry" : v < 0.6 ? "Damp" : "Regrettable"; default: break;
+            case P_POPLOUD: return v < 0.6 ? "Salad" : v < 1.3 ? "Sandwich" : v < 2 ? "Beans" : "Buffet"; case P_POPSHARP: return v < 0.45 ? "Relaxed" : v < 1.15 ? "Normal" : "Clenched"; case P_BRAP: return v < 0.2 ? "Dry" : v < 0.6 ? "Damp" : "Regrettable"; default: break;
         }
         switch (k) {
             case P_PIPE: case P_TIP: return std::fabs(v - 1) < 0.004 ? "Factory" : (v > 1 ? "+" : "") + commas((v - 1) * 100) + "%";

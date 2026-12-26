@@ -70,7 +70,9 @@ const slaps = (c, secs) => { let n = 0, was = false; const times = Math.round(se
 test('the fart engine has a kind for every occasion', () => {
   const e = engines.find((q) => q.flap), rate = {}, level = {}; for (const [name, , tune] of TUNES(e)) { const c = start(e.id, tune); c.set(GAS, 1); c.hear(0.3); rate[name] = slaps(c, 1.5); level[name] = loud(c.hear(0.5)); }
   console.log(`# slaps a second: ${Object.entries(rate).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(', ')}`);
-  assert.ok(rate['In company'] > 1.5 * rate.Stock && rate.Tuba < 0.75 * rate.Stock && rate['Loose seal'] < 0.5 * rate.Stock, JSON.stringify(rate)); assert.ok(rate['Silent but deadly'] < 2); assert.ok(level['Silent but deadly'] < level.Stock - 6, JSON.stringify(level));
+  // Adam chose slow, ragged flaps, 20 to 80 a second, and didn't like squeaks. Another luck each time, so with some room.
+  for (const k in rate) { assert.ok(rate[k] > 12 && rate[k] < 130, `${k} flaps ${rate[k].toFixed(0)} times a second`); assert.ok(level[k] > level.Stock - 9, `${k}: ${JSON.stringify(level)}`); }
+  assert.ok(rate['Loose seal'] < 0.6 * rate.Stock && rate['It was the chair'] < 0.6 * rate.Stock, JSON.stringify(rate));
   const c = start(e.id); c.set(GAS, 0.1); c.hear(0.5); assert.ok(slaps(c, 2) > 8, 'a little gas is enough');
 });
 test('the brake holds it in, and then it has to go', () => {

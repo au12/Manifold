@@ -119,7 +119,7 @@ public:
             const double lvl = std::sqrt(env) + 1e-4;
             // 1 is a factory car near its redline. Loud builds get louder than that, but less and less, or peaks would be flattened.
             const double g = 0.195 * std::pow(lvl, lvl > 1 ? -0.8 : m == 3 ? -0.35 : -0.45);
-            gain += 0.0015 * (std::min(g, e.spec.flap ? 0.14 : 1.6) - gain);                // it does not turn up for the pauses of the fart engine, or a small one would be as loud as a big one
+            gain += 0.0015 * (std::min(g, e.spec.flap ? 0.19 : 1.6) - gain);                // it does not turn up for the pauses of the fart engine, or a small one would be as loud as a big one
             const double fade = fade0 + (fade1 - fade0) * n / frames;
             vol += 0.004 * (loud - vol);
             const double through = gain * vol * 1.15 * cut * cut * (3 - 2 * cut);
