@@ -85,6 +85,7 @@ const KEYS = { ...Object.fromEntries(Object.entries(PARTS).map(([k, id]) => [id,
 const pct = (v) => (v < 0.005 ? 'Off' : `${Math.round(v * 100)}%`), rpm = (v) => `${fmt(Math.round(v / 10) * 10)} rpm`, times = (v) => `${v.toFixed(2)}x`, bar = (v) => `${v.toFixed(2)} bar, ${(v * 14.5).toFixed(0)} psi`, wide = (v) => (Math.abs(v - 1) < 0.01 ? 'Factory' : `${v > 1 ? '+' : '\u2212'}${Math.abs(Math.round((v - 1) * 100))}%`);
 const SAYS = { popSharp: (v) => (v < 0.75 ? 'Thud' : v < 1.35 ? 'Natural' : 'Crack'), popWindow: (v) => `${v.toFixed(1)} s`, popFrom: (v, T) => rpm(v * T.redline), launch: (v, T) => rpm(T.idle + v * (T.redline - T.idle)), boost: bar, spool: (v) => (v < 0.55 ? 'Small, quick' : v < 1.1 ? 'Medium' : 'Big, laggy'), redline: rpm, idle: rpm, lope: (v) => (v < 0.02 ? 'Factory' : v < 0.4 ? 'Hot' : v < 0.75 ? 'Race' : 'Barely idles'), flywheel: times, finalDrive: times, pipe: wide, tip: wide };
 
+const rest = (t) => el('span', { class: 'rest' }, t);          // the words that a phone on its side has no room for
 const MEASURING = () => [el('b', {}, 'Measuring'), el('small', {}, 'A dyno run, in the background')];
 // The fart engine's own words for three of them.
 const LUNCH = { popLoud: (v) => (v < 0.6 ? 'Salad' : v < 1.3 ? 'Sandwich' : v < 2 ? 'Beans' : 'Buffet'), popSharp: (v) => (v < 0.45 ? 'Relaxed' : v < 1.15 ? 'Normal' : 'Clenched'), brap: (v) => (v < 0.2 ? 'Dry' : v < 0.6 ? 'Damp' : 'Regrettable') };
@@ -156,6 +157,6 @@ export class Garage {
   }
   plot({ stock, now }) {
     const e = this.app.engine; if (e !== this.of) return; const hp = (r) => r.map(([n, t]) => [n, Math.max(0, t) * n / 7127 * e.scale]), A = hp(stock), B = hp(now), best = (d) => d.reduce((a, q) => (q[1] > a[1] ? q : a)), a = best(A), b = best(B), db = now.reduce((t, q) => t + q[2], 0) / now.length - stock.reduce((t, q) => t + q[2], 0) / stock.length, gain = Math.abs(b[1] / a[1] - 1) < 0.006 ? 0 : Math.round(b[1]) - Math.round(a[1]); this.sheet.show(A, B);
-    this.words.replaceChildren(el('b', {}, `${fmt(b[1])} hp`), el('span', {}, ` at ${fmt(Math.round(b[0] / 10) * 10)} rpm${gain ? `, ${Math.abs(gain)} ${gain > 0 ? 'more' : 'less'} than stock` : ''}`), el('small', {}, !this.app.changes ? 'As it left the factory' : Math.abs(db) < 0.7 ? 'About as loud as stock' : `${Math.abs(db).toFixed(0)} dB ${db > 0 ? 'louder' : 'quieter'} than stock${db > 5 ? `: ${(2 ** (db / 10)).toFixed(1)} times as loud to the ear` : ''}`));
+    this.words.replaceChildren(el('b', {}, `${fmt(b[1])} hp`), el('span', {}, ` at ${fmt(Math.round(b[0] / 10) * 10)} rpm${gain ? `, ${Math.abs(gain)} ${gain > 0 ? 'more' : 'less'}` : ''}`, gain ? rest(' than stock') : null), !this.app.changes ? el('small', {}, 'As it left the factory') : Math.abs(db) < 0.7 ? el('small', {}, rest('About '), 'as loud as stock') : el('small', {}, `${Math.abs(db).toFixed(0)} dB ${db > 0 ? 'louder' : 'quieter'}`, rest(` than stock${db > 5 ? `: ${(2 ** (db / 10)).toFixed(1)} times as loud to the ear` : ''}`)));
   }
 }
