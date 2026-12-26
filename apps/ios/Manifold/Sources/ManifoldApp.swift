@@ -21,7 +21,7 @@ struct Root: View { let m: Machine; @State private var parcel: Parcel?; @State p
                 if m.page == .garage { GarageScreen(m: m).transition(.opacity) }
                 if m.page == .settings { SettingsScreen(m: m, share: share).transition(.opacity) }
                 if m.page == .tour { TourScreen(m: m).transition(.opacity) }
-                if m.paused { VStack(spacing: 6) { Text("Paused").title(); Text("Another app took the sound, or your headphones came out.").words().multilineTextAlignment(.center); Plain(text: "Go on", on: true, icon: "play.fill") { m.resume() }.frame(width: 180).padding(.top, 14) }.padding(32).frame(maxWidth: .infinity, maxHeight: .infinity).background(C.floor.opacity(0.88).ignoresSafeArea()) }
+                if m.paused { VStack(spacing: 6) { Text("Paused").title(); Text("Another app took the sound, or your headphones came out.").words().multilineTextAlignment(.center); Plain(text: "Go on", on: true, icon: "play.fill") { m.resume() }.frame(width: 180).padding(.top, 14) }.padding(32).frame(maxWidth: .infinity, maxHeight: .infinity).background(C.floor.opacity(0.88).ignoresSafeArea()).accessibilityElement(children: .contain).accessibilityAddTraits(.isModal) }
                 if let t = m.toast { Text(t).item(C.floor).padding(.horizontal, 18).padding(.vertical, 11).background(C.chalk, in: RoundedRectangle(cornerRadius: 16)).padding(.top, 70).transition(.opacity).allowsHitTesting(false) }
             }.animation(.easeOut(duration: 0.18), value: m.page).animation(.easeOut(duration: 0.18), value: m.toast)
             .onChange(of: stage.room(m, whole.size, whole.safeAreaInsets), initial: true) { _, r in if r[0] > 1, r[1] > 1 { mf_layout(m.core, r[0], r[1], scale, r[2], r[3], r[4], r[5]) } }
