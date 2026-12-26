@@ -96,10 +96,10 @@ test('a turbo spools up and runs on after you lift, and its note climbs and fall
 });
 // The part of the sound between 8 and 16 kHz in 85 ms, dB.
 const top = (y) => { const z = new Float32Array(N); z.set(y.subarray(0, 4096)); const p = spectrum(z.map((v, i) => (i < 4096 ? v * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / 4096)) / Math.max(wave[i], 1e-3) : 0)), 0); let t = 0; for (let i = Math.floor(8000 / hz); i < 16000 / hz; i++) t += p[i]; return 10 * Math.log10(t + 1e-20); };
-test('a blow-off valve bursts open, holds and shuts', () => {
+test('a blow-off valve bursts open, lingers and shuts', () => {
   for (const id of ['golf-gti', 'supra-mk4', 'nissan-gtr', 'vw-cc']) {
     const kit = id === 'vw-cc' ? engines.find((e) => e.id === id).kits[1].tune : {}, c = start(id, { flywheel: 8, ...kit }); c.set(GAS, 1); c.until((s) => s[S.rpm] > c.e.redline * 0.75, 12); const before = Math.max(...[0, 1, 2].map(() => top(c.hear(4096 / RATE)))); c.set(GAS, 0);
-    const y = c.hear(1), at = (t) => top(y.subarray(Math.round(t * RATE))) - before, burst = Math.max(at(0.02), at(0.05), at(0.08)), held = at(0.2), gone = at(0.8);
-    console.log(`# blow-off of ${id}, 8 to 16 kHz against flat out, dB: ${burst.toFixed(0)}, ${held.toFixed(0)} after 0.2 s, ${gone.toFixed(0)} after 0.8 s`); assert.ok(burst > 6 && held > burst - 9 && gone < burst - 12, `${id}: ${[burst, held, gone].map((v) => v.toFixed(1))}`);
+    const y = c.hear(1.3), at = (t) => top(y.subarray(Math.round(t * RATE))) - before, burst = Math.max(at(0.02), at(0.05), at(0.08)), held = at(0.2), linger = at(0.45), gone = at(1.1);
+    console.log(`# blow-off of ${id}, 8 to 16 kHz against flat out, dB: ${burst.toFixed(0)}, ${held.toFixed(0)} after 0.2 s, ${linger.toFixed(0)} after 0.45 s, ${gone.toFixed(0)} after 1.1 s`); assert.ok(burst > 6 && held > burst - 9 && linger > burst - 16 && gone < burst - 12, `${id}: ${[burst, held, linger, gone].map((v) => v.toFixed(1))}`);
   }
 });

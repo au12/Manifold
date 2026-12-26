@@ -180,9 +180,9 @@ public:
     // How far the blow-off valve is open, 0..1: as much as you hear of it. A turbo that flutters has none.
     double ventNow() const {
         if (bovT <= 0 || spec.bov == Valve::Flutter) return 0;
-        const double t = vented(), full = 0.20 * std::sqrt(bovGust);                 // it flies open, holds while there is pressure behind it, and then the spring shuts it
-        const double hunts = spec.bov == Valve::Hunting ? 1 - (0.13 + 0.22 * smooth01(t / 0.35)) * (0.5 - 0.5 * std::cos(2 * PI * bovPhase)) : 1;
-        return bovAmp * hunts * std::exp(-1.5 * t - 11 * std::max(0.0, t - full)) * (1 - std::exp(-t * 300));
+        const double t = vented(), full = 0.22 * std::sqrt(bovGust);                 // it flies open, holds while there is pressure behind it, and then lets the rest out slowly while the spring shuts it
+        const double hunts = spec.bov == Valve::Hunting ? 1 - (0.45 + 0.30 * smooth01(t / 0.35)) * (0.5 - 0.5 * std::cos(2 * PI * bovPhase)) : 1;
+        return bovAmp * hunts * std::exp(-1.0 * t - 3.2 * std::max(0.0, t - full)) * (1 - std::exp(-t * 300)) * std::min(1.0, bovT / 0.15);
     }
     std::array<double, 4> levels() const { return {{gEx, gIn, gMech, gPower}}; }
     // Held at one speed, flat out. Returns torque in Nm; loud is the exhaust's level in dB.
@@ -871,15 +871,15 @@ private:
             // A compressor moves only so much air. Asked for more than its wheel is made for, it lets the boost sag.
             const double asked = exFlow / (1.3 * rushRef * turbine * turbine);
             boost = spec.boostBar * 1e5 * turbo * turbo * std::max(0.5, 1 - 0.4 * std::max(0.0, asked - 1));
-            if (lastThr - thrLP > 0.35 && boost > 0.22e5 && (bovT <= 0 || (spec.bov == Valve::Flutter && bovT < 0.6)) && spec.bov != Valve::None) {
+            if (lastThr - thrLP > 0.35 && boost > 0.22e5 && (bovT <= 0 || vented() > 0.4) && spec.bov != Valve::None) {
                 // More pressure in the same pipes takes longer to escape, and does it louder. 1 at the factory boost.
                 bovGust = clampd(boost / (std::max(0.2, stock.boostBar) * 1e5), 1, 4);
-                bovT = spec.bov != Valve::Flutter ? bovLong() : 0.95;
+                bovT = bovLong(); bovPhase = 0;
                 bovAmp = clampd(boost / (spec.boostBar * 1e5), 0, 1);
                 if (spec.bov != Valve::Flutter) vent = 0.2 * turbo;
             }
             lastThr += (thrLP - lastThr) * DT * 9;
-            if (spec.bov == Valve::Flutter && thr > 0.3) bovAmp -= bovAmp * DT / 0.04;      // the throttle is open again, the air has somewhere to go
+            if (spec.bov == Valve::Flutter ? thr > 0.3 : thrLP > 0.3 && thrLP > lastThr) bovAmp -= bovAmp * DT / 0.04;      // the throttle is open again, the air has somewhere to go
             // The shaft gains speed with the boost, but nothing brakes it when you lift: it runs on for seconds. A compressor whose air
             // chops back and forth is braked harder. What is still turning when you step on the gas again fills the pipes at once.
             if (thr > 0.3 && turbo < std::min(gate, shaft)) turbo += (std::min(gate, shaft) - turbo) * DT / 0.15;
@@ -1456,7 +1456,7 @@ private:
     }
 
     // ---- turbo, blow-off valve, supercharger, propeller ----------------------------------------
-    double bovLong() const { return 0.60 * std::sqrt(bovGust); }
+    double bovLong() const { return spec.bov == Valve::Flutter ? 1.2 : 1.25 * std::sqrt(bovGust); }
     double vented() const { return bovLong() - bovT; }                // seconds since the blow-off valve opened
     double blowerSound() {
         if (muteExtras || spec.blown == Blown::None) return 0;
@@ -1478,10 +1478,12 @@ private:
                     puff = (jetHp.hp(jetLp) * (0.55 + 0.45 * first) + 0.8 * plume.run(n, 2200 + 4400 * p, 0.35)) * p * std::pow(bovGust, 0.6) * (parts.intake || spec.vents || spec.bov != stock.bov ? 3.2 : 0.6);      // a factory valve lets the air back into the intake, so less of it gets out
                 } else {
                     // Compressor surge, "stu-tu-tu": the air chops back through the wheel, and each time the blades sing a short note, lower as the shaft slows down.
-                    const double t = 0.95 - bovT;
+                    const double t = vented();
                     bovPhase += (22 - 5 * t) * DT; bovPhase -= std::floor(bovPhase);
-                    const double chop = std::exp(-bovPhase * 5.5) * (1 - std::exp(-bovPhase * 60)), fade = bovAmp * std::exp(-t * 1.6) * std::min(1.0, bovT / 0.08);
-                    y += (nz * 1.1 + surge.run(n, 2.2 * spinning() * topSpin, 0.18) * 1.5) * 2.5 * chop * fade;
+                    const double chop = std::exp(-bovPhase * 5.5) * (1 - std::exp(-bovPhase * 30)), fade = bovAmp * std::exp(-t * 1.2) * (1 - 0.6 * std::exp(-t * 14)) * std::min(1.0, bovT / 0.15);
+                    // More boost chops harder. An open filter is close by, a factory airbox swallows most of it.
+                    const double bark = (nz * 1.1 + surge.run(n, 2.2 * spinning() * topSpin, 0.18) * 1.5) * 2.5 * std::pow(bovGust, 0.4) * chop * fade;
+                    y += bark; puff = bark * (parts.intake || spec.vents ? 5.0 : 1.4);
                 }
             }
         } else if (spec.rotors.type == Rotors::Wheel) {
