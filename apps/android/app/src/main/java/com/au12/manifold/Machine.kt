@@ -41,6 +41,10 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
     var lever by mutableIntStateOf(0); private set
     var demo by mutableStateOf(false); private set
     var recording by mutableStateOf(false); private set
+    /** Another app took the sound, or the headphones came out: the engine waits, frozen, until you tap. If the sound is only [borrowed], it goes on by itself. */
+    var paused by mutableStateOf(false); var borrowed = false
+    /** A recording that ended because you left, until it has been offered. */
+    var kept by mutableStateOf<File?>(null)
     private var frame = 0; private var pops = -1; private var tooFast = -1; private var gear = 0
 
     operator fun get(s: S) = now[s.ordinal]
@@ -142,7 +146,7 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
 
     // ---- the walk through the simulation, core/show.hpp ----------------------------------------------------------------
     var tour by mutableIntStateOf(0); private set
-    fun openTour(first: Int = 0) { if (panel != Panel.NONE) open(panel); if (pace != 1.0) pace(1.0); if (stock) compare(false); if (recording) record(); tour = first; if (first > 0) awake = true; page = Page.TOUR; Core.show(first); canFlip = Core.showSwitch(-1) == 1; flipped = false; Trace.log("tour") { "opened" } }
+    fun openTour(first: Int = 0) { if (panel != Panel.NONE) open(panel); if (pace != 1.0) pace(1.0); if (stock) compare(false); if (recording) kept = record(); tour = first; if (first > 0) awake = true; page = Page.TOUR; Core.show(first); canFlip = Core.showSwitch(-1) == 1; flipped = false; Trace.log("tour") { "opened" } }
     /** Whoever goes past the first page has heard the engine, and finds it running afterwards. */
     fun tour(to: Int) { if (page != Page.TOUR || to !in 0 until PAGES) return; pedals(0.0, 0.0); flipped = false; tour = to; if (to > 0) awake = true; Core.show(to); canFlip = Core.showSwitch(-1) == 1; buzz.click() }
     /** The switch of the open page: the muffler off, the turbo with or without the engine, the blow-off valve gone. And back. */
