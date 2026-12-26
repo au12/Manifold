@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node tools/build-web.mjs",
     "phone": "node tools/build-phone.mjs",
-    "test": "node --test tests/unit.test.mjs tests/drive.test.mjs tests/sound.test.mjs tests/phone.test.mjs tests/clearance.test.mjs",
+    "test": "node --test tests/unit.test.mjs tests/drive.test.mjs tests/sound.test.mjs tests/phone.test.mjs tests/clearance.test.mjs tests/desktop.test.mjs",
     "test:ui": "node tests/ui.mjs",
     "shots": "node tools/screenshots.mjs",
     "shots:phone": "cd apps/android && ./gradlew :app:testDebugUnitTest --rerun-tasks --tests '*ScreensTest.album*' -Pshots=\"$INIT_CWD/docs/screenshots\"",
