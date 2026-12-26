@@ -30,14 +30,16 @@ export const icon = {
   spool: P('<circle cx="12" cy="12" r="8.700"/><path d="M12 12c0-3.500 1.500-5.500 4-6.500M12 12c3.500 0 5.500 1.500 6.500 4M12 12c0 3.500-1.500 5.500-4 6.500M12 12c-3.500 0-5.500-1.500-6.500-4"/>'),
   save: P('<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>'), key: P('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/>'), help: P('<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.700.300-1 .900-1 1.700M12 16.800h.01"/>'), info: P('<circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.500h.01"/>'), list: P('<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>'), phone: P('<rect x="7" y="2.500" width="10" height="19" rx="2.500"/><path d="M11 18.500h2"/>'), warn: P('<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.500h.01"/>'), code: P('<path d="m8 7-5 5 5 5M16 7l5 5-5 5"/>'),
 };
+// A row opens with the chosen one in its middle. After that it stays where you left it, and moves only when another is chosen that isn't wholly in view, and no further than it must.
+export function bring(row, b, opens, edge = 16) { if (!b) return; const left = b.offsetLeft - (b.offsetParent === row.offsetParent ? row.offsetLeft : 0), right = left + b.offsetWidth - row.clientWidth; row.scrollLeft = opens ? (left + right) / 2 : clamp(row.scrollLeft, right + edge, left - edge); }
 // A row that may be longer than its place. It fades out where there is more, a mouse wheel moves it along, and so does an arrow at that end.
 export function rail(row) {
   const box = el('div', { class: 'rail' }), go = (d) => row.scrollBy({ left: d * row.clientWidth * 0.75, behavior: 'smooth' }), arrow = (k, d) => el('button', { class: `nudge ${k}`, tabIndex: -1, 'aria-hidden': 'true', html: icon[k], onclick: () => go(d) });
   const tell = () => { const past = row.scrollLeft, rest = row.scrollWidth - row.clientWidth - past; flag(box, 'data-more', (past > 4 ? 'left ' : '') + (rest > 4 ? 'right' : '')); };
   row.replaceWith(box); box.append(row, arrow('left', -1), arrow('right', 1)); row.addEventListener('scroll', tell, { passive: true }); new ResizeObserver(tell).observe(row);
   row.addEventListener('wheel', (e) => { if (row.scrollWidth <= row.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; e.preventDefault(); row.scrollLeft += e.deltaY; }, { passive: false });
-  // Fill it again, with the one that is chosen in view.
-  return (...kids) => { row.replaceChildren(...kids); const on = row.querySelector('[aria-pressed=true]'); if (on) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2; tell(); };
+  // Fill it again: the same words stay where they are.
+  let said; return (...kids) => { const words = kids.map((k) => k.textContent).join(), at = row.scrollLeft, opens = words !== said; said = words; row.replaceChildren(...kids); row.scrollLeft = opens ? 0 : at; bring(row, row.querySelector('[aria-pressed=true]'), opens, 46); tell(); };
 }
 
 // A few words that go away by themselves, with one thing to press if there is one: ['Undo', what it does].
@@ -58,23 +60,32 @@ export class Board {
 // ---- controls ---------------------------------------------------------------------------------------------------------
 export function slider({ label, hint, min, max, step, value, base, show, on, done }) {
   const out = el('output'), i = el('input', { type: 'range', min, max, step: step || (max - min) / 200, 'aria-label': label });
-  const draw = (to) => { value = i.value = to; i.style.setProperty('--v', `${(to - min) / (max - min) * 100}%`); out.textContent = show(to); out.classList.toggle('changed', base !== undefined && Math.abs(to - base) > (max - min) / 190); };      // the number in use, not the step next to it that the browser puts the knob on
-  draw(value); i.addEventListener('input', () => { draw(base !== undefined && Math.abs(+i.value - base) < (max - min) * 0.018 ? base : +i.value); on(value); }); if (done) i.addEventListener('change', () => done(value)); if (base !== undefined) i.addEventListener('dblclick', () => { draw(base); on(base); });   // it holds for a moment at the factory's value, so you can always find the way back
+  const draw = (to) => { value = i.value = to; i.style.setProperty('--v', `${(to - min) / (max - min) * 100}%`); out.textContent = show(to); i.setAttribute('aria-valuetext', out.textContent); out.classList.toggle('changed', base !== undefined && Math.abs(to - base) > (max - min) / 190); };      // the number in use, not the step next to it that the browser puts the knob on
+  let drag = false; i.addEventListener('pointerdown', () => { drag = true; }); i.addEventListener('keydown', () => { drag = false; });
+  draw(value); i.addEventListener('input', () => { draw(drag && base !== undefined && Math.abs(+i.value - base) < (max - min) * 0.018 ? base : +i.value); on(value); }); if (done) i.addEventListener('change', () => done(value)); if (base !== undefined) i.addEventListener('dblclick', () => { draw(base); on(base); });   // dragged, it holds for a moment at the factory's value, so you can always find the way back. The arrow keys would never get away from there
   const box = el('div', { class: 'slide' }, el('label', {}, label), out, i, hint && el('small', {}, hint)); if (base !== undefined) i.style.setProperty('--base', String((base - min) / (max - min))); box.sync = (v) => draw(document.activeElement !== i || Math.abs(value - v) > (max - min) / 100 ? v : value); return box;
 }
 export function toggle({ label, hint, value, on }) { const b = el('button', { class: 'switch', role: 'switch', 'aria-checked': String(!!value), onclick: () => { const v = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', String(v)); on(v); } }, el('b', {}, label), hint && el('small', {}, hint), el('i')); return b; }
-export function choice({ options, value, on, label }) { const box = el('div', { class: 'pick', role: 'radiogroup', 'aria-label': label }); for (const o of options) box.append(el('button', { role: 'radio', 'aria-checked': String(o.value === value), disabled: o.off, onclick: () => { for (const b of box.children) b.setAttribute('aria-checked', 'false'); box.children[options.indexOf(o)].setAttribute('aria-checked', 'true'); on(o.value); } }, el('b', {}, o.name), o.text && el('span', {}, o.text))); return box; }
+// Radio buttons, as cards or as words: one stop for the Tab key, and the arrows go from one to the next. They don't reach the page, where they are the gas and the gears.
+const mark = (all, k) => all.forEach((b, i) => { b.setAttribute('aria-checked', String(i === k)); b.tabIndex = i === Math.max(0, k) ? 0 : -1; });
+const roam = (e, all) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); e.stopPropagation(); const b = all[(all.indexOf(e.currentTarget) + d + all.length) % all.length]; b.focus(); b.click(); };
+export function choice({ options, value, on, label }) {
+  const all = options.map((o) => el('button', { role: 'radio', onclick: () => { box.set(o.value); on(o.value); }, onkeydown: (e) => roam(e, all) }, el('b', {}, o.name), o.text && el('span', {}, o.text))), box = el('div', { class: 'pick', role: 'radiogroup', 'aria-label': label }, ...all);
+  box.set = (v) => mark(all, options.findIndex((o) => o.value === v)); box.set(value); return box;
+}
 // A few words side by side, one of them chosen. The light slides to the one you pick.
 export function segs(list, value, on, label) {
   const box = el('div', { class: 'seg', role: 'radiogroup', 'aria-label': label || '' }, el('i', { class: 'light' }));
-  const set = (v) => { const k = list.findIndex(([q]) => q === v); box.style.setProperty('--n', list.length); box.style.setProperty('--k', Math.max(0, k)); box.classList.toggle('unlit', k < 0); [...box.children].slice(1).forEach((b, i) => { b.setAttribute('aria-checked', String(i === k)); b.tabIndex = i === Math.max(0, k) ? 0 : -1; }); };
-  list.forEach(([v, name, title], i) => box.append(el('button', { role: 'radio', title, onclick: () => { set(v); on(v); }, onkeydown: (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); const b = box.children[1 + (i + d + list.length) % list.length]; b.focus(); b.click(); } } }, name)));
+  const set = (v) => { const k = list.findIndex(([q]) => q === v); box.style.setProperty('--n', list.length); box.style.setProperty('--k', Math.max(0, k)); box.classList.toggle('unlit', k < 0); mark(all, k); };
+  const all = list.map(([v, name, title]) => el('button', { role: 'radio', title, onclick: () => { set(v); on(v); }, onkeydown: (e) => roam(e, all) }, name)); box.append(...all);
   box.set = set; set(value); return box;
 }
+// When this finger is lifted, wherever that is: what it held may have been drawn anew or be gone by then, because another finger can press something meanwhile.
+const lifted = (id, f) => { const up = (e) => { if (e.pointerId !== id) return; removeEventListener('pointerup', up); removeEventListener('pointercancel', up); f(); }; addEventListener('pointerup', up); addEventListener('pointercancel', up); };
 // Something you hold down: with a finger, the mouse, or the space bar.
 export function held(b, on) {
   let id = null; const let0 = () => { if (id === null) return; id = null; b.classList.remove('held'); on(false); }, go = (k) => { id = k; b.classList.add('held'); on(true); };
-  b.addEventListener('pointerdown', (e) => { if (e.button > 0 || id !== null) return; e.preventDefault(); b.setPointerCapture(e.pointerId); b.focus({ preventScroll: true }); go(e.pointerId); }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, (e) => { if (e.pointerId === id) let0(); });
+  b.addEventListener('pointerdown', (e) => { if (e.button > 0 || id !== null) return; e.preventDefault(); b.setPointerCapture(e.pointerId); b.focus({ preventScroll: true }); go(e.pointerId); lifted(e.pointerId, () => { if (e.pointerId === id) let0(); }); });
   b.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat && id === null) go('key'); } }); b.addEventListener('keyup', () => { if (id === 'key') let0(); }); b.addEventListener('blur', let0); b.addEventListener('contextmenu', (e) => e.preventDefault()); return b;
 }
 // A pedal lying on its side, for the places without the real one. Further right is harder.
@@ -82,15 +93,16 @@ export function revBar(text, on, key) {
   const c = el('canvas'), b = el('button', { class: 'revbar', 'aria-label': text }, c, el('span', {}, text, key && el('kbd', {}, key))), board = new Board(c); let id = null, v = 0, shown = -1;
   const draw = () => { const x = board.fresh || v !== shown ? board.open() : null; if (!x) return; shown = v; const { w, h } = board, n = Math.max(8, Math.floor(w / 13)), step = w / n; for (let i = 0; i < n; i++) for (let r = 0; r < 3; r++) { const lit = (i + 0.5) / n < v; x.fillStyle = lit ? heatCss(0.3 + 0.65 * i / n, 1) : 'rgba(15,19,21,.6)'; x.beginPath(); x.arc((i + 0.5) * step + (r === 1 ? step * 0.25 : -step * 0.25), h * (0.25 + r * 0.25), 3, 0, 7); x.fill(); } };
   const set = (q) => { v = q; b.classList.toggle('held', q > 0); on(q); draw(); }, at = (e) => { const r = b.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width * 1.12, 0.12, 1); };
-  b.addEventListener('pointerdown', (e) => { if (e.button > 0) return; e.preventDefault(); id = e.pointerId; b.setPointerCapture(id); set(at(e)); }); b.addEventListener('pointermove', (e) => { if (e.pointerId === id) set(at(e)); }); const up = (e) => { if (e.pointerId === id) { id = null; set(0); } }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('contextmenu', (e) => e.preventDefault());
+  b.addEventListener('pointerdown', (e) => { if (e.button > 0) return; e.preventDefault(); id = e.pointerId; b.setPointerCapture(id); set(at(e)); lifted(id, () => { if (e.pointerId === id) { id = null; set(0); } }); }); b.addEventListener('pointermove', (e) => { if (e.pointerId === id) set(at(e)); }); b.addEventListener('contextmenu', (e) => e.preventDefault());
   b.addEventListener('keydown', (e) => { if (e.key === ' ') { e.preventDefault(); if (!e.repeat) set(1); } }); b.addEventListener('keyup', (e) => { if (e.key === ' ') set(0); }); b.addEventListener('blur', () => { if (v && id === null) set(0); }); new ResizeObserver(() => requestAnimationFrame(draw)).observe(b); b.show = (q) => { v = q; b.classList.toggle('held', q > 0); draw(); }; return b;
 }
 
-export function sheet(title, body, kind, foot) { const d = $('#sheet'); if ($('#toast', d)) document.body.append($('#toast')); d.className = kind || ''; d.replaceChildren(el('div', { class: 'head' }, ...[title].flat().map((t) => (typeof t === 'string' ? el('h2', {}, t) : t)), el('button', { class: 'tile', 'aria-label': 'Close', html: icon.close, onclick: () => d.close() })), el('div', { class: 'body' }, body), ...(foot ? [foot] : [])); if (!d.open) d.showModal(); return d; }
+export function sheet(title, body, kind, foot) { const d = $('#sheet'), key = d.open && d.contains(document.activeElement); if ($('#toast', d)) document.body.append($('#toast')); d.className = kind || ''; d.replaceChildren(el('div', { class: 'head' }, ...[title].flat().map((t) => (typeof t === 'string' ? el('h2', { tabIndex: -1 }, t) : t)), el('button', { class: 'tile', 'aria-label': 'Close', html: icon.close, onclick: () => d.close() })), el('div', { class: 'body' }, body), ...(foot ? [foot] : [])); if (!d.open) d.showModal(); else if (key) $('.head h2', d)?.focus({ preventScroll: true }); return d; }
+// Gives a file to the person, and says whether they took it. A browser doesn't tell; the Mac's own window does, by calling saved().
 export async function saveFile(blob, name) {
   const mac = window.webkit?.messageHandlers?.save;
-  if (mac) { const b = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); mac.postMessage({ name, data: btoa(s) }); return; }
-  const a = el('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+  if (mac) { const b = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return new Promise((ok) => { window.saved = ok; mac.postMessage({ name, data: btoa(s) }); }); }
+  const a = el('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); return true;
 }
 
 // An engine's portrait: its own model, drawn once by tools/portraits.mjs when the app is built.

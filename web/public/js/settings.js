@@ -1,5 +1,5 @@
 // Settings, laid out like the other au12 apps: a short list, a page behind each row.
-import { el, portrait, icon, sheet, toggle, toast, saveFile } from './ui.js';
+import { $, el, portrait, icon, sheet, toggle, toast, saveFile } from './ui.js';
 import { settings, saveSettings, built, loadBuild, diff, forgetBuilds } from './state.js';
 import { volume } from './deck.js';
 import { checkup, report, debugOn, debugUntil, setDebug, mark, logLines, clearLog, trace } from './debug.js';
@@ -19,7 +19,9 @@ export function openSettings(app) {
   // A choice between a few things opens in place.
   const choose = (title, k, options, hint) => { const s = el('select', { 'aria-label': title, onchange: () => { const v = options[s.selectedIndex][0]; now.textContent = options[s.selectedIndex][1]; save(k, v); app.layout(); } }, ...options.map(([v, t]) => el('option', { selected: settings[k] === v }, t))), now = el('small', {}, options.find(([v]) => v === settings[k])?.[1] || options[0][1]); return el('label', { class: 'set pickone' }, el('span', {}, el('b', {}, title), now, hint && el('small', { class: 'hint' }, hint)), el('span', { class: 'go', html: icon.updown }), s); };
   const flip = (label, hint, k, not) => toggle({ label, hint, value: not ? !settings[k] : settings[k], on: (v) => save(k, not ? !v : v) });
-  const page = (title, ...body) => sheet([el('button', { class: 'tile', 'aria-label': 'Back to settings', title: 'Back to settings', html: icon.left, onclick: main }), title], el('div', {}, ...body), 'narrow');
+  // The list is as you left it when you come back from a page, and the row you came from has the focus.
+  const box = $('#sheet'); let top = 0; const page = (title, ...body) => { if (!$('.head [title="Back to settings"]', box)) top = $('.body', box).scrollTop; return sheet([el('button', { class: 'tile', 'aria-label': 'Back to settings', title: 'Back to settings', html: icon.left, onclick: back }), title], el('div', {}, ...body), 'narrow'); };
+  const back = () => { const from = $('.head h2', box).textContent, key = box.contains(document.activeElement); main(); $('.body', box).scrollTop = top; if (key) [...box.querySelectorAll('.set')].find((n) => $('b', n)?.textContent === from)?.focus({ preventScroll: true }); };
   const secure = window.isSecureContext, shell = app.shell, saved = shell || (secure && navigator.serviceWorker?.controller), installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone, finger = 'vibrate' in navigator && matchMedia('(pointer: coarse)').matches;
 
   function main() {

@@ -31,6 +31,9 @@ object T {
     fun number(size: Int, color: Color = C.chalk) = TextStyle(fontFamily = Condensed, fontSize = size.sp, fontWeight = FontWeight.SemiBold, color = color, lineHeight = (size * 1.02).sp, fontFeatureSettings = "tnum")
 }
 
+/** Words that don't fit get smaller, down to [least] of their size, as `minimumScaleFactor` does on iPhone. */
+fun shrink(size: Int, least: Float) = androidx.compose.foundation.text.TextAutoSize.StepBased(((size * least * 4).toInt() / 4f).sp, size.sp, 0.25f.sp)      // in quarters, so that what fits has its own size to the last bit
+
 @Composable fun ManifoldTheme(content: @Composable () -> Unit) = MaterialTheme(
     colorScheme = darkColorScheme(primary = C.chalk, onPrimary = C.floor, secondary = C.soft, background = C.floor, onBackground = C.chalk, surface = C.iron, onSurface = C.chalk, surfaceVariant = C.iron2, onSurfaceVariant = C.soft, outline = C.line2, outlineVariant = C.line, error = C.red),
     content = content,

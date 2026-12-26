@@ -40,5 +40,5 @@ Settings, Help and support has the same three things as the web app: **Check eve
 
 - **It crackles (Android).** The phone is late with the sound. The app keeps more of it ready each time that happens, so it should stop within seconds. If it doesn't, close other apps and switch off battery saver. **Check everything** says how often it happened and how hard the phone works.
 - **It sounds thin.** A phone's speaker can't play the lowest notes, which is where a V8 lives. Fuller phone speaker in Settings, Sound lets you hear them by their overtones. Headphones or a speaker still make the biggest difference of anything.
-- **It paused by itself.** Another app took the sound, or the headphones came out. Tap Go on.
+- **It paused by itself.** Another app took the sound, or the headphones came out. After a call it goes on by itself; otherwise tap Go on.
 - **The picture gets coarser when the phone is warm.** It lowers its detail to keep up, and brings it back. Settings, Picture can hold it high or low.

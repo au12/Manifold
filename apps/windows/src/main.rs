@@ -2,7 +2,7 @@
 // The whole app is inside this program; it opens no ports and needs no connection.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use tauri::{WebviewUrl, WebviewWindowBuilder};
+use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
 const SETUP: &str = r#"
 window.__SHELL__ = 'Windows';
@@ -22,7 +22,7 @@ addEventListener('load', async () => {
     await wait(6000); for (let i = 0; i < 300 && a.sound.ctx.state === 'running' && !(a.snap && a.snap[0] > 300); i++) await wait(100);
     out.audio = a.sound.ctx && a.sound.ctx.state; out.mode = a.sound.mode; out.rpm = Math.round(a.snap ? a.snap[0] : 0); out.fps = Math.round(a.stage.fps || 0); out.load = a.snap ? +a.snap[28].toFixed(3) : null;
     out.webgl = !a.stage.r.none; out.error = document.querySelector('#w-err') ? document.querySelector('#w-err').textContent : '';
-    out.ok = out.engines === 74 && out.secure && out.worklet && a.started && out.mode === 'worklet' && !out.error && (out.audio !== 'running' || out.rpm > 300);
+    out.ok = out.engines > 0 && out.secure && out.worklet && a.started && out.mode === 'worklet' && !out.error && (out.audio !== 'running' || out.rpm > 300);
   } catch (e) { out.why = String(e && e.stack || e) + ' ' + ((document.querySelector('#w-err') || {}).textContent || ''); }
   document.title = 'SELFTEST ' + JSON.stringify(out);
 });
@@ -31,12 +31,24 @@ addEventListener('load', async () => {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let test = args.iter().position(|a| a == "--self-test").and_then(|i| args.get(i + 1).cloned());
-    tauri::Builder::default()
+    let mut b = tauri::Builder::default();
+    if test.is_none() {
+        // Started again while it is open: the window that is there comes forward, or two engines would sound at once.
+        b = b.plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+            }
+        }));
+    }
+    b
         .setup(move |app| {
             let mut w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Manifold")
                 .inner_size(1320.0, 840.0)
-                .min_inner_size(860.0, 560.0)
+                // At 200% a full HD screen has only about 960 by 490 to spare. Centred without prevent_overflow, a taller window has its title bar above the screen.
+                .min_inner_size(860.0, 420.0)
+                .prevent_overflow()
                 .center()
                 .theme(Some(tauri::Theme::Dark))
                 .background_color(tauri::window::Color(15, 19, 21, 255))

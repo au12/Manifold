@@ -10,7 +10,7 @@ export const STOCK = { manifold: 0, cat: 0, mid: 0, muffler: 0, exit: 0, valve: 
 const builds = get('fo.builds', {});
 export const stockBuild = (e) => ({ parts: { ...STOCK }, tune: { ...e.tune } });
 export const loadBuild = (e) => { const b = builds[e.id]; return { parts: { ...STOCK, ...b?.parts }, tune: { ...e.tune, ...b?.tune } }; };
-export function saveBuild(e, b) { const d = diff(e, b); if (d.n) builds[e.id] = { parts: d.parts, tune: d.tune }; else delete builds[e.id]; put('fo.builds', builds); }
+export function saveBuild(e, b) { const d = diff(e, b), now = get('fo.builds', {}); for (const all of [builds, now]) if (d.n) all[e.id] = { parts: d.parts, tune: d.tune }; else delete all[e.id]; put('fo.builds', now); }        // another tab may have saved other engines since
 export function diff(e, b) {
   const parts = {}, tune = {}; let n = 0;
   for (const k in STOCK) if (b.parts[k] !== STOCK[k]) { parts[k] = b.parts[k]; n++; }
@@ -19,7 +19,7 @@ export function diff(e, b) {
 }
 export const built = () => Object.keys(builds);
 export function forgetBuilds() { for (const k in builds) delete builds[k]; put('fo.builds', builds); }
-const starred = new Set(get('fo.stars', []));
+const starred = new Set([get('fo.stars', [])].flat());
 export const stars = { has: (id) => starred.has(id), flip: (id) => { if (!starred.delete(id)) starred.add(id); put('fo.stars', [...starred]); return starred.has(id); } };
 export const toured = { get: () => get('fo.toured', false), set: () => put('fo.toured', true) };        // whether the walk through the simulation has opened by itself
 export const last = { get: () => get('fo.last', null), set: (id) => put('fo.last', id) };

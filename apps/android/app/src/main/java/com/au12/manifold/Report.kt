@@ -95,5 +95,7 @@ object Crash {
     }
     fun text(thread: String, e: Throwable) = "${Trace.time()} ${BuildConfig.VERSION_NAME}, thread $thread\n" + e.stackTraceToString().lines().take(60).joinToString("\n") { Trace.clean(it.replace("\t", "  ")) }
     fun last(c: Context): String? = File(c.filesDir, FILE).takeIf { it.exists() }?.readText()
+    /** Which crash it is: its time, the version and the thread. */
+    fun name(c: Context): String? = last(c)?.lineSequence()?.firstOrNull()
     fun forget(c: Context) { File(c.filesDir, FILE).delete() }
 }

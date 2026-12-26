@@ -14,8 +14,9 @@ export function pick(app) {
     n.append(portrait(e), ...(changed.has(e.id) ? [el('span', { class: 'was', title: 'Changed from stock', html: icon.wrench })] : []), el('button', { class: 'open', title: `${e.name}: ${e.blurb}`, onclick: () => choose(e) }, el('b', {}, e.short), el('em', {}, [layoutName(e), e.litres && `${e.litres.toFixed(1)} L`, e.hp && `${e.hp.toLocaleString('en-US')} hp`].filter(Boolean).map((t) => t.replace(/ /g, '\u00a0')).join(' \u00b7 '))), star); return n;
   };
   const draw = () => {
-    const q = find.value.toLowerCase().split(/[\s,]+/).filter(Boolean), fam = new Map(); shown = []; at = -1;
-    for (const e of app.engines) if ((!family || (family === '*' ? stars.has(e.id) : e.family === family)) && q.every((w) => words(e).includes(w))) { if (!fam.has(e.family)) fam.set(e.family, []); fam.get(e.family).push(e); }
+    const q = find.value.toLowerCase().split(/[\s,]+/).filter(Boolean), fam = new Map(), hits = app.engines.filter((e) => q.every((w) => words(e).includes(w))), own = (e) => !family || (family === '*' ? stars.has(e.id) : e.family === family); shown = []; at = -1;
+    if (q.length && hits.length && !hits.some(own)) { family = ''; [...chips.children].forEach((b, i) => b.setAttribute('aria-pressed', String(!i))); chips.scrollLeft = 0; }        // none in this family, but there is one: look through them all
+    for (const e of hits.filter(own)) { if (!fam.has(e.family)) fam.set(e.family, []); fam.get(e.family).push(e); }
     list.replaceChildren(...[...fam].map(([name, es]) => el('section', {}, el('h3', {}, name, el('small', {}, String(es.length))), el('div', { class: 'grid' }, ...es.map((e) => { const n = card(e); shown.push({ n, e }); return n; }))))); if (!fam.size) list.replaceChildren(el('div', { class: 'none' }, el('h3', {}, family === '*' && !q.length ? 'No favourites yet' : 'No engine matches'), el('p', {}, family === '*' && !q.length ? 'Press the star on an engine to keep it here.' : 'Try a maker, a layout like V8, a code like 2JZ, or a word like turbo.')));
     if (q.length) mark(0); const body = list.closest('.body'); if (body) body.scrollTop = 0;
   };

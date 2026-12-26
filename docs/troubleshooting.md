@@ -4,7 +4,7 @@ Open Settings, Help and support, **Check everything**. It looks at the sound, th
 
 - **No sound:** check the device's volume and the browser tab's mute. Tap Start again: browsers pause sound when a page has been in the background.
 - **Crackling:** the device cannot keep up. Close other apps, or pick an engine with fewer cylinders. The check shows how much of its time the simulation uses.
-- **Pedals feel late:** the page is on http, or you are on Bluetooth headphones, which add up to a quarter of a second.
+- **Pedals feel late:** the page is on http, or you are on Bluetooth headphones, which add up to a quarter of a second. A phone's browser always keeps 80 ms of sound ready, so that it doesn't crackle.
 - **Jerky picture:** within a few seconds it lowers its detail by itself, as far as it needs to run evenly. Settings, Picture can keep it low.
 - **No engine drawn:** WebGL 2 is off. Turn on hardware acceleration in the browser. Everything else still works.
 

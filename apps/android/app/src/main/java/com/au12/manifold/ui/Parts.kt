@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -40,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,6 +62,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -71,6 +75,8 @@ import com.au12.manifold.Car
 import com.au12.manifold.Core
 import com.au12.manifold.Machine
 import com.au12.manifold.R
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Plays back the drawing orders of `apps/phone/sheet.hpp` and `core/show.hpp`. */
 class Pen(private val font: Typeface?, private val narrow: Typeface?) {
@@ -123,18 +129,19 @@ fun Modifier.plate(on: Boolean = false, shape: RoundedCornerShape = Small) = cli
     Row(modifier.clip(shape).background(if (on) C.chalk else if (down) C.iron3 else if (dim) C.floor else C.iron2).border(1.dp, if (on) C.chalk else if (down) C.line2 else C.line, shape).clickable(i, null, enabled, role = Role.Button, onClick = onClick), Arrangement.Center, Alignment.CenterVertically, content)
 }
 @Composable fun Plain(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false, icon: ImageVector? = null) = Press(onClick, modifier.heightIn(min = 48.dp), on) {
-    Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) { if (icon != null) { Icon(icon, null, Modifier.size(20.dp), if (on) C.floor else C.chalk); Spacer(Modifier.width(8.dp)) }; Text(text, style = T.button, color = if (on) C.floor else C.chalk, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) { if (icon != null) { Icon(icon, null, Modifier.size(20.dp), if (on) C.floor else C.chalk); Spacer(Modifier.width(8.dp)) }; Text(text, style = T.button, color = if (on) C.floor else C.chalk, maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = shrink(16, 0.8f)) }
 }
 @Composable fun IconPress(icon: ImageVector, name: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false) = Press(onClick, modifier.size(48.dp).semantics { contentDescription = name }, on) { Icon(icon, null, Modifier.size(23.dp), if (on) C.floor else C.chalk) }
 
 /** A few words side by side, one of them chosen. */
-@Composable fun <V> Segments(options: List<Pair<V, String>>, chosen: V, modifier: Modifier = Modifier, height: Dp = 44.dp, onPick: (V) -> Unit) = Row(modifier.height(height).clip(Small).background(C.iron).border(1.dp, C.line, Small).padding(3.dp)) {
+@Composable fun <V> Segments(options: List<Pair<V, String>>, chosen: V, modifier: Modifier = Modifier, height: Dp = 44.dp, onPick: (V) -> Unit) = Row(modifier.selectableGroup().height(height).clip(Small).background(C.iron).border(1.dp, C.line, Small).padding(3.dp)) {
     options.forEach { (v, name) -> val on = v == chosen
-        Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(9.dp)).background(if (on) C.chalk else Color.Transparent).clickable(role = Role.RadioButton) { onPick(v) }.semantics { this.role = Role.RadioButton }, Alignment.Center) { Text(name, style = T.button.copy(fontSize = T.small.fontSize), color = if (on) C.floor else C.soft, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) } }
+        Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(9.dp)).background(if (on) C.chalk else Color.Transparent).selectable(on, role = Role.RadioButton) { onPick(v) }, Alignment.Center) { Text(name, style = T.button.copy(fontSize = T.small.fontSize), color = if (on) C.floor else C.soft, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) } }
 }
-@Composable fun Flip(on: Boolean, onChange: (Boolean) -> Unit) = Switch(on, onChange, colors = SwitchDefaults.colors(checkedThumbColor = C.floor, checkedTrackColor = C.chalk, checkedBorderColor = C.chalk, uncheckedThumbColor = C.quiet, uncheckedTrackColor = C.iron, uncheckedBorderColor = C.line2))
+/** Only the picture of a switch: the row it stands in is what you tap, and what a screen reader reads. */
+@Composable fun Flip(on: Boolean) = Switch(on, null, colors = SwitchDefaults.colors(checkedThumbColor = C.floor, checkedTrackColor = C.chalk, checkedBorderColor = C.chalk, uncheckedThumbColor = C.quiet, uncheckedTrackColor = C.iron, uncheckedBorderColor = C.line2))
 @Composable fun Slide(value: Float, onChange: (Float) -> Unit, onDone: () -> Unit = {}, modifier: Modifier = Modifier, name: String = "") = Slider(value.coerceIn(0f, 1f), onChange, modifier.height(36.dp).semantics { contentDescription = name }, onValueChangeFinished = onDone, colors = SliderDefaults.colors(thumbColor = C.chalk, activeTrackColor = C.chalk, inactiveTrackColor = C.line))
-@Composable fun Chip(text: String, on: Boolean, onClick: () -> Unit) = Box(Modifier.height(40.dp).clip(CircleShape).background(if (on) C.chalk else C.iron2).border(1.dp, if (on) C.chalk else C.line, CircleShape).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 15.dp), Alignment.Center) { Text(text, style = T.button.copy(fontSize = T.body.fontSize), color = if (on) C.floor else C.soft, maxLines = 1) }
+@Composable fun Chip(text: String, on: Boolean, onClick: () -> Unit) = Box(Modifier.height(40.dp).clip(CircleShape).background(if (on) C.chalk else C.iron2).border(1.dp, if (on) C.chalk else C.line, CircleShape).selectable(on, role = Role.Button, onClick = onClick).padding(horizontal = 15.dp), Alignment.Center) { Text(text, style = T.button.copy(fontSize = T.body.fontSize), color = if (on) C.floor else C.soft, maxLines = 1) }
 
 // ---- pedals ------------------------------------------------------------------------------------------------------------
 /** How far down a thumb holds something: nothing, or 0.12 at the bottom edge to 1 a good way up. */
@@ -147,10 +154,15 @@ fun Modifier.held(onChange: (Float) -> Unit, across: Boolean = false): Modifier 
     }
 }
 
+/** What a screen reader or a switch can do with something you hold: it holds it for a moment and lets go. */
+@Composable fun Modifier.moment(name: String, onChange: (Float) -> Unit): Modifier { val scope = rememberCoroutineScope(); val send by rememberUpdatedState(onChange)
+    return semantics { contentDescription = name; role = Role.Button; onClick("hold for two seconds") { scope.launch { try { send(0.9f); delay(2000) } finally { send(0f) } }; true } }
+}
+
 /** A drilled metal pedal. Hold it, and slide up to press harder. It leans away under your thumb, and the glow in the holes is the heat you are making. */
 @Composable fun Pedal(name: String, holes: Int, modifier: Modifier, glow: () -> Float, onChange: (Float) -> Unit) {
     var v by remember { mutableFloatStateOf(0f) }; val send by rememberUpdatedState(onChange)
-    Box(modifier.semantics { contentDescription = name; role = Role.Button }.held({ v = it; send(it) })) {
+    Box(modifier.moment(name) { v = it; send(it) }.held({ v = it; send(it) })) {
         Canvas(Modifier.fillMaxSize()) {
             val far = v * size.width * 0.07f; val drop = v * size.height * 0.05f; val r = 16.dp.toPx(); val w = size.width; val h = size.height
             // Seen from above, the top of the pedal goes away from you as it is pressed.
@@ -166,13 +178,13 @@ fun Modifier.held(onChange: (Float) -> Unit, across: Boolean = false): Modifier 
 /** A pedal lying on its side, for the pages without the real one. */
 @Composable fun RevBar(text: String, modifier: Modifier, onChange: (Float) -> Unit) {
     var v by remember { mutableFloatStateOf(0f) }; val send by rememberUpdatedState(onChange)
-    Box(modifier.height(56.dp).clip(Round).background(C.iron2).border(1.dp, if (v > 0) C.line2 else C.line, Round).semantics { contentDescription = text; role = Role.Button }.held({ v = it; send(it) }, across = true), Alignment.Center) {
+    Box(modifier.height(56.dp).clip(Round).background(C.iron2).border(1.dp, if (v > 0) C.line2 else C.line, Round).moment(text) { v = it; send(it) }.held({ v = it; send(it) }, across = true), Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) { val n = (size.width / 13.dp.toPx()).toInt().coerceAtLeast(8); val step = size.width / n; for (i in 0 until n) for (row in 0..2) { val on = (i + 0.5f) / n < v; val x = (i + 0.5f) * step + if (row == 1) step * 0.25f else -step * 0.25f; drawCircle(if (on) C.heat(0.3f + 0.65f * i / n) else C.floor, 3.dp.toPx(), Offset(x, size.height * (0.25f + row * 0.25f)), alpha = if (on) 1f else 0.6f) } }
         Text(text, Modifier.clip(CircleShape).background(C.iron2.copy(alpha = 0.92f)).padding(horizontal = 14.dp, vertical = 5.dp), style = T.button.copy(fontSize = T.body.fontSize))
     }
 }
-@Composable fun Held(text: String, modifier: Modifier, onChange: (Boolean) -> Unit) { var on by remember { mutableStateOf(false) }; val send by rememberUpdatedState(onChange)
-    Box(modifier.height(56.dp).plate(on, Round).semantics { contentDescription = text; role = Role.Button }.held({ val d = it > 0; if (d != on) { on = d; send(d) } }), Alignment.Center) { Text(text, Modifier.padding(horizontal = 14.dp), style = T.button.copy(fontSize = T.body.fontSize), color = if (on) C.floor else C.chalk, textAlign = TextAlign.Center) } }
+@Composable fun Held(text: String, modifier: Modifier, onChange: (Boolean) -> Unit) { var on by remember { mutableStateOf(false) }; val send by rememberUpdatedState(onChange); val set = { d: Boolean -> if (d != on) { on = d; send(d) } }
+    Box(modifier.height(56.dp).plate(on, Round).moment(text) { set(it > 0) }.held({ set(it > 0) }), Alignment.Center) { Text(text, Modifier.padding(horizontal = 14.dp), style = T.button.copy(fontSize = T.body.fontSize), color = if (on) C.floor else C.chalk, textAlign = TextAlign.Center, maxLines = 1, autoSize = shrink(15, 0.8f)) } }
 
 @Composable fun Title(text: String, modifier: Modifier = Modifier) = Text(text, modifier, style = T.title)
 @Composable fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(modifier.fillMaxWidth().clip(Round).background(C.iron).border(1.dp, C.line, Round), content = content)

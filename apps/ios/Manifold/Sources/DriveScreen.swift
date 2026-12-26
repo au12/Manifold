@@ -5,7 +5,7 @@ struct DriveScreen: View { let m: Machine, stage: Stage, share: ([Any]) -> Void
         let flat = g.size.flat, beside = flat || g.size.width >= 1000, wide = !flat && g.size.width >= 700, short = g.size.height < 660, build = m.awake && m.panel == .build
         ZStack(alignment: .top) {
             Header(m: m, flat: flat && m.awake, stage: stage).below(stage)
-            if !m.awake { Starter(m: m, flat: flat).above(stage).frame(maxHeight: .infinity, alignment: .bottom) }
+            if !m.awake { Cold(m: m, flat: flat, wide: g.size.width, stage: stage) }
             Sliding(shown: build, from: beside ? .trailing : .bottom, whole: g.size, stage: stage) { report in
                 BuildPanel(m: m).frame(width: beside ? (flat ? 400 : 460) : nil, height: beside ? nil : g.size.height * (short ? 0.59 : 0.62)).measured(report)
             }
@@ -38,10 +38,21 @@ private struct Header: View { let m: Machine, flat: Bool, stage: Stage
     }.padding(.horizontal, 12).padding(.vertical, 6) }
 }
 
+/// Where that one button stands: under the engine, or on a phone on its side at the right, so that the engine has the whole height.
+/// One view for both, because one on its way out while the phone turns would still say where it is.
+private struct Cold: View { let m: Machine, flat: Bool, wide: CGFloat, stage: Stage
+    private var room: CGFloat? { flat ? min(360, wide * 0.46) : nil }
+    private var most: DynamicTypeSize { flat ? .xLarge : .accessibility1 }
+    var body: some View {
+        Starter(m: m, flat: flat).frame(width: room)
+            .whereabouts { r in if flat { stage.right = r.minX; stage.bottom = 0 } else { stage.bottom = r.minY; stage.right = 0 } }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: flat ? .bottomTrailing : .bottom).dynamicTypeSize(...most)
+    }
+}
 /// Before anything runs there is one button. The engine behind it is cold and dark until it is pressed.
 private struct Starter: View { let m: Machine, flat: Bool
     var body: some View { VStack(spacing: 22) { StartButton(m: m, side: flat ? 104 : 148)
-        if !flat { Text("\(m.garage.cars.count) engines, simulated from the crankshaft out. No recordings: you hear gas leaving cylinders.").words().multilineTextAlignment(.center).frame(maxWidth: 320) }
+        Text("\(m.garage.cars.count) engines, simulated from the crankshaft out. No recordings: you hear gas leaving cylinders.").words().multilineTextAlignment(.center).frame(maxWidth: 320)
         Plain(text: "How the sound is made") { m.openTour() }.fixedSize().padding(.top, flat ? -12 : -4) }.padding(.bottom, flat ? 10 : 30) }
 }
 /// The rim of the start button fills with the revs.
@@ -112,7 +123,8 @@ private struct Tools: View { let m: Machine, share: ([Any]) -> Void
 }
 func speedName(_ p: Double) -> String { p > 0.45 ? "Half" : "1/\(Int((1 / p).rounded()))" }
 private struct Tool: View { let icon: String, name: String, on: Bool, says: String; let go: () -> Void
-    var body: some View { Button(action: go) { VStack(spacing: 4) { Image(systemName: icon).font(.system(size: 19, weight: .regular)).foregroundStyle(on ? C.floor : C.chalk).frame(height: 23); Text(name).label(on ? C.floor : C.soft).lineLimit(1).minimumScaleFactor(0.7) }.padding(.horizontal, 2).frame(maxWidth: .infinity).frame(height: 58) }.buttonStyle(PressStyle(on: on)).accessibilityLabel(says) }
+    var body: some View { Button(action: go) { VStack(spacing: 4) { Image(systemName: icon).font(.system(size: 19, weight: .regular)).foregroundStyle(on ? C.floor : C.chalk).frame(height: 23); Text(name).label(on ? C.floor : C.soft).lineLimit(1).minimumScaleFactor(0.7) }.padding(.horizontal, 2).frame(maxWidth: .infinity).frame(height: 58) }.buttonStyle(PressStyle(on: on))
+        .accessibilityLabel(says).accessibilityValue(name).accessibilityInputLabels([name, says]).accessibilityAddTraits(on ? .isSelected : []) }      // the name you see is what Voice Control listens for
 }
 
 // MARK: the instruments
@@ -181,9 +193,12 @@ private struct ListenPanel: View { let m: Machine, brief: Bool
 }
 private struct SlowPanel: View { let m: Machine, brief: Bool
     var body: some View { let least = Machine.detents.last!; Card { VStack(alignment: .leading, spacing: 2) {
-        HStack { Text(m.pace >= 1 ? "Real time" : m.pace > 0.45 ? "Half speed" : "\(commas(1 / m.pace)) times slower").strong(); Spacer(); if m.pace < 1 { Button { m.setPace(1) } label: { Text("Back to real time").small(C.chalk).padding(6) }.buttonStyle(Quiet()) } }
+        HStack { Text(m.pace >= 1 ? "Real time" : m.pace > 0.45 ? "Half speed" : "\(commas(1 / m.pace)) times slower").strong(); Spacer(); if m.pace < 1 { Button { m.setPace(1) } label: { Text("Back to real time").small(C.chalk).padding(.horizontal, 6).padding(.vertical, 12) }.buttonStyle(Quiet()).padding(.vertical, -6) } }      // easy to hit, and the line stays as low as it was
         Slide(value: log(m.pace) / log(least), name: "How fast time goes") { m.setPace(pow(least, $0)) }
-        GeometryReader { g in ForEach(Machine.detents, id: \.self) { d in Button { m.setPace(d) } label: { Text(d == 1 ? "Real" : speedName(d)).label(abs(m.pace - d) < 1e-6 ? C.chalk : C.quiet) }.buttonStyle(Quiet()).position(x: 11 + log(d) / log(least) * (g.size.width - 22), y: 9) } }.frame(height: 18)
+        GeometryReader { g in ForEach(Machine.detents, id: \.self) { d in speed(d).position(x: 11 + log(d) / log(least) * (g.size.width - 22), y: 13) } }.frame(height: 26)
         if !brief { Text("Nothing is faked: the sound, flames and pressure are the same simulation, stretched.").small().padding(.top, 4) }
     }.padding(.horizontal, 14).padding(.vertical, 10) }.frame(maxWidth: 520) }
+    /// A thumb gets more than the letters: up to where the next one begins, and a little over the row.
+    private func speed(_ d: Double) -> some View { let on = abs(m.pace - d) < 1e-6
+        return Button { m.setPace(d) } label: { Text(d == 1 ? "Real" : speedName(d)).label(on ? C.chalk : C.quiet).frame(width: d > 0.4 ? 32 : 44, height: 36).contentShape(Rectangle()) }.buttonStyle(Quiet()).accessibilityAddTraits(on ? .isSelected : []) }
 }

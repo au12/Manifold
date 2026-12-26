@@ -2,12 +2,15 @@ package main
 
 import (
 	"compress/gzip"
+	"context"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 )
 
 func site(t *testing.T) http.Handler {
@@ -76,5 +79,42 @@ func TestRefuses(t *testing.T) {
 		if get(h, "GET", "/nope", nil).Header.Get(k) == "" {
 			t.Errorf("no %s", k)
 		}
+	}
+}
+
+// A container that is updated is stopped while somebody may be loading the page.
+func TestStopsAfterTheLastDownload(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	started, done, ended := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+	go func() {
+		err := serve(stop, l, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			close(started)
+			time.Sleep(300 * time.Millisecond)
+			_, _ = w.Write([]byte("all of it"))
+			close(done)
+		}))
+		select {
+		case <-done:
+		default:
+			t.Error("stopped in the middle of a download")
+		}
+		ended <- err
+	}()
+	go func() { <-started; cancel() }()
+	r, err := http.Get("http://" + l.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Body.Close()
+	if b, err := io.ReadAll(r.Body); err != nil || string(b) != "all of it" {
+		t.Fatal(string(b), err)
+	}
+	if err := <-ended; err != nil {
+		t.Fatal(err)
 	}
 }

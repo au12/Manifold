@@ -18,7 +18,7 @@ final class Files: NSObject, WKURLSchemeHandler {
     func webView(_ v: WKWebView, stop task: WKURLSchemeTask) {}
 }
 
-final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, NSMenuItemValidation {
     var window: NSWindow!
     var web: WKWebView!
     let testFile: String? = { let a = CommandLine.arguments; return a.firstIndex(of: "--self-test").flatMap { $0 + 1 < a.count ? a[$0 + 1] : nil } }()
@@ -35,11 +35,13 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         web.navigationDelegate = self; web.uiDelegate = self
         web.setValue(false, forKey: "drawsBackground")
 
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1320, height: 840), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        // A MacBook set to larger text has less room than 1320 by 840, and the red button would open beside the screen.
+        let room = NSScreen.main?.visibleFrame.size ?? NSSize(width: 1320, height: 900)
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: min(1320, room.width), height: min(840, room.height - 32)), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.title = "Manifold"
         window.appearance = NSAppearance(named: .darkAqua)
         window.backgroundColor = NSColor(red: 0.059, green: 0.075, blue: 0.082, alpha: 1)
-        window.contentMinSize = NSSize(width: 860, height: 560)
+        window.contentMinSize = NSSize(width: 860, height: 420)        // as on Windows. A window opened lower than this would come back taller than the screen the next time
         window.collectionBehavior = .fullScreenPrimary
         window.isReleasedWhenClosed = false
         window.contentView = web
@@ -67,30 +69,37 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
 
     func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) {
         if m.name == "test", let s = m.body as? String { return finish(s) }
-        guard m.name == "save", let d = m.body as? [String: String], let name = d["name"], let data = d["data"].flatMap({ Data(base64Encoded: $0) }) else { return }
+        guard m.name == "save" else { return }
+        guard let d = m.body as? [String: String], let name = d["name"], let data = d["data"].flatMap({ Data(base64Encoded: $0) }) else { return saved(false) }
         let p = NSSavePanel()
         p.nameFieldStringValue = Assets.safeName(name)
         p.beginSheetModal(for: window) { r in
-            guard r == .OK, let url = p.url else { return }
-            do { try data.write(to: url) } catch { NSAlert(error: error).runModal() }
+            var kept = false
+            if r == .OK, let url = p.url { do { try data.write(to: url); kept = true } catch { NSAlert(error: error).runModal() } }
+            self.saved(kept)
         }
     }
+    /// The page waits for this before it says that a recording is kept.
+    func saved(_ kept: Bool) { web.evaluateJavaScript("window.saved && window.saved(\(kept)); 0") }
     func finish(_ s: String) {
         guard let f = testFile else { return }
         try? s.write(toFile: f, atomically: true, encoding: .utf8); print(s)
         exit(s.contains("\"ok\":true") ? 0 : 1)
     }
 
-    func js(_ s: String) { web.evaluateJavaScript("window.manifold && window.manifold.started && (() => { \(s) })()") }
-    @objc func startStop() { js("manifold.ignition()") }
-    @objc func nextEngine() { js("manifold.step(1)") }
-    @objc func previousEngine() { js("manifold.step(-1)") }
-    @objc func allEngines() { js("document.querySelector('#name').click()") }
-    @objc func garage() { js("document.querySelector('#b-garage').click()") }
-    @objc func quiz() { js("manifold.tab(manifold.quiz.on ? 'drive' : 'quiz')") }
-    @objc func record() { js("manifold.record()") }
-    @objc func settings() { js("document.querySelector('#b-settings').click()") }
+    /// The page knows what may happen now: in the quiz, in the walk or before the start. See menu() in app.js.
+    func pick(_ what: String) { web.evaluateJavaScript("window.manifold && manifold.menu && manifold.menu('\(what)'); 0") }
+    @objc func startStop() { pick("start") }
+    @objc func nextEngine() { pick("next") }
+    @objc func previousEngine() { pick("previous") }
+    @objc func allEngines() { pick("engines") }
+    @objc func garage() { pick("build") }
+    @objc func quiz() { pick("quiz") }
+    @objc func record() { pick("record") }
+    @objc func settings() { pick("settings") }
     @objc func source() { NSWorkspace.shared.open(URL(string: "https://github.com/au12/Manifold")!) }
+    /// Behind an open save panel the page stays as it is: a second recording could take the answer meant for the first.
+    func validateMenuItem(_ i: NSMenuItem) -> Bool { i.action == #selector(source) || window?.attachedSheet == nil }
 }
 
 func menu(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem { let m = NSMenu(title: title); items.forEach(m.addItem); let i = NSMenuItem(); i.submenu = m; return i }

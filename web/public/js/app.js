@@ -8,28 +8,30 @@ import { layoutName, pick } from './picker.js';
 import { openSettings } from './settings.js';
 import { Tour } from './tour.js';
 import { settings, saveSettings, loadBuild, saveBuild, stockBuild, diff, last, toured, link, fromLink } from './state.js';
-import { $, el, flag, place, saveFile, toast, write } from './ui.js';
+import { $, el, flag, place, saveFile, sheet, toast, write } from './ui.js';
 import { Rhythm } from './rhythm.js';
 import { trace } from './debug.js';
 
 const app = {
   shell: window.__SHELL__ || '', version: 'dev', settings, sound: new Sound(), rhythm: new Rhythm(), started: false, on: false, ped: { gas: 0, brake: 0 }, keys: new Set(), pace: 1, demo: false, lever: settings.automatic ? 1 : 0, snapAt: 0, sections: '',
   async boot() {
-    const [list, wasm, ver] = await Promise.all([fetch('engines.json').then((r) => r.json()), fetch('engine.wasm').then((r) => { if (!r.ok) throw new Error('The simulation did not load'); return r.arrayBuffer(); }), fetch('version.json').then((r) => r.json()).catch(() => ({ version: 'dev' })), document.fonts?.load('600 20px "Barlow Condensed"')]);
+    const [list, wasm, ver] = await Promise.all([fetch('engines.json').then((r) => { if (!r.ok) throw new Error('The list of engines did not load'); return r.json(); }), fetch('engine.wasm').then((r) => { if (!r.ok) throw new Error('The simulation did not load'); return r.arrayBuffer(); }), fetch('version.json').then((r) => r.json()).catch(() => ({ version: 'dev' })), document.fonts?.load('600 20px "Barlow Condensed"').catch(() => 0)]);       // without its letters it still runs
     this.engines = list; this.wasm = wasm; this.version = ver.version; this.bench = await bench(wasm).catch(() => null); this.core = this.bench?.core;
     const shared = fromLink(location.hash, list); this.engine = shared?.engine || list.find((e) => e.id === last.get()) || list.find((e) => e.id === 'vw-cc') || list[0]; this.build = shared?.build || loadBuild(this.engine);
     this.sheet = $('#sheet'); this.stage = new Stage($('#scene')); this.garage = new Garage(this); this.quiz = new Quiz(this); this.deck = new Deck(this); this.tour = new Tour(this);
-    $('#app').hidden = false; this.wire(); this.layout(); this.show(); this.applySettings(); this.sound.onSnap = (s) => this.heard(s); this.sound.onInside = (m) => this.tour.hear(m); this.t = performance.now(); requestAnimationFrame((t) => this.frame(t));
-    const go = $('#go'); go.disabled = false; $('#go b').textContent = 'Start'; go.onclick = () => this.begin(); if (shared) $('#w-text').textContent = `Someone sent you a ${this.engine.name}. Hear what they did to it.`; go.focus({ preventScroll: true }); $('#w-tour').hidden = !this.tour.able; $('#w-tour').onclick = () => this.tour.open(); if (!toured.get() && !location.hash) this.tour.open();
+    document.body.classList.remove('loading'); this.wire(); this.layout(); this.show(); this.applySettings(); this.sound.onSnap = (s) => this.heard(s); this.sound.onInside = (m) => this.tour.hear(m); this.sound.onDead = () => this.died(); this.t = performance.now(); requestAnimationFrame((t) => this.frame(t));
+    const go = $('#go'); go.disabled = false; go.classList.remove('crank'); $('#go b').textContent = 'Start'; $('#w-err').textContent = ''; go.onclick = () => this.begin(); if (shared) $('#w-text').textContent = `Someone sent you a ${this.engine.name}. Hear what they did to it.`; go.focus({ preventScroll: true }); $('#w-tour').hidden = !this.tour.able; $('#w-tour').onclick = () => this.tour.open(); if (!toured.get() && !location.hash) this.tour.open();
     if (this.stage.r.none) $('#w-err').textContent = 'This browser cannot draw the engine, because WebGL 2 is off or missing. You can still hear and drive it.';
     this.offline(); trace('app', 'ready', `${list.length} engines, version ${this.version}`);
   },
   // The first tap or key: browsers keep a page silent until then.
   async begin(quiet) {
     if (this.started || this.starting) return this.starting; const go = $('#go'), word = $('#go b'); go.disabled = true; go.classList.add('crank'); word.textContent = 'Turning'; let done; this.starting = new Promise((ok) => { done = ok; });
-    try { await this.sound.start(this.wasm.slice(0)); } catch (e) { trace('error', 'sound did not start', String(e.message)); $('#w-err').textContent = `The sound could not start: ${e.message}. Try another browser, or update this one.`; go.disabled = false; go.classList.remove('crank'); word.textContent = 'Try again'; this.starting = null; this.sound = Object.assign(new Sound(), { onSnap: this.sound.onSnap }); done(); return; }
+    try { await this.sound.start(this.wasm.slice(0)); } catch (e) { trace('error', 'sound did not start', String(e.message)); $('#w-err').textContent = 'The sound could not start. Check the connection and the speakers, then try again or use another browser.'; go.disabled = false; go.classList.remove('crank'); word.textContent = 'Retry'; this.starting = null; const { onSnap, onInside, onDead, ctx } = this.sound; ctx?.close().catch(() => {}); this.sound = Object.assign(new Sound(), { onSnap, onInside, onDead }); done(); return; }
     this.started = true; document.body.classList.add('live'); $('#welcome').remove(); this.sound.sent = {}; this.applySettings(); if (!quiet) this.play('cold'); this.awake(); this.layout(); done(); if (location.hash === '#quiz' && !quiet) this.tab('quiz');
   },
+  // The simulation ran into an error and is gone. Nobody has seen it happen by itself, so there is no clever way back, but nobody should sit there wondering.
+  died() { sheet('The sound stopped', el('div', {}, el('p', { class: 'says' }, 'The simulation ran into an error. Your builds and settings are kept.'), el('button', { class: 'main', onclick: () => location.reload() }, 'Start again')), 'narrow note'); },
   get index() { return this.engines.indexOf(this.engine); },
   get changes() { return diff(this.engine, this.build).n; },
 
@@ -67,12 +69,21 @@ const app = {
     const on = (id, f) => { $(id).onclick = f; }; on('#prev', () => this.step(-1)); on('#next', () => this.step(1)); on('#name', () => pick(this)); on('#b-settings', () => openSettings(this)); on('#tab-quiz', () => this.tab('quiz'));
     on('#start', () => this.ignition()); on('#up', () => this.shift(1)); on('#down', () => this.shift(-1)); on('#b-garage', () => (this.garage.open ? this.garage.hide() : this.garage.show())); on('#b-view', () => { const v = ['engine', 'exhaust', 'apart']; this.view(v[(v.indexOf(this.stage.view) + 1) % 3]); });
     on('#b-mic', () => this.deck.open('listen')); on('#b-pace', () => { if (this.pace < 1) { this.setPace(1); if (this.deck.card === 'slow') this.deck.shut(); } else { this.setPace(this.slowly()); if (this.deck.card !== 'slow') this.deck.open('slow'); } }); on('#b-demo', () => this.setDemo(!this.demo)); on('#b-record', () => this.record());
-    addEventListener('keydown', (e) => this.key(e)); addEventListener('keyup', (e) => { this.keys.delete(e.code); if (this.tour.on) this.tour.key(e, false); if (this.quiz.on) this.quiz.key(e, false); }); addEventListener('blur', () => { this.keys.clear(); this.ped.gas = this.ped.brake = this.tour.gas = 0; if (this.quiz.on) this.quiz.key({ code: 'KeyW' }, false); });
+    const letGo = () => { this.keys.clear(); this.ped.gas = this.ped.brake = this.tour.gas = 0; if (this.quiz.on) this.quiz.key({ code: 'KeyW' }, false); };
+    addEventListener('keydown', (e) => this.key(e)); addEventListener('keyup', (e) => { if (e.key === 'Meta') letGo(); this.keys.delete(e.code); if (this.tour.on) this.tour.key(e, false); if (this.quiz.on) this.quiz.key(e, false); }); addEventListener('blur', letGo); this.fingers();       // a Mac does not say when a letter is let go while Command is down
     // A button pressed with the mouse or a finger gives the keys back, or the space bar would press it again instead of working the clutch. One reached with Tab keeps them.
     addEventListener('click', (e) => { if (e.detail && !$('dialog[open]')) document.activeElement?.blur(); }, true); addEventListener('pointerup', (e) => { if (e.target.type === 'range') setTimeout(() => e.target.blur()); });
     addEventListener('resize', () => this.layout()); addEventListener('hashchange', () => { const s = fromLink(location.hash, this.engines); if (s) { if (this.quiz.on) this.tab('drive'); this.engine = s.engine; this.build = s.build; this.show(); this.play('cold'); if (this.garage.open) this.garage.draw(); } });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.sound.set('throttle', 0); if (this.sound.ctx) this.sound.ctx.suspend(); } else { this.sound.resume(); this.awake(); this.t = performance.now(); } });
     for (const n of ['pointerdown', 'keydown']) addEventListener(n, () => { if (this.started) this.sound.resume(); }, { passive: true }); addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); this.install = e; }); $('#sheet').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+  },
+  // Browsers make a click only for a finger that is alone on the screen. With a thumb on the gas, the button under another finger is pressed here, if it is still there when the finger is lifted.
+  fingers() {
+    const down = new Map(); let mine = null;
+    addEventListener('pointerdown', (e) => { mine = null; if (e.pointerType !== 'touch') return; if (e.isPrimary) down.clear(); down.set(e.pointerId, { b: e.target.closest('button') }); if (down.size > 1) for (const f of down.values()) f.many = true; }, true);
+    addEventListener('pointercancel', (e) => down.delete(e.pointerId), true);
+    addEventListener('pointerup', (e) => { const f = down.get(e.pointerId); down.delete(e.pointerId); if (f?.many && f.b?.contains(document.elementFromPoint(e.clientX, e.clientY))) { mine = f.b; f.b.click(); } }, true);
+    addEventListener('click', (e) => { if (e.isTrusted && e.detail && mine?.contains(e.target)) { mine = null; e.preventDefault(); e.stopImmediatePropagation(); } }, true);       // should a browser make one after all, it doesn't count twice
   },
   key(e) {
     if (e.ctrlKey || e.metaKey || e.altKey || $('dialog[open]')) return; const t = e.target, c = e.code; if (t.matches?.('input, select, textarea') && !(t.type === 'range' && !c.startsWith('Arrow'))) return; if (t.matches?.('button, a, summary') && (c === 'Enter' || c === 'Space')) return;
@@ -82,6 +93,8 @@ const app = {
   },
   pad() {
     const p = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null; if (!p) return null; const b = (i) => p.buttons[i]?.value || 0, hit = (i) => { const d = b(i) > 0.5, was = this.padWas?.[i]; (this.padWas ||= {})[i] = d; return d && !was; };
+    // In the quiz the trigger revs the engine and nothing else answers. What is held there is not pressed anew when it closes.
+    if (this.quiz.on) { for (const i of [0, 1, 3, 4, 5]) hit(i); const v = ['ask', 'told'].includes(this.quiz.phase) && b(7) > 0.05 ? b(7) : 0; if (v !== (this.padRev || 0)) { this.padRev = v; this.quizRev(v); this.quiz.rev?.show(v); } return null; }
     if (hit(5)) this.shift(1); if (hit(4)) this.shift(-1); if (hit(0)) this.ignition(); if (hit(1)) this.setEsc(!settings.traction); if (hit(3)) $('#b-pace').click(); const o = { gas: b(7), brake: b(6), clutch: b(2) }; if (o.gas > 0.05 || o.brake > 0.05) this.takeOver(); return o;
   },
   press(name, v, touch) { this.ped[name] = v; if (touch !== undefined) this.touch = touch; if (v > 0) this.takeOver(); },
@@ -100,7 +113,8 @@ const app = {
   setPace(p) { this.pace = p; this.applySettings(); this.deck.refresh?.(); this.deck.tell(); },
   async record() {
     if (!this.started) return; const b = $('#b-record'); if (!this.recording) { this.recording = performance.now(); this.sound.record(); flag(b, 'aria-pressed', true); return; }
-    this.recording = 0; flag(b, 'aria-pressed', false); write(this.deck.words.record, 'Record'); const w = await this.sound.stopRecording(); await saveFile(w, `manifold-${this.engine.id}-${new Date().toISOString().slice(0, 19).replaceAll(':', '')}.wav`); toast('Recording saved');
+    this.recording = 0; flag(b, 'aria-pressed', false); write(this.deck.words.record, 'Record'); const w = await this.sound.stopRecording(), name = `manifold-${this.engine.id}-${new Date().toISOString().slice(0, 19).replaceAll(':', '')}.wav`;
+    const save = async () => { if (await saveFile(w, name)) toast('Recording saved'); else toast('Recording not saved', ['Save it', save]); }; await save();
   },
   applySettings() {
     const s = settings, d = this.sound, q = this.quiz.on; d.set('volume', q && this.quiz.phase !== 'ask' && this.quiz.phase !== 'told' ? 0 : s.volume); d.set('mic', q ? 0 : s.mic); d.set('tunnel', s.tunnel && !q); d.set('traction', s.traction); d.set('automatic', this.lever === 1 && !q); d.set('pace', q ? 1 : this.pace); d.set('driver', this.driver());
@@ -108,10 +122,16 @@ const app = {
   },
   async awake() { if (!settings.awake || document.hidden || this.lock) return; try { this.lock = await navigator.wakeLock?.request('screen'); this.lock?.addEventListener('release', () => { this.lock = null; }); } catch { /* battery saver */ } },
 
+  // The Mac's menu. It doesn't reach through the quiz, the walk or an open window, except to end a recording and to leave the quiz.
+  menu(what) {
+    if (!this.t || (!(what === 'record' && this.recording) && (this.tour.on || $('dialog[open]') || (this.quiz.on && what !== 'quiz')))) return;
+    ({ start: () => this.ignition(), next: () => this.step(1), previous: () => this.step(-1), engines: () => pick(this), build: () => { if (this.started) $('#b-garage').click(); }, quiz: () => this.tab(this.quiz.on ? 'drive' : 'quiz'), record: () => this.record(), settings: () => openSettings(this) })[what]?.();
+  },
+
   // ---- where everything stands. The page is measured here and nowhere else -----------------------------------------------
   layout() {
     if (!this.deck) return; const W = innerWidth, H = innerHeight, B = document.body, css = getComputedStyle(B), inset = (k) => parseFloat(css.getPropertyValue(k)) || 0, left = inset('--l'), wide = W - left - inset('--r');        // a phone on its side has its camera at one end
-    const flat = H < 520 && W > H, open = this.garage.open, side = flat || (W >= 760 && W > H), panel = open && side ? (flat ? 360 : 420) : 0, free = this.free = wide - panel, fit = flat ? 'flat' : free < 850 ? 'tall' : free < 1180 ? 'mid' : free < 1700 ? 'wide' : 'vast', bare = open && (!side || free < 640);
+    const flat = H < 520 && W > H, open = this.garage.open, side = flat || (W >= 760 && W > H), panel = open && side ? (flat ? 360 : 420) : 0, free = this.free = wide - panel, fit = flat ? 'flat' : free < 850 ? 'tall' : free < 1180 ? 'mid' : free < 1700 ? 'wide' : 'vast', bare = open && (!side || flat || free < 640);
     this.small = W <= 640 || H <= 520; B.style.setProperty('--panel', `${panel}px`); B.style.setProperty('--free', `${free}px`); B.classList.toggle('side', side); B.classList.toggle('small', this.small); B.classList.toggle('short', H < 720); B.classList.toggle('tiny', fit === 'tall' && H - inset('--t') - inset('--b') < 680); B.classList.toggle('tight', flat && wide < 836); B.classList.toggle('tighter', flat && wide < 662); B.classList.toggle('bare', bare); this.deck.arrange(fit); this.title(); this.garage.toggleFoot();
     this.stage.words = place($('#blurb')); this.stage.size(W, H, devicePixelRatio || 1, this.area ? this.area() : this.room(W, H, left, free, fit, bare)); this.tour.size();
   },
@@ -146,8 +166,13 @@ const app = {
   },
 
   // ---- offline -------------------------------------------------------------------------------------------------
-  async offline() { if (this.shell || !('serviceWorker' in navigator) || !window.isSecureContext) return; try { const had = !!navigator.serviceWorker.controller, r = await navigator.serviceWorker.register('sw.js'); r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && had) { this.update = w; toast('A new version is ready', ['Restart', () => this.reload()]); } }); }); if (r.waiting && had) this.update = r.waiting; navigator.storage?.persist?.(); } catch (e) { trace('error', 'offline copy', String(e.message)); } },
-  reload() { navigator.serviceWorker.addEventListener('controllerchange', () => location.reload()); this.update?.postMessage('now'); },
+  async offline() {
+    if (this.shell || !('serviceWorker' in navigator) || !window.isSecureContext) return; const sw = navigator.serviceWorker, say = (w) => { this.update = w; toast('A new version is ready', ['Restart', () => this.reload()]); }; let kept = !!sw.controller;
+    // Another version has taken over: here, or because another tab was restarted. What is still to be loaded comes from it, so this page has to follow. The very first time it only means that the app is now kept on the device.
+    sw.addEventListener('controllerchange', () => { if (!kept) kept = true; else if (this.leaving || !this.started) location.reload(); else say(sw.controller); });
+    try { const r = await sw.register('sw.js'); r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && sw.controller) say(w); }); }); if (r.waiting && kept) this.update = r.waiting; navigator.storage?.persist?.(); } catch (e) { trace('error', 'offline copy', String(e.message)); }
+  },
+  reload() { this.leaving = true; if (this.update?.state === 'installed') this.update.postMessage('now'); else location.reload(); },
 };
 window.manifold = app;
-app.boot().catch((e) => { trace('error', 'start', String(e.stack || e)); $('#app').hidden = false; $('#go b').textContent = 'No start'; $('#w-err').textContent = `${e.message}. Check the connection and reload.`; });
+app.boot().catch((e) => { trace('error', 'start', String(e.stack || e)); document.body.classList.add('loading'); window.failed?.(); $('#go').focus({ preventScroll: true }); });       // see boot.js

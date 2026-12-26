@@ -12,7 +12,7 @@ export class Tour {
   get able() { return !!this.app.core; }
 
   open(first = 0) {
-    const a = this.app, x = a.core; if (this.on || !x) return; a.setDemo(false); a.garage.hide(); a.deck.shut(); $('#sheet').close?.();
+    const a = this.app, x = a.core; if (this.on || !x) return; a.setDemo(false); a.garage.hide(); a.deck.shut(); this.asked = $('#sheet').open; $('#sheet').close?.();
     this.on = true; this.page = -1; this.index = -1; this.fed = null; this.flipped = false; const shows = (page) => x.fo_show_shows(a.index, page);
     this.says = (page, what) => { const m = new Uint8Array(x.memory.buffer), p = x.fo_show_say(shows(page), page, what); return UTF8.decode(m.subarray(p, m.indexOf(0, p))); };
     this.canvas = el('canvas', { 'aria-hidden': 'true' }); this.pen = this.canvas.getContext('2d'); let from = null; this.canvas.onpointerdown = (e) => { from = e.clientX; }; this.canvas.onpointerup = (e) => { const d = e.clientX - (from ?? e.clientX); from = null; if (Math.abs(d) > 48) this.go(this.page - Math.sign(d)); };
@@ -35,7 +35,7 @@ export class Tour {
     const other = index !== this.index; if (other) { this.index = index; this.engine = a.engines[index]; this.build = a.engine === this.engine ? a.build : { parts: {}, tune: {} }; this.fed = null; x.fo_show_open(index, ...this.engine.levels, i); }
     this.steps.forEach((s, k) => { s.inert = k !== i; s.classList.toggle('now', k === i); }); this.dots.forEach((d, k) => { d.hidden = i === LIVE || k >= BOOST !== i >= BOOST; if (k === i) d.setAttribute('aria-current', 'step'); else d.removeAttribute('aria-current'); });
     this.back.textContent = i ? 'Back' : 'Skip'; this.next.textContent = this.says(i, 3); this.leave.hidden = i !== LIVE; this.leave.parentNode.classList.toggle('three', i === LIVE); $('h2', this.steps[i]).focus({ preventScroll: true });
-    if (i && !a.started) a.begin(true).then(() => this.play(starts ? 'cold' : 'warm')); else if (starts) this.play('cold'); else if (other && a.started) this.play('warm'); else if (a.started) this.ear();       // browsers allow sound from here on, because something was pressed
+    if (i && !a.started) a.begin(true).then(() => (!a.started ? this.close() : this.on ? this.play(starts ? 'cold' : 'warm') : a.play('cold'))); else if (starts) this.play('cold'); else if (other && a.started) this.play('warm'); else if (a.started) this.ear();       // browsers allow sound from here on, because something was pressed
   }
   // The engine that is heard joins in, and from then on it is the one that is drawn.
   play(start) { const a = this.app, d = a.sound; if (!this.on || !a.started) return; d.sent = {}; a.applySettings(); d.set('volume', 0); d.set('tunnel', 0); d.set('driver', 0); d.set('automatic', 0); d.set('watch', 1); this.ear(); d.select(this.index, this.engine, this.build, start); this.steer(start === 'cold' ? [0, 1, 0, 0, 0, 0] : undefined); }
@@ -60,8 +60,8 @@ export class Tour {
     if (c === 'ArrowRight' || c === 'Enter' || gas) { if (this.page < PAGES - 1) this.go(this.page + 1); else if (c === 'Enter') this.close(); } else if (c === 'ArrowLeft') this.go(this.page - 1); else if (c === 'Escape') this.close();
   }
   close() {
-    if (!this.on) return; const a = this.app, d = a.sound; this.on = false; toured.set(); this.app.core.fo_show_close(); this.box.hidden = true; this.box.replaceChildren(); for (const n of this.others()) n.inert = false;
-    if (a.started) { for (const k of ['hold', 'watch', 'alone']) d.set(k, 0); d.sent = {}; a.applySettings(); a.play('warm'); } a.layout(); if (!a.started) $('#go')?.focus({ preventScroll: true });
+    if (!this.on) return; const a = this.app, d = a.sound, key = this.asked && this.box.contains(document.activeElement); this.on = false; toured.set(); this.app.core.fo_show_close(); this.box.hidden = true; this.box.replaceChildren(); for (const n of this.others()) n.inert = false;
+    if (a.started) { for (const k of ['hold', 'watch', 'alone']) d.set(k, 0); d.sent = {}; a.applySettings(); a.play('warm'); } a.layout(); if (!a.started) $('#go')?.focus({ preventScroll: true }); else if (key) $('#b-settings').focus({ preventScroll: true });
   }
 }
 
