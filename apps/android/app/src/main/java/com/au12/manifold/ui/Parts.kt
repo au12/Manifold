@@ -99,9 +99,10 @@ private fun face(c: android.content.Context, id: Int) = runCatching { ResourcesC
     val pen = rememberPen()
     Canvas(modifier) { m.beat; with(pen) { play(Core.ink(what, (size.width / density).toDouble(), (size.height / density).toDouble())) } }
 }
+private val portraits = android.util.LruCache<String, androidx.compose.ui.graphics.ImageBitmap>(40)           // some 14 MB, so that scrolling back is free
 /** The picture that stands for an engine: its own model, drawn once by tools/portraits.mjs when the app is built. */
 @Composable fun Portrait(c: Car, modifier: Modifier = Modifier) {
-    val assets = LocalContext.current.assets; val picture = remember(c.id) { runCatching { assets.open("portraits/${c.id}.png").use { BitmapFactory.decodeStream(it).asImageBitmap() } }.getOrNull() }
+    val assets = LocalContext.current.assets; val picture = remember(c.id) { portraits[c.id] ?: runCatching { assets.open("portraits/${c.id}.png").use { BitmapFactory.decodeStream(it).asImageBitmap() } }.getOrNull()?.also { portraits.put(c.id, it) } }
     Canvas(modifier.aspectRatio(1.5f)) { if (picture != null) drawImage(picture, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.High) }
 }
 

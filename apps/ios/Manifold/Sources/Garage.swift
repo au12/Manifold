@@ -32,7 +32,7 @@ final class Car: Identifiable {
     }
     /// How many settings of `b` aren't stock.
     func changes(_ b: [Double]) -> Int { (20...59).filter { abs(b[$0] - stock[$0]) > 1e-6 }.count }
-    var facts: String { [layout, litres > 0 ? String(format: "%.1f L", litres) : nil, hp > 0 ? "\(commas(Double(hp))) hp" : nil].compactMap { $0 }.joined(separator: " · ") }
+    var facts: String { [layout, litres > 0 ? String(format: "%.1f L", litres) : nil, hp > 0 ? "\(commas(Double(hp))) hp" : nil].compactMap { $0?.replacingOccurrences(of: " ", with: "\u{00a0}") }.joined(separator: " · ") }
 
     private static func list(_ v: Any?) -> [[String: Any]] { v as? [[String: Any]] ?? [] }
     private static func pairs(_ v: Any?) -> [(id: Int, v: Double)] { (v as? [[NSNumber]] ?? []).map { ($0[0].intValue, $0[1].doubleValue) } }

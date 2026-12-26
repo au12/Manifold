@@ -21,9 +21,10 @@ test('sixty-one engines, each with what the screen needs', () => {
   for (const e of engines) { assert.match(e.id, /^[a-z0-9-]+$/); assert.ok(e.name && e.code && e.years && e.note && e.hp > 0 && e.scale > 0, e.id); assert.ok(e.levels.every((l) => l > 0 && Number.isFinite(l)), e.id); assert.ok(e.note.length < 190, `${e.id} note is ${e.note.length} long`); assert.doesNotMatch(e.note, /—/); }
 });
 test('every engine has a portrait of its own, and the image is built with the tool that draws it', async () => {
-  const { PAINT } = await import(new URL('tools/portraits.mjs', root)), seen = new Set(), read = (f) => readFileSync(new URL(f, root), 'utf8');
+  const { PAINT, draw } = await import(new URL('tools/portraits.mjs', root)), seen = new Set(), read = (f) => readFileSync(new URL(f, root), 'utf8');
   for (const e of engines) { const b = readFileSync(new URL(`dist/portraits/${e.id}.png`, root)); assert.equal(b.toString('latin1', 1, 4), 'PNG', e.id); assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [360, 240], e.id); assert.ok(b.length > 3000 && b.length < 30000, `${e.id}: ${b.length} bytes`); seen.add(b.toString('latin1')); }
   assert.ok(seen.size > engines.length - 6, `only ${seen.size} different ones`); for (const id in PAINT) assert.ok(at(id) >= 0, `paint for ${id}, which is not an engine`);
+  for (const id of ['mazda-787b', 'alfa-156-gta', 'fart']) assert.ok(draw(fresh(), at(id), engines[at(id)]).equals(readFileSync(new URL(`dist/portraits/${id}.png`, root))), `${id} has another engine's picture`);
   for (const [, files] of read('Dockerfile').matchAll(/^COPY (tools\/.*) tools\/$/gm)) for (const f of files.split(' ')) assert.ok(read('.dockerignore').includes(`!${f}\n`), `.dockerignore keeps ${f} out`);
 });
 test('pistons, crank pins and firing order agree', () => {

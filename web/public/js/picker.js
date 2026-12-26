@@ -11,7 +11,7 @@ export function pick(app) {
   const choose = (e) => { d.close(); if (app.quiz.on) app.tab('drive'); app.choose(e.id); }, mark = (k) => { shown[at]?.n.classList.remove('at'); at = k; const n = shown[at]?.n; n?.classList.add('at'); n?.scrollIntoView({ block: 'nearest' }); };
   const card = (e) => {
     const n = el('div', { class: 'car', 'aria-current': e.id === app.engine.id ? 'true' : undefined }), star = el('button', { class: 'star', html: icon.star }), say = (on) => { star.setAttribute('aria-pressed', String(on)); star.title = on ? 'Not a favourite any more' : 'Add to favourites'; star.setAttribute('aria-label', `${star.title}: ${e.short}`); }; say(stars.has(e.id)); star.onclick = () => { say(stars.flip(e.id)); if (family === '*') draw(); };
-    n.append(portrait(e), ...(changed.has(e.id) ? [el('span', { class: 'was', title: 'Changed from stock', html: icon.wrench })] : []), el('button', { class: 'open', title: `${e.name}: ${e.blurb}`, onclick: () => choose(e) }, el('b', {}, e.short), el('em', {}, [layoutName(e), e.litres && `${e.litres.toFixed(1)} L`, e.hp && `${e.hp.toLocaleString('en-US')} hp`].filter(Boolean).join(' \u00b7 '))), star); return n;
+    n.append(portrait(e), ...(changed.has(e.id) ? [el('span', { class: 'was', title: 'Changed from stock', html: icon.wrench })] : []), el('button', { class: 'open', title: `${e.name}: ${e.blurb}`, onclick: () => choose(e) }, el('b', {}, e.short), el('em', {}, [layoutName(e), e.litres && `${e.litres.toFixed(1)} L`, e.hp && `${e.hp.toLocaleString('en-US')} hp`].filter(Boolean).map((t) => t.replace(/ /g, '\u00a0')).join(' \u00b7 '))), star); return n;
   };
   const draw = () => {
     const q = find.value.toLowerCase().split(/[\s,]+/).filter(Boolean), fam = new Map(); shown = []; at = -1;

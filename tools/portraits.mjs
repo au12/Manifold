@@ -6,8 +6,9 @@ const { S, PARTS, numbers } = await import('../web/public/js/audio.js'), { Engin
 
 export const W = 360, H = 240;
 const OVER = 2;                                            // samples each way
-// The corner it is seen from: the front, exhaust side towards you. A rotary turns until you see its rotor and can count the housings, a star until it is one.
-const corner = (e) => (e.kind === 'rotary' ? [-2.1, 0.30] : e.layout === 'radial' ? [-1.1, 0.25] : [-0.70, 0.32]);
+// The corner it is seen from: the front, exhaust side towards you. A rotary turns until you see its rotor and can count the housings, a star until it is one,
+// and the Alfa from higher up, or its chrome pipes would hide behind the bank in front.
+const corner = (e) => (e.kind === 'rotary' ? [-2.1, 0.30] : e.layout === 'radial' ? [-1.1, 0.25] : e.id === 'alfa-156-gta' ? [-0.5, 0.75] : [-0.70, 0.32]);
 // Left out: what hangs behind an engine takes all the room, and a propeller hides it. A rotary shows its first rotor instead of the lid.
 const BEHIND = new Set(['pipe', 'collector', 'cat', 'resonator', 'muffler', 'tip', 'crossover', 'flame', 'can', 'prop']), LID = (it) => it.cyl === 0 && it.name === 'housing';
 const CAST = { block: [0.37, 0.41, 0.43], case: [0.27, 0.30, 0.32], head: [0.47, 0.50, 0.515], cover: [0.52, 0.55, 0.56], fins: [0.42, 0.45, 0.46], drum: [0.30, 0.33, 0.35], blower: [0.60, 0.62, 0.625], housing: [0.42, 0.455, 0.47], chamber: [0.60, 0.62, 0.62] };

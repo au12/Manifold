@@ -19,6 +19,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -75,6 +77,8 @@ class ScreensTest {
     /** The instruments are pages beside each other. */
     private fun next(on: String) { val far = root.width * 0.3f; rule.onNodeWithText(on, substring = true).performTouchInput { swipe(center, center - Offset(far, 0f), 120) }; go(1.0) }
     private fun sees(text: String) = assertTrue("\"$text\" is on the screen", rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty())
+    /** The list of engines opens where the whole card of yours is in view, as far as the screen is high enough for one. */
+    private fun mine() { val card = rule.onNode(isSelected() and hasContentDescription(m.car.name)).fetchSemanticsNode(); val seen = card.boundsInRoot.height; assertTrue("${m.car.name}: $seen of ${card.size.height} in view", seen > card.size.height - 2) }
     private fun drawn(): Bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888).also { b -> rule.runOnUiThread { root.draw(Canvas(b)) } }
     /** The whole screen as a picture. The engine in it is drawn by the app's own renderer, on the computer's OpenGL. */
     private fun shot(name: String) {
@@ -95,7 +99,7 @@ class ScreensTest {
         tapText("M"); assertEquals(2, m.lever); tap("Shift up"); shot("$size-5-manual"); sees("ESC on"); tap("ESC"); sees("ESC off"); assertFalse("the tyres may spin", m.store.traction); shot("$size-5-esc-off"); tapText("N"); tap("ESC"); sees("ESC on"); assertTrue(m.store.traction)
         tap("Let it drive by itself"); go(1.0); sees("Drives by itself"); tapText("D"); assertFalse("the lever takes over", m.demo); sees("Shifts by itself"); rule.runOnUiThread { m.lever(0) }; go()
         tap("Exhaust and engine"); sees("Muffler"); go(3.0); shot("$size-6-build"); press("Straight pipe"); go(3.0); assertTrue(m.car.changes(m.build) > 0); shot("$size-7-straight"); tapText("Engine"); sees("Power, against stock"); shot("$size-8-tune"); tap("Done")
-        tap("${m.car.name}. Choose an engine"); sees("Search"); shot("$size-9-garage"); tap("Surprise me"); assertEquals(Page.DRIVE, m.page)
+        tap("${m.car.name}. Choose an engine"); sees("Search"); mine(); shot("$size-9-garage"); for (id in listOf("ferrari-458", "fart")) { rule.runOnUiThread { m.page = Page.DRIVE; m.choose(m.garage[id]!!) }; go(); rule.runOnUiThread { m.page = Page.GARAGE }; go(); mine() }; tap("Surprise me"); assertEquals(Page.DRIVE, m.page)
         tap("Guess the engine"); sees("Today's five"); shot("$size-10-quiz"); tapText("Easy ten"); go(1.5); sees("Which engine is this?"); shot("$size-11-question"); rule.runOnIdle { m.quizAnswer(m.ear(Q.ANSWER)) }; go(); sees("Right"); shot("$size-12-answer"); repeat(9) { rule.runOnIdle { m.quizNext(); m.quizAnswer(m.quiz[Q.OPTION.ordinal]) } }; rule.runOnIdle { m.quizNext() }; go(); sees("of 10"); shot("$size-13-result"); press("Back to the engine"); go()
         tap("Settings"); for (page in listOf("Sound", "Picture", "Driving", "Your builds", "Help and support", "Activity", "About")) { if (page == "Sound") shot("$size-14-settings"); press(page); go(); shot("$size-15-${page.lowercase().replace(' ', '-')}"); tap("Settings") }
         tap("Back to the engine"); assertEquals(Page.DRIVE, m.page)

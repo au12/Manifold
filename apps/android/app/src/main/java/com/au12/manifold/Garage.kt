@@ -27,7 +27,7 @@ class Car(
 ) {
     /** How many settings of [b] aren't stock: the exhaust's, or the engine's. */
     fun changes(b: DoubleArray, ids: IntRange = 20..59) = ids.count { kotlin.math.abs(b[it] - stock[it]) > 1e-6 }
-    val facts: String get() = listOfNotNull(layout, if (litres > 0) "%.1f L".format(java.util.Locale.US, litres) else null, if (hp > 0) "%,d hp".format(java.util.Locale.US, hp) else null).joinToString(" · ")
+    val facts: String get() = listOfNotNull(layout, if (litres > 0) "%.1f L".format(java.util.Locale.US, litres) else null, if (hp > 0) "%,d hp".format(java.util.Locale.US, hp) else null).joinToString(" · ") { it.replace(' ', '\u00a0') }
 }
 
 class Garage(json: String) {

@@ -138,7 +138,7 @@ await step('every size: nothing overlaps and nothing hangs over the edge', async
   }
 });
 await step('the arrows and the switch stand still whatever the engine is called, and no name is cut on a computer', async () => {
-  const [p, c] = await plain(); await idle(p); for (const size of [[1920, 1080], [1440, 900], [1366, 768], [1280, 800], [1180, 820], [1024, 768], [900, 700], [820, 1180], [390, 844], [320, 568], [844, 390, [47, 47, 0, 21]], [667, 375]]) for (const build of [false, true]) {
+  const [p, c] = await plain(); await idle(p); for (const size of [[1920, 1080], [1540, 900], [1440, 900], [1366, 768], [1280, 800], [1180, 820], [1024, 768], [900, 700], [820, 1180], [390, 844], [320, 568], [844, 390, [47, 47, 0, 21]], [667, 375]]) for (const build of [false, true]) {
     const name = await sized(p, size); await get(p, (b) => (b ? window.manifold.garage.show() : window.manifold.garage.hide()), build);
     const { moved, cut } = await get(p, () => { const a = window.manifold, at = {}, cut = []; for (let i = 0; i < a.engines.length; i++) { a.step(1); for (const q of ['#prev', '#next', '#views', '#b-settings']) { const r = document.querySelector(q).getBoundingClientRect(); (at[q] ||= new Set()).add([r.x, r.y, r.width, r.height].map((v) => v.toFixed(1)).join()); } const n = document.querySelector('#car'); if (n.scrollWidth > n.clientWidth + 1) cut.push(n.textContent); } return { moved: Object.keys(at).filter((q) => at[q].size > 1), cut }; });
     assert.deepEqual(moved, [], `${name}${build ? ', Build open' : ''}`); if (size[0] >= 860 && !build) assert.deepEqual(cut, [], name);
@@ -149,6 +149,7 @@ await step('the list: every portrait is there, and it opens on the engine you ha
   const [p, c] = await plain(); for (const size of [[1280, 800], [900, 700], [390, 844], [320, 568], [844, 390], [667, 375], [568, 320]]) for (const id of ['bmw-435i', 'ferrari-458', 'fart']) {
     const name = await sized(p, size); await get(p, (i) => window.manifold.choose(i), id); await get(p, () => document.querySelector('#name').click());
     const [top, bottom, from, to] = await get(p, () => { const r = document.querySelector('.car[aria-current]').getBoundingClientRect(); return [r.top, r.bottom, document.querySelector('.picker .chips').getBoundingClientRect().bottom, document.querySelector('#sheet .body').getBoundingClientRect().bottom]; });
+    if (id === 'fart') assert.deepEqual(await get(p, () => [...document.querySelectorAll('.open :is(b, em)')].filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent)), [], `cut at ${name}`);
     assert.ok(top >= from - 1 && (bottom <= to + 1 || to - from < bottom - top + 12), `${id} at ${name}: ${top.toFixed(0)} to ${bottom.toFixed(0)}, between ${from.toFixed(0)} and ${to.toFixed(0)}`); await p.keyboard.press('Escape');
   }
   await p.click('#name'); await get(p, () => { for (const i of document.querySelectorAll('.portrait')) i.loading = 'eager'; }); await until(p, () => { const all = [...document.querySelectorAll('.portrait')]; return all.length === 61 && all.every((i) => i.naturalWidth === 360); });

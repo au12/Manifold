@@ -36,7 +36,7 @@ cd apps/mac && swift test     # also on Linux
 
 `npm run test:ui` drives the real app in Chrome: every engine, every key, button and setting, the quiz, 14 window sizes where nothing may overlap, a phone, offline, and plain http. It also measures whether the engine in the picture turns as fast as the simulation's. `node tests/ui.mjs http://localhost:18436 true to speed` runs only the steps with those words in their name, against a server you started. With `1/2` and `2/2` instead of words, two of them share the steps and finish in half the time. `npm run shots` retakes the web app's screenshots, and `npm run icons` redraws every icon from `icon.svg`.
 
-The pictures in the engine list are drawn by `tools/portraits.mjs` while the app is built, from the same model that runs on the screen. `tests/ui.mjs` steps through all the engines at 12 sizes and fails if an arrow moves by a pixel.
+The pictures in the engine list are drawn by `tools/portraits.mjs` while the app is built, from the same model that runs on the screen. `tests/ui.mjs` steps through all the engines at 13 sizes and fails if an arrow moves by a pixel.
 
 ## The desktop apps
 
