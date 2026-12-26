@@ -29,8 +29,8 @@ private struct TourWords: View { let m: Machine, flat: Bool
 }
 private struct TourButtons: View { let m: Machine, dots: Bool
     var body: some View { let at = m.tour
-        HStack { Plain(text: at == 0 ? "Skip" : "Back") { if at == 0 { m.leaveTour() } else { m.turn(to: at - 1) } }.fixedSize(); Spacer(minLength: 6)
-            if at == Machine.live && dots { Plain(text: m.text(MF_SHOW_LEAVE, Double(at))) { m.leaveTour() }.fixedSize(); Spacer(minLength: 6) }
-            else if dots { HStack(spacing: 7) { ForEach(at < Machine.live ? 0..<Machine.boost : Machine.boost..<Machine.pages, id: \.self) { i in Circle().fill(i == at ? C.chalk : C.line2).frame(width: 7, height: 7) } }.accessibilityHidden(true); Spacer(minLength: 6) }
+        HStack(spacing: 0) { Plain(text: at == 0 ? "Skip" : "Back") { if at == 0 { m.leaveTour() } else { m.turn(to: at - 1) } }.fixedSize(); Spacer(minLength: 8)
+            if at == Machine.live && dots { Plain(text: m.text(MF_SHOW_LEAVE, Double(at))) { m.leaveTour() }.fixedSize(); Spacer(minLength: 8) }
+            else if dots { HStack(spacing: 5) { ForEach(at < Machine.live ? 0..<Machine.boost : Machine.boost..<Machine.pages, id: \.self) { i in Circle().fill(i == at ? C.chalk : C.line2).frame(width: 7, height: 7) } }.accessibilityHidden(true); Spacer(minLength: 8) }
             Plain(text: m.text(MF_SHOW_BUTTON, Double(at)), on: true) { if at == Machine.pages - 1 { m.leaveTour() } else { m.turn(to: at + 1) } }.fixedSize() } }
 }
