@@ -40,6 +40,12 @@ import XCTest
         let m = try machine(); m.quizBegin(0); XCTAssertEqual(m.asked, 0, "no round behind another screen"); m.openQuiz(); m.quizBegin(0); XCTAssertEqual(m.asked, 1); for _ in 0..<5 { m.quizAnswer(m.ear(MQ_ANSWER)); XCTAssertEqual(m.asked, 2); m.quizNext() }
         XCTAssertEqual(m.asked, 3); XCTAssertEqual(m.ear(MQ_RIGHT), 5); XCTAssertEqual(m.store.daily?.marks, "yyyyy"); XCTAssertTrue(m.text(MF_QUIZ_SHARE).contains("🟩")); m.quizLeave(true); XCTAssertEqual(m.asked, 0)
     }
+    /// After a call it goes on by itself. After headphones came out it waits for you, also when that was during the call.
+    func testItGoesOnByItselfOnlyAfterACall() throws {
+        let m = try machine(); m.pause("a call", true); XCTAssertFalse(m.paused, "not on the screen, so there is nothing to pause"); m.appear()
+        m.pause("a call", true); XCTAssertTrue(m.paused); m.pause("headphones out"); m.returned(); XCTAssertTrue(m.paused)
+        m.pause("a call", true); m.returned(); XCTAssertTrue(m.paused, "a second call doesn't put the headphones back in"); m.resume(); XCTAssertFalse(m.paused); m.pause("a call", true); m.returned(); XCTAssertFalse(m.paused); m.vanish()
+    }
     func testARecordingIsARealFile() throws { let m = try machine(); m.choose(m.garage.cars[0], start: 2); XCTAssertNil(m.record()); run(m, 1); let u = try XCTUnwrap(m.record()), d = try Data(contentsOf: u); XCTAssertGreaterThan(d.count, 48000 * 4 * 8 / 10); XCTAssertEqual(String(decoding: d.prefix(4), as: UTF8.self), "RIFF") }
 
     private func first(_ f: Report.Facts) -> String { Report.summary(Report.check(f), [], crash: nil, troubles: [], newest: []).components(separatedBy: "\n")[2] }

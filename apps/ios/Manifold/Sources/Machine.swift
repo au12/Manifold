@@ -26,6 +26,8 @@ enum Panel { case none, build, listen, slow }
     private(set) var quiz = [Int32](repeating: 0, count: Int(MQ_STATE))
     private(set) var best = false
     private(set) var paused = false
+    /// The other app only borrowed the sound: when it gives it back, the engine goes on by itself.
+    @ObservationIgnored private var borrowed = false
     /// What the numbers on the screen say. They change only when what they show changes.
     private(set) var rpm = 0
     private(set) var gear = 0
@@ -64,7 +66,7 @@ enum Panel { case none, build, listen, slow }
     init(garage: Garage, store: Store, tapes: URL) {
         self.garage = garage; self.store = store; self.tapes = tapes; core = mf_new()!; speaker = Speaker(core); let c = garage[store.last] ?? garage["vw-cc"] ?? garage.cars[0]; car = c; build = store.build(c); favourites = store.favourites
         applySettings(); mf_choose(core, Int32(c.index), build, 0); Trace.log("engine", "\(c.id), \(c.changes(build)) changes from stock")
-        speaker.onPause = { [weak self] why in MainActor.assumeIsolated { self?.pause(why) } }; speaker.onResume = { [weak self] in MainActor.assumeIsolated { self?.resume() } }
+        speaker.onPause = { [weak self] why, passing in MainActor.assumeIsolated { self?.pause(why, passing) } }; speaker.onResume = { [weak self] in MainActor.assumeIsolated { self?.returned() } }
     }
 
     /// Once a frame: reads the simulation and passes on what the hands should feel. `at` is the screen's own time in seconds: the instruments move by it.
@@ -193,8 +195,14 @@ enum Panel { case none, build, listen, slow }
     @ObservationIgnored private var visible = false
     func appear() { guard !visible else { return }; visible = true; Trace.log("app", "shown"); if !paused { speaker.start() } }
     func vanish() { guard visible else { return }; visible = false; Trace.log("app", "hidden"); lift(); if recording { _ = record() }; speaker.stop(); Trace.flush() }
-    func pause(_ why: String) { guard !paused, visible else { return }; Trace.log("sound", "paused: \(why)"); paused = true; lift(); speaker.stop() }
-    func resume() { guard paused else { return }; paused = false; if visible { speaker.start() } }
+    /// `passing`: another app only wants the sound for a moment. Headphones that come out meanwhile are the reason that counts, or the engine would go on aloud.
+    func pause(_ why: String, _ passing: Bool = false) {
+        guard visible else { return }; borrowed = passing && (borrowed || !paused); guard !paused else { return }
+        Trace.log("sound", "paused: \(why)"); paused = true; lift(); speaker.stop()
+    }
+    /// The other app is done with the sound.
+    func returned() { if borrowed { resume() } }
+    func resume() { guard paused else { return }; paused = false; borrowed = false; if visible { speaker.start() } }
 
     static let mics: [(name: String, text: String)] = [("Outside", "Behind the car, where the exhaust is."), ("Engine bay", "Hood up: valves, gears, belts and the intake."), ("Cabin", "From the driver's seat, through glass and carpet."), ("Roadside", "Beside the road. The car goes past by itself, and the pitch falls as it does.")]
     static let detents = [1.0, 0.5, 0.1, 0.02, 0.005, 0.001]

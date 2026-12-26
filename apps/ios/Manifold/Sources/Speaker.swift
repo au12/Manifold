@@ -5,8 +5,8 @@ import AVFoundation
 final class Speaker {
     enum State: Int { case off, playing, silent }
     private(set) var state = State.off, rate = 0.0, wait = 0.0, reopened = 0, lastError = ""
-    /// Another app took the sound, or the headphones came out.
-    var onPause: (String) -> Void = { _ in }, onResume: () -> Void = {}
+    /// Another app took the sound, which may only be for a moment, or the headphones came out.
+    var onPause: (String, Bool) -> Void = { _, _ in }, onResume: () -> Void = {}
     private let app: OpaquePointer; private var engine: AVAudioEngine?, silence: DispatchSourceTimer?, wanted = false, tries = 0, path = 0
     private let still = DispatchQueue(label: "silence", qos: .userInteractive)
     private let count = UnsafeMutablePointer<UInt32>.allocate(capacity: 1)
@@ -16,9 +16,9 @@ final class Speaker {
         self.app = app; count.pointee = 0; let c = NotificationCenter.default
         c.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] n in
             guard let self, let raw = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return }
-            if raw == AVAudioSession.InterruptionType.began.rawValue { if self.wanted { self.onPause("another app") } } else if (n.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0) & AVAudioSession.InterruptionOptions.shouldResume.rawValue != 0 { self.onResume() }
+            if raw == AVAudioSession.InterruptionType.began.rawValue { if self.wanted { self.onPause("another app", true) } } else if (n.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0) & AVAudioSession.InterruptionOptions.shouldResume.rawValue != 0 { self.onResume() }
         }
-        c.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] n in if n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue, self?.wanted == true { self?.onPause("headphones out") } }
+        c.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] n in if n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue { self?.onPause("headphones out", false) } }
         // The engine calls from a queue of its own and must not be taken down there, or the app hangs. So this only passes the news on.
         c.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: nil) { [weak self] n in
             guard let from = n.object as? AVAudioEngine else { return }; let which = ObjectIdentifier(from)
