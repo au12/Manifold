@@ -60,6 +60,8 @@ jobs:
           # Built first. A slow Mac needs ten minutes for that, and the tests should have the same time on every one.
           tests 1200 build-for-testing > compile.log 2>&1 || { grep -E "error:|BUILD" compile.log | sort -u | head -40; tail -n 5 compile.log; exit 1; }
           # A simulator that never gets going is given up after a quarter of an hour and tried once more: slow Macs were cut off in the last test at ten minutes.
+          for try in 1 2 3 4 5; do within 900 xcodebuild test-without-building -project Manifold.xcodeproj -scheme Manifold -destination "id=$sim" CODE_SIGNING_ALLOWED=NO > all$try.log 2>&1 || true; echo "round $try"; grep -E "Executed [0-9]+ tests|TEST EXECUTE" all$try.log | sort -u
+            grep -q "TEST EXECUTE FAILED" all$try.log && { grep -nE -A8 "Fatal error|Terminating app|Restarting after|Precondition|error:" all$try.log | cut -c1-600 | head -60; sleep 20; python3 tools/print-crash.py; }; done
           for try in 1 2; do
             within 300 xcrun simctl bootstatus "$sim" -b > /dev/null || true
             tests 900 test-without-building > test.log 2>&1 || true
