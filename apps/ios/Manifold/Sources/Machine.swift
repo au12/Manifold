@@ -10,6 +10,8 @@ enum Panel { case none, build, listen, slow }
     let core: OpaquePointer, garage: Garage, store: Store, buzz = Buzz(), speaker: Speaker
     private(set) var car: Car
     private(set) var build: [Double]
+    /// The build Back to stock has just undone, to bring it back. Until you change something, leave Build or choose another engine.
+    private(set) var before: [Double]?
     var page = Page.drive
     private(set) var panel = Panel.none
     private(set) var view = 0
@@ -26,6 +28,8 @@ enum Panel { case none, build, listen, slow }
     private(set) var quiz = [Int32](repeating: 0, count: Int(MQ_STATE))
     private(set) var best = false
     private(set) var paused = false
+    /// The other app only borrowed the sound: when it gives it back, the engine goes on by itself.
+    @ObservationIgnored private var borrowed = false
     /// What the numbers on the screen say. They change only when what they show changes.
     private(set) var rpm = 0
     private(set) var gear = 0
@@ -37,6 +41,8 @@ enum Panel { case none, build, listen, slow }
     private(set) var lever = 0
     private(set) var demo = false
     private(set) var recording = false
+    /// A recording that ended because you left, until it has been offered.
+    private(set) var kept: URL?
     private(set) var tapeSeconds = 0
     private(set) var hint = ""
     private(set) var note = ""
@@ -64,7 +70,7 @@ enum Panel { case none, build, listen, slow }
     init(garage: Garage, store: Store, tapes: URL) {
         self.garage = garage; self.store = store; self.tapes = tapes; core = mf_new()!; speaker = Speaker(core); let c = garage[store.last] ?? garage["vw-cc"] ?? garage.cars[0]; car = c; build = store.build(c); favourites = store.favourites
         applySettings(); mf_choose(core, Int32(c.index), build, 0); Trace.log("engine", "\(c.id), \(c.changes(build)) changes from stock")
-        speaker.onPause = { [weak self] why in MainActor.assumeIsolated { self?.pause(why) } }; speaker.onResume = { [weak self] in MainActor.assumeIsolated { self?.resume() } }; speaker.onRoute = { [weak self] in MainActor.assumeIsolated { self?.applySettings() } }
+        speaker.onPause = { [weak self] why, passing in MainActor.assumeIsolated { self?.pause(why, passing) } }; speaker.onResume = { [weak self] in MainActor.assumeIsolated { self?.returned() } }; speaker.onRoute = { [weak self] in MainActor.assumeIsolated { self?.applySettings() } }
     }
 
     /// Once a frame: reads the simulation and passes on what the hands should feel. `at` is the screen's own time in seconds: the instruments move by it.
@@ -95,7 +101,7 @@ enum Panel { case none, build, listen, slow }
 
     // MARK: the engine
     func choose(_ c: Car, start: Int32? = nil) {
-        if stock { compare(false) }; if c.id != car.id { car = c; build = store.build(c); store.last = c.id }
+        if stock { compare(false) }; before = nil; if c.id != car.id { car = c; build = store.build(c); store.last = c.id }
         page = .drive; pops = -1; mf_choose(core, Int32(c.index), build, start ?? (awake ? 1 : 0)); measured(); Trace.log("engine", "\(c.id), \(c.changes(build)) changes from stock")
     }
     func surprise() { if let c = garage.cars.filter({ $0.id != car.id }).randomElement() { buzz.thump(); choose(c) } }
@@ -114,7 +120,7 @@ enum Panel { case none, build, listen, slow }
 
     // MARK: what you see and hear
     func open(_ p: Panel) {
-        if stock { compare(false) }; let was = panel; panel = panel == p ? .none : p; buzz.click()
+        if stock { compare(false) }; before = nil; let was = panel; panel = panel == p ? .none : p; buzz.click()
         if panel == .build { mf_view(core, 1); mf_dyno(core); measured() } else { mf_view(core, Int32(view)); mf_set(core, Int32(MF_POINT), 0) }
         if was == .slow, panel != .slow, pace != 1 { setPace(1) }
         if panel == .slow, pace == 1 { setPace(self[MF_RPM] > 2500 ? 0.02 : 0.1) }      // one tap slows it: to a tenth, and at high revs, where that is still a blur, to a fiftieth
@@ -129,8 +135,9 @@ enum Panel { case none, build, listen, slow }
     // MARK: the build
     func change(_ id: Int, _ v: Double) { guard build[id] != v else { return }; var b = build; b[id] = v; apply(b) }
     func fit(_ k: Kit) { buzz.click(); apply(k.onto(build)) }
-    func reset() { buzz.click(); apply(car.stock) }
-    private func apply(_ b: [Double]) { build = b; mf_build(core, b); store.keep(car, b) }
+    func reset() { buzz.click(); let was = build; apply(car.stock); before = was }
+    func unreset() { guard let b = before else { return }; buzz.click(); apply(b) }
+    private func apply(_ b: [Double]) { before = nil; build = b; mf_build(core, b); store.keep(car, b) }
     /// After a change has settled: measure it, and write it down.
     func settled() { mf_dyno(core); Trace.log("build", "\(car.id): \(buildText)") }
     var buildText: String { let t = (20...59).filter { abs(build[$0] - car.stock[$0]) > 1e-6 }.map { String(format: "%d=%.3g", $0, build[$0]) }.joined(separator: ", "); return t.isEmpty ? "stock" : t }
@@ -140,6 +147,7 @@ enum Panel { case none, build, listen, slow }
     /// Starts a recording, or ends it and returns the file to share.
     func record() -> URL? {
         if !recording {
+            kept = nil
             try? FileManager.default.removeItem(at: tapes); try? FileManager.default.createDirectory(at: tapes, withIntermediateDirectories: true)      // the last one has been shared or not wanted
             let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyyMMdd-HHmmss"; let u = tapes.appendingPathComponent("manifold-\(car.id)-\(f.string(from: Date())).wav")
             if mf_record(core, u.path) != 0 { tape = u; recording = true; buzz.thump() } else { say("There is no room to record") }; return nil
@@ -147,22 +155,26 @@ enum Panel { case none, build, listen, slow }
         recording = false; buzz.thump(); let s = mf_record_stop(core); Trace.log("record", String(format: "%.1f s", s)); if s > 0.3 { return tape }; say("That was too short to keep"); return nil
     }
 
+    /// Hands over the recording that ended when you left, once.
+    func collect() -> URL? { defer { kept = nil }; return kept }
+
     // MARK: quiz
     func ear<T: BinaryInteger>(_ q: T) -> Int { Int(quiz[Int(q)]) }
     /// 0 nothing yet, 1 asking, 2 answered, 3 finished.
     var asked: Int { ear(MQ_PHASE) }; var quizMode: Int { quizMode_ }
+    @ObservationIgnored private var day = ""      // whose five they are, also when midnight comes before the last answer
     func today() -> String { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f.string(from: Date()) }
     private func heard() { var q = [Int32](repeating: 0, count: Int(MQ_STATE)); mf_quiz(core, &q); quiz = q }
     func openQuiz() { if panel != .none { open(panel) }; if pace != 1 { setPace(1) }; page = .quiz; buzz.click() }
     /// Two fingers can press Close and a round in one go: once the quiz is closed, none starts.
-    func quizBegin(_ mode: Int) { guard page == .quiz else { return }; awake = true; quizMode_ = mode; best = false; mf_quiz_begin(core, Int32(mode), today()); heard(); buzz.thump() }
+    func quizBegin(_ mode: Int) { guard page == .quiz else { return }; awake = true; quizMode_ = mode; best = false; day = today(); mf_quiz_begin(core, Int32(mode), day); heard(); buzz.thump() }
     func quizAnswer(_ e: Int) { mf_quiz_answer(core, Int32(e)); heard(); if ear(MQ_PICKED) == ear(MQ_ANSWER) { buzz.yes() } else { buzz.no() } }
     func quizHint() { mf_quiz_hint(core); heard(); buzz.click() }
     func quizReplay() { mf_quiz_replay(core); buzz.click() }
     func quizRev(_ v: Double) { buzz.touching = v > 0; if asked == 2 { mf_pedals(core, v, 0) } else { mf_quiz_rev(core, v > 0 ? 1 : 0) } }
     func quizNext() {
         mf_quiz_next(core); heard(); buzz.click(); guard asked == 3 else { return }
-        best = store.score(quizMode, quizMode == 3 ? ear(MQ_RIGHT) : ear(MQ_SCORE)); if quizMode == 0 { store.daily = (today(), text(MF_QUIZ_MARKS)) }; Trace.log("quiz", "finished, \(ear(MQ_RIGHT)) of \(ear(MQ_SIZE))")
+        best = store.score(quizMode, quizMode == 3 ? ear(MQ_RIGHT) : ear(MQ_SCORE)); if quizMode == 0 { store.daily = (day, text(MF_QUIZ_MARKS)) }; Trace.log("quiz", "finished, \(ear(MQ_RIGHT)) of \(ear(MQ_SIZE))")
     }
     /// Back to the quiz's first page, or out of it.
     func quizLeave(_ all: Bool) { if asked != 0 { mf_quiz_end(core, Int32(car.index), build); heard() }; if all { page = .drive }; pops = -1 }
@@ -171,7 +183,7 @@ enum Panel { case none, build, listen, slow }
     private(set) var tour = 0
     /// How many pages, the one you can leave from, and the first about turbos and superchargers.
     static let pages = Int(MF_PAGES), live = Int(MF_LIVE), boost = Int(MF_FORCED)
-    func openTour(_ first: Int = 0) { if panel != .none { open(panel) }; if pace != 1 { setPace(1) }; if stock { compare(false) }; if recording { _ = record() }; tour = first; if first > 0 { awake = true }; page = .tour; mf_show(core, Int32(first)); canFlip = mf_show_switch(core, -1) == 1; flipped = false; Trace.log("tour", "opened") }
+    func openTour(_ first: Int = 0) { if panel != .none { open(panel) }; if pace != 1 { setPace(1) }; if stock { compare(false) }; if recording { kept = record() }; tour = first; if first > 0 { awake = true }; page = .tour; mf_show(core, Int32(first)); canFlip = mf_show_switch(core, -1) == 1; flipped = false; Trace.log("tour", "opened") }
     /// Whoever goes past the first page has heard the engine, and finds it running afterwards.
     func turn(to: Int) { guard page == .tour, (0..<Machine.pages).contains(to) else { return }; lift(); flipped = false; tour = to; if to > 0 { awake = true }; mf_show(core, Int32(to)); canFlip = mf_show_switch(core, -1) == 1; buzz.click() }
     /// The switch of the open page: the muffler off, the turbo with or without the engine, the blow-off valve gone. And back.
@@ -186,15 +198,21 @@ enum Panel { case none, build, listen, slow }
         func s<T: BinaryInteger>(_ k: T, _ v: Double) { mf_set(core, Int32(k), v) }
         s(MF_VOLUME, store.volume); s(MF_MPH, store.mph ? 1 : 0); s(MF_CALM, store.calm ? 1 : 0); s(MF_SLOWED, store.slowed ? 1 : 0); s(MF_DETAIL, Double(store.detail)); s(MF_TRACTION, store.traction ? 1 : 0); s(MF_SMALL, store.fuller && speaker.own ? 1 : 0); if !store.tilt { mf_tilt(core, 0, 0) }; if buzz.on != store.haptics { buzz.on = store.haptics }
     }
-    func forgetBuilds() { store.forgetBuilds(); build = car.stock; mf_build(core, build); settings += 1 }
-    func say(_ t: String) { toast = t; toastAt = frames }
+    func forgetBuilds() { before = nil; store.forgetBuilds(); build = car.stock; mf_build(core, build); settings += 1 }
+    func say(_ t: String) { toast = t; toastAt = frames; UIAccessibility.post(notification: .announcement, argument: t) }
 
     // MARK: coming and going
     @ObservationIgnored private var visible = false
     func appear() { guard !visible else { return }; visible = true; Trace.log("app", "shown"); if !paused { speaker.start() } }
-    func vanish() { guard visible else { return }; visible = false; Trace.log("app", "hidden"); lift(); if recording { _ = record() }; speaker.stop(); Trace.flush() }
-    func pause(_ why: String) { guard !paused, visible else { return }; Trace.log("sound", "paused: \(why)"); paused = true; lift(); speaker.stop() }
-    func resume() { guard paused else { return }; paused = false; if visible { speaker.start() } }
+    func vanish() { guard visible else { return }; visible = false; Trace.log("app", "hidden"); lift(); if recording { kept = record() }; speaker.stop(); Trace.flush() }
+    /// `passing`: another app only wants the sound for a moment. Headphones that come out meanwhile are the reason that counts, or the engine would go on aloud.
+    func pause(_ why: String, _ passing: Bool = false) {
+        guard visible else { return }; borrowed = passing && (borrowed || !paused); guard !paused else { return }
+        Trace.log("sound", "paused: \(why)"); paused = true; lift(); speaker.stop()
+    }
+    /// The other app is done with the sound.
+    func returned() { if borrowed { resume() } }
+    func resume() { guard paused else { return }; paused = false; borrowed = false; if visible { speaker.start() } }
 
     static let mics: [(name: String, text: String)] = [("Outside", "Behind the car, where the exhaust is."), ("Engine bay", "Hood up: valves, gears, belts and the intake."), ("Cabin", "From the driver's seat, through glass and carpet."), ("Roadside", "Beside the road. The car goes past by itself, and the pitch falls as it does.")]
     static let detents = [1.0, 0.5, 0.1, 0.02, 0.005, 0.001]

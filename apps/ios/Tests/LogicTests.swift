@@ -35,14 +35,31 @@ import XCTest
     }
     func testABuildIsKeptOnlyAsFarAsItDiffers() throws {
         let m = try machine(), c = m.garage["vw-cc"]!, k = c.presets.first { $0.name == "Straight pipe" }!; m.choose(c); m.fit(k); XCTAssertTrue(k.fits(m.build)); XCTAssertEqual(k.set.filter { $0.v != c.stock[$0.id] }.count, c.changes(m.store.build(c))); XCTAssertEqual(m.store.builds(), ["vw-cc"]); m.reset(); XCTAssertTrue(m.store.builds().isEmpty)
+        XCTAssertNotNil(m.before); m.unreset(); XCTAssertTrue(k.fits(m.build)); XCTAssertEqual(m.store.builds(), ["vw-cc"]); XCTAssertNil(m.before); m.reset(); m.open(.build); XCTAssertNil(m.before, "only while Build is open")
     }
     func testARoundOfTheQuizCanBePlayedToTheEnd() throws {
         let m = try machine(); m.quizBegin(0); XCTAssertEqual(m.asked, 0, "no round behind another screen"); m.openQuiz(); m.quizBegin(0); XCTAssertEqual(m.asked, 1); for _ in 0..<5 { m.quizAnswer(m.ear(MQ_ANSWER)); XCTAssertEqual(m.asked, 2); m.quizNext() }
-        XCTAssertEqual(m.asked, 3); XCTAssertEqual(m.ear(MQ_RIGHT), 5); XCTAssertEqual(m.store.daily?.marks, "yyyyy"); XCTAssertTrue(m.text(MF_QUIZ_SHARE).contains("🟩")); m.quizLeave(true); XCTAssertEqual(m.asked, 0)
+        XCTAssertEqual(m.asked, 3); XCTAssertEqual(m.ear(MQ_RIGHT), 5); XCTAssertEqual(m.store.daily?.marks, "yyyyy"); XCTAssertEqual(tally("yhnny"), "2 right, 1 with a hint, 2 wrong"); XCTAssertTrue(m.text(MF_QUIZ_SHARE).contains("🟩")); m.quizLeave(true); XCTAssertEqual(m.asked, 0)
+    }
+    /// After a call it goes on by itself. After headphones came out it waits for you, also when that was during the call.
+    func testItGoesOnByItselfOnlyAfterACall() throws {
+        let m = try machine(); m.pause("a call", true); XCTAssertFalse(m.paused, "not on the screen, so there is nothing to pause"); m.appear()
+        m.pause("a call", true); XCTAssertTrue(m.paused); m.pause("headphones out"); m.returned(); XCTAssertTrue(m.paused)
+        m.pause("a call", true); m.returned(); XCTAssertTrue(m.paused, "a second call doesn't put the headphones back in"); m.resume(); XCTAssertFalse(m.paused); m.pause("a call", true); m.returned(); XCTAssertFalse(m.paused); m.vanish()
     }
     func testARecordingIsARealFile() throws { let m = try machine(); m.choose(m.garage.cars[0], start: 2); XCTAssertNil(m.record()); run(m, 1); let u = try XCTUnwrap(m.record()), d = try Data(contentsOf: u); XCTAssertGreaterThan(d.count, 48000 * 4 * 8 / 10); XCTAssertEqual(String(decoding: d.prefix(4), as: UTF8.self), "RIFF") }
 
+    func testARecordingYouWalkAwayFromIsKept() throws {
+        let m = try machine(); m.choose(m.garage.cars[0], start: 2); XCTAssertNil(m.record()); run(m, 1); m.openTour(); XCTAssertFalse(m.recording); m.leaveTour()
+        let u = try XCTUnwrap(m.collect()); XCTAssertGreaterThan(try Data(contentsOf: u).count, 48000 * 4 * 8 / 10); XCTAssertNil(m.collect(), "offered once")
+    }
+
     private func first(_ f: Report.Facts) -> String { Report.summary(Report.check(f), [], crash: nil, troubles: [], newest: []).components(separatedBy: "\n")[2] }
+    /// Reduce Motion makes the picture calm until you say otherwise, and nothing else changes that.
+    func testThePhonesReduceMotionCountsUntilYouChoose() throws {
+        let m = try machine(); XCTAssertFalse(m.store.calm); m.setting { $0.still = true }; m.setting { $0.volume = 0.5 }; XCTAssertTrue(m.store.calm)
+        m.setting { $0.calm = false }; XCTAssertFalse(m.store.calm); m.setting { $0.still = false }; m.setting { $0.calm = true }; XCTAssertTrue(m.store.calm)
+    }
     func testTheReportNamesTheCause() {
         XCTAssertEqual(first(.init()), "Everything checked is working."); XCTAssertTrue(first(.init(speaker: .silent)).hasPrefix("Sound: This device gave the app no loudspeaker")); XCTAssertTrue(first(.init(moving: false)).contains("stopped")); XCTAssertTrue(first(.init(volume: 0)).contains("all the way down")); XCTAssertTrue(first(.init(media: 0)).contains("volume is off"))
         XCTAssertTrue(first(.init(load: 0.95)).contains("too much")); XCTAssertTrue(first(.init(pictureTrouble: "no such function")).hasPrefix("Picture: The graphics chip refused")); XCTAssertTrue(first(.init(free: 1000)).contains("nearly full"))
@@ -58,9 +75,9 @@ import XCTest
     /// With SCREENS set to a folder a picture of each is kept there. The engine isn't on them, it has a test of its own.
     func testEveryScreenOpens() throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first), nowhere: ([Any]) -> Void = { _ in }, two = UIGraphicsImageRendererFormat(); two.scale = 2
-        for size in [CGSize(width: 375, height: 667), CGSize(width: 402, height: 874), CGSize(width: 874, height: 402), CGSize(width: 820, height: 1180)] { let m = try machine(); for name in ["start", "drive", "manual", "listen", "slow", "build", "garage", "quiz", "settings", "tour", "fire", "live"] {
-            m.page = name == "garage" ? .garage : name == "quiz" ? .quiz : name == "settings" ? .settings : ["tour", "fire", "live"].contains(name) ? .tour : .drive; var best = Double.infinity
-            if name == "drive" { m.ignition(); run(m, 2); m.press(0, 0.7); run(m, 1) } else if name == "manual" { m.setLever(2); run(m, 1) } else if name == "listen" || name == "slow" { m.open(name == "slow" ? .slow : .listen); run(m, 0.5) } else if name == "build" { m.lift(); m.open(.build); run(m, 0.5) } else if name == "garage" { m.open(.build) } else if name == "tour" { m.openTour(); run(m, 1) } else if name == "fire" { m.turn(to: 4); run(m, 2) } else if name == "live" { m.turn(to: Machine.live); run(m, 1) }
+        for size in [CGSize(width: 375, height: 667), CGSize(width: 402, height: 874), CGSize(width: 874, height: 402), CGSize(width: 820, height: 1180)] { let m = try machine(); for name in ["start", "drive", "manual", "listen", "slow", "build", "garage", "quiz", "result", "settings", "tour", "fire", "live"] {
+            if name == "settings" { m.quizLeave(true) }; let ear = ["quiz", "result"].contains(name); m.page = name == "garage" ? .garage : ear ? .quiz : name == "settings" ? .settings : ["tour", "fire", "live"].contains(name) ? .tour : .drive; var best = Double.infinity
+            if name == "drive" { m.ignition(); run(m, 2); m.press(0, 0.7); run(m, 1) } else if name == "manual" { m.setLever(2); run(m, 1) } else if name == "listen" || name == "slow" { m.open(name == "slow" ? .slow : .listen); run(m, 0.5) } else if name == "build" { m.lift(); m.open(.build); run(m, 0.5) } else if name == "garage" { m.open(.build) } else if name == "result" { m.quizBegin(0); for i in 0..<5 { m.quizAnswer(i == 3 ? (m.ear(MQ_ANSWER) + 1) % m.garage.cars.count : m.ear(MQ_ANSWER)); m.quizNext() } } else if name == "tour" { m.openTour(); run(m, 1) } else if name == "fire" { m.turn(to: 4); run(m, 2) } else if name == "live" { m.turn(to: Machine.live); run(m, 1) }
             for _ in 0..<3 where best >= 15 {
                 let w = UIWindow(windowScene: scene), from = Date(); w.frame = CGRect(origin: .zero, size: size)
                 switch m.page { case .drive: w.rootViewController = UIHostingController(rootView: DriveScreen(m: m, stage: Stage(), share: nowhere)); case .garage: w.rootViewController = UIHostingController(rootView: GarageScreen(m: m)); case .quiz: w.rootViewController = UIHostingController(rootView: QuizScreen(m: m, stage: Stage(), share: nowhere)); case .settings: w.rootViewController = UIHostingController(rootView: SettingsScreen(m: m, share: nowhere)); case .tour: w.rootViewController = UIHostingController(rootView: TourScreen(m: m)) }
@@ -140,6 +157,11 @@ import XCTest
     private func picture(_ px: [UInt8], _ w: Int, _ h: Int) throws -> Data {
         let d = try XCTUnwrap(CGDataProvider(data: Data(px) as CFData)), how = CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
         let i = try XCTUnwrap(CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: how, provider: d, decode: nil, shouldInterpolate: false, intent: .defaultIntent)); return try XCTUnwrap(UIImage(cgImage: i).pngData())
+    }
+    /// Settings speaks of a crash until you have looked, and of the next one again.
+    func testACrashIsToldOnce() throws {
+        let was = Crash.last; defer { if let was { Crash.keep(was) } else { Crash.forget() } }; let s = try machine().store
+        Crash.keep("one, signal 11\nManifold +1"); XCTAssertEqual(Crash.name, "one, signal 11"); XCTAssertNotEqual(Crash.name, s.crashSeen); s.crashSeen = Crash.name; XCTAssertEqual(Crash.name, s.crashSeen); Crash.keep("two\nManifold +1"); XCTAssertNotEqual(Crash.name, s.crashSeen)
     }
     func testACrashIsReadable() { let t = Crash.frames(Data(#"{"callStacks":[{"threadAttributed":true,"callStackRootFrames":[{"binaryName":"libsystem","offsetIntoBinaryTextSegment":12,"subFrames":[{"binaryName":"Manifold","offsetIntoBinaryTextSegment":99999999}]}]}]}"#.utf8)); XCTAssertTrue(t.hasPrefix("libsystem +12\nManifold +99999999"), t) }
 }

@@ -7,11 +7,28 @@
 - **Android: the static is dealt with at its likely cause.** A phone moves work between slow and fast cores. When a big engine sat on a slow one for a moment, its sound wasn't ready in time, and each time was a crack: more of them the more cylinders. The sound is now worked out ahead of time by a thread of its own, which keeps 30 ms ready, asks Android for a core that is fast enough, and keeps up to 160 ms when a phone needs it. Should it still run out, the sound fades out and in instead of cracking. Pedals answer about 30 ms later than before, and the picture and the vibration keep in step with the sound.
 - **In the browser on a phone or tablet,** over https, 80 ms of sound are kept ready, for the same reason. A browser that insists on 44.1 kHz no longer plays everything 8% too low.
 - **The sound comes back by itself** within a second or two when Android has refused the loudspeaker for a moment, instead of after 15, and after a short gap should the simulation ever produce an invalid number, which used to silence it for good.
+- **Paused is really paused** on Android: nothing under the cover reacts to a tap. After headphones come out, on Android and iPhone, the engine never starts aloud by itself, and other apps' music on Android plays on until the engine runs.
+- **A recording isn't lost when you leave the phone app.** You are offered it when you are back.
+- **iPhone: plugging in headphones or a speaker** no longer takes the sound path apart at a moment when that could freeze the app, and the sound comes back by itself after another app had it.
+- **A pedal lets go** when its screen goes away under your thumb.
+- **In a phone's browser, shift, ESC, N-D-M and the tools answer while a thumb is on the gas.** Browsers ignore a second finger's tap, so only the pedals did.
+- **If the web app can't load, it says so and offers Reload,** instead of an empty page. The installed app opens at once when your server doesn't answer. If the simulation stops, it says so and offers to start again.
+- **Two open tabs keep each other's builds,** and an update in one no longer leaves the other half old.
+- **Windows: the window opens inside the screen,** also on laptops with larger text, and starting the app again brings it forward instead of starting a second engine.
+- **Mac: the menu keeps out of the quiz and the walk,** Settings works before the first start, and "Recording saved" appears only once it is.
+- **Updating the container** no longer cuts off a page that is loading.
 
 ### Changed
 
 - **Big engines sound like engines on a phone's own speaker.** It can't play the low notes, which are nearly all of a V8 at low revs, and what was left was mostly roughness and hiss. The Android and iPhone apps now play the overtones of those notes instead, and your ear fills in the rest. Headphones, other speakers and recordings are untouched. Settings, Sound, Fuller phone speaker switches it off.
 - **The simulation takes about a tenth less work** and gives exactly the same sound.
+- **Build shows what you chose:** the rows of kits and maps open at the chosen one and stay where you left them. On phones "Back to stock" can be undone, as on the web.
+- **On a phone on its side** the quiz fits, the apps' first screen has a big engine, and in the browser Build shows more of its parts. Half a screen on Android has a layout of its own.
+- **Large text** on Android is no longer cut off. Small buttons on iPhone and the web are easier to hit.
+- **Easier for everyone:** arrow keys work on the parts and sliders in Build on a computer, screen readers say what is on, quiz marks have shapes as well as colours, and Calm picture follows your phone's own setting until you choose.
+- **Search looks in all engines** when the chosen family has no match, in the browser and on the desktop.
+- **Today's five** is played once a day on the phones too.
+- **The phone's screen may go dark** while the engine is off or paused.
 
 ## v2.5.0 — 2026-12-25
 

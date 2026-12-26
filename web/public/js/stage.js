@@ -33,7 +33,7 @@ export class Stage {
     this.deg = 0; this.turned = 0; this.moved = 0; this.speed = 0; this.strobe = 1; this.spool = 0; this.explode = 0; this.reveal = 1; this.revealTo = 1; this.lit = 0; this.fuel = 0; this.late = 0; this.load = 0; this.heat = 0; this.glow = 0; this.flare = 0; this.road = 0; this.rock = 0; this.rockV = 0; this.rpm = 0;
     this.level = 0; this.fixed = 0; this.ceiling = 0; this.hold = 20; this.wait = 0; this.deaf = 0; this.shut = 300; this.tried = null; this.frames = 0; this.slowOnes = 0; this.time = 0; this.fps = 0; this.calm = false; this.secret = false;
     this.pose = { gas: null, pipe: null, by: 0, at: null }; this.at = []; this.dither = this.spooled = 0; this.lamp = false; this.opt = { ink: 0.85, pose: (k) => this.model.pose(k), under: (gl, x) => (gl ? this.floor.draw(gl) : this.floor.plain(x, this.scale)), over: (gl, x) => (gl ? this.over.draw(gl) : this.over.plain(x, this.scale)) };
-    this.r.onRestore = () => { this.floor.lost(); this.over.lost(); if (this.spec) this.load3d(this.spec, this.sections, this.parts); }; this.hands();
+    this.r.onRestore = () => { this.floor.lost(); this.over.lost(); if (this.spec) this.load3d(this.spec, this.sections, this.parts, this.cross); }; this.hands();
   }
 
   // ---- turning it by hand ----------------------------------------------------------------------------------------

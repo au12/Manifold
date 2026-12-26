@@ -66,7 +66,7 @@ export class Deck {
   }
   slow() {
     const a = this.app, least = PACES.at(-1), title = el('b'), i = el('input', { type: 'range', min: 0, max: 1, step: 0.001, 'aria-label': 'How fast time goes' }), marks = el('div', { class: 'marks' }, ...PACES.map((p) => el('button', { onclick: () => a.setPace(p), style: `left:${Math.log(p) / Math.log(least) * 100}%` }, p === 1 ? 'Real' : speed(p))));
-    this.refresh = () => { const u = a.pace >= 1 ? 0 : Math.log(a.pace) / Math.log(least); i.value = u; i.style.setProperty('--v', `${u * 100}%`); title.textContent = a.pace >= 1 ? 'Real time' : a.pace > 0.45 ? 'Half speed' : `${fmt(1 / a.pace)} times slower`; [...marks.children].forEach((b, k) => b.classList.toggle('on', Math.abs(a.pace - PACES[k]) < 1e-6)); back.hidden = a.pace >= 1; };
+    this.refresh = () => { const u = a.pace >= 1 ? 0 : Math.log(a.pace) / Math.log(least); i.value = u; i.style.setProperty('--v', `${u * 100}%`); title.textContent = a.pace >= 1 ? 'Real time' : a.pace > 0.45 ? 'Half speed' : `${fmt(1 / a.pace)} times slower`; i.setAttribute('aria-valuetext', title.textContent); [...marks.children].forEach((b, k) => b.classList.toggle('on', Math.abs(a.pace - PACES[k]) < 1e-6)); back.hidden = a.pace >= 1; };
     const back = el('button', { class: 'plain', onclick: () => { a.setPace(1); } }, 'Back to real time'); i.addEventListener('input', () => { let p = Math.pow(least, +i.value); for (const d of PACES) if (Math.abs(Math.log(p / d)) < 0.09) p = d; a.setPace(p); }); this.refresh();
     return [el('div', { class: 'line' }, title, back), i, marks, el('p', {}, 'Nothing is faked: the sound, flames and pressure are the same simulation, stretched.')];
   }
@@ -90,17 +90,18 @@ export class Deck {
   }
   say(s, f, on, e) {
     const a = this.app, st = a.stage, r = s[S.rpm], by = settings.mic === 3, key = this.keys ??= matchMedia('(pointer: fine)').matches; let h = '';
-    if (by) { const d = s[S.distance], c = (s[S.doppler] - 1) * 100; this.road.firstChild.style.transform = `translateX(${clamp((s[S.carX] + 220) / 440) * 100}%)`; h = `${s[S.carX] < 0 ? 'Coming' : 'Going'}: ${settings.units === 'mph' ? `${fmt(d * 3.281)} ft` : `${fmt(d)} m`} away, pitch ${c >= 0 ? '+' : '\u2212'}${Math.abs(c).toFixed(1)}%`; }
+    if (a.sound.ctx.state !== 'running' && performance.now() - a.snapAt > 700) h = `The browser paused the sound. ${key ? 'Click' : 'Tap'} to go on`;
+    else if (by) { const d = s[S.distance], c = (s[S.doppler] - 1) * 100; this.road.firstChild.style.transform = `translateX(${clamp((s[S.carX] + 220) / 440) * 100}%)`; h = `${s[S.carX] < 0 ? 'Coming' : 'Going'}: ${settings.units === 'mph' ? `${fmt(d * 3.281)} ft` : `${fmt(d)} m`} away, pitch ${c >= 0 ? '+' : '\u2212'}${Math.abs(c).toFixed(1)}%`; }
     else if (!on) h = f & FLAG.cranking ? 'Turning it over' : r > 20 ? 'Running down' : 'Press Start to turn it over'; else if (e.flap && s[S.brake] > 0.3) { if (!a.demo) this.heldIn = true; h = s[S.bag] < 0.65 ? 'Holding it in' : s[S.bag] < 0.9 ? 'Still holding it in' : `This was a mistake.${a.demo ? '' : ' Let go of the brake'}`; } else if (f & FLAG.launch) h = 'Launch control. Let go of the brake'; else if (Math.abs(s[S.slip]) > 0.3 && s[S.kmh] > 1) h = s[S.slip] > 0 ? 'Wheelspin' : 'Wheels locking'; else if (f & FLAG.traction) h = 'ESC is easing the throttle';
     else if (a.pace < 0.999) h = `${PLACES[this.fit] ? `${a.pace > 0.45 ? 'Half speed' : `${fmt(1 / a.pace)} times slower than real`}. ` : ''}${st.view === 'engine' && st.turn.to > 0.8 ? `${key ? 'Scroll' : 'Pinch'} to zoom in on the ${e.flap ? 'cushion' : 'fire'}` : 'The glow in the pipes is the pressure in them'}`; else if (!a.revved && !a.demo) h = a.lever === 0 || !e.gears ? (key ? 'Hold W, or press the gas pedal, to rev it' : 'Hold the gas. Higher up is harder') : key ? 'Hold W, or press the gas pedal, to drive' : 'Hold the gas to drive. Higher up is harder';
     else if (f & FLAG.cam2 && e.camRpm) h = 'High-lift cam'; else if (e.flap && !this.heldIn && !a.demo) h = 'Now hold the brake for a while'; else if (!a.toldD && a.lever === 0 && e.gears && !a.demo && r < 2500) h = 'Pick D and it drives itself: you only need the pedals'; else if (st.strobe > 1.6 && st.view !== 'exhaust') h = `Drawn ${st.strobe < 10 ? st.strobe.toFixed(1) : Math.round(st.strobe)} times slower so you can follow it`;
-    flag(this.n.hint, 'data-road', by); write(this.hintText, h);
+    flag(this.n.hint, 'data-road', by); flag(this.n.hint, 'aria-live', by ? 'off' : 'polite');       /* it counts down the distance there, and nobody could get a word in */ write(this.hintText, h);
   }
 }
 
 // The volume, wherever it is offered.
 export function volume(app) {
-  const i = el('input', { type: 'range', min: 0, max: 1.2, step: 0.02, 'aria-label': 'Volume' }); i.sync = () => { i.value = settings.volume; i.style.setProperty('--v', `${settings.volume / 1.2 * 100}%`); }; i.sync();
+  const i = el('input', { type: 'range', min: 0, max: 1.2, step: 0.02, 'aria-label': 'Volume' }); i.sync = () => { i.value = settings.volume; i.style.setProperty('--v', `${settings.volume / 1.2 * 100}%`); i.setAttribute('aria-valuetext', `${Math.round(settings.volume * 100)}%`); }; i.sync();
   i.addEventListener('input', () => { settings.volume = +i.value; i.sync(); saveSettings(); app.applySettings(); }); return i;
 }
 

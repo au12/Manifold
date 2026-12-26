@@ -2,14 +2,19 @@
 #include "app.hpp"
 
 using Lock = std::lock_guard<std::recursive_timed_mutex>;
-static Build from(const double* b) { Build x; std::copy(b, b + MF_BUILD, x.begin()); return x; }
+// A kept build can be damaged, or from a later version. A number the simulation can't run with is stock again; the rest stays as it was made, also beyond the end of a slider.
+static Build from(int e, const double* b) {
+    Build x; std::copy(b, b + MF_BUILD, x.begin()); const Build s = stockBuild(garage()[std::max(0, std::min(mf_count() - 1, e))]); static constexpr int options[] = {3, 3, 4, 4, 3, 3, 3};      // how many each of Parts has, from P_MANIFOLD to P_METAL
+    for (int k = P_MANIFOLD; k < MF_BUILD; ++k) if (!std::isfinite(x[k]) || (k <= P_METAL && (x[k] < 0 || x[k] >= options[k - P_MANIFOLD])) || (k == P_REDLINE && x[k] < 100) || (k == P_FLYWHEEL && x[k] < 0.05)) x[k] = s[k];
+    return x;
+}
 
 mf*  mf_new(void) { return new mf; }
 void mf_free(mf* a) { delete a; }
 int  mf_count(void) { return static_cast<int>(garage().size()); }
 void mf_stock(mf*, int i, double* b) { const Build s = stockBuild(garage()[i]); std::copy(s.begin(), s.end(), b); }
-void mf_choose(mf* a, int i, const double* b, int start) { Lock l(a->m); a->choose(i, from(b), start); }
-void mf_build(mf* a, const double* b) { Lock l(a->m); a->build = from(b); a->rebuild(a->build); }
+void mf_choose(mf* a, int i, const double* b, int start) { Lock l(a->m); a->choose(i, from(i, b), start); }
+void mf_build(mf* a, const double* b) { Lock l(a->m); a->rebuild(a->build = from(a->chosen(), b)); }
 void mf_compare(mf* a, int stock) { Lock l(a->m); a->compare(stock != 0); }
 void mf_set(mf* a, int what, double v) { Lock l(a->m); a->set(what, v); }
 void mf_pedals(mf* a, double gas, double brake) { a->pedals(gas, brake); }
@@ -38,7 +43,7 @@ void mf_quiz_hint(mf* a) { Lock l(a->m); a->game.hinted = true; }
 void mf_quiz_replay(mf* a) { Lock l(a->m); if (a->game.phase == quiz::Ask) a->mystery(); }
 void mf_quiz_next(mf* a) { Lock l(a->m); a->next(); }
 void mf_quiz_rev(mf* a, int down) { Lock l(a->m); a->rev(down != 0); }
-void mf_quiz_end(mf* a, int e, const double* b) { Lock l(a->m); a->leave(e, from(b)); }
+void mf_quiz_end(mf* a, int e, const double* b) { Lock l(a->m); a->leave(e, from(e, b)); }
 void mf_quiz(mf* a, int* o) {
     Lock l(a->m); const quiz::Game& g = a->game; std::fill(o, o + MQ_STATE, 0); o[MQ_PHASE] = g.phase; if (g.phase == quiz::Menu) return;
     o[MQ_AT] = g.at; o[MQ_SIZE] = g.size(); o[MQ_SCORE] = g.score; o[MQ_POINTS] = g.points; o[MQ_HINTED] = g.hinted; o[MQ_ANSWER] = g.now().answer; o[MQ_PICKED] = g.picked; o[MQ_RIGHT] = g.right(); o[MQ_LAST] = g.last(); for (int k = 0; k < 6; ++k) o[MQ_OPTION + k] = g.now().options[k];

@@ -20,12 +20,13 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Process
 import android.os.VibratorManager
+import android.provider.Settings
 import android.view.Choreographer
 import android.view.KeyEvent
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
@@ -40,9 +41,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
@@ -58,10 +62,9 @@ import javax.microedition.khronos.opengles.GL10
 class MainActivity : ComponentActivity() {
     lateinit var machine: Machine; private set
     private var screen: EngineView? = null
-    /** Another app took the sound, or the headphones came out. The engine waits, frozen, until you tap. */
-    private var paused by mutableStateOf(false); private var visible = false
+    private var visible = false
     private val focus by lazy { AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-        .setOnAudioFocusChangeListener { if (it == AudioManager.AUDIOFOCUS_LOSS || it == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) pause("another app") else if (it == AudioManager.AUDIOFOCUS_GAIN) resume() }.build() }
+        .setOnAudioFocusChangeListener { if (it == AudioManager.AUDIOFOCUS_LOSS) pause("another app") else if (it == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) pause("another app, for a moment", true) else if (it == AudioManager.AUDIOFOCUS_GAIN && machine.borrowed) resume() }.build() }
     private val unplugged = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = pause("headphones out") }
 
     /** The phone's own speaker plays when nothing else that can is connected. Told once at the start, and whenever something is plugged in or out. */
@@ -72,18 +75,30 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0)); volumeControlStream = AudioManager.STREAM_MUSIC; window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0)); volumeControlStream = AudioManager.STREAM_MUSIC
         machine = machine(this); val m = machine
-        setContent { ManifoldTheme { App(m, paused, ::resume, ::share) { AndroidView({ c -> EngineView(c).also { screen = it } }, Modifier.fillMaxSize(), onRelease = { screen = null }) } } }
+        setContent {
+            LaunchedEffect(m.on) { if (m.on && visible && !m.paused && !ask()) pause("another app has the sound") }
+            val tilt = m.settings.let { m.store.tilt }; LaunchedEffect(tilt) { lean(visible) }
+            ManifoldTheme { App(m, m.paused, ::resume, ::share) { AndroidView({ c -> EngineView(c).also { screen = it } }, Modifier.fillMaxSize(), onRelease = { screen = null }) } }
+        }
     }
-    override fun onStart() { super.onStart(); visible = true; Trace.log("app") { "shown" }; registerReceiver(unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), RECEIVER_NOT_EXPORTED); getSystemService(AudioManager::class.java).requestAudioFocus(focus); getSystemService(AudioManager::class.java).registerAudioDeviceCallback(outputs, null); if (!paused) Core.speaker(true); lean(true) }
+    override fun onStart() { super.onStart(); visible = true; machine.setting { still = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }; Trace.log("app") { "shown" }; registerReceiver(unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), RECEIVER_NOT_EXPORTED); getSystemService(AudioManager::class.java).registerAudioDeviceCallback(outputs, null); if (machine.on && !machine.paused && !ask()) pause("another app has the sound"); if (!machine.paused) Core.speaker(true); lean(true) }
     override fun onStop() {
-        super.onStop(); visible = false; Trace.log("app") { "hidden" }; unregisterReceiver(unplugged); getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(outputs); lean(false); machine.pedals(0.0, 0.0); if (machine.recording) machine.record(); Core.speaker(false); getSystemService(AudioManager::class.java).abandonAudioFocusRequest(focus); Trace.flush()
+        super.onStop(); visible = false; Trace.log("app") { "hidden" }; unregisterReceiver(unplugged); getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(outputs); lean(false); lift(); if (machine.recording) machine.kept = machine.record(); Core.speaker(false); getSystemService(AudioManager::class.java).abandonAudioFocusRequest(focus); Trace.flush()
     }
     override fun onResume() { super.onResume(); screen?.onResume() }
     override fun onPause() { super.onPause(); screen?.onPause() }
-    private fun pause(why: String) { if (paused || !visible) return; Trace.log("sound") { "paused: $why" }; paused = true; machine.pedals(0.0, 0.0); Core.speaker(false) }
-    private fun resume() { if (!paused) return; paused = false; getSystemService(AudioManager::class.java).requestAudioFocus(focus); if (visible) Core.speaker(true) }
+    /** The sound is asked for once the engine runs, so looking at the app doesn't stop your music. During a call the answer is no. */
+    private fun ask() = getSystemService(AudioManager::class.java).requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+    /** What lasts, such as headphones that came out, counts for more than a call: when that is over, the engine doesn't go on aloud. */
+    private fun pause(why: String, borrowed: Boolean = false) {
+        if (!visible) return; val m = machine; m.borrowed = borrowed && (m.borrowed || !m.paused); if (m.paused) return
+        Trace.log("sound") { "paused: $why" }; m.paused = true; lift(); Core.speaker(false)
+    }
+    private fun resume() { val m = machine; if (!m.paused) return; if (m.on && !ask()) { m.say("Another app still has the sound"); return }; m.paused = false; m.borrowed = false; if (visible) Core.speaker(true) }
+    /** Both feet off, those on a keyboard too. */
+    private fun lift() { gasKey = 0.0; brakeKey = 0.0; machine.pedals(0.0, 0.0) }
 
     /** The engine turns a little as the hand does. What it leans from follows slowly, so any way of holding the phone is level. */
     private var from: FloatArray? = null
@@ -97,7 +112,7 @@ class MainActivity : ComponentActivity() {
         }
         override fun onAccuracyChanged(s: Sensor?, a: Int) {}
     }
-    private fun lean(on: Boolean) { val s = getSystemService(SensorManager::class.java); if (!on) { s.unregisterListener(leaning); from = null } else s.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)?.let { s.registerListener(leaning, it, SensorManager.SENSOR_DELAY_GAME) } }
+    private fun lean(on: Boolean) { val s = getSystemService(SensorManager::class.java); if (!on || !machine.store.tilt) { s.unregisterListener(leaning); from = null } else s.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)?.let { s.registerListener(leaning, it, SensorManager.SENSOR_DELAY_GAME) } }
 
     private fun share(f: File) {
         val type = if (f.extension == "wav") "audio/wav" else "application/zip"; val uri = FileProvider.getUriForFile(this, "$packageName.files", f)
@@ -110,7 +125,7 @@ class MainActivity : ComponentActivity() {
     override fun onKeyUp(code: Int, e: KeyEvent): Boolean = key(code, false, 0) || super.onKeyUp(code, e)
     private var gasKey = 0.0; private var brakeKey = 0.0
     private fun key(code: Int, down: Boolean, again: Int): Boolean {
-        val m = machine; if (m.page != Page.DRIVE) return false
+        val m = machine; if (down && (m.page != Page.DRIVE || m.paused)) return false      // letting go counts everywhere
         when (code) {
             KeyEvent.KEYCODE_W, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_BUTTON_R2 -> { gasKey = if (down) 1.0 else 0.0; if (again == 0) m.pedals(gasKey, brakeKey) }
             KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_BUTTON_L2 -> { brakeKey = if (down) 1.0 else 0.0; if (again == 0) m.pedals(gasKey, brakeKey) }
@@ -137,17 +152,26 @@ class MainActivity : ComponentActivity() {
     val still = androidx.compose.ui.platform.LocalInspectionMode.current // a test turns the clock itself
     LaunchedEffect(Unit) { while (!still) m.frame(withFrameNanos { it } / 1e9) }
     val room = stage.room(m.panel, size, density); LaunchedEffect(room) { if (size != IntSize.Zero) Core.layout(room[0], room[1], density.toDouble(), room[2], room[3], room[4], room[5]) }
+    // What you recorded before you left is offered once you are back.
+    LaunchedEffect(m.kept, m.page) { m.kept?.let { if (m.page != Page.TOUR) { m.kept = null; onShare(it) } } }
+    val view = LocalView.current; val lit = !paused && (m.on || m.recording || m.page == Page.TOUR); DisposableEffect(lit) { view.keepScreenOn = lit; onDispose { view.keepScreenOn = false } }
     Box(Modifier.fillMaxSize().background(C.floor).onSizeChanged { size = it }) {
-        picture()
-        Box(Modifier.fillMaxSize().turnable())
-        BackHandler(m.page != Page.DRIVE || m.panel != Panel.NONE) { when { m.page == Page.QUIZ -> m.quizLeave(m.asked == 0); m.page == Page.TOUR -> if (m.tour > 0) m.tour(m.tour - 1) else m.leaveTour(); m.page != Page.DRIVE -> m.page = Page.DRIVE; else -> m.open(m.panel) } }
-        if (m.page == Page.DRIVE) DriveScreen(m, stage, onShare)
-        if (m.page == Page.QUIZ) QuizScreen(m, stage)
-        AnimatedVisibility(m.page == Page.GARAGE, enter = fadeIn(), exit = fadeOut()) { GarageScreen(m) }
-        AnimatedVisibility(m.page == Page.SETTINGS, enter = fadeIn(), exit = fadeOut()) { SettingsScreen(m, onShare) }
-        AnimatedVisibility(m.page == Page.TOUR, enter = fadeIn(), exit = fadeOut()) { TourScreen(m) }
-        if (paused) Column(Modifier.fillMaxSize().background(C.floor.copy(alpha = 0.88f)).padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) { Text("Paused", style = T.title); Text("Another app took the sound, or your headphones came out.", Modifier.padding(top = 6.dp, bottom = 20.dp), style = T.body); Plain("Go on", onResume, on = true, icon = Icons.Outlined.PlayArrow) }
-        m.toast?.let { t -> LaunchedEffect(t) { delay(2200); m.toast = null }; Text(t, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 70.dp).clip(Round).background(C.chalk).padding(18.dp, 11.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = T.item, color = C.floor) }
+        Box(if (paused) Modifier.fillMaxSize().clearAndSetSemantics { } else Modifier.fillMaxSize()) {
+            picture()
+            Box(Modifier.fillMaxSize().turnable())
+            BackHandler(m.page != Page.DRIVE || m.panel != Panel.NONE) { when { m.page == Page.QUIZ -> m.quizLeave(m.asked == 0); m.page == Page.TOUR -> if (m.tour > 0) m.tour(m.tour - 1) else m.leaveTour(); m.page != Page.DRIVE -> m.page = Page.DRIVE; else -> m.open(m.panel) } }
+            if (m.page == Page.DRIVE) DriveScreen(m, stage, onShare)
+            if (m.page == Page.QUIZ) QuizScreen(m, stage)
+            AnimatedVisibility(m.page == Page.GARAGE, enter = fadeIn(), exit = fadeOut()) { GarageScreen(m) }
+            AnimatedVisibility(m.page == Page.SETTINGS, enter = fadeIn(), exit = fadeOut()) { SettingsScreen(m, onShare) }
+            AnimatedVisibility(m.page == Page.TOUR, enter = fadeIn(), exit = fadeOut()) { TourScreen(m) }
+        }
+        if (paused) {
+            val activity = LocalActivity.current; BackHandler { activity?.moveTaskToBack(true) }      // made only now, so it comes before the one in Settings
+            // The cover only listens. That is enough to keep a touch from what is below, and if it took them, a finger that shakes could never press Go on.
+            Column(Modifier.fillMaxSize().background(C.floor.copy(alpha = 0.88f)).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }.padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) { Text("Paused", style = T.title); Text("Another app took the sound, or your headphones came out.", Modifier.padding(top = 6.dp, bottom = 20.dp), style = T.body); Plain("Go on", onResume, on = true, icon = Icons.Outlined.PlayArrow) }
+        }
+        m.toast?.let { t -> LaunchedEffect(t) { delay(2200); m.toast = null }; Text(t, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 70.dp).padding(horizontal = 16.dp).clip(Round).background(C.chalk).padding(18.dp, 11.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = T.item, color = C.floor) }
     }
 }
 

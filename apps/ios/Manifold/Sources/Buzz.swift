@@ -5,9 +5,9 @@ import UIKit
 @MainActor final class Buzz {
     var on = true { didSet { if !on { stopHum() } } }
     /// A thumb is on a pedal. The engine is only felt through the pedal, so a phone on a table stays quiet.
-    var touching = false { didSet { if touching { wake() } else if oldValue { stopHum() } } }
+    var touching = false { didSet { if touching { wake() } else if oldValue { stopHum(); lifted = ProcessInfo.processInfo.systemUptime; if on { hard.prepare() } } } }
     let works = CHHapticEngine.capabilitiesForHardware().supportsHaptics
-    private var engine: CHHapticEngine?, hum: CHHapticAdvancedPatternPlayer?, limited = 0.0
+    private var engine: CHHapticEngine?, hum: CHHapticAdvancedPatternPlayer?, limited = 0.0, lifted = -9.0, popped = 0.0
     private let light = UIImpactFeedbackGenerator(style: .light), hard = UIImpactFeedbackGenerator(style: .heavy), word = UINotificationFeedbackGenerator()
 
     func click() { if on { light.impactOccurred() } }
@@ -15,7 +15,12 @@ import UIKit
     func thump() { if on { hard.impactOccurred() } }
     func yes() { if on { word.notificationOccurred(.success) } }
     func no() { if on { word.notificationOccurred(.error) } }
-    func pop(_ n: Int) { knock(n > 1 ? 1 : 0.8, 0.35) }
+    /// Most pops come once the foot is off, when the pedal no longer carries them. For four seconds they are felt all the same.
+    func pop(_ n: Int) {
+        if touching { knock(n > 1 ? 1 : 0.8, 0.35); return }
+        let t = ProcessInfo.processInfo.systemUptime; guard on, t - lifted < 4, t - popped > 0.06 else { return }
+        popped = t; hard.impactOccurred(intensity: n > 1 ? 1 : 0.8)
+    }
 
     private func wake() {
         guard on, works else { return }

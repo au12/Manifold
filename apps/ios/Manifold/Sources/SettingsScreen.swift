@@ -21,7 +21,7 @@ struct SettingsScreen: View { let m: Machine, share: ([Any]) -> Void; @State pri
 
 private struct Home: View { let m: Machine, open: (Sub) -> Void
     var body: some View { let s = m.store, n = s.builds().count
-        if Crash.last != nil { Notice(title: "Manifold closed by itself last time", text: "Make a report so it can be fixed.") { open(.help) } }
+        if let crash = Crash.name, crash != s.crashSeen { Notice(title: "Manifold closed by itself last time", text: "Make a report so it can be fixed.") { s.crashSeen = crash; open(.help) } }
         if s.volume < 0.02 { Notice(title: "The volume is all the way down", text: "Turn it up under Sound.") { open(.sound) } }
         SetGroup(name: "Hear and see") { NavRow(icon: "speaker.wave.2", title: "Sound", status: "Volume \(Int(s.volume * 100))%, vibration \(s.haptics ? "on" : "off")") { open(.sound) }; Rule(); NavRow(icon: "cube.transparent", title: "Picture", status: ["Detail adjusts itself", "High detail", "Low detail"][min(2, max(0, s.detail))]) { open(.picture) } }
         SetGroup(name: "Drive") { NavRow(icon: "gauge.with.needle", title: "Driving", status: "\(s.mph ? "Miles" : "Kilometres"), gas on the \(s.lefty ? "left" : "right")") { open(.driving) }; Rule(); NavRow(icon: "wrench.and.screwdriver", title: "Your builds", status: n == 0 ? "Every engine is stock" : n == 1 ? "One engine changed from stock" : "\(n) engines changed from stock") { open(.builds) } }
@@ -30,7 +30,7 @@ private struct Home: View { let m: Machine, open: (Sub) -> Void
     }
 }
 private struct SoundPage: View { let m: Machine
-    var body: some View { let s = m.store
+    var body: some View { let _ = m.settings; let s = m.store
         Text("Every sound is worked out as you listen: there are no recordings in the app.").words()
         Now(color: m.on ? C.good : C.quiet, title: m.on ? "Playing" : "The engine is off", text: "Built-in speakers can't play the lowest notes, which is where a V8 lives. Headphones or a speaker make the biggest difference of anything here.")
         Card { VStack(alignment: .leading, spacing: 0) { Text("Volume").item(); Slide(value: s.volume, name: "Volume") { v in m.setting { $0.volume = v } }; Text("On top of the device's own volume.").small() }.padding(.horizontal, 16).padding(.vertical, 11); Rule()
@@ -39,7 +39,7 @@ private struct SoundPage: View { let m: Machine
     }
 }
 private struct PicturePage: View { let m: Machine
-    var body: some View { let s = m.store
+    var body: some View { let _ = m.settings; let s = m.store
         Text("The engine is drawn from the same numbers the sound is made from.").words()
         Now(color: Screen.trouble.isEmpty ? C.good : C.red, title: Screen.trouble.isEmpty ? "Drawing \(Int(m[MF_FPS])) times a second" : "No picture", text: Screen.trouble.isEmpty ? "Left on automatic, detail drops when the device gets warm and comes back when it can." : Screen.trouble)
         Card { Picker_(title: "Detail", options: ["Automatic", "High", "Low"], chosen: s.detail) { v in m.setting { $0.detail = v }; m.say("Saved") }; Rule()
@@ -49,13 +49,13 @@ private struct PicturePage: View { let m: Machine
     }
 }
 private struct DrivingPage: View { let m: Machine
-    var body: some View { let s = m.store
+    var body: some View { let _ = m.settings; let s = m.store
         Text("Hold a pedal and slide up to press harder. N revs freely, D drives and shifts by itself, and M leaves the shifting to you. ESC, above the gas, eases the throttle so that the tyres don't spin.").words()
         Card { Picker_(title: "Units", options: ["Kilometres, Nm, bar", "Miles, lb-ft, psi"], chosen: s.mph ? 1 : 0) { v in m.setting { $0.mph = v == 1 }; m.say("Saved") }; Rule(); Picker_(title: "Gas pedal", options: ["On the right", "On the left"], chosen: s.lefty ? 1 : 0) { v in m.setting { $0.lefty = v == 1 }; m.say("Saved") } }
     }
 }
 private struct BuildsPage: View { let m: Machine
-    var body: some View { let cars = m.store.builds().compactMap { m.garage[$0] }.sorted { $0.index < $1.index }
+    var body: some View { let _ = m.settings; let cars = m.store.builds().compactMap { m.garage[$0] }.sorted { $0.index < $1.index }
         Text("What you change on an engine is kept with that engine, on this device.").words()
         if cars.isEmpty { Now(color: C.quiet, title: "Every engine is stock", text: "Tap Build under the engine to change its exhaust, its tune or its cam.") }
         else { Card { ForEach(cars) { c in if c.id != cars[0].id { Rule() }; Button { m.choose(c) } label: { HStack(spacing: 14) { Portrait(id: c.id).frame(width: 60); VStack(alignment: .leading) { Text(c.short).item(); let k = c.changes(m.store.build(c)); Text(k == 1 ? "One change" : "\(k) changes").small() }; Spacer() }.padding(.horizontal, 16).padding(.vertical, 10) }.buttonStyle(Quiet()) } }
@@ -105,6 +105,6 @@ private struct Picker_: View { let title: String, options: [String], chosen: Int
     var body: some View { SwiftUI.Menu { Picker(title, selection: Binding(get: { chosen }, set: pick)) { ForEach(options.indices, id: \.self) { Text(options[$0]).tag($0) } } } label: { HStack { VStack(alignment: .leading, spacing: 1) { Text(title).item(); Text(options[min(options.count - 1, max(0, chosen))]).small() }; Spacer(); Image(systemName: "chevron.up.chevron.down").font(.system(size: 13, weight: .semibold)).foregroundStyle(C.quiet) }.padding(.horizontal, 16).padding(.vertical, 10).frame(minHeight: 60).contentShape(Rectangle()) }.buttonStyle(Quiet()) }
 }
 private struct Danger: View { let title: String, text: String, action: String; let yes: () -> Void; @State private var ask = false
-    var body: some View { Card { if !ask { Button { ask = true } label: { Text(title).item(C.danger).padding(16).frame(maxWidth: .infinity, alignment: .leading) }.buttonStyle(Quiet()) } else { VStack(alignment: .leading, spacing: 12) { Text(text).words(); HStack(spacing: 8) { Button { ask = false; yes() } label: { Text(action).strong().frame(maxWidth: .infinity).frame(height: 48).background(C.red, in: RoundedRectangle(cornerRadius: 12)) }.buttonStyle(Quiet()); Plain(text: "Keep") { ask = false } } }.padding(16) } } }
+    var body: some View { Card { if !ask { Button { ask = true } label: { Text(title).item(C.danger).padding(16).frame(maxWidth: .infinity, alignment: .leading) }.buttonStyle(Quiet()) } else { VStack(alignment: .leading, spacing: 12) { Text(text).words(); HStack(spacing: 8) { Button { ask = false; yes() } label: { Text(action).strong().frame(maxWidth: .infinity).frame(height: 48).background(C.deep, in: RoundedRectangle(cornerRadius: 12)) }.buttonStyle(Quiet()); Plain(text: "Keep") { ask = false } } }.padding(16) } } }
 }
 private struct Fact: View { let k: String, v: String; var body: some View { HStack { Text(k).item(); Spacer(); Text(v).words().multilineTextAlignment(.trailing) }.padding(.horizontal, 16).padding(.vertical, 13) } }

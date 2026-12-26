@@ -4,7 +4,7 @@ import SwiftUI
 enum C {
     private static func hex(_ v: UInt32) -> Color { Color(.sRGB, red: Double(v >> 16 & 255) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255) }
     static let floor = hex(0x0F1315), iron = hex(0x192023), iron2 = hex(0x222B2F), iron3 = hex(0x2C373C), line = hex(0x364348), line2 = hex(0x4A5A60), chalk = hex(0xEEEBE2), soft = hex(0xB3BFC2), quiet = hex(0x8B9BA0)
-    static let hot = hex(0xF0692A), red = hex(0xD64222), cold = hex(0x8FC3D9), good = hex(0x8DBB8A), warn = hex(0xFFB347), notice = hex(0x3A2E1C), danger = hex(0xFF8A6B)
+    static let hot = hex(0xF0692A), red = hex(0xD64222), cold = hex(0x8FC3D9), good = hex(0x8DBB8A), warn = hex(0xFFB347), notice = hex(0x3A2E1C), danger = hex(0xFF8A6B), deep = hex(0xB8371B)       // deep: a red that chalk can be read on
     private static let ramp: [(Double, Double, Double)] = [(0, 0, 0), (0.16, 0.02, 0.01), (0.52, 0.09, 0.03), (0.86, 0.24, 0.06), (1, 0.48, 0.13), (1, 0.74, 0.34), (1, 0.95, 0.82)]   // as in apps/phone/shape.hpp
     /// Iron at a temperature from 0, barely red, to 1, white.
     static func heat(_ t: Double) -> Color { let x = min(1, max(0, t)) * 6, i = min(5, Int(x)), k = x - Double(i), a = ramp[i], b = ramp[i + 1]; return Color(.sRGB, red: a.0 + (b.0 - a.0) * k, green: a.1 + (b.1 - a.1) * k, blue: a.2 + (b.2 - a.2) * k) }
