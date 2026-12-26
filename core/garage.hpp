@@ -587,7 +587,7 @@ static std::vector<EngineSpec> makeEngines() {
         fires(s, {1, 2, 4, 3}, {0.430, 0.436, 0.438, 0.428});
         s.litres = 0.998; s.boreStroke = 1.382; s.compression = 8.5; s.rodRatio = 2.0; s.idle = 1200; s.redline = 14000; s.inertia = 0.046; s.breath = 0.95; cams(s, 122, 380, 342, 598); s.friction = 1.4;
         s.headerDia = 0.039; s.line.fixed = true; s.exhaust = {{0.55, 0.054, 13000, 0.98, 0, Part::Collector}, {0.34, 0.095, 1200, 0.91, 0.25, Part::Muffler, false, 0.4}, {0.08, 0.055, 13000, 0.99, 0, Part::Tip}};
-        s.steep = 1.25; s.crackle = 0.2; s.brap = 0.2; s.sparkCut = true; s.runnerLen = 0.13; s.plenum = 6; s.ductLen = 0.25; s.blown = Blown::Roots; s.boostBar = 1.1; s.rotors = {Rotors::Wheel, 9.2, 6}; s.rotors.full = 0.70; s.whistle = 1.2; s.bov = Valve::Flutter; s.vents = true;
+        s.steep = 1.25; s.crackle = 0.2; s.brap = 0.2; s.sparkCut = true; s.runnerLen = 0.13; s.plenum = 2.2; s.ductLen = 0.25; s.blown = Blown::Roots; s.boostBar = 1.1; s.rotors = {Rotors::Wheel, 9.2, 6}; s.rotors.full = 0.70; s.whistle = 1.2; s.bov = Valve::Flutter; s.vents = true;
         s.inLevel = 0.55; s.mechLevel = 0.22; s.gearWhine = 0.2; car(s, 315, 0.36, 0.05, 1.05); gears(s, 2.0, 3.791, {3.188, 2.526, 2.045, 1.727, 1.524, 1.348}); s.squeal = 0.7; s.block = {{1300, 2700, 4800}}; s.pedalTime = 0.13;
     });
     // Overall gear ratios, 4,610 turns of the crank to the mile in top and the weight are from Cycle World's road test.

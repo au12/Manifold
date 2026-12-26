@@ -180,7 +180,7 @@ public:
         const double l = t.lope;
         spec.evo = stock.evo - 8 * l; spec.evc = stock.evc + 18 * l; spec.ivo = stock.ivo - 18 * l; spec.ivc = stock.ivc + 14 * l;
         spec.burnVar = stock.burnVar + 0.06 * l;
-        spec.inertia = stock.inertia * t.flywheel; finalDrive = t.finalDrive;
+        spec.inertia = stock.inertia * t.flywheel; finalDrive = t.finalDrive; climbing = climb();
     }
 
     // ---- for the picture: everything here is read, never written, by the screen ------
@@ -454,7 +454,7 @@ private:
     // First guess at the air an idle needs. A Rotary with its ports in the rim breathes its own exhaust, and needs more.
     double idleTrim = spec.diesel ? 0.15 : spec.kind == Kind::Rotary ? std::max(0.015, 0.0007 * (spec.evc - spec.ivo)) : 0.015;
     double pedal = 0, thr = 0, thrLP = 0, idleAir = 0, idleSpark = 1, rateLP = 0, lastRpm = 0, turning = 0, brake = 0;
-    double gasTarget = 0, brakeTarget = 0, clutchTarget = 0, clutchPedal = 0, want = 0, alpha = 0, surge = 0, lastOmega = 0;
+    double gasTarget = 0, brakeTarget = 0, clutchTarget = 0, clutchPedal = 0, want = 0, alpha = 0, surge = 0, climbing = 0, lastOmega = 0;
     double shaft = 0, laden = 0, shut = 1, suck = PATM;      // how fast the turbo turns, 1 at full boost; how much air it has to move on top, 1 at full power; how far the bypass is shut; pressure behind the throttle
     double pPlenum = PATM, boost = 0, turbo = 0, exFlow = 0, exFlowRef = 1, throttleFlow = 0;
     bool   plain = spec.flap || spec.plain;
@@ -577,6 +577,7 @@ private:
         const double perCycle = spec.kind == Kind::TwoStroke ? 2 : 1;
         const double shown = spec.litres * (spec.kind == Kind::Rotary ? 2 : 1);
         peakTorque = std::max(95 * shown * perCycle * (1 + 0.8 * spec.boostBar), 0.7 * spec.hp * 7127 / spec.redline);       // nitro makes far more of a litre than petrol
+        climbing = climb();
         exFlowRef = shown * 1e-3 * perCycle * 1.1 * spec.redline / 120 * 0.42;
         rushRef = exFlowRef / 0.42 * 0.7 * (1 + spec.boostBar);
         calm = plain ? 1 : 0.20;
@@ -849,6 +850,12 @@ private:
         else if (gear > 1 && gearRpm(gear - 1) < down) shift(-1);
     }
 
+    // How fast the revs climb flat out with no car to pull, in rad/s². Half a turn of that adds 5 % of the redline on nitro. On petrol it is less than 2 %, which
+    // no limiter needs to allow for, and then this says 0.
+    double climb() const {
+        const double a = stock.hp * 7127 / (stock.redline * stock.inertia);
+        return a * 286 > 0.03 * stock.redline * stock.redline ? a * stock.inertia / spec.inertia : 0;
+    }
     // ---- idle control, limiter, turbo --------------------------------------------------
     void controls() {
         const double r = rpm(), red = spec.redline;
@@ -878,9 +885,9 @@ private:
         const double lim = launchHold ? spec.idle + spec.launch * (red - spec.idle) : red;
         // One cylinder after the other takes time, and so does closing the throttle: when the revs come up fast it starts a little early.
         const double early = (spec.softLimit ? 0.055 : hard ? 0 : 0.02) * std::max(0.0, alpha) * 60 / (2 * PI);
-        // A spark is gone at once, but what burns already pushes on for half a turn. On nitro that is hundreds of revs with no car to pull, and anywhere else too few to count.
-        surge = std::max(alpha, gear > 0 ? surge - surge * DT * 20 : surge);
-        const double more = surge * 286 / lim, alight = hard && more > 0.03 * lim ? std::min(more, 0.1 * lim) : 0;
+        // A spark is gone at once, but what burns already pushes on for half a turn. Where that counts, see climb(), the limiter comes in as much sooner.
+        surge = gear > 0 ? std::max(alpha, surge - surge * DT * 20) : climbing;
+        const double alight = climbing > 0 ? std::min(surge * 286 / lim, 0.1 * lim) : 0;
         if (limiting) { limitHold -= DT; if (limitHold <= 0 && r < lim * 0.978 - alight) limiting = false; }
         else if (r + early > lim - alight && !holdRpm && !spec.hitMiss) { limiting = true; limitHold = 0.012; }
         limitCut = hard ? limiting : limiting ? clampd(std::max(limitCut + DT / 0.05, (r / lim - 1) / 0.02), 0, 1) : std::max(0.0, limitCut - DT / 0.05);
