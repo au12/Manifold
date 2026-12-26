@@ -64,11 +64,11 @@ struct Chip: View { let text: String, on: Bool; let go: () -> Void
 struct Card<Inside: View>: View { @ViewBuilder let inside: Inside; var body: some View { VStack(alignment: .leading, spacing: 0) { inside }.frame(maxWidth: .infinity, alignment: .leading).background(C.iron, in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(C.line, lineWidth: 1)).clipShape(RoundedRectangle(cornerRadius: 16)) } }
 
 // MARK: pedals
-/// How far down a thumb holds something: nothing, or 0.12 at the bottom edge to 1 a good way up.
+/// How far down a thumb holds something: nothing, or 0.12 at the bottom edge to 1 a good way up. If it goes away under the thumb it lets go, because nobody else would.
 struct Held: ViewModifier { var across = false; let change: (Double) -> Void; @GestureState private var down = false; @State private var v = 0.0
     func body(content: Content) -> some View { GeometryReader { g in content.contentShape(Rectangle()).gesture(DragGesture(minimumDistance: 0, coordinateSpace: .local).updating($down) { _, s, _ in s = true }.onChanged { d in
         let to = across ? d.location.x / g.size.width * 1.12 : (g.size.height - d.location.y) / g.size.height * 1.5 + 0.08; v = min(1, max(0.12, to)); change(v)
-    }).onChange(of: down) { _, on in if !on { v = 0; change(0) } } } }
+    }).onChange(of: down) { _, on in if !on { v = 0; change(0) } }.onDisappear { if v != 0 { v = 0; change(0) } } } }
 }
 /// A drilled metal pedal. Hold it, and slide up to press harder. It leans away under your thumb, and the glow in the holes is the heat you are making.
 struct Pedal: View { let name: String, holes: Int; let glow: () -> Double, change: (Double) -> Void; @State private var v = 0.0
