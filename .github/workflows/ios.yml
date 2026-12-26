@@ -62,7 +62,10 @@ jobs:
           # A simulator that never gets going is given up after a quarter of an hour and tried once more: slow Macs were cut off in the last test at ten minutes.
           for try in 1 2; do
             within 300 xcrun simctl bootstatus "$sim" -b > /dev/null || true
+            within 1500 xcodebuild test-without-building -project Manifold.xcodeproj -scheme Manifold -destination "id=$sim" CODE_SIGNING_ALLOWED=NO -only-testing:ManifoldTests/LogicTests/testTheEngineGoesStraightToItsPlace -test-iterations 25 > one.log 2>&1 || true
+            grep -vE "SCREEN room" one.log | cut -c1-400 | tail -60; python3 tools/print-crash.py
             tests 900 test-without-building > test.log 2>&1 || true
+            python3 tools/print-crash.py; grep -nE -A6 "Fatal error|Restarting|crash" test.log | cut -c1-600 | head -60
             grep -E "error:|Test Case .* (passed|failed)|Executed [0-9]+ tests|TEST EXECUTE (SUCCEEDED|FAILED)|^SCREEN " test.log | sort -u | head -120 || true
             if grep -qE "TEST EXECUTE (SUCCEEDED|FAILED)" test.log; then break; fi
             echo "::warning::The simulator never finished the tests (try $try)."; tail -n 25 test.log; xcrun simctl shutdown all || true
