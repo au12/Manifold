@@ -602,7 +602,8 @@ private:
             const double c = chops; if (c > 0.02) for (int q : {-1, 1}) { const double Y = 1.22, X1 = X - 0.20; line(all({{X1, Y - 0.12}, {X1, Y + 0.12}}), 3, COLD, clampd(c * 1.6, 0, 1)); shape(all({{X1 - 0.05, Y + q * 0.10}, {X1 + 0.05, Y + q * 0.10}, {X1, Y + q * 0.19}}), COLD, clampd(c * 1.6, 0, 1)); }
             if (room) label(plate < 0.2 ? "throttle shut" : "throttle open", 0.88, 0.64, 0, plate < 0.2 ? CHALK : QUIET);
         } else if (room) label("throttle", 0.84, 0.64);
-        if (room) label("intercooler", X + 0.15 + 5 / k, 0.83, -1); const bool tiny = k < 85; label("compressor", X + 0.15 + 6 / k, cY - R1 - 0.07, -1, SOFT); label("turbine", tiny ? 2.75 : outX - 0.10, cY - R1 - 0.07, tiny ? 1 : 0, SOFT); if (!tiny) { label("shaft", 1.60, cY + 0.10 + 14 / k); if (spec().turbos == 2 && k > 120) label("one of two turbos", 1.60, cY - 0.10 - 7 / k); label("air in", inX + 0.14, 2.27, -1); label("to the tailpipe", outX - 0.14, 2.27, 1); }
+        if (room) label("intercooler", X + 0.15 + 5 / k, 0.83, -1);
+        const bool tiny = k < 85; label("compressor", X + 0.15 + 6 / k, cY - R1 - 0.07, -1, SOFT); label("turbine", tiny ? 2.75 : outX - 0.10, cY - R1 - 0.07, tiny ? 1 : 0, SOFT); if (!tiny) { label("shaft", 1.60, cY + 0.10 + 14 / k); if (spec().turbos == 2 && k > 120) label("one of two turbos", 1.60, cY - 0.10 - 7 / k); label("air in", inX + 0.14, 2.27, -1); label("to the tailpipe", outX - 0.14, 2.27, 1); }
     }
 
     // Two rotors with three lobes, cut across, and the pockets of air they carry. The lobes are the two curves that roll on each other without a gap: an epicycloid for the tip, a hypocycloid for the root.
