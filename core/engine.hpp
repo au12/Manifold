@@ -257,6 +257,16 @@ public:
     void headerWaves(int i, double u, double& out, double& back) const { headers[cyls[i].header].pipe.both(u, out, back); }
     void pipeWaves(int i, int k, double u, double& out, double& back) const { banks[cyls[i].s.bank].pipes[k].both(u, out, back); }
     double soundSpeed() const { return std::sqrt(GAM * RGAS * 850) * gasSpeed; }      // in the pipes, now
+    // What pushes the air in. spin: how fast the turbo turns, 1 at full boost. turns: of its wheel, or of the rotors, a second, and phase where in its turn it is. vent and chop:
+    // how far the blow-off valve is open, and how hard the air chops back where there is none. shut: the supercharger's bypass. behind: the pressure behind the throttle, bar. loud: how loud all of it is.
+    struct Forced { double spin, turns, phase, flow, vent, chop, shut, behind, loud, ratio; };
+    Forced forced() const {
+        if (spec.blown == Blown::None) return {0, 0, 0, 0, 0, 0, 1, pPlenum * 1e-5, 0, 1};
+        const bool wheel = spec.blown == Blown::Turbo; const double ratio = spec.rotors.ratio * pulley();
+        return {wheel ? spinning() : 0, wheel ? spinning() * topSpin : omega / (2 * PI) * ratio, wheel ? phTurbo[0] : phBlower, clampd(exFlow / rushRef, 0, 1.2), ventNow(),
+                bovT > 0 && spec.bov == Valve::Flutter ? bovAmp * std::exp(-(0.95 - bovT) * 1.6) : 0, wheel ? 1 : shut, (wheel ? pPlenum : suck) * 1e-5, std::sqrt(singing), wheel ? 1 : ratio};
+    }
+    bool alone = false;                              // hear only that
     // An oscilloscope that runs by the crank instead of the clock: what one cycle looks like at the valve of cylinder 1, at the end of its header and at the tailpipe.
     static constexpr int SCOPE = 180;
     bool  watched = false;
@@ -354,10 +364,15 @@ public:
         const double coast = lagging ? 1 : std::max(0.3, std::min(1.0, banged));
         hush += ((overrun && !plain ? coast : 1) - hush) * DT * (thrLP > 0.05 || coast > hush ? 60 : 3);
         exL *= hush * gEx * spec.exLevel; exR *= hush * gEx * spec.exLevel;
-        const double song = blowerSound();
-        in = in * gIn * spec.inLevel * airbox + box2.lp(box1.lp(song * (parts.intake ? 1.35 : 1)));
+        const double song = blowerSound(), sung = box2.lp(box1.lp(song * (parts.intake ? 1.35 : 1)));
+        in = in * gIn * spec.inLevel * airbox + sung;
         if (spec.blown == Blown::Turbo) { exL += song * outlet; exR += song * outlet; }        // with little in its way, the turbine is heard out of the tailpipe too
         if (spec.propeller) { double p = propSound(); exL += p; exR += p; }
+        if (alone || solo > 0) {                                          // the walk through the sound: the engine itself steps back, and the turbo or the supercharger is left
+            solo = clampd(solo + (alone ? DT : -DT) / 0.4, 0, 1); const double rest = 1 - smooth01(solo), out = spec.blown == Blown::Turbo ? song * outlet : 0;
+            exL = out + (exL - out) * rest; exR = out + (exR - out) * rest; in = sung + (in - sung) * rest; mech *= rest; road *= rest;
+        }
+        if (watched) singing += (sung * sung - singing) * DT / 0.04;
         // Switched off and stopped: leftover pressure waves and the wind of a rolling car fade out.
         still = clampd(still + DT * (ignition || omega > 1 ? 10 : -1), 0, 1);
         exL *= still; exR *= still; in *= still; mech *= still; road *= still;
@@ -455,7 +470,7 @@ private:
     bool   tcOn = true;
     double allow = 1, trim = 1, perBar = 0, mapLP = PATM, inLP = PATM, airLP = 0, fuelLP = 0, meet = 0, calmT = 0, rubs = 0;           // see stability()
     double bovGust = 1, bovPhase = 0, bovT = 0, bovAmp = 0, lastThr = 0, vent = 0;
-    double phTurbo[2] = {0, 0.4}, motor = 0, phBlower = 0, phGear = 0, phStart = 0, phProp = 0;
+    double phTurbo[2] = {0, 0.4}, solo = 0, singing = 0, motor = 0, phBlower = 0, phGear = 0, phStart = 0, phProp = 0;
     OnePole bovLp, bovHp, propLp, propHp, roadLp, windLp, windHp, scrubLp;
     Biquad sq1, sq2, tread;
     double sqEnv = 0, clunk = 0;
@@ -902,7 +917,7 @@ private:
             // The bypass is worked by the vacuum behind the throttle. While the engine sucks at a shut throttle it stands open: the air goes
             // round in a circle, and the rotors turn with no load. Step on it and the vacuum is gone, the valve shuts and the whine is there.
             suck += (pPlenum - suck) * DT / 0.03;
-            const double to = !spec.rotors.bypass || holdRpm ? 1 : smooth01((suck / PATM - 0.62) / 0.26);
+            const double to = !spec.rotors.bypass || muteExtras ? 1 : smooth01((suck / PATM - 0.62) / 0.26);
             shut += (to - shut) * DT / (to > shut ? 0.07 : 0.05);
             boost = spec.boostBar * 1e5 * smooth01(thr * 1.3) * clampd(r / red * 1.8, 0, 1) * shut;
         }

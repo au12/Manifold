@@ -61,7 +61,7 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
         val feel = page != Page.TOUR; if (feel && pops in 0 until p) buzz.pop(p - pops); pops = p
         if (feel && tooFast in 0 until fast) { buzz.no(); say("Too fast for that gear") }; tooFast = fast
         if (feel && g != gear && g > 0 && on) { buzz.click(); Trace.log("gear") { "$gear to $g at ${this[S.RPM].toInt()} rpm" } }; gear = g
-        if (feel || tour == LIVE) buzz.feel(this)
+        if (feel || Core.showPedal(tour) == 1) buzz.feel(this)
     }
 
     // ---- the engine ------------------------------------------------------------------------------------------
@@ -142,13 +142,13 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
 
     // ---- the walk through the simulation, core/show.hpp ----------------------------------------------------------------
     var tour by mutableIntStateOf(0); private set
-    fun openTour() { if (panel != Panel.NONE) open(panel); if (pace != 1.0) pace(1.0); if (stock) compare(false); if (recording) record(); tour = 0; page = Page.TOUR; Core.show(0); canUnmuffle = Core.showMuffler(-1) == 1; unmuffled = false; Trace.log("tour") { "opened" } }
+    fun openTour(first: Int = 0) { if (panel != Panel.NONE) open(panel); if (pace != 1.0) pace(1.0); if (stock) compare(false); if (recording) record(); tour = first; if (first > 0) awake = true; page = Page.TOUR; Core.show(first); canFlip = Core.showSwitch(-1) == 1; flipped = false; Trace.log("tour") { "opened" } }
     /** Whoever goes past the first page has heard the engine, and finds it running afterwards. */
-    fun tour(to: Int) { if (page != Page.TOUR || to !in 0..LIVE) return; if (tour == LIVE) pedals(0.0, 0.0); unmuffled = false; tour = to; if (to > 0) awake = true; Core.show(to); buzz.click() }
-    /** On the last page: the muffler off, and back on. */
-    var canUnmuffle by mutableStateOf(false); private set
-    var unmuffled by mutableStateOf(false); private set
-    fun muffler(off: Boolean) { Core.showMuffler(if (off) 1 else 0); unmuffled = off; buzz.click() }
+    fun tour(to: Int) { if (page != Page.TOUR || to !in 0 until PAGES) return; pedals(0.0, 0.0); flipped = false; tour = to; if (to > 0) awake = true; Core.show(to); canFlip = Core.showSwitch(-1) == 1; buzz.click() }
+    /** The switch of the open page: the muffler off, the turbo with or without the engine, the blow-off valve gone. And back. */
+    var canFlip by mutableStateOf(false); private set
+    var flipped by mutableStateOf(false); private set
+    fun flip(on: Boolean) { Core.showSwitch(if (on) 1 else 0); flipped = on; buzz.click() }
     fun leaveTour() { pedals(0.0, 0.0); store.toured = true; Core.show(if (awake) -2 else -1); page = Page.DRIVE; pops = -1; buzz.click() }
 
     // ---- settings -------------------------------------------------------------------------------------------------------
@@ -161,8 +161,8 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
     fun say(t: String) { toast = t }
 
     companion object {
-        /** The last page of the walk, where the gas is yours. */
-        const val LIVE = 8
+        /** The walk: how many pages, the one you can leave from, and the first about turbos and superchargers. */
+        const val PAGES = 15; const val LIVE = 8; const val BOOST = 9
         val MICS = listOf("Outside" to "Behind the car, where the exhaust is.", "Engine bay" to "Hood up: valves, gears, belts and the intake.", "Cabin" to "From the driver's seat, through glass and carpet.", "Roadside" to "Beside the road. The car goes past by itself, and the pitch falls as it does.")
         val DETENTS = listOf(1.0, 0.5, 0.1, 0.02, 0.005, 0.001)
     }
