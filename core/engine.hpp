@@ -181,7 +181,10 @@ public:
         return bovAmp * hunts * std::exp(-std::max(0.0, t - choked) * 8.5 / std::pow(bovGust, 0.7)) * (1 - std::exp(-t * 220));
     }
     // The cushion of the fart engine: how full it is, 0..1, how far its lips are open, and the same 32 times over the last 1/64 of a second, oldest first.
-    double bagNow() const { return spec.flap ? clampd(0.6 * tank * std::min(1.0, 0.4 + 0.6 * lunch) + 0.4 * stored / HOLD, 0, 1) : 0; }
+    // Close to bursting it trembles with every stroke.
+    double bagNow() const { const double s = std::min(1.0, stored / 1.8); return spec.flap ? clampd(0.34 * tank * std::min(1.0, 0.4 + 0.6 * lunch) + 0.62 * s + 0.05 * s * s * sinT, 0, 1) : 0; }
+    // Another first time than the last: the same dice would throw the same one again.
+    void shuffle(uint32_t times) { if (spec.flap) rng.s = 0x9E3779B9u * (2 * times + 1); }
     double lipsNow() const { return spec.flap ? parted() : 0; }
     double lipsAt(int k) const { return lips[(steps / LIP + k) & 31]; }
     std::array<double, 4> levels() const { return {{gEx, gIn, gMech, gPower}}; }
@@ -452,7 +455,7 @@ private:
     // loose flap
     double push = 0, gut = 0, tank = 1, flapX = -1, flapV = 0, flowWas = 0, leak = 0, grip = 1;
     double lunch = 1, tight = 1, moist = 0; bool silent = false;      // see retune()
-    double stored = 0, hold01 = 0, spent = 0, stuck = 0, tone = 1, glide = 1, quiet = 1, pip = 1, pipIn = 1.2, sorry = 0, second = 0, squeak = 0, kick = 0, late = 0;
+    double stored = 0, hold01 = 0, spent = 0, stuck = 0, tone = 1, glide = 1, quiet = 1, pip = 1, pipIn = 1.2, sorry = 0, second = 0, squeak = 0, kick = 0, late = 0, rough = 1;
     double grumble = 0, grumbleIn = 0.6, slugIn = 0, bubbled = 0, nextBubble = 0; int turns = 0; bool wasOn = false, cranked = false; double topWas = 0;
     struct Bubble { double c = 1, s = 0, a = 0, f = 0, up = 0, dies = 0, top = 0; } bubble[8]; int newest = 0;
     float  lips[32]{};
@@ -1289,7 +1292,7 @@ private:
         if (second > 0) { second -= DT; tank += DT * (1 - tank) / 0.25; }
         else {
             tank += DT * (gas ? (0.04 - tank) / (2.4 * std::sqrt(std::max(0.1, lunch))) : (1 - tank) / 1.2);
-            if (gas && tank < 0.12 && rng.uni() < DT * 0.7) second = 0.5;
+            if (gas && tank < 0.12 && rng.uni() < DT * 0.9 / clampd(lunch, 0.25, 1.3)) second = 0.5;
         }
         spent += DT * (gas ? (1 - spent) / 1.4 : -spent / 1.6);                             // a quick tap ends at once, a long one trails off
         // Held in, the gas has nowhere to go. Let go, and it all leaves: the longer it was held, the longer that takes.
@@ -1315,8 +1318,8 @@ private:
             leak = 0.05 + 0.16 * rng.uni() * (again ? 0.6 : 1.4); pip = std::exp(0.75 * rng.bi() + 0.25);
         }
         const double to = (gas ? 1.15 + std::sqrt(thr) * (0.15 + 1.75 * tank) * std::sqrt(std::max(0.1, lunch)) : 0) * (spark || !gas ? 1 : 0.55) + (stored > 0 && !held ? (gas ? 0.3 : 1.25) + 1.4 * stored : 0);
-        push += (to - push) * DT / (to > push ? 0.02 : 0.05 + 1.7 * spent * std::min(1.5, lunch));
-        double P = push + kick + (leak > 0 ? 1.9 : 0);
+        push += (to - push) * DT / (to > push ? 0.02 : 0.02 + 1.7 * spent * spent * std::min(1.5, lunch));
+        double P = push + kick + (leak > 0 ? 1.7 : 0);
 
         // Shut tight, but at the limit of what it can hold something thin gets through.
         double shutBy = hold01 * 9, strain = 1;
@@ -1325,8 +1328,8 @@ private:
             if (squeak > 0) { squeak -= DT; shutBy = 0; strain = 3.2 + 1.2 * stored; P = 1.75; } else if (stored > 0.6 && rng.uni() < DT * 1.6 * stored) squeak = 0.07 + 0.22 * rng.uni();
         } else squeak = 0;
 
-        // Every one has a note of its own, and slides to another.
-        if (flapX > 0) { if (quiet > 0.12) { tone = std::exp(0.32 * rng.bi()); glide = tone * std::exp(0.55 * rng.bi()); } quiet = 0; } else quiet += DT;
+        // Every one has a note of its own, and slides to another. Most are ragged, and now and then one is as clear as a trumpet.
+        if (flapX > 0) { if (quiet > 0.12) { tone = std::exp(0.32 * rng.bi()); glide = tone * std::exp(0.55 * rng.bi()); rough = rng.uni() < 0.3 ? 0.2 : 1; } quiet = 0; } else quiet += DT;
         tone += (glide - tone) * DT / 0.7; if (rng.uni() < DT * 0.5) glide = std::exp(0.45 * rng.bi());
         const double stretch = tight * strain * tone * (leak > 0 && !gas ? pip : 1) * std::pow(parts.tip, -1.6) * (spec.water ? 0.6 : 1);
         const double tune = stretch * (50 + 45 * n) * (0.45 + 0.35 * std::min(P, 3.0)) * std::exp(30 * sway.lp(rng.bi()));      // Hz
@@ -1340,7 +1343,7 @@ private:
             flapV += DT * (w * w * (gut - grip - shutBy - stuck - flapX * (shut ? 4 : 1)) - w * (shut ? 1.6 : 0.25) * flapV);
             flapX += DT * flapV;
             if (!shut && flapX < 0) {                                                        // sticks a little differently each time
-                grip = 1 + 0.22 * rng.uni() * (rng.uni() < 0.12 * (1.6 - tank) ? 2 : 1); stuck = (0.10 + 0.25 * moist) * (0.6 + 0.8 * rng.uni());
+                grip = 1 + 0.22 * rough * rng.uni() * (rng.uni() < 0.12 * (1.6 - tank) ? 2 : 1); stuck = (0.10 + 0.25 * moist) * (1 + 0.8 * rough * (rng.uni() - 0.5));
             }
         }
         if (steps % LIP == 0) lips[(steps / LIP - 1) & 31] = static_cast<float>(parted());
@@ -1351,7 +1354,7 @@ private:
         if (silent) y *= 0.05;
         if (spec.water) {                                                                    // in the bath the gas leaves as bubbles, and little else gets out
             bubbled += DT * flow;
-            if (bubbled > nextBubble) { bubbled = 0; const double radius = 0.007 * std::exp(0.7 * rng.bi()); nextBubble = 4e-4 * std::pow(radius / 0.008, 2) * (0.6 + 0.8 * rng.uni()); blowBubble(radius, 0.10 * std::pow(radius / 0.008, 0.7)); }
+            if (bubbled > nextBubble) { bubbled = 0; const double radius = 0.007 * std::exp(0.7 * rng.bi()); nextBubble = 4e-4 * std::pow(radius / 0.008, 2) * (0.6 + 0.8 * rng.uni()); blowBubble(radius, (silent ? 0.006 : 0.05) * std::pow(radius / 0.008, 0.7)); }
             y *= 0.15;
         }
         // A stomach: slugs of gas squeezed through a wet tube, in bouts, while nothing better is going on.

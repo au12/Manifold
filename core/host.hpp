@@ -29,6 +29,7 @@ public:
     void select(int i, double ex, double in, double mech, double power) {
         engine = std::make_unique<Engine>(garage()[i], ex <= 0);
         if (ex > 0) engine->setLevels(ex, in, mech, power);
+        engine->shuffle(chosen++);
         parts = Parts(); tune = Tune::of(garage()[i]); driver.reset(); level = 0; throttle = brake = clutch = 0; engine->watched = watch;
     }
     int  shift(int dir) { const auto r = engine->userShift(dir); if (r == Engine::Shift::TooFast) tooFast = true; return static_cast<int>(r); }
@@ -131,6 +132,7 @@ private:
     double throttle = 0, brake = 0, clutch = 0, level = 0;
     double held = 0; bool watch = false; float heard[Engine::SCOPE]{};
     bool automatic = false, traction = true, tooFast = false;
+    uint32_t chosen = 0;
     int  mode = 0;                                     // 0 the person drives, 1 the demo, 2 passes the roadside mic
     float audio[BLOCK * 2];
 

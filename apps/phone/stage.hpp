@@ -153,7 +153,7 @@ public:
         load = mix(load, on ? std::max(0.08, clamp((s[snap::map] - 0.25) / (0.8 + boost))) : 0, k); heat = mix(heat, s ? clamp(s[snap::heat] * 0.95 + (on ? 0.06 : 0)) : 0, ease(dt, 1.6));
         const double torque = s ? clamp(s[snap::nm] / (spec.litres * 100 * (1 + boost)), -1, 1.4) : 0;
         for (double left = std::min(dt, 0.1); left > 0; left -= 0.008) {                       // small steps, or a slow frame would throw the engine off its mounts
-            const double h = std::min(left, 0.008); rockV += ((torque * 0.045 - rock) * 180 - rockV * 14) * h + (on ? (chance() - 0.5) * 0.11 * (1 - clamp(rpm / 3000)) : 0) + (spec.flap && s ? (chance() - 0.5) * 0.35 * s[snap::lips] : 0); rock = clamp(rock + rockV * h, -0.12, 0.12);
+            const double h = std::min(left, 0.008); rockV += ((torque * 0.045 - rock) * 180 - rockV * 14) * h + (on ? (chance() - 0.5) * 0.11 * (1 - clamp(rpm / 3000)) : 0) + (spec.flap && s ? (chance() - 0.5) * 0.6 * s[snap::lips] : 0); rock = clamp(rock + rockV * h, -0.12, 0.12);
         }
         if (calm) rock = rockV = 0;
         // The light over the engine comes up as it catches, and flickers with every compression while the starter turns it.
