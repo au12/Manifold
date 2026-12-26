@@ -34,6 +34,7 @@ private struct SoundPage: View { let m: Machine
         Text("Every sound is worked out as you listen: there are no recordings in the app.").words()
         Now(color: m.on ? C.good : C.quiet, title: m.on ? "Playing" : "The engine is off", text: "Built-in speakers can't play the lowest notes, which is where a V8 lives. Headphones or a speaker make the biggest difference of anything here.")
         Card { VStack(alignment: .leading, spacing: 0) { Text("Volume").item(); Slide(value: s.volume, name: "Volume") { v in m.setting { $0.volume = v } }; Text("On top of the device's own volume.").small() }.padding(.horizontal, 16).padding(.vertical, 11); Rule()
+            SwitchRow(title: "Fuller phone speaker", text: "Lets you hear the low notes that the phone's own speaker can't play. Headphones, other speakers and recordings stay as they are.", on: s.fuller) { v in m.setting { $0.fuller = v } }; Rule()
             SwitchRow(title: "Vibration", text: m.buzz.works ? "Feel the engine through the pedal, and every pop, shift and limiter hit." : "This device can't vibrate.", on: s.haptics) { v in m.setting { $0.haptics = v }; m.say(v ? "Vibration on" : "Vibration off"); m.buzz.thump() } }
     }
 }

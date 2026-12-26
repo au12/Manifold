@@ -50,6 +50,9 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
     operator fun get(s: S) = now[s.ordinal]
     fun flag(bit: Int) = this[S.FLAGS].toInt() and bit != 0
 
+    /** The sound comes out of the phone itself, not out of headphones, a car or another speaker. */
+    var ownSpeaker = true; set(v) { if (field == v) return; field = v; Trace.log("sound") { if (v) "through the phone's own speaker" else "through headphones or another speaker" }; applySettings() }
+
     init { applySettings(); Core.choose(car.index, build, 0); Trace.log("engine") { "${car.id}, ${car.changes(build)} changes from stock" } }
 
     /** Once a frame: reads the simulation and passes on what the hands should feel. [at] is the screen's own time in seconds: the instruments move by it. */
@@ -161,7 +164,7 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
     // ---- settings -------------------------------------------------------------------------------------------------------
     fun setting(change: Store.() -> Unit) { store.change(); applySettings(); settings++ }
     private fun applySettings() {
-        Core.set(Core.VOLUME, store.volume.toDouble()); Core.set(Core.MPH, if (store.mph) 1.0 else 0.0); Core.set(Core.CALM, if (store.calm) 1.0 else 0.0); Core.set(Core.SLOWED, if (store.slowed) 1.0 else 0.0); Core.set(Core.DETAIL, store.detail.toDouble()); Core.set(Core.TRACTION, if (store.traction) 1.0 else 0.0)
+        Core.set(Core.VOLUME, store.volume.toDouble()); Core.set(Core.MPH, if (store.mph) 1.0 else 0.0); Core.set(Core.CALM, if (store.calm) 1.0 else 0.0); Core.set(Core.SLOWED, if (store.slowed) 1.0 else 0.0); Core.set(Core.DETAIL, store.detail.toDouble()); Core.set(Core.TRACTION, if (store.traction) 1.0 else 0.0); Core.set(Core.SMALL, if (store.fuller && ownSpeaker) 1.0 else 0.0)
         if (!store.tilt) Core.tilt(0.0, 0.0); buzz.on = store.haptics
     }
     fun forgetBuilds() { before = null; store.forgetBuilds(); build = car.stock.copyOf(); Core.build(build); settings++ }

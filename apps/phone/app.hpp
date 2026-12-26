@@ -13,6 +13,7 @@
 #include "quiz.hpp"
 #include "sheet.hpp"
 #include "stage.hpp"
+#include "voice.hpp"
 
 using Build = std::array<double, MF_BUILD>;
 inline Build stockBuild(const EngineSpec& s) {
@@ -67,6 +68,7 @@ private:
 struct mf {
     using Clock = std::chrono::steady_clock;
     std::recursive_timed_mutex m;                                                    // everything but the audio thread
+    std::atomic<int> lead{0};                                                        // how many frames still wait to be heard before the ones asked for now
     draw::Stage stage; quiz::Game game; Dyno dyno; Tape tape; draw::Instruments tools;
 
     mf() { garage(); choose(0, stockBuild(garage()[0]), 0); }
@@ -87,7 +89,7 @@ struct mf {
         switch (what) {
             case MF_DEMO: { const bool was = demo; demo = v > 0.5; if (demo && !running) order(Order::Start); driver(); if (was && !demo) engage(); break; }
             case MF_LEVER: if (i == lever && !byItself()) break; lever = i; takeOver(true); param(P_AUTOMATIC, lever == 1); if (!lever) order(Order::Neutral); if (lever == 2 && !gear) order(Order::Shift, 1); break;
-            case MF_MPH: mph = v > 0.5; break; case MF_CALM: stage.calm = v > 0.5; break; case MF_DETAIL: stage.fixed = i; break; case MF_POINT: point = static_cast<unsigned>(i); break; case MF_COVERED: stage.covered = v > 0.5; break; case MF_SLOWED: stage.lamp = v > 0.5; break;
+            case MF_MPH: mph = v > 0.5; break; case MF_CALM: stage.calm = v > 0.5; break; case MF_DETAIL: stage.fixed = i; break; case MF_POINT: point = static_cast<unsigned>(i); break; case MF_COVERED: stage.covered = v > 0.5; break; case MF_SLOWED: stage.lamp = v > 0.5; break; case MF_SMALL: small = v > 0.5; break;
             case MF_MIC: mic = i; param(P_MIC, quizzing() ? 0 : i); driver(); break; case MF_PACE: pace = v; param(P_PACE, v); break; case MF_VOLUME: volume = v; param(P_VOLUME, v); break; case MF_TUNNEL: tunnel = v > 0.5; param(P_TUNNEL, v); break;
             default: param(what, v);
         }
@@ -103,9 +105,12 @@ struct mf {
         if (free) { host.set(P_THROTTLE, gas); host.set(P_BRAKE, brake); }
         const auto t0 = Clock::now(); const int all = frames;
         while (frames > 0) {
-            const int n = std::min(frames, 256); const float* a = host.render(n); std::copy(a, a + n * 2, out); out += n * 2; frames -= n; tape.put(a, n);
+            const int n = std::min(frames, 256); const float* a = host.render(n); std::copy(a, a + n * 2, out); voice.run(out, n, small && !(host.engine && host.engine->spec.flap)); out += n * 2; frames -= n; tape.put(a, n);
             uint32_t w = at; float loudest = level * 0.9985f; for (int i = 0; i < n; ++i) { const float y = (a[2 * i] + a[2 * i + 1]) * 0.5f; ring[w++ & (RING - 1)] = y; loudest = std::max(loudest, std::fabs(y)); } at = w; level = loudest;
-            if ((since += n) >= 750 && news.try_lock()) { since = 0; host.snapshot(mail.v.data()); mail.v[draw::snap::load] = busy; mail.gen = playing; mail.at = Clock::now(); if (watching) { host.inside(inner.data()); innerNew = true; } news.unlock(); }
+            if ((since += n) >= 750 && news.try_lock()) {
+                since = 0; Post& p = box[++sent % box.size()]; host.snapshot(p.mail.v.data()); p.mail.v[draw::snap::load] = busy; p.mail.gen = playing;
+                p.mail.at = Clock::now() + std::chrono::microseconds(static_cast<int64_t>(lead) * 1000 / 48); p.inside = watching; if (watching) host.inside(p.inner.data()); news.unlock();
+            }
         }
         spent += std::chrono::duration<double>(Clock::now() - t0).count(); span += all / 48000.0; if (span >= 1) { busy = static_cast<float>(spent / span); spent = span = 0; }
     }
@@ -113,7 +118,7 @@ struct mf {
     // ---- once a frame -----------------------------------------------------------------------------------------
     void tick(double dt) {
         namespace S = draw::snap; bool fresh = false;
-        { std::lock_guard<std::mutex> l(news); if (mail.gen == gen && mail.at != last.at) { last = mail; fresh = have = true; } }
+        { std::lock_guard<std::mutex> l(news); const uint32_t k = due(seenMail); if (k != seenMail && box[k % box.size()].mail.gen == gen) { last = box[k % box.size()].mail; fresh = have = true; } seenMail = k; }
         const float* s = have ? last.v.data() : nullptr; const double age = std::min(0.1, std::chrono::duration<double>(Clock::now() - last.at).count());
         if (fresh) heard(s);
         if (gas > 0.02 || brake > 0.02) takeOver();
@@ -197,7 +202,7 @@ struct mf {
     void pedals(double g, double b) { foot = g; if (walking < 0) gas = g; brake = b; }
     void walked(draw::Sheet& x) {
         if (walking < 0) return;
-        const auto t = Clock::now(); const double dt = std::chrono::duration<double>(t - walkAt).count(); walkAt = t; bool fresh = false; { std::lock_guard<std::mutex> l(news); if (innerNew && mail.gen == gen) { fresh = true; feeding = inner; } innerNew = false; }
+        const auto t = Clock::now(); const double dt = std::chrono::duration<double>(t - walkAt).count(); walkAt = t; bool fresh = false; { std::lock_guard<std::mutex> l(news); const uint32_t k = due(seenInner); const Post& p = box[k % box.size()]; if (k != seenInner && p.inside && p.mail.gen == gen) { fresh = true; feeding = p.inner; } seenInner = k; }
         if (fresh) show.feed(feeding.data());
         show.press(foot, flipped);
         show.draw(walking, dt, x.w, x.h); x.v = show.v;
@@ -222,9 +227,13 @@ private:
     struct Mail { std::array<float, Host::SNAP> v{}; int gen = -1; Clock::time_point at; };
     static constexpr uint32_t RING = 1u << 15;
     // the audio thread's own
-    Host host; std::vector<Order> doing; int playing = -1, since = 0; bool watching = false; double spent = 0, span = 0; float busy = 0; bool free = true;
+    Voice voice; std::atomic<bool> small{false}; Host host; std::vector<Order> doing; int playing = -1, since = 0; bool watching = false; double spent = 0, span = 0; float busy = 0; bool free = true;
     // shared
-    std::mutex post, news; std::vector<Order> orders; Mail mail; std::array<float, Host::INSIDE> inner{}; bool innerNew = false; std::array<std::atomic<float>, RING> ring{}; std::atomic<uint32_t> at{0}; std::atomic<float> level{0};
+    std::mutex post, news; std::vector<Order> orders; 
+    // The sound may be worked out well before it is heard (lead, in frames). What the picture and the hands get to know waits as long, or a pop would be felt before its bang.
+    struct Post { Mail mail; std::array<float, Host::INSIDE> inner{}; bool inside = false; }; std::array<Post, 16> box; uint32_t sent = 0, seenMail = 0, seenInner = 0;
+    uint32_t due(uint32_t seen) const { const auto now = Clock::now(); for (uint32_t k = sent; k != seen && sent - k < box.size(); --k) if (box[k % box.size()].mail.at <= now) return k; return seen; }
+    std::array<std::atomic<float>, RING> ring{}; std::atomic<uint32_t> at{0}; std::atomic<float> level{0};
     // everyone else's
     Clock::time_point ticked; int engine = 0, gen = 0, lever = 0, mic = 0, gear = 0, pops = 0, tooFast = 0, seen = -1; unsigned point = 0; double pace = 1, volume = 0.8, peak = 0; bool demo = false, mph = false, tunnel = false, running = false, revved = false, heldIn = false, qrev = false, have = false; Mail last; std::vector<PipeSpec> pipes;
     Show show; std::atomic<int> walking{-1}; std::atomic<double> foot{0}; Clock::time_point walkAt; std::array<float, Host::INSIDE> feeding{};

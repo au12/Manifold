@@ -5,11 +5,13 @@ final class Store {
     private let d: UserDefaults
     init(_ d: UserDefaults) {
         self.d = d; let region = Locale.current.region?.identifier ?? ""
-        d.register(defaults: ["mph": ["US", "GB", "LR", "MM"].contains(region), "volume": 0.8, "traction": true, "haptics": true, "tilt": true, "slowed": false, "lefty": false, "detail": 0])
+        d.register(defaults: ["mph": ["US", "GB", "LR", "MM"].contains(region), "volume": 0.8, "traction": true, "haptics": true, "fuller": true, "tilt": true, "slowed": false, "lefty": false, "detail": 0])
     }
     var mph: Bool { get { d.bool(forKey: "mph") } set { d.set(newValue, forKey: "mph") } }
     var volume: Double { get { d.double(forKey: "volume") } set { d.set(newValue, forKey: "volume") } }
     var traction: Bool { get { d.bool(forKey: "traction") } set { d.set(newValue, forKey: "traction") } }
+    /// Makes the low notes heard on the phone's own loudspeaker, which can't play them.
+    var fuller: Bool { get { d.bool(forKey: "fuller") } set { d.set(newValue, forKey: "fuller") } }
     var haptics: Bool { get { d.bool(forKey: "haptics") } set { d.set(newValue, forKey: "haptics") } }
     var tilt: Bool { get { d.bool(forKey: "tilt") } set { d.set(newValue, forKey: "tilt") } }
     /// The phone itself asks for less motion. That is what counts until you choose for yourself.

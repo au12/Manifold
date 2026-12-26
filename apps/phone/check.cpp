@@ -5,6 +5,7 @@
 //   check stand              where the camera stands for every engine, in every view, on four screens
 //   check quiz 2026-01-31    the five questions of that day
 //   check app                starts, revs, records, measures and plays the quiz through manifold.h, faster than real time
+//   check sound              the reserve of sound the Android app keeps when the processor is late, and the voice for a phone's own loudspeaker
 //   check shot --out x.ppm   draws one picture with OpenGL ES off screen (needs EGL; compiled with -DMANIFOLD_GL)
 #include <csignal>
 #include <cstring>
@@ -13,6 +14,9 @@
 #endif
 #include "app.hpp"
 #include "rhythm.hpp"
+#ifdef __linux__
+#include "../android/app/src/main/cpp/ahead.hpp"
+#endif
 #ifdef MANIFOLD_GL
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -235,12 +239,47 @@ static int shot(int n, char** v) {
 }
 #endif
 
+// How loud one note is in a stretch of the left channel.
+static double note(const std::vector<float>& a, double hz) { double c = 0, s = 0; const size_t n = a.size() / 2; for (size_t i = 0; i < n; ++i) { const double p = 2 * PI * hz * static_cast<double>(i) / 48000; c += a[2 * i] * std::cos(p); s += a[2 * i] * std::sin(p); } return 2 * std::hypot(c, s) / static_cast<double>(n); }
+static int sound() {
+#ifdef __linux__
+    {   // The maker is stopped dead for a while, as if its core had been taken away.
+        std::atomic<bool> stuck{false}; double ph = 0; Ahead a([&](float* o, int n, int) { while (stuck) std::this_thread::sleep_for(std::chrono::milliseconds(1)); for (int i = 0; i < n; ++i) o[2 * i] = o[2 * i + 1] = static_cast<float>(0.5 * std::sin(ph += 0.02)); });
+        float b[384], was = 0, step = 0, loud = 0; const auto hear = [&](int pieces, int ms) { loud = 0; for (int k = 0; k < pieces; ++k) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); a.read(b, 192); for (int i = 0; i < 192; ++i) { step = std::max(step, std::fabs(b[2 * i] - was)); was = b[2 * i]; loud = std::max(loud, std::fabs(was)); } } };
+        a.start(192); hear(60, 2); OK(loud > 0.45, "it plays: %.2f", loud); const int before = a.reserve(); OK(a.missed() == 0, "%d gaps while nothing was wrong", a.missed());
+        stuck = true; hear(60, 0); OK(a.missed() == 1, "one gap, not %d", a.missed()); hear(10, 0); OK(loud < 0.001, "silence, not a held note: %.3f", loud);
+        stuck = false; hear(150, 2); OK(loud > 0.45, "it comes back: %.2f", loud); OK(step < 0.03, "without a click: a step of %.3f", step); OK(a.reserve() > before, "and keeps more from then on: %d after %d frames", a.reserve(), before); a.stop();
+        a.start(192); hear(60, 2); OK(loud > 0.45, "and starts again: %.2f", loud); a.stop();
+        const int kept = a.reserve(); for (int k = 0; k < 12; ++k) { a.start(192); hear(4, 1); a.stop(); } OK(a.reserve() == kept, "starting isn't a shortage: %d after %d", a.reserve(), kept);
+        std::vector<float> big(2 * 6000); a.start(192); loud = 0; for (int k = 0; k < 40; ++k) { std::this_thread::sleep_for(std::chrono::milliseconds(3)); a.read(big.data(), 6000); for (const float y : big) loud = std::max(loud, std::fabs(y)); } OK(loud > 0.45, "a phone that asks for more at once than is kept gets it: %.2f", loud);
+    }
+#endif
+    for (const int gear : {0, 1}) {   // One number that isn't one: in the engine, and so in every filter behind it.
+        Host h; const double* l = LEVELS[0]; h.select(0, l[0], l[1], l[2], l[3]); h.set(P_VOLUME, 0.6); h.set(P_MIC, 1); h.set(P_MUFFLER, 1); h.fit(); h.retune(); h.engine->warmStart(); if (gear) h.shift(1);
+        double loud = 0; const auto hear = [&](int n) { loud = 0; for (int k = 0; k < n; ++k) { const float* a = h.render(480); for (int i = 0; i < 960; ++i) { if (!std::isfinite(a[i])) loud = NAN; loud = std::max(loud, static_cast<double>(std::fabs(a[i]))); } } };
+        hear(150); const double before = loud; h.engine->spec.exLevel = NAN; hear(1); hear(150); OK(loud > 0.3 * before && loud < 3 * before, "it sounds again after a broken number: %.3f, before %.3f", loud, before);
+        OK(h.engine->telemetry().running && h.engine->telemetry().gear == gear && h.studio.mic == 1 && h.engine->fitted().muffler == 1, "as it was: gear %d", h.engine->telemetry().gear);
+    }
+    const auto wave = [](std::vector<std::pair<double, double>> notes) { std::vector<float> a(48000); for (size_t i = 0; i < a.size() / 2; ++i) { double y = 0; for (auto [hz, much] : notes) y += much * std::sin(2 * PI * hz * static_cast<double>(i) / 48000); a[2 * i] = a[2 * i + 1] = static_cast<float>(y); } return a; };
+    const auto heard = [](std::vector<float> a, bool on) { Voice v; std::vector<float> first = a; v.run(first.data(), static_cast<int>(first.size() / 2), on); v.run(a.data(), static_cast<int>(a.size() / 2), on); return a; };
+    for (const double much : {0.02, 0.3}) {
+        const auto deep = heard(wave({{80, much}}), true); const double over = note(deep, 320) + note(deep, 400) + note(deep, 480);
+        OK(note(deep, 80) < 0.2 * much, "80 Hz are left out: %.4f of %.2f", note(deep, 80), much); OK(over > 0.1 * much, "and heard by their overtones: %.4f of %.2f", over, much);
+    }
+    const auto firing = heard(wave({{200, 0.3}}), true); OK(note(firing, 200) > 0.7 * 0.3, "a note at the edge doesn't cancel itself out: %.3f of 0.3", note(firing, 200));
+    const auto high = heard(wave({{2500, 0.2}}), true); OK(std::fabs(note(high, 2500) - 0.2) < 0.01, "a turbo's whistle stays as it is: %.3f", note(high, 2500));
+    const auto same = wave({{80, 0.3}, {900, 0.2}}); OK(heard(same, false) == same, "with headphones nothing changes");
+    for (const float y : heard(wave({{60, 0.6}, {600, 0.6}}), true)) if (std::fabs(y) > 1) { OK(false, "too loud: %.2f", y); break; }
+    std::puts(failed ? "failed" : "ok"); return failed != 0;
+}
+
 int main(int n, char** v) {
     std::setvbuf(stdout, nullptr, _IOLBF, 1 << 16);
     const std::string what = n > 1 ? v[1] : "";
     if (what == "model") return model();
     if (what == "quiz" && n > 2) { for (auto& q : quiz::makeRound(garage(), 5, false, quiz::dice(quiz::seedOf(std::string("firing-order ") + v[2])))) { std::printf("%s", garage()[q.answer].id.c_str()); for (int e : q.options) std::printf(" %s", garage()[e].id.c_str()); std::puts(""); } return 0; }
     if (what == "app") return app();
+    if (what == "sound") return sound();
     if (what == "order") return order();
     if (what == "stand") return stand();
     if (what == "turn") return turn();

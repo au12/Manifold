@@ -76,6 +76,7 @@ const val REPO = "https://github.com/au12/Manifold"
     Says("Every sound is worked out as you listen: there are no recordings in the app.")
     State(if (m.on) C.good else C.quiet, if (m.on) "Playing" else "The engine is off", "Phone speakers can't play the lowest notes, which is where a V8 lives. Headphones or a speaker make the biggest difference of anything here.")
     Card { Labelled("Volume", "On top of the phone's own volume.") { Slide(s.volume, { v -> m.setting { volume = v } }, name = "Volume") } ; Rule()
+        SwitchRow("Fuller phone speaker", "Lets you hear the low notes that the phone's own speaker can't play. Headphones, other speakers and recordings stay as they are.", s.fuller) { v -> m.setting { fuller = v } }; Rule()
         SwitchRow("Vibration", if (m.buzz.works) "Feel the engine through the pedal, and every pop, shift and limiter hit." else "This device can't vibrate.", s.haptics) { v -> m.setting { haptics = v }; m.say(if (v) "Vibration on" else "Vibration off"); m.buzz.thump() } }
 }
 @Composable private fun ColumnScope.Picture(m: Machine) { val s = m.store

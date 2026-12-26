@@ -62,7 +62,7 @@ object Report {
     fun about(m: Machine): Map<String, String> = linkedMapOf(
         "App" to "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", "Android" to "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})", "Phone" to "${Build.MANUFACTURER} ${Build.MODEL}, ${Build.SUPPORTED_ABIS.firstOrNull()}", "Graphics" to Core.pictureName(),
         "Engine" to "${m.car.id}, ${if (m.on) "running at ${m[S.RPM].toInt()} rpm" else "off"}", "Build" to (20..59).filter { m.build[it] != m.car.stock[it] }.joinToString { "$it=${"%.3g".format(Locale.US, m.build[it])}" }.ifEmpty { "stock" },
-        "Sound" to Core.speakerFacts().let { "state ${it[0]}, ${it[1]} Hz, burst ${it[2]}, holding ${it[3]}, underruns ${it[4]}, reopened ${it[5]}, error ${it[7]}" }, "Simulation load" to pct(m[S.LOAD].toDouble()), "Picture" to "${m[S.FPS].toInt()} a second, detail ${pct(m[S.QUALITY].toDouble())}",
+        "Sound" to Core.speakerFacts().let { "state ${it[0]}, ${it[1]} Hz, burst ${it[2]}, holding ${it[3]}, underruns ${it[4]}, reopened ${it[5]}, error ${it[7]}, fast core ${if (it[8] == 1) "asked for" else "not asked for"}, ${if (m.ownSpeaker) "own speaker" else "other speaker"}" }, "Simulation load" to pct(m[S.LOAD].toDouble()), "Picture" to "${m[S.FPS].toInt()} a second, detail ${pct(m[S.QUALITY].toDouble())}",
         "Listening from" to Machine.MICS[m.mic].first, "Debug mode" to if (Trace.on) "on" else "off",
     )
 
