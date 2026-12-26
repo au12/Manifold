@@ -32,7 +32,7 @@ private struct CarCard: View { let m: Machine, c: Car, built: Bool
 struct BuildPanel: View { let m: Machine; @State private var tab = 0
     var body: some View { let c = m.car, changed = c.changes(m.build) > 0
         VStack(spacing: 0) {
-            HStack(spacing: 8) { Segments(options: [(0, "Exhaust"), (1, "Engine")], chosen: tab, height: 48) { m.buzz.click(); tab = $0 }; if changed { IconPress(icon: "arrow.counterclockwise", name: "Back to stock") { m.reset() } }; IconPress(icon: "xmark", name: "Done") { m.open(.build) } }.padding(EdgeInsets(top: 10, leading: 12, bottom: 6, trailing: 12))
+            HStack(spacing: 8) { Segments(options: [(0, "Exhaust"), (1, "Engine")], chosen: tab, height: 48) { m.buzz.click(); tab = $0 }; if changed { IconPress(icon: "arrow.counterclockwise", name: "Back to stock") { m.reset() } } else if m.before != nil { IconPress(icon: "arrow.uturn.backward", name: "Bring your build back") { m.unreset() } }; IconPress(icon: "xmark", name: "Done") { m.open(.build) } }.padding(EdgeInsets(top: 10, leading: 12, bottom: 6, trailing: 12))
             VStack(alignment: .leading, spacing: 1) { Text(m.power.isEmpty ? " " : m.power).item().lineLimit(1).minimumScaleFactor(0.7); Text(m.loud.isEmpty ? " " : m.loud).small().lineLimit(1).minimumScaleFactor(0.7) }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 2)
             if tab == 0 { Instrument(m, MF_STRIP).frame(height: 58).padding(.horizontal, 12) }
             ScrollView { VStack(alignment: .leading, spacing: 0) {

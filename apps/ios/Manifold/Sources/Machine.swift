@@ -10,6 +10,8 @@ enum Panel { case none, build, listen, slow }
     let core: OpaquePointer, garage: Garage, store: Store, buzz = Buzz(), speaker: Speaker
     private(set) var car: Car
     private(set) var build: [Double]
+    /// The build Back to stock has just undone, to bring it back. Until you change something, leave Build or choose another engine.
+    private(set) var before: [Double]?
     var page = Page.drive
     private(set) var panel = Panel.none
     private(set) var view = 0
@@ -99,7 +101,7 @@ enum Panel { case none, build, listen, slow }
 
     // MARK: the engine
     func choose(_ c: Car, start: Int32? = nil) {
-        if stock { compare(false) }; if c.id != car.id { car = c; build = store.build(c); store.last = c.id }
+        if stock { compare(false) }; before = nil; if c.id != car.id { car = c; build = store.build(c); store.last = c.id }
         page = .drive; pops = -1; mf_choose(core, Int32(c.index), build, start ?? (awake ? 1 : 0)); measured(); Trace.log("engine", "\(c.id), \(c.changes(build)) changes from stock")
     }
     func surprise() { if let c = garage.cars.filter({ $0.id != car.id }).randomElement() { buzz.thump(); choose(c) } }
@@ -118,7 +120,7 @@ enum Panel { case none, build, listen, slow }
 
     // MARK: what you see and hear
     func open(_ p: Panel) {
-        if stock { compare(false) }; let was = panel; panel = panel == p ? .none : p; buzz.click()
+        if stock { compare(false) }; before = nil; let was = panel; panel = panel == p ? .none : p; buzz.click()
         if panel == .build { mf_view(core, 1); mf_dyno(core); measured() } else { mf_view(core, Int32(view)); mf_set(core, Int32(MF_POINT), 0) }
         if was == .slow, panel != .slow, pace != 1 { setPace(1) }
         if panel == .slow, pace == 1 { setPace(self[MF_RPM] > 2500 ? 0.02 : 0.1) }      // one tap slows it: to a tenth, and at high revs, where that is still a blur, to a fiftieth
@@ -133,8 +135,9 @@ enum Panel { case none, build, listen, slow }
     // MARK: the build
     func change(_ id: Int, _ v: Double) { guard build[id] != v else { return }; var b = build; b[id] = v; apply(b) }
     func fit(_ k: Kit) { buzz.click(); apply(k.onto(build)) }
-    func reset() { buzz.click(); apply(car.stock) }
-    private func apply(_ b: [Double]) { build = b; mf_build(core, b); store.keep(car, b) }
+    func reset() { buzz.click(); let was = build; apply(car.stock); before = was }
+    func unreset() { guard let b = before else { return }; buzz.click(); apply(b) }
+    private func apply(_ b: [Double]) { before = nil; build = b; mf_build(core, b); store.keep(car, b) }
     /// After a change has settled: measure it, and write it down.
     func settled() { mf_dyno(core); Trace.log("build", "\(car.id): \(buildText)") }
     var buildText: String { let t = (20...59).filter { abs(build[$0] - car.stock[$0]) > 1e-6 }.map { String(format: "%d=%.3g", $0, build[$0]) }.joined(separator: ", "); return t.isEmpty ? "stock" : t }
@@ -194,7 +197,7 @@ enum Panel { case none, build, listen, slow }
         func s<T: BinaryInteger>(_ k: T, _ v: Double) { mf_set(core, Int32(k), v) }
         s(MF_VOLUME, store.volume); s(MF_MPH, store.mph ? 1 : 0); s(MF_CALM, store.calm ? 1 : 0); s(MF_SLOWED, store.slowed ? 1 : 0); s(MF_DETAIL, Double(store.detail)); s(MF_TRACTION, store.traction ? 1 : 0); if !store.tilt { mf_tilt(core, 0, 0) }; if buzz.on != store.haptics { buzz.on = store.haptics }
     }
-    func forgetBuilds() { store.forgetBuilds(); build = car.stock; mf_build(core, build); settings += 1 }
+    func forgetBuilds() { before = nil; store.forgetBuilds(); build = car.stock; mf_build(core, build); settings += 1 }
     func say(_ t: String) { toast = t; toastAt = frames; UIAccessibility.post(notification: .announcement, argument: t) }
 
     // MARK: coming and going
