@@ -18,6 +18,10 @@ class Store(private val p: SharedPreferences) {
     /** Whether the walk through the simulation has opened by itself. */
     var toured by flag("toured", false)
     var detail by whole("detail", 0)
+    /** The last crash you were told about: the first line of it. */
+    var crashSeen: String?
+        get() = p.getString("crashSeen", null)
+        set(v) = p.edit { putString("crashSeen", v) }
     var debugUntil: Long
         get() = p.getLong("debugUntil", 0)
         set(v) = p.edit { putLong("debugUntil", v) }
