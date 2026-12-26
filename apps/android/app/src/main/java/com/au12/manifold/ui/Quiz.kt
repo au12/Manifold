@@ -66,7 +66,7 @@ private fun told(marks: String) = "${marks.count { it == 'y' }} right, ${marks.c
 @Composable private fun Question(m: Machine, stage: Stage) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val flat = flat(maxWidth, maxHeight); val low = maxHeight.flat; val told = m.asked == 2; val a = m.garage.cars[m.ear(Q.ANSWER)]; val right = m.ear(Q.PICKED) == a.index
     Top(m, if (m.ear(Q.SIZE) > 10) "In a row: ${m.ear(Q.RIGHT)}" else "${m.ear(Q.AT) + 1} of ${m.ear(Q.SIZE)}", { m.quizLeave(false) }, Modifier.align(Alignment.TopCenter).below(stage)) { Marks(m); Text(commas(m.ear(Q.SCORE)), style = T.number(26)) }
-    val sheet: @Composable (Modifier) -> Unit = { mod -> Column(mod.widthIn(max = 560.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = 14.dp).padding(bottom = 12.dp), Arrangement.spacedBy(if (flat) 8.dp else 10.dp)) {
+    val sheet: @Composable (Modifier) -> Unit = { mod -> Column(mod.widthIn(max = 560.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = 14.dp).padding(bottom = 12.dp), Arrangement.spacedBy(if (low) 8.dp else 10.dp)) {
         if (told) Card { Column(Modifier.padding(16.dp)) {
             Text(if (right) (if (m.ear(Q.POINTS) > 130) "Right, and quick. ${m.ear(Q.POINTS)} points" else "Right. ${m.ear(Q.POINTS)} points") else "Not this time. You said ${m.garage.cars.getOrNull(m.ear(Q.PICKED))?.short ?: "nothing"}", style = T.item, color = if (right) C.good else C.warn)
             Text(a.name, Modifier.padding(top = 6.dp), style = T.title); Text(a.facts, Modifier.padding(top = 2.dp), style = T.small); Text(a.note.ifEmpty { a.blurb }, Modifier.padding(top = 8.dp), style = T.body) } }
@@ -77,7 +77,7 @@ private fun told(marks: String) = "${marks.count { it == 'y' }} right, ${marks.c
             else Press({ m.quizNext() }, Modifier.height(56.dp).width(120.dp), on = true) { Text(if (m.ear(Q.LAST) == 1) "Finish" else "Next", style = T.button, color = C.floor) } }
     } }
     if (flat) { Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(0.42f).padding(top = 62.dp, bottom = 14.dp), Alignment.Center) { if (!told) Instrument(m, Core.FINGERPRINT, Modifier.fillMaxHeight().aspectRatio(1f)) }; Box(Modifier.align(Alignment.BottomEnd).fillMaxWidth(0.56f).padding(top = 60.dp).verticalScroll(rememberScrollState()).onRight(stage)) { sheet(Modifier) } }
-    else Column(Modifier.fillMaxSize().padding(top = 84.dp), horizontalAlignment = Alignment.CenterHorizontally) { Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp), Alignment.Center) { if (!told) Instrument(m, Core.FINGERPRINT, Modifier.fillMaxSize()) }; sheet(Modifier.above(stage)) }
+    else Column(Modifier.fillMaxSize().padding(top = 84.dp), horizontalAlignment = Alignment.CenterHorizontally) { Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp, if (low) 0.dp else 16.dp), Alignment.Center) { if (!told) Instrument(m, Core.FINGERPRINT, Modifier.fillMaxSize()) }; sheet(Modifier.above(stage)) }
 }
 
 @Composable private fun Result(m: Machine) = BoxWithConstraints(Modifier.fillMaxSize().background(C.floor)) { val c = LocalContext.current; val mode = m.quizMode; val marks = remember(m.quiz) { Core.text(Core.QUIZ_MARKS, 0.0) }; val flat = flat(maxWidth, maxHeight)
