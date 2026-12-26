@@ -12,6 +12,7 @@ struct Rotors {
     std::array<double, 9> tone{{1, 0.4, 0.2, 0.1, 0.05, 0, 0, 0, 0}};      // the pocket's note and its overtones
     double uneven = 0.1;                                 // how much one pocket differs from the next
     int    teeth = 30; double mesh = 0.08;               // the gears that keep the rotors apart, or a toothed belt
+    std::array<double, 3> pair{{0, 0, 0}};               // the two rotors take turns and do not let out quite the same air: notes halfway between the overtones, 1.5, 2.5 and 3.5 times the pocket's
     bool   bypass = true;                                // a valve that lets the air go round in a circle while there is vacuum behind the throttle. Vacuum works it, or the computer does at the same moments
 };
 
@@ -30,6 +31,7 @@ static Turn rotorTurn(const Rotors& r, Rng& luck) {
         t.add(order, a, p);
         for (int j = 1; j <= r.pockets / 2; ++j) for (int side : {-j, j}) t.add(order + side, a * r.uneven * (0.6 + 0.8 * luck.uni()) / j, 6.28 * luck.uni());      // no two pockets alike: weaker notes a turn apart, on both sides
     }
+    for (int k = 0; k < 3; ++k) if (r.pair[k] > 0) t.add(r.pockets * (k + 1) + r.pockets / 2, r.pair[k], 6.28 * luck.uni());
     if (r.mesh > 0) { t.add(r.teeth, r.mesh, 0); t.add(r.teeth - 1, 0.25 * r.mesh, 1); t.add(r.teeth + 1, 0.25 * r.mesh, 2); t.add(2 * r.teeth, 0.3 * r.mesh, 0.5); }
     return t;
 }

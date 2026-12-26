@@ -4,8 +4,7 @@
 
 ### Added
 
-- **Mini Cooper S R53, the supercharged one of 2006.** Its small Roots blower turns twice as fast as the crank and screams near the redline. It has its own gearing, weight and exhaust, and the blower hangs low on the front of the engine, where it does in the car.
-- **The Fart Engine has been taken seriously.** Its exhaust now ends in a whoopee cushion, which fills, sags and flaps with the simulation, best seen in slow motion. The gas lets one out, and no two are alike. The brake holds it in, and the longer you hold, the worse it gets. Left alone, it lets one slip now and then. Under Build it has a menu of its own: six maps, from Beans to Chili night, and sliders for lunch, tension and moisture. The demo gives a short recital.
+- **Mini Cooper S R53, the supercharged one of 2006.** Its small Roots blower turns twice as fast as the crank and screams near the redline. Its pitch and the second voice above it match a real one. It has its own gearing, weight and exhaust, and the blower hangs low on the front of the engine, where it does in the car.
 
 ### Changed
 
