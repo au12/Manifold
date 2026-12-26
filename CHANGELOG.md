@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v2.5.0 — 2026-12-25
+
+Turbos and superchargers sound like the real ones now, a supercharged Mini joins, every engine has its own picture, and the look at how the sound is made is told anew. Version 2.4.1 was skipped: what was meant for it is in here.
 
 ### Added
 
