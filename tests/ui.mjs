@@ -2,6 +2,7 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 const port = 18499, base = process.argv[2] || `http://127.0.0.1:${port}`, only = process.argv.slice(3).join(' '); let server;
 if (!process.argv[2]) { server = spawn('go', ['run', '.', '-dir', '../dist', '-port', String(port)], { cwd: new URL('../server', import.meta.url), stdio: 'inherit', detached: true }); for (let i = 0; i < 100; i++) { try { if ((await fetch(`${base}/healthz`)).ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 300)); } }
 process.on('exit', () => { try { if (server) process.kill(-server.pid); } catch { /* it never got going */ } });
@@ -20,6 +21,11 @@ const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch:
 await step('desktop: starts, revs, shifts, brakes', async () => {
   const [p, c] = await open(); await idle(p); assert.equal(await get(p, () => window.manifold.sound.mode), 'worklet'); await p.keyboard.down('w'); await until(p, () => window.manifold.snap[0] > 5500); await p.keyboard.up('w'); await p.keyboard.press('e'); await until(p, () => window.manifold.snap[12] === 1); await p.keyboard.down('w'); await until(p, () => window.manifold.snap[7] > 15); await p.keyboard.up('w'); await p.keyboard.down('s'); await until(p, () => window.manifold.snap[7] < 5); await p.keyboard.up('s'); await p.click('#start'); await until(p, () => !window.manifold.on);
   for (const says of ['Running down', 'Press Start to turn it over']) await until(p, (w) => document.querySelector('#hint span').textContent === w, says); await p.click('#start'); await until(p, () => /Turning it over/.test(document.querySelector('#hint span').textContent)); await until(p, () => window.manifold.on); await c.close();
+});
+await step("the desktop apps' own start test", async () => {
+  const source = (f, a, z) => { const s = readFileSync(new URL(`../apps/${f}`, import.meta.url), 'utf8'), i = s.indexOf(a) + a.length; return s.slice(i, s.indexOf(z, i)); }, told = (s) => { const r = JSON.parse(s); assert.ok(r.ok, s); };
+  let [p, c] = await open(); await get(p, () => { window.webkit = { messageHandlers: { test: { postMessage: (m) => { window.told = m; } } } }; }); await p.evaluate(source('mac/Sources/Manifold/SelfTest.swift', 'selfTest = """', '"""')); await p.waitForFunction(() => window.told, null, { timeout: 70000 }); told(await get(p, () => window.told)); await c.close();
+  [p, c] = await open(); await p.addInitScript(source('windows/src/main.rs', 'SELF_TEST: &str = r#"', '"#;')); await p.reload(); await p.waitForFunction(() => document.title.startsWith('SELFTEST '), null, { timeout: 70000 }); told((await p.title()).slice(9)); await c.close();
 });
 await step('the pedals: further up is harder, and letting go lets go', async () => {
   const [p, c] = await plain(); await idle(p); const b = await p.locator('#gas').boundingBox(), x = b.x + b.width / 2; await p.mouse.move(x, b.y + b.height - 20); await p.mouse.down(); const low = await get(p, () => window.manifold.ped.gas); await p.mouse.move(x, b.y + 10); const high = await get(p, () => window.manifold.ped.gas); assert.ok(low > 0.1 && low < 0.4 && high === 1, `${low} then ${high}`); await until(p, () => window.manifold.snap[0] > 5000); await p.mouse.up(); assert.equal(await get(p, () => window.manifold.ped.gas), 0); await until(p, () => window.manifold.snap[0] < 2500);
