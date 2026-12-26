@@ -312,7 +312,7 @@ private:
         else if (names > 0.02 && k0 > 72) { Pt m; double half, nx, ny; way(1, 1, m, half, nx, ny); const double Y = P(0, m.y + half).y + small + 5; words("intake", P(-1.20, 0).x, Y, small, -1, COLD, names); words("exhaust", P(1.20, 0).x, Y, small, 1, hot(0.68), names); }
         if (page == Combustion && z > 0.8) { const char* t = sp > 0 ? "spark" : lit && xb > 0.01 && xb < 0.55 ? "flame front" : "";
             // A key to the colour, on a strip of its own: standing on the piston, the bare words named the piston.
-            if (*t && k > 150) { const Pt p = P(0, py + 0.265); const double wide = sp > 0 ? 68 : 106, from = p.x - wide / 2; box(from, p.y - 15, wide, 22, FLOOR, 0.9); line({Pt{from + 8, p.y - 4}, Pt{from + 22, p.y - 4}}, 3, sp > 0 ? VIOLET : Rgb{0.42, 0.62, 1}); words(t, from + 28, p.y, 14, -1, CHALK); }
+            if (*t && k > 150) { const Pt p = P(0, py + 0.265); const double wide = sp > 0 ? 61 : 96, from = p.x - wide / 2; box(from, p.y - 15, wide, 22, FLOOR, 0.9); line({Pt{from + 6, p.y - 4}, Pt{from + 18, p.y - 4}}, 3, sp > 0 ? VIOLET : Rgb{0.42, 0.62, 1}); words(t, from + 23, p.y, 14, -1, CHALK); }
         }
     }
     // The middle of the intake (-1) or exhaust (1) port, t from the valve outwards.
