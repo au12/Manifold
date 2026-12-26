@@ -29,6 +29,7 @@ struct Root: View { let m: Machine; @State private var parcel: Parcel?; @State p
         .coordinateSpace(.named("whole")).preferredColorScheme(.dark).statusBarHidden(false).persistentSystemOverlays(.hidden).defersSystemGestures(on: .bottom).dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .sheet(item: $parcel) { Share(things: $0.things).presentationDetents([.medium, .large]) }
         .onChange(of: owed) { _, now in if now, let u = m.collect() { share([u]) } }
+        .onChange(of: m.settings) { if m.store.tilt { lean.start(m) } else { lean.stop() } }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true; if beat == nil { beat = Beat(m) }; lean.start(m) }
         .onChange(of: calm, initial: true) { _, less in m.setting { $0.still = less } }
     }

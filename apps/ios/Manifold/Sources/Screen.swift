@@ -51,7 +51,7 @@ struct Screen: UIViewRepresentable {
 @MainActor final class Lean {
     private let motion = CMMotionManager(); private var from: (Double, Double)?
     func start(_ m: Machine) {
-        guard motion.isDeviceMotionAvailable, !motion.isDeviceMotionActive else { return }; motion.deviceMotionUpdateInterval = 1 / 60
+        guard m.store.tilt, motion.isDeviceMotionAvailable, !motion.isDeviceMotionActive else { return }; motion.deviceMotionUpdateInterval = 1 / 60
         motion.startDeviceMotionUpdates(to: .main) { [weak self] d, _ in MainActor.assumeIsolated {
             guard let self, let a = d?.attitude, m.store.tilt else { return }; let was = self.from ?? (a.roll, a.pitch)
             func off(_ v: Double, _ w: Double) -> Double { var x = v - w; while x > .pi { x -= 2 * .pi }; while x < -.pi { x += 2 * .pi }; return x }
