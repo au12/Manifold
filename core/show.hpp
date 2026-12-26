@@ -128,7 +128,7 @@ public:
             case 88: return "Lift off the gas";
             case 89: return "The throttle shuts, but the turbo still pushes. A diverter valve, a blow-off valve that vents into the intake, lets the trapped air out: pshh. Without it the air surges back through the wheel, again and again: the flutter.";
             case 93: return s.bov == Valve::Flutter ? "Fit a valve" : "Remove valve"; case 94: return s.bov == Valve::Flutter ? "Remove valve" : "Put it back";
-            case 96: return "A supercharger runs on a belt";
+            case 96: return "Driven by a belt";
             case 97: return "The crankshaft drives two rotors by belt. Their lobes carry air around the housing and push in more than the engine can swallow, so pressure builds. No lag, but boost grows with the revs, and turning the rotors costs power.";
             case 98: case 106: case 114: return "Supercharger " + std::to_string(page - Lift) + " of 3 \xC2\xB7 " + s.name;
             case 104: return "Why it whines";
@@ -502,7 +502,7 @@ private:
     void speed() {
         told += (std::log(1 / std::max(now[24], 0.002f)) - told) * 0.12; const double n = std::exp(told), r = n > 100 ? 50 : n > 20 ? 10 : 1; std::string t = n < 1.5 ? "real time" : fixed(std::max(2.0, std::round(n / r) * r), 0) + " times slower"; if (page >= Intake && page <= Exhaust && near < 0.3 && pace < 0.12) t = "skipping ahead";
         if (page >= Intake && page <= Pipe && W > 380) t = fixed(std::round(hold), 0) + " rpm, full throttle, " + t;
-        if (page > Turbo && pedal(page) && !yoursNow && W > 330) t += ", and the gas works by itself until you press it";
+        if (page > Turbo && pedal(page) && !yoursNow && W > 330 && (W < H * 1.05 || W > 760)) t += ", and the gas works by itself until you press it";
         words(t, 8, 14, 13, -1, SOFT);
     }
     double told = 4;
@@ -602,7 +602,7 @@ private:
             const double c = chops; if (c > 0.02) for (int q : {-1, 1}) { const double Y = 1.22, X1 = X - 0.20; line(all({{X1, Y - 0.12}, {X1, Y + 0.12}}), 3, COLD, clampd(c * 1.6, 0, 1)); shape(all({{X1 - 0.05, Y + q * 0.10}, {X1 + 0.05, Y + q * 0.10}, {X1, Y + q * 0.19}}), COLD, clampd(c * 1.6, 0, 1)); }
             if (room) label(plate < 0.2 ? "throttle shut" : "throttle open", 0.88, 0.64, 0, plate < 0.2 ? CHALK : QUIET);
         } else if (room) label("throttle", 0.84, 0.64);
-        if (room) label("intercooler", X + 0.15 + 5 / k, 0.83, -1);
+        if (room) label("intercooler", X + 0.15 + 6 / k, 0.80, -1);
         const bool tiny = k < 85; label("compressor", X + 0.15 + 6 / k, cY - R1 - 0.07, -1, SOFT); label("turbine", tiny ? 2.75 : outX - 0.10, cY - R1 - 0.07, tiny ? 1 : 0, SOFT); if (!tiny) { label("shaft", 1.60, cY + 0.10 + 14 / k); if (spec().turbos == 2 && k > 120) label("one of two turbos", 1.60, cY - 0.10 - 7 / k); label("air in", inX + 0.14, 2.27, -1); label("to the tailpipe", outX - 0.14, 2.27, 1); }
     }
 
@@ -660,7 +660,7 @@ private:
         rotors(1.50, Y, 0.20, true); pots(2.46, Y - 0.23, 3.28, Y + 0.45);
         { const double t = (1 - plate) * PI / 2 * 0.86, l = half * 1.05; line({P(0.52 - std::cos(t) * l, Y - std::sin(t) * l), P(0.52 + std::cos(t) * l, Y + std::sin(t) * l)}, 3.5, CHALK); }
         { const double t = PI / 2 * (1 - 0.92 * open), l = half * 0.85; line({P(1.50 - std::cos(t) * l, 0.36 - std::sin(t) * l), P(1.50 + std::cos(t) * l, 0.36 + std::sin(t) * l)}, 3.5, open > 0.5 ? CHALK : SOFT); }
-        label(open > 0.5 ? "bypass open" : "bypass shut", 1.49, 0.20, 0, open > 0.5 ? CHALK : QUIET); label(plate < 0.2 ? "throttle shut" : "throttle open", 0.40, Y + half + 16 / k, 0, plate < 0.2 ? CHALK : QUIET); if (thin > 0.3 && k > 95) label("vacuum", 0.78, Y + half + 16 / k, -1, CHALK); label("air in", 0.02, Y - half - 0.07, -1);
+        label(open > 0.5 ? "bypass open" : "bypass shut", 1.49, 0.20, 0, open > 0.5 ? CHALK : QUIET); label(plate < 0.2 ? "throttle shut" : "throttle open", 0.40, Y + half + 16 / k, 0, plate < 0.2 ? CHALK : QUIET); if (thin > 0.3 && k > 95) label("vacuum", 0.75, Y + half + 16 / k, -1, CHALK); label("air in", 0.02, Y - half - 0.07, -1);
     }
 
     // The last seconds of one of them. What is shaded is the time with a foot on the gas.
