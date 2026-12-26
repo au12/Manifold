@@ -168,7 +168,7 @@ static int app() {
     for (int k = MF_ORDER; k <= MF_DYNO_SHEET; ++k) { const float* v; const int n = mf_ink(a, k, 300, 90, &v); OK(n > 0, "drawing %d", k); for (int i = 0; i < n;) { OK(std::isfinite(v[i]), "number"); const int op = static_cast<int>(v[i]); OK(op >= 1 && op <= 7, "order %d in %d", op, k); if (op < 1 || op > 7) break; i += op < 3 ? 7 + 2 * static_cast<int>(v[i + 6]) : op == 3 ? 9 : op == 4 ? 10 + static_cast<int>(v[i + 9]) : op < 7 ? 8 : 5 + 5 * static_cast<int>(v[i + 4]); OK(i <= n, "length of %d", k); } }
     mf_pedals(a, 0, 0); run(2); mf_set(a, MF_LEVER, 1); mf_pedals(a, 1, 0); run(6); OK(s[MF_GEAR] >= 2 && s[MF_SPEED] > 60, "automatic: gear %g at %g", s[MF_GEAR], s[MF_SPEED]); mf_set(a, MF_LEVER, 0); mf_pedals(a, 0, 1); run(8); OK(s[MF_GEAR] == 0 && s[MF_SPEED] < 3, "neutral: gear %g at %g", s[MF_GEAR], s[MF_SPEED]);
     mf_pedals(a, 0, 0); mf_set(a, MF_LEVER, 2); run(1); OK(s[MF_GEAR] == 1, "manual starts in first: %g", s[MF_GEAR]); mf_set(a, MF_LEVER, 0); run(1);
-    // ESC is on from the start, and its light flickers while it holds the throttle back. Without it the tyres spin.
+    // ESC is on from the start, and its light flickers while it holds the throttle back. Without it the tires spin.
     const auto pull = [&](bool esc) {
         const int car = id("hellcat"); mf_set(a, MF_TRACTION, esc); mf_stock(a, car, b); mf_choose(a, car, b, 2); run(1); mf_set(a, MF_LEVER, 1); mf_pedals(a, 1, 0); float slip = 0; int blinks = 0; bool was = false, told = false;
         for (int k = 0; k < 200; ++k) { run(1 / 60.0); const bool lit = s[MF_ESC_LIT] > 0.5f; blinks += lit && !was; was = lit; slip = std::max(slip, s[MF_SLIP]); told |= !std::strcmp(mf_text(a, MF_HINT, 0), esc ? "ESC is easing the throttle" : "Wheelspin"); }
@@ -191,7 +191,7 @@ static int app() {
     // A damaged build: what the simulation can't run with is stock again, and the rest is left alone.
     mf_stock(a, cc, b); for (int k = P_MANIFOLD; k <= P_WATER; ++k) for (double v : {-1.0, 99.0, 0.0, double(NAN), double(INFINITY)}) { double x[MF_BUILD]; std::copy(b, b + MF_BUILD, x); x[k] = v; mf_choose(a, cc, x, 2); mf_pedals(a, 1, 0); run(0.1); OK(std::isfinite(s[MF_RPM]) && std::isfinite(s[MF_HP]) && std::isfinite(peak), "number %d as %g", k, v); OK(a->build[k] == b[k] || a->build[k] == v, "number %d as %g became %g", k, v, a->build[k]); }
     { double x[MF_BUILD]; std::copy(b, b + MF_BUILD, x); x[P_METAL] = 3; x[P_FLYWHEEL] = 0; x[P_REDLINE] = 0; x[P_POPLOUD] = 2.6; mf_choose(a, cc, x, 2); OK(a->build[P_METAL] == b[P_METAL] && a->build[P_FLYWHEEL] == b[P_FLYWHEEL] && a->build[P_REDLINE] == b[P_REDLINE] && a->build[P_POPLOUD] == 2.6, "metal %g, flywheel %g, redline %g, pops %g", a->build[P_METAL], a->build[P_FLYWHEEL], a->build[P_REDLINE], a->build[P_POPLOUD]); } mf_pedals(a, 0, 0);
-    // The walk through the simulation: every page draws, the engine that is heard turns slowly for it, and driving goes on afterwards as before.
+    // The walk through the simulation: every page draws, the engine that is heard turns slowly for it, and driving goes on afterward as before.
     const int inline6 = id("bmw-435i"), rotary = id("mazda-787b"); for (int e : {rotary, inline6}) { mf_stock(a, e, b); mf_choose(a, e, b, 2); mf_pedals(a, 0, 0); run(1); }
     for (int page = 0; page < MF_PAGES; ++page) {
         mf_show(a, page); for (int what = MF_SHOW_HEAD; what <= MF_SHOW_BUTTON; ++what) OK((std::strlen(mf_text(a, what, page)) > 3) == (page > 0 || what != MF_SHOW_SMALL), "words %d of page %d", what - MF_SHOW_HEAD, page);

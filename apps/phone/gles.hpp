@@ -48,7 +48,7 @@ private:
     Program solid, shell, glow, mist, blur, moment, merge, last[2], ink; const Program* now = nullptr; std::unordered_map<int, Loaded> meshes; bool made = false; Place spot; int w = 0, h = 0;
     // The pictures: t the parts that stand still, s the casings, q and r the smeared light, k what turns at one moment, and m all its moments added up.
     enum { tC, tN, tE, tD, sN, sF, sD, q0, q1, r0, r1, kC, kN, kE, kD, mC, mE, mI, PICTURES }; enum { fSolid, fGlow, fLight, fShell, fq0, fq1, fr0, fr1, fKept, fKeptLight, fSum, TARGETS };
-    std::array<GLuint, PICTURES> tex{}; std::array<GLuint, TARGETS> to{}; GLuint empty = 0, inkArray = 0, inkBuffer = 0; bool deep = false; std::array<int, 6> summed{};       // deep: more than 8 bits a colour. summed: the place the moments of the last picture were added up for
+    std::array<GLuint, PICTURES> tex{}; std::array<GLuint, TARGETS> to{}; GLuint empty = 0, inkArray = 0, inkBuffer = 0; bool deep = false; std::array<int, 6> summed{};       // deep: more than 8 bits a color. summed: the place the moments of the last picture were added up for
 
     Program program(const char* vs, const char* fs) {
         Program p; p.id = glCreateProgram(); char log[1024];
@@ -64,7 +64,7 @@ private:
     GLint at(const char* n) const { const auto f = now->at.find(n); return f == now->at.end() ? -1 : f->second; }
     void one(const char* n, double v) { glUniform1f(at(n), static_cast<float>(v)); }
     void part() { glUniform2f(at("part"), static_cast<float>(spot.iw) / static_cast<float>(spot.tw), static_cast<float>(spot.ih) / static_cast<float>(spot.th)); }
-    // Whether half floats can be drawn into. With only 8 bits a colour a trace of the last pictures would never fade.
+    // Whether half floats can be drawn into. With only 8 bits a color a trace of the last pictures would never fade.
     static bool halves() {
         GLint n = 0, a = 0, b = 0; glGetIntegerv(GL_MAJOR_VERSION, &a); glGetIntegerv(GL_MINOR_VERSION, &b); if (a * 10 + b >= 32) return true;
         glGetIntegerv(GL_NUM_EXTENSIONS, &n); for (GLint k = 0; k < n; ++k) { const auto* e = reinterpret_cast<const char*>(glGetStringi(GL_EXTENSIONS, static_cast<GLuint>(k))); if (e && (!std::strcmp(e, "GL_EXT_color_buffer_half_float") || !std::strcmp(e, "GL_EXT_color_buffer_float"))) return true; } return false;
@@ -90,7 +90,7 @@ private:
     void textures(int w, int h) {
         glDeleteTextures(PICTURES, tex.data()); glDeleteFramebuffers(TARGETS, to.data()); summed = {};
         const auto make = [&](std::initializer_list<int> which, int by, GLenum f) { for (int k : which) { glGenTextures(1, &tex[k]); glBindTexture(GL_TEXTURE_2D, tex[k]); glTexStorage2D(GL_TEXTURE_2D, 1, f, std::max(1, w >> by), std::max(1, h >> by)); const GLint q = f == GL_DEPTH_COMPONENT24 ? GL_NEAREST : GL_LINEAR; glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, q); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, q); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); } };
-        const auto target = [&](int which, std::initializer_list<int> colours, int depth) { glGenFramebuffers(1, &to[which]); glBindFramebuffer(GL_FRAMEBUFFER, to[which]); std::vector<GLenum> list; for (int c : colours) { list.push_back(GL_COLOR_ATTACHMENT0 + static_cast<GLenum>(list.size())); glFramebufferTexture2D(GL_FRAMEBUFFER, list.back(), GL_TEXTURE_2D, tex[c], 0); } if (depth) glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, tex[depth], 0); glDrawBuffers(static_cast<GLsizei>(list.size()), list.data()); };
+        const auto target = [&](int which, std::initializer_list<int> colors, int depth) { glGenFramebuffers(1, &to[which]); glBindFramebuffer(GL_FRAMEBUFFER, to[which]); std::vector<GLenum> list; for (int c : colors) { list.push_back(GL_COLOR_ATTACHMENT0 + static_cast<GLenum>(list.size())); glFramebufferTexture2D(GL_FRAMEBUFFER, list.back(), GL_TEXTURE_2D, tex[c], 0); } if (depth) glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, tex[depth], 0); glDrawBuffers(static_cast<GLsizei>(list.size()), list.data()); };
         make({tC, tN, tE, sN, sF, kC, kN, kE}, 0, GL_RGBA8); make({tD, sD, kD}, 0, GL_DEPTH_COMPONENT24); make({q0, q1}, 2, GL_RGBA8); make({r0, r1}, 3, GL_RGBA8); make({mC, mE}, 0, deep ? GL_RGBA16F : GL_RGBA8); make({mI}, 0, deep ? GL_R16F : GL_R8);
         target(fSolid, {tC, tN, tE}, tD); target(fGlow, {tE}, tD); target(fLight, {tE}, 0); target(fShell, {sN, sF}, sD); target(fq0, {q0}, 0); target(fq1, {q1}, 0); target(fr0, {r0}, 0); target(fr1, {r1}, 0); target(fKept, {kC, kN, kE}, kD); target(fKeptLight, {kE}, 0); target(fSum, {mC, mE, mI}, 0);
     }
@@ -117,7 +117,7 @@ private:
         start(); clear(fShell, 2); use(shell); view(); if (s.ghost() > 0.01) for (const Item& it : s.items) if (it.layer == Layer::Shell) { one("id", it.id / 255.0); draw(it); }
 
         // What turns, at each of the picture's moments, inked and added up
-        // A new sum is written, not blended with 0 times what new memory holds: that can be no number at all, and stays. And it is the constant colour that fades the old one, because the Android emulator's driver gets the constant alpha wrong for half floats.
+        // A new sum is written, not blended with 0 times what new memory holds: that can be no number at all, and stays. And it is the constant color that fades the old one, because the Android emulator's driver gets the constant alpha wrong for half floats.
         if (s.moments > 1) {
             const std::array<int, 6> here{spot.x, spot.y, spot.w, spot.h, w, h}; const float fresh = here == summed && deep ? static_cast<float>(s.fresh) : 1; summed = here; const float kept = 1 - fresh; glBlendColor(kept, kept, kept, kept);
             const int rim = Place::rim(s.line()); Place::Reach turning{}; const auto only = [&](int m) { const auto r = spot.pixels(turning, m); glScissor(r[0], r[1], r[2], r[3]); };

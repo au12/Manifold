@@ -181,7 +181,7 @@ fun Modifier.turnable(): Modifier = pointerInput(Unit) {
     }
     Pedal(if (gas) "Gas" else "Brake", if (gas) 7 else 5, Modifier.fillMaxWidth().weight(1f), glow = { m.beat; if (gas) m[S.THROTTLE] * (if (m.on) 1f else 0f) * (0.45f + 0.55f * m[S.HEAT]) else m[S.BRAKE] * (m[S.SPEED] / 160f).coerceIn(0f, 0.75f) }) { v -> press(m, gas, v) }
 }
-/** ESC eases the throttle so that the tyres don't spin. Its light flickers while it does, as in a car. */
+/** ESC eases the throttle so that the tires don't spin. Its light flickers while it does, as in a car. */
 @Composable private fun Esc(m: Machine, narrow: Boolean, modifier: Modifier) {
     val on = m.settings.let { m.store.traction }; val lit by remember { derivedStateOf { m.beat; m[S.ESC_LIT] > 0.5f } }; val ink = if (lit) C.floor else if (on) C.chalk else C.quiet; val name = if (on) "ESC on" else "ESC off"
     Press({ m.esc(!on) }, modifier.semantics { contentDescription = "ESC"; toggleableState = ToggleableState(on) }, lit, dim = !on) {

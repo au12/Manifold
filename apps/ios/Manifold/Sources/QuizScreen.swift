@@ -17,7 +17,7 @@ private struct Menu: View { let m: Machine
     private func mode(_ i: Int) -> some View { let q = modes[i], played = i == 0 && m.store.daily?.day == m.today() ? m.store.daily?.marks : nil, best = m.store.best(i)
         return Button { if played != nil { m.say("You have played today's five. A new set comes tomorrow") } else { m.quizBegin(i) } } label: { HStack(spacing: 16) { Image(systemName: q.icon).font(.system(size: 24)).foregroundStyle(C.chalk).frame(width: 30); VStack(alignment: .leading, spacing: 1) { Text(q.name).head(); Text(played.map { "Played today: \($0.filter { $0 != "n" }.count) of \($0.count)" } ?? q.text).small(C.soft).multilineTextAlignment(.leading) }; Spacer(minLength: 4); if best > 0 { Text("Best \(best)").label() } }.padding(16) }.buttonStyle(PressStyle(radius: 16)) }
 }
-/// How an answer went: right is a full dot, with a hint a dot with a hole, wrong only a ring. So it doesn't take colours to read them.
+/// How an answer went: right is a full dot, with a hint a dot with a hole, wrong only a ring. So it doesn't take colors to read them.
 private struct Went: View { let mark: Character?, side: CGFloat; var yet = C.line2
     var body: some View { Group {
         if mark == "y" { Circle().fill(C.good) } else if mark == "h" { Circle().strokeBorder(C.warn, lineWidth: side * 0.32) } else if mark == "n" { Circle().strokeBorder(C.red, lineWidth: side * 0.14) } else { Circle().fill(yet) }

@@ -13,7 +13,7 @@ public:
     std::atomic<double> volume{0.8};
     std::atomic<bool> tunnel{false};
     std::atomic<double> pace{1.0};               // 1 = real time, 0.02 = fifty times slower
-    double carX = -160, carSpeed = 0;            // roadside mic: the car's place along the road, metres
+    double carX = -160, carSpeed = 0;            // roadside mic: the car's place along the road, meters
     static constexpr double ROAD = 220, OFFSET = 6;
 
     Studio() {
@@ -66,10 +66,10 @@ public:
             // Sound is always on its way to where each microphone stands, so a new one hears it from the first moment.
             tip[0].write(s[0]); tip[1].write(s[1]); const double block = e.beside() * s[3];
             front.write((e.spec.rearEngine ? 0.55 : 0.32) * s[2] + 0.62 * block);
-            air[0].write((xL + xR) * 0.7); air[1].write(0.8 * s[2] + 0.5 * block + 0.9 * s[4] + 0.8 * s[5]);       // the bonnet keeps half of the valves and chain in
+            air[0].write((xL + xR) * 0.7); air[1].write(0.8 * s[2] + 0.5 * block + 0.9 * s[4] + 0.8 * s[5]);       // the hood keeps half of the valves and chain in
             if (m == 3) { roadside(L, R); wet = 0.06; }
             else if (m == 0) {
-                // Three metres behind the car, a step to the right. The pipes on each side reach each ear at their own
+                // Three meters behind the car, a step to the right. The pipes on each side reach each ear at their own
                 // moment, so the two banks never quite melt together. The engine is a car's length further away.
                 if (e.twoTips()) { L = 0.56 * tip[0].read(60) + 0.83 * tip[1].read(1); R = 0.56 * tip[0].read(75) + 0.83 * tip[1].read(1); }
                 else L = R = 0.707 * (s[0] + s[1]);
@@ -186,7 +186,7 @@ private:
         for (int k = 0; k < 2; ++k) {
             const double x = carX + (k ? 1.9 : -1.9), d = std::sqrt(x * x + OFFSET * OFFSET);
             const double toward = -x / d;                                           // +1 driving straight at the mic
-            const double aim = k ? 0.65 + 0.35 * toward : 0.74 - 0.26 * toward;      // pipes point backwards, the intake forwards
+            const double aim = k ? 0.65 + 0.35 * toward : 0.74 - 0.26 * toward;      // pipes point backward, the intake forward
             const double t = d / 343 * RATE, bounce = std::sqrt(d * d + 2.9) / 343 * RATE;
             double y = air[k].read(std::max(1.0, t)) + 0.55 * air[k].read(std::max(1.0, bounce));
             if ((n8 & 15) == 0) far[k].a = lpCoef(clampd(22000 / (1 + d / 28), 1500, 15000), RATE);     // air eats the treble

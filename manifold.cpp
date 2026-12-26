@@ -21,7 +21,7 @@
 //    macOS     clang++ -O2 -std=c++17 manifold.cpp -o manifold -framework AudioToolbox
 //    Windows   cl /O2 /std:c++17 /EHsc /utf-8 manifold.cpp           (Visual Studio)
 //              g++ -O2 -std=c++17 manifold.cpp -o manifold.exe -static -lwinmm   (MinGW)
-//    (always build with optimisation on; a debug build may be too slow for live audio)
+//    (always build with optimization on; a debug build may be too slow for live audio)
 //
 //  RUN
 //    manifold                              interactive, live sound
@@ -291,7 +291,7 @@ public:
         hin = GetStdHandle(STD_INPUT_HANDLE); hout = GetStdHandle(STD_OUTPUT_HANDLE);
         GetConsoleMode(hin, &oldIn); GetConsoleMode(hout, &oldOut); oldCp = GetConsoleOutputCP();
         SetConsoleMode(hin, ENABLE_EXTENDED_FLAGS | ENABLE_WINDOW_INPUT);
-        SetConsoleMode(hout, oldOut | 0x0001 | 0x0004 /*ANSI colours*/); SetConsoleOutputCP(65001);
+        SetConsoleMode(hout, oldOut | 0x0001 | 0x0004 /*ANSI colors*/); SetConsoleOutputCP(65001);
         enter(); realKeys = true;
     }
     ~Console() { leave(); SetConsoleMode(hin, oldIn); SetConsoleMode(hout, oldOut); SetConsoleOutputCP(oldCp); }
@@ -502,7 +502,7 @@ static int runInteractive() {
             else if (k == 'e') { std::lock_guard<std::mutex> l(mx); cmdIgnition = true; }
             else if (k == 'a') { autoOn = !autoOn; std::lock_guard<std::mutex> l(mx); cmdAuto = true; }
             else if (k == 'g') { autoGear = !autoGear; say(autoGear ? "Automatic gearbox: just use the gas and brake" : "Manual gearbox: X shifts up, Z shifts down"); }
-            else if (k == 't') { traction = !traction; say(traction ? "ESC on: the tyres keep their grip" : "ESC off: flat out, the tyres can spin"); }
+            else if (k == 't') { traction = !traction; say(traction ? "ESC on: the tires keep their grip" : "ESC off: flat out, the tires can spin"); }
             else if (k == 'c') studio.mic = (studio.mic + 1) % 4;
             else if (k == '+' || k == '=') studio.volume = std::min(1.5, studio.volume + 0.1);
             else if (k == '-') studio.volume = std::max(0.0, studio.volume - 0.1);
@@ -580,7 +580,7 @@ static int runInteractive() {
         put("  \x1b[1mW\x1b[0m/\u2191 gas  \x1b[1mS\x1b[0m/\u2193 brake  \x1b[1mV\x1b[0m clutch  \x1b[1mSpace\x1b[0m blip  \x1b[1m0-9\x1b[0m hold throttle  \x1b[1mX\x1b[0m/\x1b[1mZ\x1b[0m gear up/down");
         put("  \x1b[1mG\x1b[0m automatic gearbox  \x1b[1mT\x1b[0m ESC  \x1b[1mE\x1b[0m ignition  \x1b[1mA\x1b[0m auto-drive");
         put("  \x1b[1m\u2190 \u2192\x1b[0m engine  \x1b[1mC\x1b[0m mic  \x1b[1mR\x1b[0m record  \x1b[1m+/-\x1b[0m volume  \x1b[1mQ\x1b[0m quit");
-        std::string warn = cpu > 0.9 ? "This computer cannot keep up; build with optimisation (-O2)" : "";
+        std::string warn = cpu > 0.9 ? "This computer cannot keep up; build with optimization (-O2)" : "";
         o += "  \x1b[38;5;214m" + (T < noteUntil ? note : warn) + "\x1b[0m\x1b[K\x1b[J";
         screenWrite(o);
     }

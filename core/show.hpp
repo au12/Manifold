@@ -9,7 +9,7 @@
 // have an engine that has one, the pages can let you hear it without the rest of the engine, and all of it is read from Engine::forced().
 //
 // It draws in the orders of apps/phone/sheet.hpp, and adds two:  5 glow [5, x,y, r, r,g,b,a]  6 disc [6, x,y, r, r,g,b,a]
-// Colour means temperature, here as everywhere: pale blue air, and red to white for hot. Pressure and sound are chalk.
+// Color means temperature, here as everywhere: pale blue air, and red to white for hot. Pressure and sound are chalk.
 #pragma once
 #include "host.hpp"
 
@@ -39,7 +39,7 @@ public:
     // The valve on the page about lifting off: the factory's, or the other kind.
     static Valve valve(int engine, bool switched) { const Valve v = garage()[engine].bov; return !switched ? v : v == Valve::Flutter ? Valve::BlowOff : Valve::Flutter; }
     static bool pedal(int page) { return page == Live || page == Spool || page == Lift || page == Bypass; }                 // has it a gas pedal for you?
-    static int  mic(int page) { return page >= Turbo ? 1 : 0; }                                                          // boost is made under the bonnet, so that is where you listen
+    static int  mic(int page) { return page >= Turbo ? 1 : 0; }                                                          // boost is made under the hood, so that is where you listen
     // Your foot, and whether the page's switch is on.
     void press(double gas, bool on) { if (gas > 0.02) yoursNow = true; foot = gas; if (switched != on) { switched = on; flip(); } }
 
@@ -196,14 +196,14 @@ private:
     // Taken at one moment of the cycle, and left standing until that moment comes again, so it can be read.
     std::string note; double P1 = 1, V1 = 1, sparkP = 20, sparkT = 700, most1 = 0, noted = 0; int latched = -1;
     bool passed(double a) const { return moved > 0 && moved < 200 && mod(a - was, 720) < moved; }
-    static double area(const EngineSpec& s) { const double one = s.litres * 1000 / static_cast<double>(s.cyl.size()), bore = std::cbrt(4 * one * s.boreStroke / PI); return PI / 4 * bore * bore; }      // of a piston, in cm2
+    static double area(const EngineSpec& s) { const double one = s.liters * 1000 / static_cast<double>(s.cyl.size()), bore = std::cbrt(4 * one * s.boreStroke / PI); return PI / 4 * bore * bore; }      // of a piston, in cm2
     void latch() {
         const EngineSpec& s = spec(); const double P = now[5], V = now[7], start = mod(now[12], 720); if (page != latched) { latched = page; V1 = 0; most1 = 0; } if (slowly(page) && page < Pipe && (warm > 0 || pace > 0.12 || since < 0.3)) return;      // only what is slow enough to be read off
         if (passed(s.ivc)) { P1 = P; V1 = V; } if (now[11] > 0.5 && passed(start)) { sparkP = P; sparkT = now[6]; }
         const auto tidy = [](double x) { return fixed(x, x < 9.95 ? 1 : 0); }; const auto said = [&](double x) { return std::stod(tidy(x)); };
         if (page == Intake && passed(s.ivc)) note = fixed(now[8] * now[9], 0) + " mg of fresh charge, in " + fixed((s.ivc - s.ivo) * 96000 / (6 * hold), 0) + " steps of math";
         if (page == Compression && V1 > 0 && passed(start - 1)) note = "volume \xC3\xB7 " + tidy(V1 / V) + ": pressure from " + tidy(P1) + " to " + tidy(P) + " bar";
-        if (page == Combustion) { if (after > 60 && after < 700) most1 = 0; else { if (most1 > 0 && P < most1 * 0.985 && after < 60) { const double a = std::round(area(s)); note = tidy(most1) + " bar \xC3\x97 " + fixed(a, 0) + " cm\xC2\xB2 of piston = " + fixed(said(most1) * a * 1.0197e-3, 1) + " tonnes of force"; } most1 = std::max(most1, P); } }
+        if (page == Combustion) { if (after > 60 && after < 700) most1 = 0; else { if (most1 > 0 && P < most1 * 0.985 && after < 60) { const double a = std::round(area(s)); note = tidy(most1) + " bar \xC3\x97 " + fixed(a, 0) + " cm\xC2\xB2 of piston = " + fixed(said(most1) * a * 1.0197e-3, 1) + " metric tons of force"; } most1 = std::max(most1, P); } }
         if (page == Exhaust && passed(s.evo)) note = tidy(P) + " bar in the cylinder, 1 bar outside";
         const double rpm = std::round(now[2] / 10) * 10; const bool real = page == Idle || (page == Note && pace > 0.999); if (page == Note && !real) note = "still " + fixed(std::round(hold), 0) + " rpm: only the clock changes";
         if (time - noted > 0.25 || time < noted) { noted = time; if (real) note = fixed(rpm, 0) + " rpm \xC3\xB7 60 \xC3\x97 " + std::to_string(count) + " cylinders \xC3\xB7 2 = " + fixed(rpm / 120 * count, rpm / 120 * count < 9.95 ? 1 : 0) + " a second"; if (page == Live) note = fixed(rpm, 0) + " rpm. 96,000 steps a second. 0 recordings."; }
@@ -247,7 +247,7 @@ private:
         for (int q : {-1, 1}) { const double den = s - 2 * R * q * c; if (den < -1e-6) d = std::min(d, (-R - y0) / den); }          // the roof: y = -R + 2R|x|
         return std::max(0.0, d);
     }
-    static Rgb gasColour(double T, double fresh, double& a) {       // cool air is blue and fades as it is squeezed hot; burnt gas glows
+    static Rgb gasColor(double T, double fresh, double& a) {       // cool air is blue and fades as it is squeezed hot; burned gas glows
         if (fresh > 0.5) { const double w = smooth01((T - 363) / 210); a = mix(0.34, 0.10, w); return blend(COLD, QUIET, w); }
         const double t = clampd((T - 500) / 2100, 0, 1); a = 0.18 + 0.72 * t; return hot(0.30 + 0.62 * std::pow(t, 0.7));
     }
@@ -258,11 +258,11 @@ private:
         const double k0 = std::min(h * 0.97 / tall, w * 0.94 / 2.5), k1 = std::min(w * 0.60, h / 1.30), z = title ? 0 : zoom; k = k0 * std::pow(k1 / k0, z); cx = x + w / 2; cy = mix(y + (h - tall * k0) / 2 + up * k0, y + (R + 0.42) * k1, z);
         const double a = after, py = crown(a), T = now[6], xb = now[10], fresh = now[9], ex = now[15], inn = now[16], ph = a > 400 ? a - 720 : a, evo = spec().evo; const bool lit = xb > 0.0005 && ph > -60 && ph < 330;
         const double tilt = std::atan(2 * R), ct = std::cos(tilt), st = std::sin(tilt), lift = 0.17, wide = 0.30, vx = 0.245, vy = -R + 2 * R * vx;
-        // What has burnt and what has not have a heat each: squeezed together, but only one of them is on fire. Both follow from the pressure, the mean temperature and the burnt share.
+        // What has burned and what has not have a heat each: squeezed together, but only one of them is on fire. Both follow from the pressure, the mean temperature and the burned share.
         const double b = std::max(xb, 0.03), Tu = std::min(T, sparkT * std::pow(std::max(0.1, now[5] / sparkP), 0.248)), Tb = clampd((T - (1 - b) * Tu) / b, T, 3000), heat = std::pow(clampd(((lit ? Tb : T) - 450) / 2150, 0, 1), 0.6), bright = lit ? smooth01((heat - 0.12) / 0.5) * (1 - 0.75 * smooth01((ph - 70) / 70)) : 0;
 
         // the gas
-        const std::vector<Pt> room = all({{-0.5, 0}, {0, -R}, {0.5, 0}, {0.5, py}, {-0.5, py}}); shape(room, FLOOR); double alpha; const Rgb cool = gasColour(T, 1, alpha); front = 9;
+        const std::vector<Pt> room = all({{-0.5, 0}, {0, -R}, {0.5, 0}, {0.5, py}, {-0.5, py}}); shape(room, FLOOR); double alpha; const Rgb cool = gasColor(T, 1, alpha); front = 9;
         if (lit) { shape(room, cool, alpha * (1 - xb)); flame(room, py, ph, xb, clampd(xb * Tb / T, 0, 1), heat, bright); }
         else if (ph < 0 || a > 330) { const double old = clampd(1 - fresh, 0, 1) * clampd((640 - a) / 100, 0, 1); shape(room, cool, alpha); shape(room, fire(heat), old * 0.4); }
         else shape(room, fire(heat), 0.55);
@@ -311,25 +311,25 @@ private:
         if (page == Intake && k0 > 75 && w / 2 - 0.70 * k0 > 78 && cy - (R + 0.56) * k0 > 34) { const auto name = [&](const char* t, double px, double pyy, int al, Rgb c) { const Pt p = P(px, pyy); words(t, p.x, p.y, small, al, c); }; name("intake valve", -0.70, -R - 0.56, 1, SOFT); name("exhaust valve", 0.70, -R - 0.56, -1, SOFT); name("spark plug", 0, -R - 0.68, 0, SOFT); name("piston", 0, py + 0.27, 0, FLOOR); }
         else if (names > 0.02 && k0 > 72) { Pt m; double half, nx, ny; way(1, 1, m, half, nx, ny); const double Y = P(0, m.y + half).y + small + 5; words("intake", P(-1.20, 0).x, Y, small, -1, COLD, names); words("exhaust", P(1.20, 0).x, Y, small, 1, hot(0.68), names); }
         if (page == Combustion && z > 0.8) { const char* t = sp > 0 ? "spark" : lit && xb > 0.01 && xb < 0.55 ? "flame front" : "";
-            // A key to the colour, on a strip of its own: standing on the piston, the bare words named the piston.
+            // A key to the color, on a strip of its own: standing on the piston, the bare words named the piston.
             if (*t && k > 150) { const Pt p = P(0, py + 0.265); const double wide = sp > 0 ? 61 : 96, from = p.x - wide / 2; box(from, p.y - 15, wide, 22, FLOOR, 0.9); line({Pt{from + 6, p.y - 4}, Pt{from + 18, p.y - 4}}, 3, sp > 0 ? VIOLET : Rgb{0.42, 0.62, 1}); words(t, from + 23, p.y, 14, -1, CHALK); }
         }
     }
-    // The middle of the intake (-1) or exhaust (1) port, t from the valve outwards.
+    // The middle of the intake (-1) or exhaust (1) port, t from the valve outward.
     void way(int q, double t, Pt& m, double& half, double& nx, double& ny) const {
         const double R = roof(), x0 = 0.245, y0 = -R + 2 * R * x0 - 0.015, tilt = std::atan(2 * R), x1 = x0 + std::sin(tilt) * 0.34, y1 = y0 - std::cos(tilt) * 0.34, x2 = 1.25, y2 = y1 - 0.06, u = 1 - t;
         m = {q * (u * u * x0 + 2 * u * t * x1 + t * t * x2), u * u * y0 + 2 * u * t * y1 + t * t * y2}; double dx = q * (2 * u * (x1 - x0) + 2 * t * (x2 - x1)), dy = 2 * u * (y1 - y0) + 2 * t * (y2 - y1); const double l = std::sqrt(dx * dx + dy * dy); nx = -dy / l; ny = dx / l; half = 0.125 + 0.01 * t;
     }
     static double hash(int i) { uint32_t x = static_cast<uint32_t>(i) * 2654435761u + 0x9E3779B9u; x ^= x >> 15; x *= 2246822519u; x ^= x >> 13; x *= 3266489917u; x ^= x >> 16; return x / 4294967296.0; }
     // The flame. A thin, folded blue sheet grows from the plug; behind it golden tongues come up, curled by the turning charge, with dark between them.
-    // Its reach is the burnt share of the room, its colour the heat of what has burnt. All of it moves by the crank, so it is as slow as the engine.
+    // Its reach is the burned share of the room, its color the heat of what has burned. All of it moves by the crank, so it is as slow as the engine.
     void flame(const std::vector<Pt>& room, double py, double ph, double xb, double part, double heat, double bright) {
         const double y0 = -roof() + 0.05, turn = ph * 0.017; const int seed = static_cast<int>(std::floor(now[14] * 0.1)) * 97; constexpr int M = 96;
         double d[M], area1 = 0; for (int i = 0; i < M; ++i) { const double q = i * 2 * PI / M; d[i] = reach(std::cos(q), std::sin(q), y0, py); area1 += d[i] * d[i] * PI / M; }
         const auto within = [&](double rad) { double s = 0; for (double x : d) s += std::pow(std::min(rad, x), 2) * PI / M; return s; }; double lo = 0, hi = 3; for (int i = 0; i < 18; ++i) { const double m = (lo + hi) / 2; if (within(m) < part * area1) lo = m; else hi = m; } const double rad = front = xb > 0.995 ? 9 : hi;
         const auto lobes = [&](double q, double p) { return 1 + 0.10 * std::sin(3 * q + turn * 2 + p) + 0.08 * std::sin(5 * q - turn * 3 + p * 1.7 + seed) + 0.06 * std::sin(8 * q + turn * 4 + p * 2.3) + 0.035 * std::sin(13 * q - turn * 5 + p); };
         const auto sheet = [&](double size, double p) { std::vector<Pt> o; for (int i = 0; i <= M; ++i) { const double q = i * 2 * PI / M, l = std::min(rad * size * lobes(q, p), d[i % M] * 0.985); o.push_back(P(std::cos(q) * l, y0 + std::sin(q) * l)); } return o; };
-        // what has burnt, seen through: faint while the tongues are bright, an even haze once they fade
+        // what has burned, seen through: faint while the tongues are bright, an even haze once they fade
         const double haze = smooth01((ph - 45) / 90); if (rad < 8) { shape(sheet(1, 0), fire(heat * 0.62), 0.16 + 0.40 * haze); } else shape(room, fire(heat * mix(0.62, 1, haze)), 0.16 + 0.40 * haze);
         { const Pt m = P(0, y0 + (py - y0) * 0.45); glow(m.x, m.y, k * std::min(0.62, 0.20 + rad * 0.55), fire(heat * 0.8), 0.34 * bright * smooth01(xb / 0.3)); }
 
@@ -339,7 +339,7 @@ private:
             const double h1 = hash(i * 5 + seed), h2 = hash(i * 5 + 1 + seed), h3 = hash(i * 5 + 2 + seed), h4 = hash(i * 5 + 3 + seed), h5 = hash(i * 5 + 4 + seed);
             double u = clampd((h1 - 0.5) * 0.94 + 0.07 * std::sin(turn * 1.3 + h3 * 6.28), -0.47, 0.47), t = clampd(h2 + 0.22 * std::sin(turn + h4 * 6.28), 0.03, 0.97), dir; const Pt c0 = in(u, t, py); const double far = std::hypot(c0.x, c0.y - y0), on = rad > 8 ? 1 : smooth01((rad * 0.94 - far) / 0.10); if (on < 0.02) continue;
             const double len = (0.09 + 0.42 * h3 * h3 * h3) * (0.45 + 0.55 * grow), ds = len / STEPS, deep = std::max(0.12, py + roof()), side = h5 < 0.5 ? -1 : 1; Pt p[STEPS + 1]; int n = 0;
-            // They lie along the eddies the charge has at that spot, so neighbours bend alike, and each one curls up at its end.
+            // They lie along the eddies the charge has at that spot, so neighbors bend alike, and each one curls up at its end.
             const auto eddy = [&](double x, double y) { return 2.3 * std::sin(x * 6.1 + turn * 0.9 + seed) + 1.7 * std::sin(y * 4.3 - turn * 1.2 + x * 3) + 0.9 * std::sin(x * 14 - y * 9 + turn * 1.7); }; dir = eddy(u, t * deep) + (h4 - 0.5) * 0.9;
             for (int j = 0; j <= STEPS; ++j) { const Pt q = in(u, t, py); if (rad < 8 && std::hypot(q.x, q.y - y0) > rad * 0.97) break; if (std::fabs(u) > 0.485 || t < 0.01 || t > 0.99) break; p[n++] = q; const double s1 = j / static_cast<double>(STEPS), want = eddy(u, t * deep) + (h4 - 0.5) * 0.9; dir += std::sin(want - dir) * 0.45 + side * 0.75 * s1 * s1 * s1; u += std::cos(dir) * ds; t += std::sin(dir) * ds / deep; }
             if (n < 4) continue;
@@ -355,10 +355,10 @@ private:
             for (int i = 0; i <= M; ++i) { const double q = i * 2 * PI / M; if (rad * size * lobes(q, s * 2.1) < d[i % M] * 0.97) run.push_back(o[i]); else put(); } put(); }
     }
     // Specks carried along by the gas, as many as there is mass. They move by the crank, so in slow motion they are slow too.
-    void specks(double py, double a, double in, double ex, bool burnt, double ph, bool outside) {
+    void specks(double py, double a, double in, double ex, bool burned, double ph, bool outside) {
         if (outside) { paint(ph, true); return; }
         const double step = clampd(moved, 0, 60), full = 74; int inside = 0; for (const Bit& b : bits) inside += b.where == 1;
-        const double most = std::max(1.0, spec().litres / count * 1e6 * 1.19e-3 * (1 + now[19])), want = clampd(now[8] / most, 0.05, 1.4) * full; if (bits.empty()) { shown = py; for (int i = 0; i < static_cast<int>(want); ++i) bits.push_back({roll() - 0.5, roll() * std::max(0.02, py), 0, 0, burnt ? 1.0 : 0.0, 1, 1}); }
+        const double most = std::max(1.0, spec().liters / count * 1e6 * 1.19e-3 * (1 + now[19])), want = clampd(now[8] / most, 0.05, 1.4) * full; if (bits.empty()) { shown = py; for (int i = 0; i < static_cast<int>(want); ++i) bits.push_back({roll() - 0.5, roll() * std::max(0.02, py), 0, 0, burned ? 1.0 : 0.0, 1, 1}); }
         if (in > 0.01 && a > 330) { double due = step * 0.80 * std::sqrt(in); while (due > roll() && bits.size() < 190) { due -= 1; bits.push_back({0, 0, 0, 0, 0, 1 + roll() * 0.35, 0}); bits.back().vx = roll() * 2 - 1; } }
         const double push = clampd(now[17] / 60, 0, 6); const double drop = shown > 0 ? (py - shown) : 0; const bool jump = std::fabs(drop) > 0.4; const double from = std::max(0.02, shown); shown = py; const double R = roof();
         size_t n = 0;
@@ -366,8 +366,8 @@ private:
             if (b.where == 0) { b.life -= step * 0.022 * (0.4 + in) * (0.8 + 0.4 * std::fabs(b.vx)); if (b.life <= 0) { const double t = b.vx; b.where = 1; const double e = in * 0.17; const int s = t < 0 ? -1 : 1; b.x = -0.245 + s * 0.16; b.y = -R + 2 * R * std::fabs(b.x) + 0.02 + e * 0.6; b.vx = s * (0.004 + 0.009 * roll()) + 0.004; b.vy = 0.010 + 0.018 * roll(); } }
             else if (b.where == 1) {
                 if (!jump && b.y > 0) b.y *= py / from;
-                const double shake = 0.0035 * std::sqrt(step) * (burnt ? 1.8 : 1); b.vx += (roll() - 0.5) * shake; b.vy += (roll() - 0.5) * shake; const double calm = std::exp(-step * 0.009); b.vx *= calm; b.vy *= calm; b.x += b.vx * step; b.y += b.vy * step;
-                if (burnt && std::hypot(b.x, b.y + R - 0.04) < front) b.warm += (1 - b.warm) * std::min(1.0, step * 0.25);       // lit when the flame gets there
+                const double shake = 0.0035 * std::sqrt(step) * (burned ? 1.8 : 1); b.vx += (roll() - 0.5) * shake; b.vy += (roll() - 0.5) * shake; const double calm = std::exp(-step * 0.009); b.vx *= calm; b.vy *= calm; b.x += b.vx * step; b.y += b.vy * step;
+                if (burned && std::hypot(b.x, b.y + R - 0.04) < front) b.warm += (1 - b.warm) * std::min(1.0, step * 0.25);       // lit when the flame gets there
                 if (ex > 0.01 && a > 90 && a < 420) { const double dx = 0.245 - b.x, dy = -R * 0.5 - b.y, l = std::sqrt(dx * dx + dy * dy) + 0.05, pull = step * (0.0010 + 0.0028 * push) * std::sqrt(ex) / l; b.x += dx * std::min(1.0, pull * 2.2); b.y += dy * std::min(1.0, pull * 2.2); if (l < 0.20 && b.x > 0.08) { b.where = 2; b.life = 0; b.vx = roll() * 2 - 1; b.warm = 1; } }
                 if (std::fabs(b.x) > 0.48) { b.x = clampd(b.x, -0.48, 0.48); b.vx = -b.vx * 0.7; } const double top = -R + 2 * R * std::fabs(b.x) + 0.012; if (b.y < top) { b.y = top; b.vy = std::fabs(b.vy); } if (b.y > py - 0.012) { b.y = std::max(top, py - 0.012); b.vy = -std::fabs(b.vy) * 0.6; }
             } else { b.life += step * (0.0035 + 0.0050 * push); if (b.life > 1) continue; }
@@ -548,10 +548,10 @@ private:
     }
     static double scatter(double x) { return 2 * mod(std::sin(x * 12.9898) * 43758.5453, 1) - 1; }      // -1 to 1, the same for the same speck
     // Specks on their way from s0 to s1, about gap apart, where run says how far they have come.
-    template <class C> void stream(const Way& o, double s0, double s1, double gap, double run, double half, C colour, double a, double seed = 0) {
+    template <class C> void stream(const Way& o, double s0, double s1, double gap, double run, double half, C color, double a, double seed = 0) {
         const int n = std::max(1, static_cast<int>((s1 - s0) / gap)); const double L = s1 - s0; for (int i = 0; i < n; ++i) {
             const double q = run + i * L / n, lap = std::floor(q / L), s = s0 + q - lap * L, side = scatter((i - lap * n) * 0.7549 + seed) * 0.86; Pt n1; const Pt c = on(o, s, n1); double fade = clampd(std::min(s - s0, s1 - s) / 0.08, 0, 1);
-            const Pt p = P(c.x + n1.x * half * side, c.y + n1.y * half * side); disc(p.x, p.y, clampd(k * 0.018, 1.3, 3.4), colour(s), a * fade);
+            const Pt p = P(c.x + n1.x * half * side, c.y + n1.y * half * side); disc(p.x, p.y, clampd(k * 0.018, 1.3, 3.4), color(s), a * fade);
         }
     }
     // One cylinder as a pot with its piston. Returns how hard it is pushed. steady: above some two flashes a second they run together. blur: too fast to be seen.

@@ -13,7 +13,7 @@
 	<key>LSMinimumSystemVersion</key><string>13.0</string>
 	<key>LSApplicationCategoryType</key><string>public.app-category.entertainment</string>
 	<key>NSHighResolutionCapable</key><true/>
-	<key>NSHumanReadableCopyright</key><string>MIT licence. Built on Firing Order by Meenic.</string>
+	<key>NSHumanReadableCopyright</key><string>MIT license. Built on Firing Order by Meenic.</string>
 	<!-- Keep the traditional Mac look when built with the macOS 26 SDK. -->
 	<key>UIDesignRequiresCompatibility</key><true/>
 </dict>

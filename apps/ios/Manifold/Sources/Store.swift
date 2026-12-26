@@ -1,6 +1,6 @@
 import Foundation
 
-/// What you chose, kept on this device: settings, a build for each engine, favourites and quiz scores. As Store.kt.
+/// What you chose, kept on this device: settings, a build for each engine, favorites and quiz scores. As Store.kt.
 final class Store {
     private let d: UserDefaults
     init(_ d: UserDefaults) {
@@ -26,7 +26,7 @@ final class Store {
     var crashSeen: String? { get { d.string(forKey: "crashSeen") } set { d.set(newValue, forKey: "crashSeen") } }
     var debugUntil: Double { get { d.double(forKey: "debugUntil") } set { d.set(newValue, forKey: "debugUntil") } }
     var last: String? { get { d.string(forKey: "last") } set { d.set(newValue, forKey: "last") } }
-    var favourites: Set<String> { get { Set(d.stringArray(forKey: "favourites") ?? []) } set { d.set(newValue.sorted(), forKey: "favourites") } }
+    var favorites: Set<String> { get { Set(d.stringArray(forKey: "favourites") ?? []) } set { d.set(newValue.sorted(), forKey: "favourites") } }
 
     /// Only what differs from stock is kept, so an engine that improves in an update isn't held back by an old copy.
     func build(_ c: Car) -> [Double] { var b = c.stock; for (k, v) in d.dictionary(forKey: "build.\(c.id)") ?? [:] { if let i = Int(k), (20...59).contains(i), let x = v as? NSNumber { b[i] = x.doubleValue } }; return b }

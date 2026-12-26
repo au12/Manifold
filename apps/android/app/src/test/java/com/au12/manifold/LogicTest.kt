@@ -28,7 +28,7 @@ class LogicTest {
         m.pedals(1.0, 0.0); run(1.0); assertTrue("${m[S.RPM]}", m[S.RPM] > 3000); m.pedals(0.0, 0.0); run(0.5); m.lever(1); m.pedals(0.8, 0.0); run(5.0); assertTrue(m[S.SPEED] > 15); assertTrue(m[S.GEAR] >= 1); m.pedals(0.0, 0.0); m.ignition(); run(1.0); assertFalse(m.on)
     }
     /** It is on from the start, and the light on its button shows when it steps in. */
-    @Test fun `ESC keeps the tyres from spinning`() {
+    @Test fun `ESC keeps the tires from spinning`() {
         assertTrue(m.store.traction)
         for (esc in listOf(true, false)) {
             if (!esc) m.esc(false); m.choose(m.garage["hellcat"]!!, 2); run(1.0); m.lever(1); m.pedals(1.0, 0.0); var slip = 0f; var lit = false

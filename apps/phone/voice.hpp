@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // For the loudspeaker in a phone, and only for that: headphones, cars and other speakers get the sound as it is, and so do recordings.
-// It is a few millimetres wide and plays next to nothing under 300 Hz, where a big engine has most of its sound. What is left of a V8
+// It is a few millimeters wide and plays next to nothing under 300 Hz, where a big engine has most of its sound. What is left of a V8
 // is roughness and hiss, and the deep notes it can't play make it rattle. An ear that hears the overtones of a deep note hears the note as well,
 // so this makes overtones of what lies too deep, puts them where the loudspeaker does play, and leaves the deep notes themselves out.
 #pragma once

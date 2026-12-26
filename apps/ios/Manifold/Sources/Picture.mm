@@ -39,7 +39,7 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
 
 - (void)compile {
     NSError *e = nil; id<MTLLibrary> lib = [_device newLibraryWithSource:@(MSL) options:nil error:&e]; if (!lib) { wrong = e.localizedDescription ?: @"the shaders were refused"; return; }
-    // blend: 0 none, 1 adds light, 2 lies over, 3 is added to what the blend colour's alpha leaves of what was there. which: the pictures it draws into, as bits
+    // blend: 0 none, 1 adds light, 2 lies over, 3 is added to what the blend color's alpha leaves of what was there. which: the pictures it draws into, as bits
     auto make = [&](NSString *v, id<MTLFunction> f, std::initializer_list<MTLPixelFormat> to, bool depth, int blend, unsigned which = ~0u) -> id<MTLRenderPipelineState> {
         MTLRenderPipelineDescriptor *p = [MTLRenderPipelineDescriptor new]; p.vertexFunction = [lib newFunctionWithName:v]; p.fragmentFunction = f; if (depth) p.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float; NSUInteger k = 0;
         for (MTLPixelFormat x : to) {
@@ -64,14 +64,14 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
 }
 
 // A pass over the top left corner of some textures that are by halvings smaller, w by h of them. What lies further out is left alone, which spares a phone the work.
-- (id<MTLRenderCommandEncoder>)pass:(id<MTLCommandBuffer>)b to:(NSArray<id<MTLTexture>> *)colours depth:(id<MTLTexture>)depth keep:(BOOL)keep by:(int)by width:(int)w height:(int)h {
-    MTLRenderPassDescriptor *p = [MTLRenderPassDescriptor new]; NSUInteger k = 0; const id<MTLTexture> any = colours.firstObject;
+- (id<MTLRenderCommandEncoder>)pass:(id<MTLCommandBuffer>)b to:(NSArray<id<MTLTexture>> *)colors depth:(id<MTLTexture>)depth keep:(BOOL)keep by:(int)by width:(int)w height:(int)h {
+    MTLRenderPassDescriptor *p = [MTLRenderPassDescriptor new]; NSUInteger k = 0; const id<MTLTexture> any = colors.firstObject;
     p.renderTargetWidth = std::min(any.width, NSUInteger(w + 16)); p.renderTargetHeight = std::min(any.height, NSUInteger(h + 16));                 // a little more is emptied, for the passes that look round themselves
-    for (id<MTLTexture> t in colours) { MTLRenderPassColorAttachmentDescriptor *c = p.colorAttachments[k++]; c.texture = t; c.loadAction = keep ? MTLLoadActionLoad : MTLLoadActionClear; c.storeAction = MTLStoreActionStore; c.clearColor = MTLClearColorMake(0, 0, 0, 0); }
+    for (id<MTLTexture> t in colors) { MTLRenderPassColorAttachmentDescriptor *c = p.colorAttachments[k++]; c.texture = t; c.loadAction = keep ? MTLLoadActionLoad : MTLLoadActionClear; c.storeAction = MTLStoreActionStore; c.clearColor = MTLClearColorMake(0, 0, 0, 0); }
     if (depth) { p.depthAttachment.texture = depth; p.depthAttachment.loadAction = keep ? MTLLoadActionLoad : MTLLoadActionClear; p.depthAttachment.storeAction = MTLStoreActionStore; p.depthAttachment.clearDepth = 1; }
     const id<MTLRenderCommandEncoder> e = [b renderCommandEncoderWithDescriptor:p]; [e setViewport:(MTLViewport){0, 0, double(spot.iw >> by), double(spot.ih >> by), 0, 1}]; return e;
 }
-- (id<MTLRenderCommandEncoder>)pass:(id<MTLCommandBuffer>)b to:(NSArray<id<MTLTexture>> *)colours depth:(id<MTLTexture>)depth keep:(BOOL)keep by:(int)by { return [self pass:b to:colours depth:depth keep:keep by:by width:spot.iw >> by height:spot.ih >> by]; }
+- (id<MTLRenderCommandEncoder>)pass:(id<MTLCommandBuffer>)b to:(NSArray<id<MTLTexture>> *)colors depth:(id<MTLTexture>)depth keep:(BOOL)keep by:(int)by { return [self pass:b to:colors depth:depth keep:keep by:by width:spot.iw >> by height:spot.ih >> by]; }
 - (void)part:(id<MTLRenderCommandEncoder>)e { const float d[2] = {float(spot.iw) / float(spot.tw), float(spot.ih) / float(spot.th)}; [e setVertexBytes:d length:sizeof d atIndex:0]; }
 
 - (void)put:(const draw::Item &)it with:(Piece &)d on:(id<MTLRenderCommandEncoder>)e {

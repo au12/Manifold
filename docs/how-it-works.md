@@ -10,9 +10,9 @@ The simulation runs 96,000 steps a second. In each step:
 - Valves or ports open by crank angle, and gas flows through them, up to the speed of sound. It is as hot as it really is: glowing when you press the gas, cold air when you lift.
 - Fuel burns over a range of crank angle and raises the pressure, which pushes the piston, which turns the crank.
 - Pressure waves travel down each header, meet at the collector, and go on through the turbo, catalyst, resonator, muffler and tailpipe. At every change of width part of the wave turns back, and gas that rushes through takes some of it along, more the harder the engine works. Loud waves steepen as they go: that is rasp.
-- A factory silencer has a chamber on the side, tuned to the note that would drone at everyday revs: the gas in its neck swings against it and cancels it. A sport silencer has a smaller one, a race can none, which is why they sound deeper.
+- A factory muffler has a chamber on the side, tuned to the note that would drone at everyday revs: the gas in its neck swings against it and cancels it. A sport muffler has a smaller one, a race can none, which is why they sound deeper.
 - At the tip most of the wave turns back once more. What escapes is what you hear.
-- A clutch, the car's own gear ratios, tyres, weight and wind load the engine. The road is a little uneven, so in gear the revs are never quite still.
+- A clutch, the car's own gear ratios, tires, weight and wind load the engine. The road is a little uneven, so in gear the revs are never quite still.
 
 So the burble of an American V8 is not an effect. Its firing order gives each bank two pulses close together and then a gap, and the pipes carry that out.
 
@@ -21,9 +21,9 @@ So the burble of an American V8 is not an effect. Its firing order gives each ba
 | You hear | Because |
 |---|---|
 | V8 burble | Uneven pulses on each bank |
-| Boxer rumble | One pair of headers is almost a metre longer |
+| Boxer rumble | One pair of headers is almost a meter longer |
 | Lumpy idle | Exhaust leaks back into the intake while both valves are open, and the next charge burns badly |
-| Pops on the overrun | Unburnt fuel lights in the hot pipe, or a charge is lit so late that it finishes there |
+| Pops on the overrun | Unburned fuel lights in the hot pipe, or a charge is lit so late that it finishes there |
 | Brap between gears | A full charge lit 60 to 90 degrees late during a dual-clutch shift |
 | Flutter | The spring of the blow-off valve barely holds the pressure, so it opens and shuts about 15 times a second as it lets go |
 | Turbo whistle | The compressor wheel, never perfectly even, pushing the air once a turn, and its blades cutting it. The wheel has weight, so it spools up, and runs on after you lift |
@@ -42,24 +42,24 @@ The picture shows the same gas, at the same moment.
 - **Blue** is cool air on its way in. The denser it is in the simulation, the brighter: faint at idle, where the throttle lets little through, and strong under boost. The piston squeezes it and it warms up, so the blue fades.
 - **It never stands still.** Air that streams in past a valve sets the whole charge turning over like a wave. Moving air has momentum, so it keeps turning while the piston stands still at the bottom, and faster the flatter it is squeezed. In a diesel, and where a cylinder has only two valves, it goes round the bore instead. The sound doesn't depend on this turning, so it is the one thing here that is worked out for the picture alone, from the pull of the piston and the timing of the valves.
 - **The spark** jumps where the map lights the charge, and lights up the plug, the valves and the piston. A diesel has none. Its fire starts where the jets of fuel reach.
-- **The fire** spreads from the plug as fast as the fuel burns, behind a thin blue front that the turning air has folded. Its colour is its heat: pale gold at first, then orange, and red once the piston has taken most of the energy out.
+- **The fire** spreads from the plug as fast as the fuel burns, behind a thin blue front that the turning air has folded. Its color is its heat: pale gold at first, then orange, and red once the piston has taken most of the energy out.
 - **Warm gas** is drawn to the exhaust valve, leaves through it as fast as it flows in the simulation, and runs on down the header. Each push moves the one before it along, and it cools on the way.
 
 Slow motion shows each step. At speed they run together, as they would for your eyes. Fire outshines air, so at high revs the cylinders glow orange, and the blue is left in the pipes and ports that lead to them.
 
 ## Listening
 
-The exhaust, the intake, the machinery and the road are four separate signals, mixed for where the microphone is. **Outside** stands three metres behind the car, so the engine is further away than the pipes, and each side reaches each ear at its own moment. A car with a loud exhaust hides its valves and injectors, so a V8 rumbles at idle where a family car ticks. The roadside mic delays each signal by its distance from you, so the Doppler shift happens by itself.
+The exhaust, the intake, the machinery and the road are four separate signals, mixed for where the microphone is. **Outside** stands three meters behind the car, so the engine is further away than the pipes, and each side reaches each ear at its own moment. A car with a loud exhaust hides its valves and injectors, so a V8 rumbles at idle where a family car ticks. The roadside mic delays each signal by its distance from you, so the Doppler shift happens by itself.
 
 A level control like a recorder's halves the steps in loudness: idle stays audible and flat out still hits harder. It is too slow to follow single pulses, and it turns down before a peak arrives, so nothing is cut off.
 
 ## Grip
 
-Tyres hold only so much. Flat out in first gear, a Hellcat makes half as much torque again as its rear tyres can take.
+Tires hold only so much. Flat out in first gear, a Hellcat makes half as much torque again as its rear tires can take.
 
-**ESC** is on from the start. It works out how much torque the driven wheels can put down in this gear and opens the throttle that far, however hard you push the pedal. From there it eases the throttle on as the car gains speed, and the clutch bites no harder than the tyres can hold. So a Hellcat pulls away on half throttle and has it wide open in second, and you hear that. Where the tyres can take everything, as on a CC, it does nothing.
+**ESC** is on from the start. It works out how much torque the driven wheels can put down in this gear and opens the throttle that far, however hard you push the pedal. From there it eases the throttle on as the car gains speed, and the clutch bites no harder than the tires can hold. So a Hellcat pulls away on half throttle and has it wide open in second, and you hear that. Where the tires can take everything, as on a CC, it does nothing.
 
-The light on the button flickers while it holds the throttle back. Switch ESC off and all of it goes to the tyres.
+The light on the button flickers while it holds the throttle back. Switch ESC off and all of it goes to the tires.
 
 ## Checked by measuring
 

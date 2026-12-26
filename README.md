@@ -21,7 +21,7 @@
 |---|---|
 | ![Exhaust parts with pressure waves in slow motion](docs/screenshots/desktop-exhaust.jpg) | ![Pops and burble settings](docs/screenshots/desktop-tune.jpg) |
 | ![The engine taken apart](docs/screenshots/desktop-apart.jpg) | ![Guess the engine](docs/screenshots/desktop-quiz.jpg) |
-| ![Choosing from 74 engines](docs/screenshots/desktop-engines.jpg) | ![Settings](docs/screenshots/desktop-settings.jpg) |
+| ![Choosing from 75 engines](docs/screenshots/desktop-engines.jpg) | ![Settings](docs/screenshots/desktop-settings.jpg) |
 
 | | | | |
 |---|---|---|---|
@@ -88,4 +88,4 @@ With a keyboard, **W** is the gas, **S** the brake, **E** and **Q** shift, **Ent
 
 Car and engine names say what each model was based on. None of the makers are involved.
 
-[MIT licence](LICENSE)
+[MIT license](LICENSE)

@@ -15,7 +15,7 @@ writeFileSync(at('web/public/icon-192.png'), await draw(192, square));          
 writeFileSync(at('web/public/icon-maskable-512.png'), await draw(512, square));
 
 // Phones. iOS wants one square picture without transparency. Android wants the m alone on a canvas half again as wide
-// as what it shows, and once more in a single colour for themed icons.
+// as what it shows, and once more in a single color for themed icons.
 const pic = (d, f, data) => { mkdirSync(at(d), { recursive: true }); writeFileSync(at(`${d}/${f}`), data); }, res = 'apps/android/app/src/main/res/drawable-xxxhdpi';
 const bare = svg.replace(/<rect width="512"[^>]*>/, '').replace('viewBox="0 0 512 512"', 'viewBox="-118 -106 748 748"'), mono = bare.replaceAll('url(#heat)', '#fff').replaceAll('#efece4', '#fff');
 if (bare.length >= svg.length + 8 || mono === bare) throw new Error('icon.svg: no background or no gradient found');

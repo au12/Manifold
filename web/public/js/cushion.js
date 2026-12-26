@@ -1,5 +1,5 @@
 // What the fart engine has at the end of its pipe: a whoopee cushion. The simulation says how full it is and how far its lips are open.
-// It is built full and only ever shrinks from there, towards the pipe it hangs on, so it never needs more room than it was given.
+// It is built full and only ever shrinks from there, toward the pipe it hangs on, so it never needs more room than it was given.
 import { S } from './audio.js';
 import { Geo } from './gl.js';
 import { clamp, cross, frame, mad, mul } from './math.js';

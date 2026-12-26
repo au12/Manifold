@@ -9,7 +9,7 @@ import { Solid, clash, crossing, outside, solid } from './solid.mjs';
 
 globalThis.addEventListener ||= () => {};
 const root = new URL('../', import.meta.url), js = (f) => import(new URL(`web/public/js/${f}`, root)), engines = JSON.parse(readFileSync(new URL('dist/engines.json', root)));
-const STEPS = 20, NEED = 0.0125;                                                    // crank positions in a cycle; how far parts that touch may go in, in bores: about a millimetre
+const STEPS = 20, NEED = 0.0125;                                                    // crank positions in a cycle; how far parts that touch may go in, in bores: about a millimeter
 
 // ---- what belongs together, and so may touch ----------------------------------------------------------------------------
 const pairs = (o) => new Set(Object.entries(o).flatMap(([a, l]) => l.split(' ').flatMap((b) => [`${a} ${b}`, `${b} ${a}`])));

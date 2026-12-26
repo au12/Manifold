@@ -29,7 +29,7 @@ class Pipes {
     if (m.radial) return this.ring();
     if (m.across) return m.place.length > 1 && !m.vee ? this.under() : m.vee ? this.astride() : this.single();
     if (m.flat && !many) return turbo ? this.boxerTurbo() : this.crosswise();
-    if (m.vee && !many) return this.centre();
+    if (m.vee && !many) return this.center();
     banks.forEach((bank, no) => {
       const list = m.port.filter((q) => q.c.bank === bank).sort((a, b) => a.c.x - b.c.x), c = list[0].c, u = c.hu, ex = c.hx, side = many ? c.sign : 1;
       const mean = list.reduce((t, q) => t + (s.cyl[q.c.i].header || 0.4), 0) / list.length, log = !this.parts.manifold && mean < s.bore * 4 && list.length > 1;
@@ -80,7 +80,7 @@ class Pipes {
   }
   // A turbo hangs beside the block under the ports. Pipes come from the front and the back and drop into it, nearest ones innermost.
   blown(b, lay = true) {
-    const { B, m, parts } = this, { list, side, up, out } = b, rotary = m.spec.kind === 'rotary', top = up, xt = (b.first + b.last) / 2, eT = b.wall + B * 0.73, hT = top - B * (rotary ? 0.95 : 1.15), centre = this.at(b, xt, hT, eT), t = this.turbo(b, centre, b.u, b.ex, m.vee || rotary ? b.u : mul(b.u, -1));
+    const { B, m, parts } = this, { list, side, up, out } = b, rotary = m.spec.kind === 'rotary', top = up, xt = (b.first + b.last) / 2, eT = b.wall + B * 0.73, hT = top - B * (rotary ? 0.95 : 1.15), center = this.at(b, xt, hT, eT), t = this.turbo(b, center, b.u, b.ex, m.vee || rotary ? b.u : mul(b.u, -1));
     if (b.log) { const e = Math.max(out + B * 0.42, b.wall + B * 0.30); this.log(b, e, top - B * 0.10, B * 0.19, b.last + B * 0.18, [xt, t.inlet]); }
     else {
       const g = this.gap, e0 = Math.max(out + B * 0.34, b.wall + this.r + B * 0.1), hm = Math.min(top - B * 0.40, hT + B * 0.75), ends = [], mid = list.find((q) => Math.abs(q.c.x - xt) < B * 0.3), groups = [list.filter((q) => q !== mid && q.c.x <= xt).reverse(), list.filter((q) => q !== mid && q.c.x > xt)];
@@ -155,7 +155,7 @@ class Pipes {
     this.lay(0, 1, [[B * 0.1, low, z], ...tail]);
   }
   // Two banks into one turbo behind the engine, up in the middle: each bank's pipes gather beside it and sweep in.
-  centre() {
+  center() {
     const { B, m } = this, g = this.gap, xm = m.span / 2 + B * 0.12, xt = m.span / 2 + B * 1.12, yT = Math.max(m.cr * 1.15 + B * 0.72, B * 1.45), b = { no: 0, fly: [0.55, 0.10, 0] }, t = this.turbo(b, [xt, yT, 0], Y, Z), r = B * 0.18, meet = t.inlet, high = [meet[0], meet[1] + B * 0.26, meet[2]];
     for (const sign of [-1, 1]) {
       const list = m.port.filter((q) => q.c.sign === sign).sort((a, c) => c.c.x - a.c.x), c = list[0].c; this.fly = mul(c.ex, 0.42); const k = { u: c.u, ex: c.ex }, up = dot(list[0].p, c.u), out = dot(list[0].p, c.ex), ends = [], lanes = list.map((_, j) => out + B * 0.34 + j * g), e = (lanes[0] + lanes.at(-1)) / 2;

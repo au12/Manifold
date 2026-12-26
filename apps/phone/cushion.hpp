@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // What the fart engine has at the end of its pipe: a whoopee cushion. The simulation says how full it is and how far its lips are open.
-// It is built full and only ever shrinks from there, towards the pipe it hangs on, so it never needs more room than it was given. A port of the web's cushion.js.
+// It is built full and only ever shrinks from there, toward the pipe it hangs on, so it never needs more room than it was given. A port of the web's cushion.js.
 #pragma once
 #include "parts.hpp"
 

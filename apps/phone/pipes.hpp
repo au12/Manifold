@@ -42,7 +42,7 @@ public:
         if (m.radial) return ring();
         if (m.across) return m.place.size() > 1 && !m.vee ? underneath() : m.vee ? astride() : single();
         if (m.flat && !many) return turbo ? boxerTurbo() : crosswise();
-        if (m.vee && !many) return centre();
+        if (m.vee && !many) return center();
         for (int bank : all) {
             Bank b; b.no = bank; for (auto& q : m.port) if (q.c.bank == bank) b.list.push_back(&q);
             std::stable_sort(b.list.begin(), b.list.end(), [](auto* a, auto* c) { return a->c.x < c->c.x; }); const auto& c = b.list[0]->c; b.u = c.hu; b.ex = c.hx; b.side = many ? c.sign : 1;
@@ -189,7 +189,7 @@ private:
         lay(0, 1, {{B * 0.1, low, z}, t0, t1});
     }
     // Two banks into one turbo behind the engine, up in the middle: each bank's pipes gather beside it and sweep in.
-    void centre() {
+    void center() {
         const double g = gap, xm = m.span / 2 + B * 0.12, xt = m.span / 2 + B * 1.12, yT = std::max(m.cr * 1.15 + B * 0.72, B * 1.45), in = B * 0.18; const Inlet t = turbo({xt, yT, 0}, Y, Z, {0.55, 0.10, 0}, Y, Z, false); const V3 meet = t.inlet, high = meet + V3{0, B * 0.26, 0};
         for (int sign : {-1, 1}) {
             std::vector<const Port*> list; for (auto& q : m.port) if (q.c.sign == sign) list.push_back(&q);

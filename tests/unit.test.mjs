@@ -2,7 +2,7 @@
 // Needs dist/ (node tools/build-web.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 globalThis.addEventListener ||= () => {};
 const root = new URL('../', import.meta.url), engines = JSON.parse(readFileSync(new URL('dist/engines.json', root))), bytes = readFileSync(new URL('dist/engine.wasm', root));
 const js = (f) => import(new URL(`web/public/js/${f}`, root));
@@ -16,8 +16,8 @@ const run = (x, secs) => { let peak = 0; for (let i = 0; i < secs * 375; i++) { 
 const all = (x) => new Float32Array(x.memory.buffer, x.fo_snapshot(), 1404).slice();
 const drawing = (x, i) => { const f = all(x), m = new EngineModel({ mesh: (g) => ({ g, free() {} }) }, engines[i]); m.crossAt = f[S.cross]; m.exhaust(Array.from({ length: f[S.sections] }, (_, k) => { const [len, dia, part, valved] = f.subarray(S.section + k * 4); return { len, dia, part, valved }; }), { pipe: 1, tip: 1 }); return m; };
 
-test('seventy-four engines, each with what the screen needs', () => {
-  assert.equal(engines.length, 74);
+test('seventy-five engines, each with what the screen needs', () => {
+  assert.equal(engines.length, 75);
   for (const e of engines) { assert.match(e.id, /^[a-z0-9-]+$/); assert.ok(e.name && e.code && e.years && e.note && e.hp > 0 && e.scale > 0, e.id); assert.ok(e.levels.every((l) => l > 0 && Number.isFinite(l)), e.id); assert.ok(e.note.length < 190, `${e.id} note is ${e.note.length} long`); assert.doesNotMatch(e.note, /—/); }
 });
 test('every engine has a portrait of its own, and the image is built with the tool that draws it', async () => {
@@ -145,4 +145,15 @@ test('a browser that insists on 44.1 kHz hears the same pitch', () => {
   const r = new Rate(48000, 44100, (n) => { const a = new Float32Array(n * 2); for (let i = 0; i < n; i++, k++) { a[2 * i] = Math.sin(k * 2 * Math.PI * 1000 / 48000); a[2 * i + 1] = -a[2 * i]; } return a; });
   let worst = 0; for (let b = 0, i = 0; b < 400; b++) { const x = r.read(128); for (let j = 0; j < 128; j++, i++) { const y = Math.sin((i * 48000 / 44100 + 1) * 2 * Math.PI * 1000 / 48000); worst = Math.max(worst, Math.abs(x[2 * j] - y), Math.abs(x[2 * j + 1] + y)); } }
   assert.ok(worst < 0.001, `off by ${worst}`); assert.ok(r.a.length < 1024, 'and nothing piles up');
+});
+// Adam's rule for every app on every platform. The list holds the words an engine toy is likely to need.
+test('everything is spelled as in the US', () => {
+  const british = new RegExp(['(col|fav|flav|neighb|behavi|hon|lab|harb|rum|vap|hum|od|arm)our(?!y)', 'tyre', 'kerb', '\\b(kilo|centi|milli)?metre', 'litre', 'centr(e|ing)', 'theatre', 'fibre', 'calibre', '\\bgrey', 'alumini', 'sulph', 'mould', 'plough', 'cheque', 'draught', 'licence', 'defence', 'offence', 'pretence', 'programme\\b',
+    '(cata|dia|ana)logue', 'carburett', 'manoeuv', 'silencer', 'petrol', 'bonnet', 'saloon', 'windscreen', 'spanner', 'gearstick', 'motorway', 'lorry', 'whilst', 'learnt', 'burnt', '(to|for|back|after|out|in|up|down)wards\\b', '(mode|labe|trave|cance|fue|signa|leve|tunne|channe|dia|tota|equa|riva|peda|counse)ll(ed|ing)', '(fulfil|instal|enrol|skilful)\\b',
+    '(optim|organ|recogn|real|normal|initial|synchron|minim|maxim|summar|custom|equal|special|visual|author|stabil|memor|util|general|local|neutral|standard|anal|paral)[iy]s(e|ed|er|ers|ing|ation)\\b'].join('|'), 'gi');
+  // Names that others chose, and the key under which the phones have always kept the stars.
+  const theirs = /isCancelled|cancelled\(\)|createAnalyser|"favourites"/g, found = [], text = /\.(md|mjs|js|css|html|webmanifest|hpp|cpp|h|mm|kt|kts|swift|xml|yml|json|plist|sh|ps1|py|rs|toml|go|txt|svg)$/, skip = /^(node_modules|dist|build|target|\.git|\.gradle|\.kotlin|\.cxx|DerivedData|package-lock\.json)$/;
+  const walk = (dir) => { for (const f of readdirSync(new URL(dir || './', root), { withFileTypes: true })) { const at = dir + f.name; if (skip.test(f.name) || at === 'tests/unit.test.mjs') continue; if (f.isDirectory()) walk(`${at}/`); else if (text.test(f.name)) readFileSync(new URL(at, root), 'utf8').split('\n').forEach((l, i) => { for (const [w] of l.replace(theirs, '').replace(/([a-z])([A-Z])/g, '$1 $2').matchAll(british)) found.push(`${at}:${i + 1} ${w}`); }); } };
+  walk(''); for (const f of ['dist/engines.json', 'build/phone/assets/phone.json']) if (existsSync(new URL(f, root))) for (const [w] of readFileSync(new URL(f, root), 'utf8').matchAll(british)) found.push(`${f} ${w}`);
+  assert.deepEqual(found, []);
 });

@@ -46,7 +46,7 @@ fn main() {
             let mut w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Manifold")
                 .inner_size(1320.0, 840.0)
-                // At 200% a full HD screen has only about 960 by 490 to spare. Centred without prevent_overflow, a taller window has its title bar above the screen.
+                // At 200% a full HD screen has only about 960 by 490 to spare. Centered without prevent_overflow, a taller window has its title bar above the screen.
                 .min_inner_size(860.0, 420.0)
                 .prevent_overflow()
                 .center()

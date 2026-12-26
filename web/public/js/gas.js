@@ -1,12 +1,12 @@
 // The gas in the cylinders: cool air that streams in and fades as it is squeezed and warms, a spark, the flame that spreads from it, and
-// what is left leaving through the exhaust valve. How dense it is, how hot, how much of it has burnt and how fast it flows are the
+// what is left leaving through the exhaust valve. How dense it is, how hot, how much of it has burned and how fast it flows are the
 // simulation's own numbers. Here they become the few that the shader needs (GAS in gl.js). Nothing moves by the clock, only with the crank.
 import { S } from './audio.js';
 import { Geo, Way } from './gl.js';
 import { RAD, add, clamp, cross, dot, frame, mad, mix, mul, smooth, sub } from './math.js';
 import { X, Y, Z } from './pipes.js';
 
-const GASES = 6, BURNT = 3, PLACES = 90;                                            // the numbers for each place in a cycle, which of them says how much has burnt, and how many places the simulation notes them down for
+const GASES = 6, BURNED = 3, PLACES = 90;                                            // the numbers for each place in a cycle, which of them says how much has burned, and how many places the simulation notes them down for
 const SPACE = 0, PORT = 1, CHAMBER = 2, SPARK = 3, ROOF = 0.10;                     // what the shader is to draw; how far the roof of a cylinder is above its deck, in bores
 // flip: whether it stands in a mirrored frame, which turns its front and back around.
 const item = (m, mesh, h, kind, o) => { const it = m.add('gas', mesh, h, { layer: 'gas', g: new Float32Array(32), hide: true, quick: true, flip: dot(cross(h.slice(0, 3), h.slice(4, 7)), h.slice(8, 11)) < 0, ...o }); it.g[24] = kind; return it; };
@@ -57,31 +57,31 @@ export function fitChambers(m, mesh, ball, x, r, size, wide, out) {
 // ---- what the simulation says ----------------------------------------------------------------------------------------------
 const seen = { cold: 0, lit: 0, hot: 0, in: 0, out: 0 }, raw = new Float32Array(GASES), here = new Float32Array(GASES);      // the answer; one place in the cycle
 const wrap = (a) => (a % 720 + 720) % 720;
-// How it looks. Air is the bluer the denser it is, and the blue fades from 90 to 300 degrees C, to a haze in slow motion. What has burnt shines by its heat, and while the flame spreads it is far hotter than the cylinder as a whole.
+// How it looks. Air is the bluer the denser it is, and the blue fades from 90 to 300 degrees C, to a haze in slow motion. What has burned shines by its heat, and while the flame spreads it is far hotter than the cylinder as a whole.
 function look(v, by, haze) {
   const rho = v[0], T = v[1], fresh = v[2], xb = v[3], into = v[4], out = v[5], lit = xb > 0 ? (1 - Math.exp(-2.4 * rho * (1 - fresh))) * by : 0; seen.cold += clamp(rho * fresh, 0, 1.6) ** 0.32 * (1 - (1 - haze) * smooth((T - 360) / 220)) * by; seen.lit += lit;
   seen.hot += clamp((T + (1 - xb) * 1400 - 450) / 2150) ** 0.6 * lit; seen.in += Math.sqrt(clamp(into, 0, 1.6)) * by; seen.out += Math.sqrt(clamp(out, 0, 1.6)) * by;
 }
 // Once for every picture. whole: how many of the 720 degrees of a cycle it shows. In slow motion, when it is in step with the simulation, the gas is each cylinder's own (own),
-// which comes some thirty times a second, and in between it glides. Only how much has burnt never glides down: a new charge has not burnt at all, and halfway there it would light up for a moment.
+// which comes some thirty times a second, and in between it glides. Only how much has burned never glides down: a new charge has not burned at all, and halfway there it would light up for a moment.
 export function readGas(m, st, dt) {
   const snap = st.gas, cyc = m.cycle; m.whole = Math.min(720, Math.abs(m.went) * 720 / cyc); m.awake = snap ? clamp(snap[S.rpm] / 150) * (1 - 0.6 * st.explode) : 0;
   m.own = !!snap && m.whole < 10 && Math.abs(((snap[S.crank] - st.deg) % cyc + cyc * 1.5) % cyc - cyc / 2) < 15; if (!m.own) return;
-  const k = 1 - Math.exp(-dt * 40); m.gas.forEach((q, i) => { for (let j = 0; j < GASES; j++) { const v = snap[S.gas + i * 7 + j]; if (j === BURNT && v < q.now[j]) q.now[j] = v; else q.now[j] += (v - q.now[j]) * k; } });
+  const k = 1 - Math.exp(-dt * 40); m.gas.forEach((q, i) => { for (let j = 0; j < GASES; j++) { const v = snap[S.gas + i * 7 + j]; if (j === BURNED && v < q.now[j]) q.now[j] = v; else q.now[j] += (v - q.now[j]) * k; } });
 }
 // The gas of cylinder i at a, 0 to 720 degrees after the top where it fires: its own, or at speed what the last few had that passed this place, on average over the way it came (swept). now: as it is at a.
 function ask(m, snap, i, now, a, swept) {
   seen.cold = seen.lit = seen.hot = seen.in = seen.out = 0;
   const haze = 0.14 * (1 - smooth((swept - 6) / 14)); if (m.own) look(m.gas[i].now, 1, haze);
   else for (let n = Math.max(1, Math.ceil(swept / 8)), j = 0; j < n; j++) {
-    const f = wrap(a - swept * (j + 0.5) / n) / 720 * PLACES, p = Math.floor(f) % PLACES, o = S.notes + p * GASES, l = S.notes + (p + 1) % PLACES * GASES; for (let q = 0; q < GASES; q++) raw[q] = q === BURNT && snap[l + q] < snap[o + q] ? snap[l + q] : mix(snap[o + q], snap[l + q], f - p); if (!j) now.set(raw); look(raw, 1 / n, haze);
+    const f = wrap(a - swept * (j + 0.5) / n) / 720 * PLACES, p = Math.floor(f) % PLACES, o = S.notes + p * GASES, l = S.notes + (p + 1) % PLACES * GASES; for (let q = 0; q < GASES; q++) raw[q] = q === BURNED && snap[l + q] < snap[o + q] ? snap[l + q] : mix(snap[o + q], snap[l + q], f - p); if (!j) now.set(raw); look(raw, 1 / n, haze);
   }
   if (seen.lit > 0) seen.hot /= seen.lit;
 }
 // In a calm picture nothing flickers at speed: every picture shows all of the cycle.
 const span = (m, st, by) => (st.calm && m.whole > 25 ? 720 : Math.min(m.whole, by));
 
-// What a fire of heat t (0 to 1) looks like, as in the shader: four colours, and between which heats each of them takes over.
+// What a fire of heat t (0 to 1) looks like, as in the shader: four colors, and between which heats each of them takes over.
 const FLAME = [0.34, 0.07, 0.03, 0, 0.30, 0.86, 0.30, 0.11, 0.24, 0.54, 1, 0.62, 0.24, 0.50, 0.80, 1, 0.90, 0.64, 0.76, 1];
 function flame(t, c) { c.fill(0); for (let i = 0; i < 20; i += 5) { const k = smooth((t - FLAME[i + 3]) / (FLAME[i + 4] - FLAME[i + 3])); for (let j = 0; j < 3; j++) c[j] = mix(c[j], FLAME[i + j], k); } }
 
@@ -108,10 +108,10 @@ function spark(m, st, q, i, by, deg, more) {
   return f;
 }
 // Behind the valve it runs on down the header: each bit is pushed along by what follows it, and cools on the way. How far a bit has come is told by how much has left since.
-// Lights a pipe, long metres, at eight places (wave) by how hot the gas there looks. a: where its cylinder is in its cycle, swept: how far it came since the last picture. The three chambers of a rotor (share) push into one pipe.
+// Lights a pipe, long meters, at eight places (wave) by how hot the gas there looks. a: where its cylinder is in its cycle, swept: how far it came since the last picture. The three chambers of a rotor (share) push into one pipe.
 const puff = new Float32Array(8);
 function runDown(m, snap, long, a, swept, share, wave) {
-  const s = m.spec, full = s.litres * share / (s.cyl.length * 1000) / (Math.PI / 4 * s.headerDia ** 2 * long) / 294, ms = m.cycle / PLACES / Math.max(1, snap[S.rpm] * 0.006), n = clamp(Math.ceil(swept / 24), 1, 8); puff.fill(0);      // full: how much of the pipe a cylinder full of outside air takes up, for each degree K
+  const s = m.spec, full = s.liters * share / (s.cyl.length * 1000) / (Math.PI / 4 * s.headerDia ** 2 * long) / 294, ms = m.cycle / PLACES / Math.max(1, snap[S.rpm] * 0.006), n = clamp(Math.ceil(swept / 24), 1, 8); puff.fill(0);      // full: how much of the pipe a cylinder full of outside air takes up, for each degree K
   for (let j = 0; j < n; j++) {
     const f = wrap(a - swept * (j + 0.5) / n) / 720 * PLACES; let p = Math.floor(f) % PLACES, part = f - p, come = 0, k = 0, cool = 1;
     for (let q = 0; q < 2 * PLACES && k < 8; q++) {
@@ -138,11 +138,11 @@ export function moveGas(m, st, c, crown, deg) {
 }
 // The light of a space on the parts around it (l), from at, half as strong a reach away; and on what its fire burns against (u). There the fire itself shows, so that part gets
 // less of its light, and daylight hardly gets there at all.
-const COLOUR = new Float32Array(3);
+const COLOR = new Float32Array(3);
 function shineOn(q, s, l, u, at, reach) {
-  const g = q.space.g, b = Math.max(0, g[7]) * Math.min(1, g[8]) * 0.8, f = Math.min(1, g[4]) * Math.min(1, g[9]) * g[5]; flame(g[5], COLOUR);
-  l[0] = 0.75 * s + 0.16 * b + COLOUR[0] * f; l[1] = 0.62 * s + 0.44 * b + COLOUR[1] * f; l[2] = 1.10 * s + b + COLOUR[2] * f; l.set(at, 4); l[7] = Math.min(1, (s + b) * 0.12 + g[4] * g[5] ** 4 * 0.6);
-  u.set(l); for (let k = 0; k < 3; k++) u[k] -= COLOUR[k] * f * 0.8; u[3] = reach ** -2; l[3] = Math.max(l[0], l[1], l[2]) > 0.004 ? u[3] : 0; u[8] = Math.min(0.88, f * 1.4 + g[0] * 0.6); return s + f;
+  const g = q.space.g, b = Math.max(0, g[7]) * Math.min(1, g[8]) * 0.8, f = Math.min(1, g[4]) * Math.min(1, g[9]) * g[5]; flame(g[5], COLOR);
+  l[0] = 0.75 * s + 0.16 * b + COLOR[0] * f; l[1] = 0.62 * s + 0.44 * b + COLOR[1] * f; l[2] = 1.10 * s + b + COLOR[2] * f; l.set(at, 4); l[7] = Math.min(1, (s + b) * 0.12 + g[4] * g[5] ** 4 * 0.6);
+  u.set(l); for (let k = 0; k < 3; k++) u[k] -= COLOR[k] * f * 0.8; u[3] = reach ** -2; l[3] = Math.max(l[0], l[1], l[2]) > 0.004 ? u[3] : 0; u[8] = Math.min(0.88, f * 1.4 + g[0] * 0.6); return s + f;
 }
 // The chambers of rotor w, whose middle is at up and out, its face for the first chamber looking along at, and the crank at deg.
 const SIDE = new Float32Array(12), FACE = new Float32Array(12);

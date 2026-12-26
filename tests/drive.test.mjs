@@ -15,7 +15,7 @@ test('ESC keeps strong cars from spinning their wheels and costs hardly any time
     const on = pull(id), off = pull(id, 0); got[id] = [on.t, off.t, on.slip, off.slip];
     assert.ok(on.slip < 0.18 && on.eased > 0.2, `${id}, on as it comes: ${JSON.stringify(on)}`); assert.ok(off.slip > 0.5 && !off.eased, `${id}, off: ${JSON.stringify(off)}`); assert.ok(on.t < off.t * 1.05, `${id}: ${on.t} s, without ${off.t}`);
   }
-  console.log(`# to 100 km/h with ESC and without, and the most the tyres slip: ${JSON.stringify(got)}`); assert.equal(pull('vw-cc').eased, 0, 'a CC has grip to spare');
+  console.log(`# to 100 km/h with ESC and without, and the most the tires slip: ${JSON.stringify(got)}`); assert.equal(pull('vw-cc').eased, 0, 'a CC has grip to spare');
 });
 test('ESC eases the throttle, it does not stutter: nothing jumps and no charge is dropped', () => {
   const c = start('hellcat'); c.set(AUTOMATIC, 1); c.set(GAS, 1); c.until((s) => s[S.gear] === 1 && s[S.kmh] > 15, 5); let was = c.snap()[S.throttle], jump = 0, eased = 0, seen = c.snap()[S.events], dropped = 0;

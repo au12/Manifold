@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // The gas in the cylinders: cool air that streams in and fades as it is squeezed and warms, a spark, the flame that spreads from it, and
-// what is left leaving through the exhaust valve. How dense it is, how hot, how much of it has burnt and how fast it flows are the
+// what is left leaving through the exhaust valve. How dense it is, how hot, how much of it has burned and how fast it flows are the
 // simulation's own numbers. Here they become the few that the shader needs (GAS in gl.js). This is web/public/js/gas.js in C++.
 #pragma once
 #include "parts.hpp"
 
 namespace draw {
 
-constexpr int GASES = 6, BURNT = 3, PLACES = 90;                                     // the numbers for each place in a cycle, which of them says how much has burnt, and how many places the simulation notes them down for
+constexpr int GASES = 6, BURNED = 3, PLACES = 90;                                     // the numbers for each place in a cycle, which of them says how much has burned, and how many places the simulation notes them down for
 constexpr double ROOF = 0.10;                                                        // how far the roof of a cylinder is above its deck, in bores
 enum GasKind { SPACE, PORT, CHAMBER, SPARK };                                        // what the shader is to draw
 
@@ -63,25 +63,25 @@ inline void fitChambers(Body& m, const std::shared_ptr<Mesh>& mesh, const std::s
 // ---- what the simulation says ----------------------------------------------------------------------------------------------
 struct Sight { double cold = 0, lit = 0, hot = 0, in = 0, out = 0; };
 using Gas6 = std::array<float, GASES>;
-// How it looks. Air is the bluer the denser it is, and the blue fades from 90 to 300 degrees C, to a haze in slow motion. What has burnt shines by its heat, and while the flame spreads it is far hotter than the cylinder as a whole.
+// How it looks. Air is the bluer the denser it is, and the blue fades from 90 to 300 degrees C, to a haze in slow motion. What has burned shines by its heat, and while the flame spreads it is far hotter than the cylinder as a whole.
 inline void lookAt(Sight& seen, const Gas6& v, double by, double haze) {
     const double rho = v[0], T = v[1], fresh = v[2], xb = v[3], lit = xb > 0 ? (1 - std::exp(-2.4 * rho * (1 - fresh))) * by : 0; seen.cold += std::pow(clamp(rho * fresh, 0, 1.6), 0.32) * (1 - (1 - haze) * smooth((T - 360) / 220)) * by; seen.lit += lit;
     seen.hot += std::pow(clamp((T + (1 - xb) * 1400 - 450) / 2150), 0.6) * lit; seen.in += std::sqrt(clamp(v[4], 0, 1.6)) * by; seen.out += std::sqrt(clamp(v[5], 0, 1.6)) * by;
 }
 inline double wrap(double x) { return std::fmod(std::fmod(x, 720) + 720, 720); }
 // Once for every picture. In slow motion, when it is in step with the simulation, the gas is each cylinder's own, which comes some thirty times a second, and in between it glides.
-// Only how much has burnt never glides down: a new charge has not burnt at all, and halfway there it would light up for a moment.
+// Only how much has burned never glides down: a new charge has not burned at all, and halfway there it would light up for a moment.
 inline void readGas(Body& m, const Pose& st, double dt) {
     const float* s = st.gas; const double cyc = m.s.cycle(), off = s ? std::fmod(std::fmod(s[snap::crank] - st.deg, cyc) + cyc * 1.5, cyc) - cyc / 2 : 0; m.whole = std::min(720.0, std::fabs(m.went) * 720 / cyc); m.awake = s ? clamp(s[snap::rpm] / 150) * (1 - 0.6 * st.explode) : 0;
     m.own = s && m.whole < 10 && std::fabs(off) < 15; if (!m.own) return;
-    const double k = 1 - std::exp(-dt * 40); for (size_t i = 0; i < m.gas.size(); ++i) for (int j = 0; j < GASES; ++j) { const float v = s[snap::gas + i * 7 + j]; float& now = m.gas[i].now[j]; if (j == BURNT && v < now) now = v; else now += static_cast<float>((v - now) * k); }
+    const double k = 1 - std::exp(-dt * 40); for (size_t i = 0; i < m.gas.size(); ++i) for (int j = 0; j < GASES; ++j) { const float v = s[snap::gas + i * 7 + j]; float& now = m.gas[i].now[j]; if (j == BURNED && v < now) now = v; else now += static_cast<float>((v - now) * k); }
 }
 // The gas of cylinder i at a, 0 to 720 degrees after the top where it fires: its own, or at speed what the last few had that passed this place, on average over the way it came (swept). now: as it is at a.
 inline Sight ask(const Body& m, const float* s, int i, Gas6& now, double a, double swept) {
     Sight seen; const double haze = 0.14 * (1 - smooth((swept - 6) / 14));
     if (m.own) lookAt(seen, m.gas[i].now, 1, haze);
     else for (int n = std::max(1, static_cast<int>(std::ceil(swept / 8))), j = 0; j < n; ++j) {
-        const double f = wrap(a - swept * (j + 0.5) / n) / 720 * PLACES; const int c = static_cast<int>(f), p = c % PLACES; const float *o = s + snap::notes + p * GASES, *l = s + snap::notes + (p + 1) % PLACES * GASES; Gas6 raw; for (int q = 0; q < GASES; ++q) raw[q] = q == BURNT && l[q] < o[q] ? l[q] : static_cast<float>(mix(o[q], l[q], f - c)); if (!j) now = raw; lookAt(seen, raw, 1.0 / n, haze);
+        const double f = wrap(a - swept * (j + 0.5) / n) / 720 * PLACES; const int c = static_cast<int>(f), p = c % PLACES; const float *o = s + snap::notes + p * GASES, *l = s + snap::notes + (p + 1) % PLACES * GASES; Gas6 raw; for (int q = 0; q < GASES; ++q) raw[q] = q == BURNED && l[q] < o[q] ? l[q] : static_cast<float>(mix(o[q], l[q], f - c)); if (!j) now = raw; lookAt(seen, raw, 1.0 / n, haze);
     }
     if (seen.lit > 0) seen.hot /= seen.lit;
     return seen;
@@ -89,7 +89,7 @@ inline Sight ask(const Body& m, const float* s, int i, Gas6& now, double a, doub
 // In a calm picture nothing flickers at speed: every picture shows all of the cycle.
 inline double span(const Body& m, const Pose& st, double by) { return st.calm && m.whole > 25 ? 720 : std::min(m.whole, by); }
 
-// What a fire of heat t (0 to 1) looks like, as in the shader: four colours, and between which heats each of them takes over.
+// What a fire of heat t (0 to 1) looks like, as in the shader: four colors, and between which heats each of them takes over.
 using Glow = std::array<float, 3>; using Lamp = std::array<float, 12>;
 inline Glow flame(double t) {
     static constexpr double FLAME[4][5] = {{0.34, 0.07, 0.03, 0, 0.30}, {0.86, 0.30, 0.11, 0.24, 0.54}, {1, 0.62, 0.24, 0.50, 0.80}, {1, 0.90, 0.64, 0.76, 1}};
@@ -121,9 +121,9 @@ inline double spark(const Body& m, const Pose& st, Body::Charge& q, int i, doubl
     return f;
 }
 // Behind the valve it runs on down the header: each bit is pushed along by what follows it, and cools on the way. How far a bit has come is told by how much has left since.
-// Lights a pipe, length metres long, at eight places (wave) by how hot the gas there looks. a: where its cylinder is in its cycle, swept: how far it came since the last picture. The three chambers of a rotor (share) push into one pipe.
+// Lights a pipe, length meters long, at eight places (wave) by how hot the gas there looks. a: where its cylinder is in its cycle, swept: how far it came since the last picture. The three chambers of a rotor (share) push into one pipe.
 inline void runDown(const Body& m, const float* s, double length, double a, double swept, int share, Wave& wave) {
-    const Look& e = m.s; const double full = e.litres * share / (static_cast<double>(e.cyl.size()) * 1000) / (PI / 4 * e.headerDia * e.headerDia * length) / 294, ms = e.cycle() / PLACES / std::max(1.0, s[snap::rpm] * 0.006); const int n = static_cast<int>(clamp(std::ceil(swept / 24), 1, 8)); Wave puff{};      // full: how much of the pipe a cylinder full of outside air takes up, for each degree K
+    const Look& e = m.s; const double full = e.liters * share / (static_cast<double>(e.cyl.size()) * 1000) / (PI / 4 * e.headerDia * e.headerDia * length) / 294, ms = e.cycle() / PLACES / std::max(1.0, s[snap::rpm] * 0.006); const int n = static_cast<int>(clamp(std::ceil(swept / 24), 1, 8)); Wave puff{};      // full: how much of the pipe a cylinder full of outside air takes up, for each degree K
     for (int j = 0; j < n; ++j) {
         const double f = wrap(a - swept * (j + 0.5) / n) / 720 * PLACES; const int c = static_cast<int>(f); int p = c % PLACES, k = 0; double part = f - c, come = 0, cool = 1;
         for (int q = 0; q < 2 * PLACES && k < 8; ++q) {
@@ -142,7 +142,7 @@ inline double shineGas(const Body& m, const Pose& st, int h, int share, double t
     runDown(m, st.gas, m.s.cyl[h * share].header, wrap(turn * by), swept, share, wave); return bright;
 }
 // The light of a space on the parts around it (l), from at, half as strong a reach away; and on what its fire burns against (u). There the fire itself shows, so that part gets
-// less of its light, and daylight hardly gets there at all. The shader reads: colour, how fast it fades, from where, how much of a flash it is, how much daylight is lost.
+// less of its light, and daylight hardly gets there at all. The shader reads: color, how fast it fades, from where, how much of a flash it is, how much daylight is lost.
 inline double shineOn(const Body::Charge& q, double s, Lamp& l, Lamp& u, V3 at, double reach) {
     const auto& g = q.space->g; const double b = std::max(0.0f, g[7]) * std::min(1.0f, g[8]) * 0.8, f = std::min(1.0f, g[4]) * std::min(1.0f, g[9]) * g[5]; const Glow c = flame(g[5]); const double light[3] = {0.75 * s + 0.16 * b + c[0] * f, 0.62 * s + 0.44 * b + c[1] * f, 1.10 * s + b + c[2] * f}; const auto fade = static_cast<float>(1 / (reach * reach));
     l = {}; for (int k = 0; k < 3; ++k) { l[k] = static_cast<float>(light[k]); l[4 + k] = static_cast<float>(at[k]); } l[7] = static_cast<float>(std::min(1.0, (s + b) * 0.12 + g[4] * std::pow(g[5], 4) * 0.6));

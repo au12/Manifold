@@ -89,7 +89,7 @@ export class Stage {
     if (snap && !lamp) { const back = slow ? cyc / 16 : cyc / 2; let e = (snap[S.crank] + rpm * 6 * pace * Math.min(age, 0.05) - this.deg - this.moved) % cyc; if (e > cyc - back) e -= cyc; else if (e < -back) e += cyc; this.moved = Math.max(0, this.moved + e * ease(dt, 6)); }
     this.deg = (this.deg + this.moved) % (cyc * 6); this.turned += this.moved; this.speed = seen * 360; this.spool += dt * (snap ? whirl(rpm, snap[S.spool], snap[S.wheel], pace, lamp) : 0);
     this.load = mix(this.load, on ? Math.max(0.08, clamp((snap[S.map] - 0.25) / (0.8 + this.boost))) : 0, k); this.heat = mix(this.heat, snap ? clamp(snap[S.heat] * 0.95 + (on ? 0.06 : 0)) : 0, ease(dt, 1.6));
-    const torque = snap ? clamp(snap[S.nm] / (spec.litres * 100 * (1 + this.boost)), -1, 1.4) : 0;
+    const torque = snap ? clamp(snap[S.nm] / (spec.liters * 100 * (1 + this.boost)), -1, 1.4) : 0;
     for (let left = Math.min(dt, 0.1); left > 0; left -= 0.008) {             // small steps, or a slow frame would throw the engine off its mounts
       const h = Math.min(left, 0.008); this.rockV += ((torque * 0.045 - this.rock) * 180 - this.rockV * 14) * h + (on ? (Math.random() - 0.5) * 0.11 * (1 - clamp(rpm / 3000)) : 0) + (spec.flap && snap ? (Math.random() - 0.5) * 0.6 * snap[S.lips] : 0); this.rock = clamp(this.rock + this.rockV * h, -0.12, 0.12);
     }
@@ -120,7 +120,7 @@ export class Stage {
   }
 
   // ---- the camera ---------------------------------------------------------------------------------------------------
-  // Where to stand. On a tall screen you look down on the engine from behind, so the pipes and their flames come towards you.
+  // Where to stand. On a tall screen you look down on the engine from behind, so the pipes and their flames come toward you.
   shot() {
     const a = this.area, tall = a.h > a.w * 0.86, rotary = this.spec.kind === 'rotary';
     if (this.view === 'exhaust') return tall ? [1.05, 0.32] : [0.50, 0.30]; if (this.view === 'apart') return tall ? [1.08, 0.34] : [-0.62, 0.26];
@@ -190,7 +190,7 @@ export class Stage {
   // The rev counter lies under the engine and always faces you.
   drawFloor(cam, dt, flags, snap, pace) {
     const x = this.floor, { W, H, rpm, spec, lit } = this, { radius: R, x: mx, z: mz, low } = this.now, vp = cam.vp, turned = Math.atan2(cam.right[2], cam.right[0]); let X = 0, Y = 0;
-    const ground = (gx, gz) => { project(vp, gx, low, gz); X = (px * 0.5 + 0.5) * W; Y = (0.5 - py * 0.5) * H; }, at = (r, a) => ground(mx + Math.cos(turned + a) * r, mz + Math.sin(turned + a) * r);      // 0: screen right, 90 degrees: towards you
+    const ground = (gx, gz) => { project(vp, gx, low, gz); X = (px * 0.5 + 0.5) * W; Y = (0.5 - py * 0.5) * H; }, at = (r, a) => ground(mx + Math.cos(turned + a) * r, mz + Math.sin(turned + a) * r);      // 0: screen right, 90 degrees: toward you
     // light from the engine pooling on the floor. Close up, its near side would come behind you, and the dial's too. Both fade before that
     at(R, 0); const xr = X; at(R, Math.PI); const half = Math.abs(xr - X) / 2, rad = half * 1.32; at(0, 0); const depth = pw, ahead = clamp((depth - R * RIM * Math.hypot(cam.back[0], cam.back[2]) - 0.25) * 2), g = this.glow * 0.35 + this.heat * 0.28, on = (0.45 + 0.55 * lit) * ahead;
     if (ahead) x.pool(X, Y, rad, rad * Math.max(0.30, Math.abs(cam.back[1]) * 0.95), rgba(70 + 150 * g, 80 + 40 * g, 86 - 30 * g, (0.24 + g * 0.36) * on), rgba(50 + 90 * g, 60 + 10 * g, 66, (0.12 + g * 0.10) * on), 0);
@@ -206,8 +206,8 @@ export class Stage {
     const show = this.secret ? 0 : clamp(1.4 - this.explode * 2.4) * ahead; if (show <= 0) return;                                // it leaves while the engine is taken apart
 
     const a0 = 206 * RAD, a1 = -26 * RAD, red = this.redline || spec.redline, top = this.top = niceTop(red), f = clamp(rpm / top, 0, 1.02), dim = (0.72 + 0.28 * lit) * show, lim = flags & FLAG.limiter, ang = (t) => a0 + (a1 - a0) * t;
-    const arc = (r0, r1, f0, f1, colour) => { const n = clamp(Math.ceil(Math.abs(f1 - f0) * 90), 2, 94); for (let k = 0; k <= n; k++) { const t = mix(f0, f1, k / n), a = ang(t); at(r0, a); P[k * 2] = X; P[k * 2 + 1] = Y; at(r1, a); Q[k * 2] = X; Q[k * 2 + 1] = Y; C[k] = colour(t); } x.band(P, Q, C, n + 1); };
-    const grey = rgba(150, 170, 176, 0.13 * show), late = rgba(214, 66, 34, 0.55 * dim); arc(R * 0.955, R, 0, 1, () => grey); arc(R * 0.955, R, red / top, 1, () => late);
+    const arc = (r0, r1, f0, f1, color) => { const n = clamp(Math.ceil(Math.abs(f1 - f0) * 90), 2, 94); for (let k = 0; k <= n; k++) { const t = mix(f0, f1, k / n), a = ang(t); at(r0, a); P[k * 2] = X; P[k * 2 + 1] = Y; at(r1, a); Q[k * 2] = X; Q[k * 2 + 1] = Y; C[k] = color(t); } x.band(P, Q, C, n + 1); };
+    const gray = rgba(150, 170, 176, 0.13 * show), late = rgba(214, 66, 34, 0.55 * dim); arc(R * 0.955, R, 0, 1, () => gray); arc(R * 0.955, R, red / top, 1, () => late);
     if (f > 0.002) arc(R * 0.955, R, 0, f, (t) => { const u = t * top / red; return tint(heatOf(lim ? 0.95 : 0.24 + 0.68 * u ** 1.4), Math.min(1, 0.55 + 0.45 * u) * show); });
     const step = top > 12000 ? 2000 : top <= 2600 ? 250 : top <= 5000 ? 500 : 1000, minor = step / 5, every = half < 26 ? 4 : half < 48 ? 2 : 1, hotLine = rgba(226, 84, 44, 0.95 * dim), past = fade(CHALK, 0.95 * show), next = rgba(168, 182, 186, 0.5 * show);
     for (let j = 0; j * minor <= top + 1; j++) {
@@ -251,4 +251,4 @@ export class Stage {
     if (this.slowOnes < 2) { this.tried = null; if (this.level && (this.level - 1 > this.ceiling || !this.wait)) this.level--; } this.fps = this.frames / this.time; this.frames = this.slowOnes = this.time = 0;
   }
 }
-const P = new Float32Array(200), Q = new Float32Array(200), C = new Uint32Array(100);       // rows of points and their colours, used again for every band
+const P = new Float32Array(200), Q = new Float32Array(200), C = new Uint32Array(100);       // rows of points and their colors, used again for every band

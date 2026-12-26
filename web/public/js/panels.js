@@ -69,7 +69,7 @@ export class Order {
     const size = r * 1.05; x.font = `600 ${size}px "Barlow Condensed", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = l > 0.5 ? '#1d0f07' : INK; x.fillText(String(num), X, Y + size * 0.35);
   }
   disc(x, X, Y, r, c) { x.beginPath(); x.arc(X, Y, r, 0, 7); x.fillStyle = c; x.fill(); }
-  // Light round a point, through some colours to the edge.
+  // Light round a point, through some colors to the edge.
   shine(x, X, Y, r, ...stops) { const g = x.createRadialGradient(X, Y, 0, X, Y, r); for (const [t, c] of stops) g.addColorStop(t, c); this.disc(x, X, Y, r, g); }
 }
 
@@ -81,7 +81,7 @@ export class Pressure {
     this.max = Math.max(top * 1.03, this.max + (Math.max(top * 1.08, 8) - this.max) * 0.05); const M = this.max, rl = e.rod / e.stroke * 2, vc = 1 / (e.compression - 1), at = (p) => h - 4 - Math.pow(clamp(p / M), 0.62) * (h - 10);
     if (this.e !== e || this.w !== w) { this.e = e; this.w = w; for (let i = 0; i <= N; i++) { const a = (i % N) / N * cyc * Math.PI / 180, s = e.kind === 'rotary' ? (1 - Math.cos(a)) / 2 : (1 + rl - Math.cos(a) - Math.sqrt(rl * rl - Math.sin(a) ** 2)) / 2; X[i] = 4 + (s + vc) / (1 + vc) * (w - 8); } }
     x.fillStyle = LINE; x.fillRect(4, at(1.013), w - 8, 1); x.lineWidth = 2; x.lineCap = x.lineJoin = 'round'; let was = -1;
-    for (let i = 0; i <= N; i++) { const p = snap[S.pv + i % N], c = Math.round((0.40 + 0.6 * Math.sqrt(clamp(p / M))) * 24); Y[i] = at(p); if (!i) { x.beginPath(); x.moveTo(X[0], Y[0]); was = c; continue; } x.lineTo(X[i], Y[i]); if (c !== was) { x.strokeStyle = hot(was / 24); x.stroke(); x.beginPath(); x.moveTo(X[i], Y[i]); was = c; } } x.strokeStyle = hot(was / 24); x.stroke();     // one line for each run of a colour
+    for (let i = 0; i <= N; i++) { const p = snap[S.pv + i % N], c = Math.round((0.40 + 0.6 * Math.sqrt(clamp(p / M))) * 24); Y[i] = at(p); if (!i) { x.beginPath(); x.moveTo(X[0], Y[0]); was = c; continue; } x.lineTo(X[i], Y[i]); if (c !== was) { x.strokeStyle = hot(was / 24); x.stroke(); x.beginPath(); x.moveTo(X[i], Y[i]); was = c; } } x.strokeStyle = hot(was / 24); x.stroke();     // one line for each run of a color
     const f = (((turned - e.cyl[0].fire) % cyc) + cyc) % cyc / cyc * N, i = Math.floor(f), t = f - i, px = mix(X[i], X[i + 1], t), py = mix(Y[i], Y[i + 1], t), near = clamp(1.6 - speed / 60 / 180);
     const tail = Math.max(speed * EYE / cyc * N, 0.01), faint = Math.min(1, 45 / tail), level = (age) => Math.round(Math.exp(-age / tail) * faint * 12); let c = level(t); x.lineWidth = 3.2; x.lineCap = 'butt'; x.beginPath(); x.moveTo(px, py);
     for (let k = 0; k < N && c; k++) { const j = (i - k + N) % N, q = level(t + k + 1); x.lineTo(X[j], Y[j]); if (q === c && k < N - 1) continue; x.strokeStyle = `rgba(238,235,226,${c / 15})`; x.stroke(); x.beginPath(); x.moveTo(X[j], Y[j]); c = q; }        // its trace, a line for each step in brightness
@@ -104,7 +104,7 @@ export class Spectrum {
   }
 }
 
-// ---- the exhaust from port to tip, with the pressure in it, and a flash towards its end at every pop. Buttons over the parts open the garage --------------------------------
+// ---- the exhaust from port to tip, with the pressure in it, and a flash toward its end at every pop. Buttons over the parts open the garage --------------------------------
 export class Strip {
   constructor(c, box, onPart) { this.b = new Board(c); this.box = box; this.onPart = onPart; this.sec = []; }
   set(sections, groups) { this.sec = sections; this.groups = groups; this.w = 0; }

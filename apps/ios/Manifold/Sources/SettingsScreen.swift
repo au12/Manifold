@@ -24,7 +24,7 @@ private struct Home: View { let m: Machine, open: (Sub) -> Void
         if let crash = Crash.name, crash != s.crashSeen { Notice(title: "Manifold closed by itself last time", text: "Make a report so it can be fixed.") { s.crashSeen = crash; open(.help) } }
         if s.volume < 0.02 { Notice(title: "The volume is all the way down", text: "Turn it up under Sound.") { open(.sound) } }
         SetGroup(name: "Hear and see") { NavRow(icon: "speaker.wave.2", title: "Sound", status: "Volume \(Int(s.volume * 100))%, vibration \(s.haptics ? "on" : "off")") { open(.sound) }; Rule(); NavRow(icon: "cube.transparent", title: "Picture", status: ["Detail adjusts itself", "High detail", "Low detail"][min(2, max(0, s.detail))]) { open(.picture) } }
-        SetGroup(name: "Drive") { NavRow(icon: "gauge.with.needle", title: "Driving", status: "\(s.mph ? "Miles" : "Kilometres"), gas on the \(s.lefty ? "left" : "right")") { open(.driving) }; Rule(); NavRow(icon: "wrench.and.screwdriver", title: "Your builds", status: n == 0 ? "Every engine is stock" : n == 1 ? "One engine changed from stock" : "\(n) engines changed from stock") { open(.builds) } }
+        SetGroup(name: "Drive") { NavRow(icon: "gauge.with.needle", title: "Driving", status: "\(s.mph ? "Miles" : "Kilometers"), gas on the \(s.lefty ? "left" : "right")") { open(.driving) }; Rule(); NavRow(icon: "wrench.and.screwdriver", title: "Your builds", status: n == 0 ? "Every engine is stock" : n == 1 ? "One engine changed from stock" : "\(n) engines changed from stock") { open(.builds) } }
         SetGroup(name: "Help") { NavRow(icon: "waveform", title: "How the sound is made", status: "From the four strokes to the note you hear") { m.openTour() }; Rule(); NavRow(icon: "tornado", title: "Turbos and superchargers", status: "How boost is made, and what you hear") { m.openTour(Machine.boost) }; Rule(); NavRow(icon: "questionmark.circle", title: "Help and support", status: Trace.on ? "Debug mode is on" : "Check everything, send a report", dot: Trace.on ? C.warn : nil) { open(.help) }; Rule(); NavRow(icon: "clock.arrow.circlepath", title: "Activity", status: "What the app has been doing") { open(.activity) }; Rule(); NavRow(icon: "info.circle", title: "About", status: "Version \(Report.version)") { open(.about) } }
         Link(destination: URL(string: repo)!) { Text("Manifold \(Report.version) · github.com/au12/Manifold").small().frame(maxWidth: .infinity).padding(12) }
     }
@@ -50,8 +50,8 @@ private struct PicturePage: View { let m: Machine
 }
 private struct DrivingPage: View { let m: Machine
     var body: some View { let _ = m.settings; let s = m.store
-        Text("Hold a pedal and slide up to press harder. N revs freely, D drives and shifts by itself, and M leaves the shifting to you. ESC, above the gas, eases the throttle so that the tyres don't spin.").words()
-        Card { Picker_(title: "Units", options: ["Kilometres, Nm, bar", "Miles, lb-ft, psi"], chosen: s.mph ? 1 : 0) { v in m.setting { $0.mph = v == 1 }; m.say("Saved") }; Rule(); Picker_(title: "Gas pedal", options: ["On the right", "On the left"], chosen: s.lefty ? 1 : 0) { v in m.setting { $0.lefty = v == 1 }; m.say("Saved") } }
+        Text("Hold a pedal and slide up to press harder. N revs freely, D drives and shifts by itself, and M leaves the shifting to you. ESC, above the gas, eases the throttle so that the tires don't spin.").words()
+        Card { Picker_(title: "Units", options: ["Kilometers, Nm, bar", "Miles, lb-ft, psi"], chosen: s.mph ? 1 : 0) { v in m.setting { $0.mph = v == 1 }; m.say("Saved") }; Rule(); Picker_(title: "Gas pedal", options: ["On the right", "On the left"], chosen: s.lefty ? 1 : 0) { v in m.setting { $0.lefty = v == 1 }; m.say("Saved") } }
     }
 }
 private struct BuildsPage: View { let m: Machine
@@ -59,7 +59,7 @@ private struct BuildsPage: View { let m: Machine
         Text("What you change on an engine is kept with that engine, on this device.").words()
         if cars.isEmpty { Now(color: C.quiet, title: "Every engine is stock", text: "Tap Build under the engine to change its exhaust, its tune or its cam.") }
         else { Card { ForEach(cars) { c in if c.id != cars[0].id { Rule() }; Button { m.choose(c) } label: { HStack(spacing: 14) { Portrait(id: c.id).frame(width: 60); VStack(alignment: .leading) { Text(c.short).item(); let k = c.changes(m.store.build(c)); Text(k == 1 ? "One change" : "\(k) changes").small() }; Spacer() }.padding(.horizontal, 16).padding(.vertical, 10) }.buttonStyle(Quiet()) } }
-            Danger(title: "Put every engine back to stock", text: "This forgets the builds of \(cars.count) \(cars.count == 1 ? "engine" : "engines"). Favourites and quiz scores stay.", action: "Back to stock") { m.forgetBuilds(); m.say("Every engine is stock again") } }
+            Danger(title: "Put every engine back to stock", text: "This forgets the builds of \(cars.count) \(cars.count == 1 ? "engine" : "engines"). Favorites and quiz scores stay.", action: "Back to stock") { m.forgetBuilds(); m.say("Every engine is stock again") } }
     }
 }
 private struct HelpPage: View { let m: Machine, share: ([Any]) -> Void; @State private var found: [Finding]?; @State private var busy = false; @State private var debug = Trace.on; @State private var crash = Crash.last != nil; @State private var record = Trace.bytes() > 0
@@ -85,8 +85,8 @@ private struct AboutPage: View { let m: Machine
     var body: some View {
         Text("\(m.garage.cars.count) engines you can hear, see into, modify and drive. The app works without a connection, and never makes one.").words()
         Card { Fact(k: "Version", v: Report.version); Rule(); Fact(k: "Engines", v: "\(m.garage.cars.count)"); Rule(); Fact(k: "Graphics", v: Screen.name.isEmpty ? "none" : Screen.name); Rule(); Fact(k: "Sound", v: m.speaker.state == .playing ? "\(Int(m.speaker.rate / 1000)) kHz, \(Int(m.speaker.wait * 1000)) ms ahead" : "none") }
-        Card { Out(icon: "chevron.left.forwardslash.chevron.right", title: "Source code", status: "github.com/au12/Manifold", to: repo); Rule(); Out(icon: "sparkles", title: "What's new", status: "Every release, with its notes", to: repo + "/releases"); Rule(); Out(icon: "ladybug", title: "Report a problem", status: "Opens GitHub", to: repo + "/issues") }
-        Text("Built on Firing Order by Meenic, MIT licence. The typeface is Barlow by The Barlow Project Authors, SIL Open Font Licence. Car names only say what was modelled; Manifold isn't connected with any maker.").small()
+        Card { Out(icon: "chevron.left.forwardlash.chevron.right", title: "Source code", status: "github.com/au12/Manifold", to: repo); Rule(); Out(icon: "sparkles", title: "What's new", status: "Every release, with its notes", to: repo + "/releases"); Rule(); Out(icon: "ladybug", title: "Report a problem", status: "Opens GitHub", to: repo + "/issues") }
+        Text("Built on Firing Order by Meenic, MIT license. The typeface is Barlow by The Barlow Project Authors, SIL Open Font License. Car names only say what was modeled; Manifold isn't connected with any maker.").small()
     }
 }
 

@@ -28,7 +28,7 @@ inline float smoothstep(float a, float b, float v) { if (!(a < b)) { std::puts("
 inline float3 cross(float3 a, float3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; } inline float3 reflect(float3 i, float3 n) { return i - n * (2 * dot(n, i)); }
 struct float4x4 { float4 c[4]; const float4 &operator[](int i) const { return c[i]; } float4 &operator[](int i) { return c[i]; } };
 
-// A picture made up of squares, each of one colour. In some there is nothing, and where one starts the next part does.
+// A picture made up of squares, each of one color. In some there is nothing, and where one starts the next part does.
 struct Picture {
     int seed = 0; float bright = 1, depth = -1;                                     // depth: how far away everything is, for the one point that reads it
     float4 at(float2 p) const { const int x = static_cast<int>(std::floor(p.x * 24)), y = static_cast<int>(std::floor(p.y * 24)); const auto u = [&](int k) { const float v = std::sin(static_cast<float>(x * 127 + y * 311 + seed * 74 + k * 269) * 0.37f) * 437.58f; return fract(v); }; const float part = std::floor(u(3) * 6); return {(part > 0 ? 0.9f + 0.1f * u(0) : 1.f) * bright, u(1) * bright, u(2) * bright, part * 7 / 255}; }

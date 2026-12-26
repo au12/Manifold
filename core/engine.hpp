@@ -43,7 +43,7 @@ struct EngineSpec {
     std::vector<CylSpec> cyl;
 
     double hp = 0;                               // rated power, only shown and used to scale the dyno sheet
-    double litres = 2, boreStroke = 1.0, compression = 10.5, rodRatio = 1.7;
+    double liters = 2, boreStroke = 1.0, compression = 10.5, rodRatio = 1.7;
     double idle = 850, redline = 6500, inertia = 0.12;
     double breath = 1.0;                         // valve area multiplier
     double evo = 128, evc = 374, ivo = 346, ivc = 588;   // valve timing, deg after firing TDC
@@ -60,7 +60,7 @@ struct EngineSpec {
     double exNoise = 1.0;                        // turbulence hiss
     double airHz = 6500;                         // the treble leaves a pipe as a beam, and the listener stands beside it
 
-    double runnerLen = 0.32, plenum = 3.0;       // metres, litres
+    double runnerLen = 0.32, plenum = 3.0;       // meters, liters
     double ductLen = 0.45;
 
     Blown  blown = Blown::None;
@@ -78,7 +78,7 @@ struct EngineSpec {
     double popWindow = 1.0;                      // seconds of pops after the foot lifts
     double popFrom = 0.25;                       // none below this share of redline
     double brap = 0;                             // charges lit very late during a quick shift: 1 is about four
-    bool   carburettor = false;                  // keeps feeding fuel when you lift
+    bool   carburetor = false;                  // keeps feeding fuel when you lift
     bool   sparkCut = false;                     // the limiter cuts the spark, not the fuel, so fuel reaches the exhaust
     bool   antiLag = false;                      // keeps the turbo lit off the throttle, loudly
     double launch = 0.42;                        // launch control, share of the way from idle to redline
@@ -89,15 +89,15 @@ struct EngineSpec {
     double camRpm = 0, cam2 = 10, camLift = 1.22;   // rpm, extra degrees at each end, extra lift
     double exLevel = 1, inLevel = 0.35, mechLevel = 0.18, gearWhine = 0;
     std::array<double, 3> block{{0, 0, 0}};      // structure resonances, Hz; 0 = work them out from the size of the block
-    bool   direct = false;                       // petrol injected straight into the cylinder: the injectors tick
+    bool   direct = false;                       // gasoline injected straight into the cylinder: the injectors tick
 
     double mass = 1400, dragArea = 0.66;         // vehicle: kg with the driver in it, and drag coefficient times frontal area, m2
-    double rolling = 0.012;                      // tyre drag, share of the weight
+    double rolling = 0.012;                      // tire drag, share of the weight
     int    gears = 0;
-    std::vector<double> gearing;                 // crank turns per metre of road in each gear, see gears() and topSpeeds()
+    std::vector<double> gearing;                 // crank turns per meter of road in each gear, see gears() and topSpeeds()
     double shiftTime = 0.22;                     // seconds; under 0.1 = quick-shift
-    double grip = 0.9;                           // tyre grip through the driven wheels, in g
-    double squeal = 1.0;                         // tyre noise (0 on dirt)
+    double grip = 0.9;                           // tire grip through the driven wheels, in g
+    double squeal = 1.0;                         // tire noise (0 on dirt)
     double pedalTime = 0.20;                     // seconds for the foot to push the gas right down
     bool   propeller = false;                    // propeller load instead of a car
     std::vector<Kit> kits;
@@ -123,7 +123,7 @@ struct Tune {
         Tune t; t.idle = s.idle; t.redline = s.redline; t.boost = s.boostBar; t.spool = s.spool; t.whistle = s.whistle;
         t.crackle = s.crackle; t.popLoud = s.popLoud; t.popSharp = s.popSharp; t.popWindow = s.popWindow; t.popFrom = s.popFrom;
         t.brap = s.brap; t.launch = s.launch; t.bov = static_cast<int>(s.bov); t.antiLag = s.antiLag; t.softLimit = s.softLimit;
-        t.fuelCut = !s.carburettor;
+        t.fuelCut = !s.carburetor;
         return t;
     }
 };
@@ -241,7 +241,7 @@ public:
     double cylTemp(int i) const { return cyls[i].T; }
     double cylGlow(int i) const { return cyls[i].burning ? cyls[i].xb * (1 - cyls[i].xb) * 4 : 0; }
     // The gas in a cylinder: how dense it is next to the air outside, its temperature in K, the share of it that is fresh, the share of its charge
-    // that has burnt, and what streams in and out, where 1 empties a cylinder full of outside air in half a turn.
+    // that has burned, and what streams in and out, where 1 empties a cylinder full of outside air in half a turn.
     static constexpr int GAS = 6, NOTES = 90;
     std::array<float, GAS> cylGas(int i) const { return gasIn(cyls[i]); }
     double cylSpark(int i) const { const Cylinder& c = cyls[i]; return c.burning || c.xb > 0 ? (c.lastPh - c.burnStart) / std::max(1.0, rpm() * 0.006 * norm) : -1; }      // milliseconds since its spark; below 0 there was none yet
@@ -334,7 +334,7 @@ public:
 
     bool   twoTips() const { return banks.size() > 1; }               // each side has its own sound
     double topSpeed() const { return spec.gears ? spec.redline / 60 / (spec.gearing.back() * finalDrive) : 60; }       // m/s, as far as the revs go
-    double road = 0;             // tyres and wind, a fifth microphone signal written by step()
+    double road = 0;             // tires and wind, a fifth microphone signal written by step()
     double puff = 0;             // what the blow-off valve lets into the open, for the microphones to pick up
     bool   inCabin = false;      // set by the microphone: inside a car the hiss stays steady at any load
 
@@ -398,7 +398,7 @@ private:
         int header = 0;
         double sinF = 0, cosF = 1;                         // firing angle, see volumeNow()
         double V = 0, P = PATM, T = 460, m = 0, mf = 0;   // volume, pressure, temp, mass, fresh mass
-        double back = 0;                                   // burnt gas pushed back into the intake
+        double back = 0;                                   // burned gas pushed back into the intake
         double mouth = 0;                                  // flow through the intake runner's mouth, as a pressure
         double Q = 0, xb = 0, burnStart = 0, burnDur = 50; // heat release
         bool   armed = true, burning = false;
@@ -408,7 +408,7 @@ private:
         double Pcc = PATM;                                 // crankcase pressure (two-stroke)
         bool   propped = false;                            // the governor holds its exhaust valve open, see govern()
         double lastPh = 0;
-        double fresh = 0, in = 0, out = 0; int note = -1;   // for the picture: how fresh the charge was before it burnt, the flow through its valves in kg/s, and the last place noted down
+        double fresh = 0, in = 0, out = 0; int note = -1;   // for the picture: how fresh the charge was before it burned, the flow through its valves in kg/s, and the last place noted down
         Pipe   runner;
     };
     struct Header { Pipe pipe; int bank = 0; double U = 0, Ulast = 0, J = 0, Uj = 0, Yj = 0; };      // J, Uj, Yj: the loss where it joins the others
@@ -420,7 +420,7 @@ private:
         double fuel = 0, popEnv = 0, popTail = 0, popAmp = 0, popRise = 0, popTau = 0.002, popRough = 0, panL = 0.7, panR = 0.7;
         double pj = 0, fIn = 0, end = 0.88;                // what the open end sends back
         double join = 0, steady = 0;                       // pressure where the headers meet, now and on average
-        double sideU = 0, sideP = 0, sideR = 0, sideL = 0, sideC = 0;      // the silencer's tuned chamber: gas swinging through its neck, pressure inside
+        double sideU = 0, sideP = 0, sideR = 0, sideL = 0, sideC = 0;      // the muffler's tuned chamber: gas swinging through its neck, pressure inside
     };
 
     std::vector<Cylinder> cyls;
@@ -481,7 +481,7 @@ private:
     // car
     const double kBump = lpCoef(8, SR / 64), roughness = 0.0035 * std::sqrt(3 * (2 - kBump) / kBump);
     double bump = 0, uneven = 0;                 // the road under the driven wheels
-    double vel = 0, accel = 0, wheel = 0, slip = 0, tyreF = 0, finalDrive = 1, showT = 0;
+    double vel = 0, accel = 0, wheel = 0, slip = 0, tireF = 0, finalDrive = 1, showT = 0;
     bool   tcOn = true;
     double allow = 1, trim = 1, perBar = 0, mapLP = PATM, inLP = PATM, airLP = 0, fuelLP = 0, meet = 0, calmT = 0, rubs = 0;           // see stability()
     double bovGust = 1, bovPhase = 0, bovT = 0, bovAmp = 0, lastThr = 0, vent = 0;
@@ -511,8 +511,8 @@ private:
         const int n = static_cast<int>(spec.cyl.size());
         cycle = spec.kind == Kind::Rotary ? 1080 : (spec.kind == Kind::TwoStroke ? 360 : 720);
         norm  = spec.kind == Kind::Rotary ? 720.0 / 1080.0 : 1.0;
-        Vd = spec.litres * 1e-3 / n;
-        if (spec.kind == Kind::Rotary) Vd = spec.litres * 1e-3 / (n / 3.0);     // three faces per rotor
+        Vd = spec.liters * 1e-3 / n;
+        if (spec.kind == Kind::Rotary) Vd = spec.liters * 1e-3 / (n / 3.0);     // three faces per rotor
         Vc = Vd / (spec.compression - 1);
         const double bore = std::cbrt(4 * Vd * spec.boreStroke / PI);
         pistonA = PI * bore * bore / 4;
@@ -569,14 +569,14 @@ private:
         sq1.bandpass(815, 14, SR); sq2.bandpass(1240, 11, SR);
 
         if (spec.blown != Blown::None) {
-            Rng luck; luck.s += static_cast<uint32_t>(spec.hp * 7 + spec.litres * 1000);             // every wheel and every pair of rotors has its own small faults
+            Rng luck; luck.s += static_cast<uint32_t>(spec.hp * 7 + spec.liters * 1000);             // every wheel and every pair of rotors has its own small faults
             if (spec.blown == Blown::Turbo || spec.rotors.type == Rotors::Wheel) { const int blades = spec.blown == Blown::Turbo ? 6 : spec.rotors.pockets; sing = wheelTurn(blades, false, luck); saw = wheelTurn(blades, true, luck); tuneWhistle(); }
             else song = rotorTurn(spec.rotors, luck);
             snout.init(0.35 + 0.6 * spec.ductLen, 3e-3, 345, 1.19, 6000, 0.95, 0);
         }
         const double perCycle = spec.kind == Kind::TwoStroke ? 2 : 1;
-        const double shown = spec.litres * (spec.kind == Kind::Rotary ? 2 : 1);
-        peakTorque = std::max(95 * shown * perCycle * (1 + 0.8 * spec.boostBar), 0.7 * spec.hp * 7127 / spec.redline);       // nitro makes far more of a litre than petrol
+        const double shown = spec.liters * (spec.kind == Kind::Rotary ? 2 : 1);
+        peakTorque = std::max(95 * shown * perCycle * (1 + 0.8 * spec.boostBar), 0.7 * spec.hp * 7127 / spec.redline);       // nitro makes far more of a liter than gasoline
         climbing = climb();
         exFlowRef = shown * 1e-3 * perCycle * 1.1 * spec.redline / 120 * 0.42;
         rushRef = exFlowRef / 0.42 * 0.7 * (1 + spec.boostBar);
@@ -632,7 +632,7 @@ private:
                                      cEx * 0.95, rhoEx, p.lossHz, p.gain, spec.steep);
             }
             bk.R.assign(line.pipes.size(), 0); bk.J.assign(line.pipes.size(), 0); bk.Uj.assign(line.pipes.size(), 0); bk.speed.assign(line.pipes.size(), 1);
-            // A factory silencer has a chamber on the side whose air swings at the note that drones at everyday revs, and cancels it.
+            // A factory muffler has a chamber on the side whose air swings at the note that drones at everyday revs, and cancels it.
             if (line.tuned > 0 && spec.kind == Kind::FourStroke) {
                 double n = 0; for (auto& c : spec.cyl) n += c.bank == b;
                 const double w = 2 * PI * 0.5 * spec.redline / 120 * n;
@@ -658,7 +658,7 @@ private:
     void slowThings() {
         const double dt = 64 * DT, r = rpm() / std::max(1.0, spec.redline);
         if (spec.gears) stability(dt);
-        // No road is flat. A tyre gives a little over every bump and rolls as if it were smaller for a moment, so in gear
+        // No road is flat. A tire gives a little over every bump and rolls as if it were smaller for a moment, so in gear
         // the revs are never quite still.
         bump += kBump * (rng.bi() - bump); uneven = roughness * bump * std::min(1.0, vel / 10);
         // Gas cools on the way out, so sound slows down along the pipe.
@@ -773,7 +773,7 @@ private:
         alpha += ((omega - lastOmega) / DT - alpha) * DT * 70; lastOmega = omega;          // crank acceleration
         want = pedal; cutSpark = false;
         double biteTo = 1, open = 0.045, close = 0.12;
-        launchHold = !spec.carburettor && !spec.diesel && ignition && gear == 1 && !shifting
+        launchHold = !spec.carburetor && !spec.diesel && ignition && gear == 1 && !shifting
                      && brake > 0.35 && pedal > 0.75 && vel < 0.7;
 
         if (shifting) {
@@ -810,10 +810,10 @@ private:
 
         want = std::min(want, allow);
     }
-    // ESC: the throttle opens only as far as the tyres can take, however hard the pedal is pushed. It knows from the drive
+    // ESC: the throttle opens only as far as the tires can take, however hard the pedal is pushed. It knows from the drive
     // so far how much torque a bar in the manifold makes and how much air the engine swallows, so it can work out how far
     // to open instead of waiting for the wheels to spin. Where all of the engine's torque finds grip it does nothing.
-    double reach() const { return 0.93 * spec.mass * 9.81 * spec.grip / (0.90 * ratio(gear)); }        // crank torque that takes the tyres near their peak
+    double reach() const { return 0.93 * spec.mass * 9.81 * spec.grip / (0.90 * ratio(gear)); }        // crank torque that takes the tires near their peak
     void stability(double dt) {
         const double none = 0.2 * PATM, up = PATM + boost;                                 // below 0.2 bar the pistons only pump
         mapLP += (pPlenum - mapLP) * dt * 14; fuelLP += (thr - fuelLP) * dt * 14;
@@ -824,7 +824,7 @@ private:
         if (calmT > 0.15) perBar = clampd(perBar + ((torqueLP + rubs) / worth - perBar) * dt * 4, 0.5 * rated, 1.5 * rated);
         if (!tcOn || gear == 0 || pedal < 0.03) trim = 1;
         if (!tcOn || gear == 0 || shifting || launchHold || pedal < 0.03) { allow = 1; return; }
-        // What the tyres can take, what the crank needs to gain speed with them, and enough to hold the revs where the clutch wants them.
+        // What the tires can take, what the crank needs to gain speed with them, and enough to hold the revs where the clutch wants them.
         const double wheels = wheel * ratio(gear), aim = locked ? wheels : std::max(wheels, 1.2 * meet);
         const double ask = std::max(0.2 * reach(), trim * (reach() + (locked ? spec.inertia * ratio(gear) * std::max(0.0, accel) : 0)) + spec.inertia * (aim - omega) / 0.15), need = (ask + rubs) / perBar;
         double to = 1;
@@ -833,9 +833,9 @@ private:
             const double f = x < 0.53 ? 1 : std::sqrt(std::max(0.01, 1 - (x - 0.53) * (x - 0.53) / (0.47 * 0.47)));                  // the slower the closer the pressures are
             to = std::pow(std::max(1e-5, airLP / inLP * (need + none) / (0.0404 / 17.6 * Athr * up * f)), 1 / 1.7);
         }
-        to = clampd(to, 0.02, 1); allow += (to - allow) * dt * (to >= allow ? 22 : locked ? 80 : 12);                   // off quickly, back on gently. While the clutch slips it guards the tyres, so there is no hurry
-        // What the tyres do counts once the engine does what it was told.
-        const double used = tyreF / (spec.mass * 9.81 * spec.grip), told = std::max(0.0, 1 - std::fabs(torqueLP - ask) / (0.2 * ask));
+        to = clampd(to, 0.02, 1); allow += (to - allow) * dt * (to >= allow ? 22 : locked ? 80 : 12);                   // off quickly, back on gently. While the clutch slips it guards the tires, so there is no hurry
+        // What the tires do counts once the engine does what it was told.
+        const double used = tireF / (spec.mass * 9.81 * spec.grip), told = std::max(0.0, 1 - std::fabs(torqueLP - ask) / (0.2 * ask));
         if (allow < pedal && locked) trim = clampd(trim + dt * told * std::min(8 * (0.91 - used), 30 * (0.13 - slip)), 0.7, 1.4);
     }
     void automaticShifts() {
@@ -850,7 +850,7 @@ private:
         else if (gear > 1 && gearRpm(gear - 1) < down) shift(-1);
     }
 
-    // How fast the revs climb flat out with no car to pull, in rad/s². Half a turn of that adds 5 % of the redline on nitro. On petrol it is less than 2 %, which
+    // How fast the revs climb flat out with no car to pull, in rad/s². Half a turn of that adds 5 % of the redline on nitro. On gasoline it is less than 2 %, which
     // no limiter needs to allow for, and then this says 0.
     double climb() const {
         const double a = stock.hp * 7127 / (stock.redline * stock.inertia);
@@ -860,7 +860,7 @@ private:
     void controls() {
         const double r = rpm(), red = spec.redline;
         // A racing engine's limiter stops all cylinders at once. A road car's drops one after the other, lets them back in the same way and closes the throttle.
-        const bool hard = stock.sparkCut || spec.carburettor || spec.crackle > 0.6;
+        const bool hard = stock.sparkCut || spec.carburetor || spec.crackle > 0.6;
         if (limiting && spec.softLimit) want *= 0.05; else if (!hard && !launchHold) want *= 1 - 0.85 * limitCut;
         // However fast it is told to, a throttle plate needs some 80 ms to swing open and 50 to fall shut. A blip would crack otherwise.
         thrLP += clampd((want > thrLP ? kOpen : kClose) * (want - thrLP), -DT / 0.05, DT / 0.08);
@@ -892,7 +892,7 @@ private:
         else if (r + early > lim - alight && !holdRpm && !spec.hitMiss) { limiting = true; limitHold = 0.012; }
         limitCut = hard ? limiting : limiting ? clampd(std::max(limitCut + DT / 0.05, (r / lim - 1) / 0.02), 0, 1) : std::max(0.0, limitCut - DT / 0.05);
 
-        // Overrun: most injected engines stop fuelling when you lift off, and ease it back in near idle.
+        // Overrun: most injected engines stop fueling when you lift off, and ease it back in near idle.
         settling = starter > 0 || catchT > 0 || (settling && want < 0.02 && (warm < 1 || r > spec.idle * 1.5));
         // It comes back sooner when the revs drop fast, or a light crank would be past idle before the fuel is there.
         overrun = !settling && want < 0.02 && thrLP < 0.08 && !spec.diesel && !spec.hitMiss && r + 0.2 * spec.idle * std::min(0.0, rateLP) > spec.idle * (overrun ? 1.5 : 2.0);
@@ -940,7 +940,7 @@ private:
             shut += (to - shut) * DT / (to > shut ? 0.07 : 0.05);
             if (spec.uniflow) boost = spec.boostBar * 1e5 * std::min(1.5, r * r / (red * red));       // no throttle: it blows at all times, and what the ports let through grows with the pressure
             else if (spec.rotors.full > 0) {
-                // A wheel throws the air outwards. That makes pressure with the square of its speed, so there is next to none low down and everything at the top.
+                // A wheel throws the air outward. That makes pressure with the square of its speed, so there is next to none low down and everything at the top.
                 const double u = r / (red * spec.rotors.full), x = 1 + throws * u * u, made = x * x * x * std::sqrt(x) - 1;
                 boost = std::min(spec.boostBar, made) * 1e5 * smooth01(thr * 1.3) * shut;
                 if (spec.bov != Valve::None) blowOff();
@@ -998,7 +998,7 @@ private:
         const double vary = spec.kind == Kind::Rotary ? 0 : (0.03 + 0.12 * slack) * least;              // more would stall the Rotary
         eff = 1 - 0.45 * dil + (std::max(vary, spec.burnVar * steady * 1.4) + 0.16 * dil) * luck;
         // With the foot off, electronics hold the idle with the spark: earlier when it slows, later when it runs ahead.
-        if (!spec.carburettor && !plain && pedal < 0.02 && rpm() < 1.5 * spec.idle) eff *= clampd(1 + 2 * (spec.idle - rpm()) / spec.idle, 0.5, 1.4);
+        if (!spec.carburetor && !plain && pedal < 0.02 && rpm() < 1.5 * spec.idle) eff *= clampd(1 + 2 * (spec.idle - rpm()) / spec.idle, 0.5, 1.4);
         // Flat out at low revs the charge knocks easily, so the spark is held back, and the lazy mixture burns badly.
         const double full = clampd(pPlenum / PATM, 0, 1);
         eff *= 1 - (spec.blown == Blown::None ? 0.36 : 0.12) * clampd(1 - n / 0.75, 0, 1) * full * full;
@@ -1007,7 +1007,7 @@ private:
         // so many a second, not so many a firing, and one is often followed by another.
         const double keen = spec.crackle * line.pops * (overT < spec.popWindow ? 1 : std::exp(-3 * (overT - spec.popWindow))) * popSpeed();
         const double firings = std::max(1.0, omega * (180 / PI) / cycle * static_cast<double>(cyls.size()));       // a second
-        const bool sparky = stock.sparkCut || spec.carburettor || spec.crackle > 0.6;                             // unburnt fuel gets out
+        const bool sparky = stock.sparkCut || spec.carburetor || spec.crackle > 0.6;                             // unburned fuel gets out
         bool fire = spark && !(rng.uni() < (dil - 0.62) * 0.9);
 
         if (fire && limitCut > 0 && !spec.softLimit) { limitSum += limitCut; if (limitSum >= 1) { limitSum -= 1; fire = false; } }
@@ -1026,7 +1026,7 @@ private:
         if (!fire && cutSpark && ignition && rng.uni() < 4 * spec.brap * full * full * (1 - fuelCut) / (firings * std::max(0.05, spec.shiftTime))) { fire = true; late = 45 + 35 * rng.uni(); eff *= 0.5 + 0.4 * rng.uni(); banged = 1; }
         if (!fire) {
             log(id, 2);
-            if (catchT <= 0 && sparky && (ignition || spec.carburettor)) banks[c.s.bank].fuel += c.mf * (0.25 + 0.6 * std::min(1.0, spec.crackle * line.pops));   // unburnt mixture leaves
+            if (catchT <= 0 && sparky && (ignition || spec.carburetor)) banks[c.s.bank].fuel += c.mf * (0.25 + 0.6 * std::min(1.0, spec.crackle * line.pops));   // unburned mixture leaves
             return;
         }
         c.Q = c.mf * fuelMix * clampd(eff, 0.1, 1.25) * c.trim * idleSpark;
@@ -1035,7 +1035,7 @@ private:
         c.burnStart = -adv + late - (2 + 5 * slack) * least * luck;                  // a weak burn is also a late one
         c.burnDur = spec.burnDur * (1 + 0.55 * dil) * (1 + 0.08 * steady * rng.gauss());
         c.burning = true; log(id, late > 0 ? 1 : 0); if (!(late > 0)) sparkLP += 0.3 * (c.burnStart - sparkLP);
-        c.mf *= 0.02;                                                    // burnt: no longer fresh mixture
+        c.mf *= 0.02;                                                    // burned: no longer fresh mixture
     }
 
     double burnHeat(Cylinder& c, double ph) {                            // ph: -360..360 around TDC
@@ -1095,7 +1095,7 @@ private:
         if (dm >= 0) {
             double f = std::min(0.5, dm / c.m);
             c.P -= GAM * RGAS * c.T * dm / c.V;
-            // Two-stroke ports aim the fresh charge away from the exhaust, so mostly burnt gas leaves first.
+            // Two-stroke ports aim the fresh charge away from the exhaust, so mostly burned gas leaves first.
             const double lost = spec.kind == Kind::TwoStroke ? 0.3 : 1.0;
             c.m *= 1 - f; c.mf = std::min(c.mf * (1 - f * lost), c.m * 0.97);
         } else {
@@ -1154,9 +1154,9 @@ private:
         c.in = -md;
         if (md >= 0) { c.back += md * DT * (1 - c.mf / c.m); moveMass(c, md, chargeT, 1); }
         else {
-            double burnt = std::min(c.back, -md * DT);                    // re-breathes its own exhaust first
-            c.back -= burnt;
-            moveMass(c, md, chargeT + 250 * burnt / std::max(1e-12, -md * DT), 1 - burnt / std::max(1e-12, -md * DT));
+            double burned = std::min(c.back, -md * DT);                    // re-breathes its own exhaust first
+            c.back -= burned;
+            moveMass(c, md, chargeT + 250 * burned / std::max(1e-12, -md * DT), 1 - burned / std::max(1e-12, -md * DT));
         }
     }
     void finishRunner(Cylinder& c, double Up, double& runnerFlow) {
@@ -1177,7 +1177,7 @@ private:
     static constexpr double FULL = 250;          // degrees after it fired: the exhaust valve is wide open
     bool govern(bool was) const { return !holdRpm && rpm() > (spec.idle + thrLP * (0.96 * spec.redline - spec.idle)) * (was ? 0.985 : 1); }
 
-    // ---- two-stroke with a blower: air comes in through ports at the foot of the cylinder and drives the burnt gas out through valves in the head --------
+    // ---- two-stroke with a blower: air comes in through ports at the foot of the cylinder and drives the burned gas out through valves in the head --------
     void sweep(Cylinder& c, double dTheta, double& torque, double& knock, double& runnerFlow) {
         double a = thetaDeg - c.s.fireDeg;
         if (a < 0) a += 360;
@@ -1351,7 +1351,7 @@ private:
     }
 
     double popSpeed() const { return smooth01((rpm() / spec.redline - spec.popFrom + 0.05) / 0.1); }      // too slow, and nothing pops
-    // Unburnt mixture lighting up in the hot exhaust: the pops and bangs. With a carburettor or a rotor also at idle.
+    // Unburned mixture lighting up in the hot exhaust: the pops and bangs. With a carburetor or a rotor also at idle.
     double afterfire(Bank& b) {
         b.fuel -= b.fuel * DT * 1.6;
         if (b.popEnv < 0.02) {
@@ -1359,7 +1359,7 @@ private:
             const double f = b.fuel / unit;
             // How often it pops depends on how much of that there is in all, not on how many pipes it is spread over: sixteen stubs don't pop sixteen times as often.
             if (f > 0.15 && heat > 0.12 && rng.uni() < DT * std::min(f, 4.0) * 2.5 * (0.2 + std::min(1.5, spec.crackle)) * (lagging ? 1.6 : 1) * std::min(1.0, 2.0 / static_cast<double>(banks.size()))
-                && (spec.carburettor || spec.kind == Kind::Rotary || rng.uni() < popSpeed())) {
+                && (spec.carburetor || spec.kind == Kind::Rotary || rng.uni() < popSpeed())) {
                 const double luck = rng.uni();
                 b.popAmp = std::min(f, 3.0) * (0.15 + 1.1 * luck * luck) * unit * 55000; banged = 1;
                 b.popEnv = b.popTail = 1; b.popRise = 0; b.popTau = (0.0012 + 0.0030 * rng.uni()) / std::max(0.2, spec.popSharp);
@@ -1452,10 +1452,10 @@ private:
     }
 
     // ---- crankshaft, clutch, gearbox, car -----------------------------------------------
-    double ratio(int g) const { return g <= 0 || g > spec.gears ? 0 : spec.gearing[g - 1] * finalDrive * 2 * PI; }      // crank radians per metre of road
+    double ratio(int g) const { return g <= 0 || g > spec.gears ? 0 : spec.gearing[g - 1] * finalDrive * 2 * PI; }      // crank radians per meter of road
     void stepCrank(double gasTorque) {
         const double n = omega * 60 / (2 * PI) / spec.redline;
-        const double vol = spec.litres * 1e-3 * (spec.kind == Kind::Rotary ? 2 : 1);
+        const double vol = spec.liters * 1e-3 * (spec.kind == Kind::Rotary ? 2 : 1);
         const double fmep = (0.70 + 0.60 * n + 1.60 * n * n) * 1e5 * spec.friction;       // pistons, bearings, pumps and belts
         const double strokes = spec.kind == Kind::TwoStroke ? 2 * PI : 4 * PI;
         double T = gasTorque * gPower;                                     // from here on it is the real car: the gas pushes as hard as the maker says
@@ -1502,7 +1502,7 @@ private:
             if (std::fabs(d) < 0.012 * redW && wg > idleW * 1.15 && bite > 0.9 && clutchPedal < 0.1) locked = true;
         }
         double cap = peakTorque * 2.3 * engage * std::sqrt(engage);
-        if (tcOn) cap = std::min(cap, reach() * clampd(1.15 - 4 * std::max(0.0, slip - 0.12), 0.3, 1.15));       // and the clutch lets go before the tyres do
+        if (tcOn) cap = std::min(cap, reach() * clampd(1.15 - 4 * std::max(0.0, slip - 0.12), 0.3, 1.15));       // and the clutch lets go before the tires do
         if (cap < 1e-6) { twist = shaftT = 0; return 0; }
         const double wn = 2 * PI * (3.6 + 0.9 * gear), K = spec.inertia * wn * wn, C = 2 * 0.24 * spec.inertia * wn;
         twist += d * DT;
@@ -1512,17 +1512,17 @@ private:
         return Ts;
     }
 
-    // Driven wheels and car are separate, joined by tyre grip, so the wheels can spin or lock.
+    // Driven wheels and car are separate, joined by tire grip, so the wheels can spin or lock.
     void stepCar(double drive) {
         const double m = spec.mass, mw = m * 0.05;
         const double rolls = vel * (1 + uneven);
         slip = (wheel - rolls) / std::max(1.5, std::max(wheel, rolls));
-        tyreF = m * 9.81 * spec.grip * std::sin(1.5 * std::atan(8.5 * slip));
+        tireF = m * 9.81 * spec.grip * std::sin(1.5 * std::atan(8.5 * slip));
         const double stop = brake * std::min(9.0, spec.grip * 10.5) * m;
         const double dragK = 0.5 * 1.2 * spec.dragArea, roll = spec.rolling * 9.81;
         const double before = vel;
-        wheel += DT / mw * (drive - tyreF - 0.35 * stop * clampd(wheel * 8, 0, 1));
-        vel   += DT / m * (tyreF - 0.65 * stop * clampd(vel * 8, 0, 1) - roll * m * clampd(vel * 4, 0, 1) - dragK * vel * vel);
+        wheel += DT / mw * (drive - tireF - 0.35 * stop * clampd(wheel * 8, 0, 1));
+        vel   += DT / m * (tireF - 0.65 * stop * clampd(vel * 8, 0, 1) - roll * m * clampd(vel * 4, 0, 1) - dragK * vel * vel);
         if (wheel < 0) wheel = 0;
         if (vel < 0) vel = 0;
         accel += ((vel - before) / DT - accel) * DT * 12;                  // smoothed for the g-meter
@@ -1592,10 +1592,10 @@ private:
     }
     double roadSound() {
         if (muteExtras || spec.propeller) return 0;
-        // Tyres roar loudest around 800 Hz, where the tread slaps the road, and rumble below. At speed the wind joins in.
+        // Tires roar loudest around 800 Hz, where the tread slaps the road, and rumble below. At speed the wind joins in.
         const double n = rng.bi(), sp = vel / 40, roll = std::min(1.5, sp);
         double y = roadLp.lp(n) * (0.6 + 2.4 * loose) * roll + tread.run(n) * 0.5 * roll * std::sqrt(roll) + windHp.hp(windLp.lp(n)) * (0.4 + 0.55 * loose) * sp * sp;
-        // Tyres past their grip: scrub plus a wavering squeal.
+        // Tires past their grip: scrub plus a wavering squeal.
         const double over = clampd((std::fabs(slip) - 0.16) * 4, 0, 1) * clampd(std::fabs(wheel - vel) / 2.0, 0, 1);
         sqEnv += (over - sqEnv) * DT * (over > sqEnv ? 25 : 12);
         if (sqEnv > 0.002) y += sqEnv * ((sq1.run(n) * 17.0 + sq2.run(n) * 9.0) * spec.squeal + scrubLp.lp(n) * 1.3);
@@ -1630,7 +1630,7 @@ private:
             // The air that is on its way round when the bypass opens, and the rush of what goes in.
             y += (hiss.run(rng.bi(), 900 + 2600 * r, 0.9) * (0.5 * load * r + 2.2 * (1 - shut) * shut * r)) * 0.35;
         }
-        // It leaves through the pipe to the air filter, which answers to some notes more than to others, so the whine changes colour as it climbs.
+        // It leaves through the pipe to the air filter, which answers to some notes more than to others, so the whine changes color as it climbs.
         snout.arrive(1.0);
         const double back = -0.45 * snout.outF;
         snout.send(y + 0.45 * snout.outB, back);
@@ -1641,7 +1641,7 @@ private:
         bovT -= DT; if (bovT <= 0) puff = 0;
         const double n = rng.bi();
         if (spec.bov == Valve::Flutter || spec.bov == Valve::Light) { bovPhase += (hunts - slower * vented()) * DT; bovPhase -= std::floor(bovPhase); }
-        // Air under pressure tears out through a gap a few millimetres wide: noise from a thousand hertz to the end of hearing, hardest in
+        // Air under pressure tears out through a gap a few millimeters wide: noise from a thousand hertz to the end of hearing, hardest in
         // the first moment. As the pressure falls it gets duller and its pitch sinks. It goes straight into the open, not through the airbox.
         const double p = ventNow(), first = std::exp(-vented() * 16);
         jetLp += (0.45 + 0.40 * p) * (n - jetLp);

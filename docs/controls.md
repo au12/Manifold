@@ -6,7 +6,7 @@ The browser, Windows and Mac have the same screen, and the [phone apps](phones.m
 
 - **Pedals,** in the bottom corners. Hold one and slide up to press harder. Settings, Driving swaps them.
 - **N, D, M.** N revs freely, D shifts by itself, and M leaves the shifting to you, with − and + by the pedals.
-- **ESC,** above the gas, keeps the tyres from spinning. It is on until you switch it off. [How it does that](how-it-works.md#grip)
+- **ESC,** above the gas, keeps the tires from spinning. It is on until you switch it off. [How it does that](how-it-works.md#grip)
 - **Build** changes the exhaust and the engine. [More](exhaust-and-tune.md)
 - **Outside** is where you listen from: behind the car, in the engine bay, in the cabin or by the road, in a tunnel or not. The volume is there too.
 - **Slow** stretches time, up to 1,000 times. It starts at 10, or at 50 when the engine revs. At 200 you can follow a flame, and at 1,000 a spark. Rev the engine first: from idle, the next spark can be half a minute away. Slowed picture under Settings, Picture slows only what you see, and the sound stays real.

@@ -26,7 +26,7 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
     var stock by mutableStateOf(false); private set
     /** The first start: until then there is one button on the screen. */
     var awake by mutableStateOf(false); private set
-    var favourites by mutableStateOf(store.favourites); private set
+    var favorites by mutableStateOf(store.favorites); private set
     var toast by mutableStateOf<String?>(null)
     /** Counts up whenever a setting is changed, for screens that show settings. */
     var settings by mutableIntStateOf(0); private set
@@ -78,7 +78,7 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
     }
     fun surprise() = choose(garage.cars.filter { it.id != car.id }.random())
     fun step(d: Int) = garage.cars.let { choose(it[(car.index + d + it.size) % it.size]) }
-    fun favourite(c: Car) { favourites = if (c.id in favourites) favourites - c.id else favourites + c.id; store.favourites = favourites; buzz.click() }
+    fun favorite(c: Car) { favorites = if (c.id in favorites) favorites - c.id else favorites + c.id; store.favorites = favorites; buzz.click() }
     fun start() { if (!awake) awake = true; if (!on) Core.ignition(); buzz.thump() }
     fun ignition() { buzz.thump(); awake = true; Core.ignition() }
     /** In the demo and at the roadside the car drives and shifts, whatever the lever says. Touching the lever takes over. */
@@ -86,8 +86,8 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
     fun lever(v: Int) { if (v == lever && !byItself) return; buzz.click(); Core.set(Core.LEVER, v.toDouble()); lever = v }
     fun shift(d: Int) { buzz.click(); Core.shift(d) }
     fun pedals(gas: Double, brake: Double) = Core.pedals(gas, brake)
-    /** ESC eases the throttle so that the tyres don't spin. It is on until you want them to. */
-    fun esc(v: Boolean) { buzz.click(); setting { traction = v }; say(if (v) "ESC on: the tyres keep their grip" else "ESC off: flat out, the tyres can spin") }
+    /** ESC eases the throttle so that the tires don't spin. It is on until you want them to. */
+    fun esc(v: Boolean) { buzz.click(); setting { traction = v }; say(if (v) "ESC on: the tires keep their grip" else "ESC off: flat out, the tires can spin") }
     fun demo(v: Boolean) { buzz.click(); awake = true; Core.set(Core.DEMO, if (v) 1.0 else 0.0) }
 
     // ---- what you see and hear ---------------------------------------------------------------------------------
@@ -153,7 +153,7 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
     // ---- the walk through the simulation, core/show.hpp ----------------------------------------------------------------
     var tour by mutableIntStateOf(0); private set
     fun openTour(first: Int = 0) { if (panel != Panel.NONE) open(panel); if (pace != 1.0) pace(1.0); if (stock) compare(false); if (recording) kept = record(); tour = first; if (first > 0) awake = true; page = Page.TOUR; Core.show(first); canFlip = Core.showSwitch(-1) == 1; flipped = false; Trace.log("tour") { "opened" } }
-    /** Whoever goes past the first page has heard the engine, and finds it running afterwards. */
+    /** Whoever goes past the first page has heard the engine, and finds it running afterward. */
     fun tour(to: Int) { if (page != Page.TOUR || to !in 0 until PAGES) return; pedals(0.0, 0.0); flipped = false; tour = to; if (to > 0) awake = true; Core.show(to); canFlip = Core.showSwitch(-1) == 1; buzz.click() }
     /** The switch of the open page: the muffler off, the turbo with or without the engine, the blow-off valve gone. And back. */
     var canFlip by mutableStateOf(false); private set

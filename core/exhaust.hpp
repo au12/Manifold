@@ -8,7 +8,7 @@
 enum class Part { Pipe, Collector, Turbo, Cat, Resonator, Muffler, Tip, Chamber };
 
 struct PipeSpec {
-    double len, dia, lossHz, gain;              // metres, metres, Hz, 0..1 per pass
+    double len, dia, lossHz, gain;              // meters, meters, Hz, 0..1 per pass
     double res = 0;                             // flow resistance at the inlet, in units of the section's own impedance
     Part   part = Part::Pipe;
     bool   valved = false;                      // an exhaust valve opens a straight path past this section
@@ -17,9 +17,9 @@ struct PipeSpec {
 
 // The system the car left the factory with.
 struct Line {
-    double col = 0.25, front = 0.55, mid = 1.50, rear = 0.50;   // metres
-    double dia = 0.063, tip = 0.075;                            // metres
-    int    tails = 1;                           // tailpipes behind the silencer, for the gas of one bank
+    double col = 0.25, front = 0.55, mid = 1.50, rear = 0.50;   // meters
+    double dia = 0.063, tip = 0.075;                            // meters
+    int    tails = 1;                           // tailpipes behind the muffler, for the gas of one bank
     double quiet = 1.0;                         // how hard the factory muffler works
     bool   cats = true, resonator = true, valve = false;
     double valveRpm = 0.5;                      // share of redline where the valve opens by itself
@@ -47,9 +47,9 @@ struct Fitted {
     int    crossAfter = -1;
     double crossMix = 0;
     double back = 0;                            // steady back pressure at full flow, bar
-    double pops = 1;                            // a catalyst swallows unburnt fuel, an open pipe shows it off
+    double pops = 1;                            // a catalyst swallows unburned fuel, an open pipe shows it off
     double hiss = 1;                            // rushing air at the tip
-    int    can = -1;                            // which section is the silencer
+    int    can = -1;                            // which section is the muffler
     double tuned = 0;                           // its tuned chamber, m3: swallows the drone of everyday driving
 };
 
@@ -110,7 +110,7 @@ static Fitted fitExhaust(const Line& L, const std::vector<PipeSpec>& asWritten, 
     // A can: a plate with holes at either end, glass wool around the pipe between them. More of everything makes it quieter.
     auto wool = [](double q) { return 250 / std::pow(std::max(0.1, q), 1.5); };
     auto can = [&](double len, double dia, double q, double open) { add({len * u, d * dia, wool(q) * open, 0.98 - 0.14 * q, 0.5 * q, Part::Muffler, v, 0.8 * q}); };
-    // A factory silencer that has to be very quiet gets bigger, not denser: more wool would swallow the overtones and leave a hum.
+    // A factory muffler that has to be very quiet gets bigger, not denser: more wool would swallow the overtones and leave a hum.
     const double q = L.quiet, big = std::max(0.0, q - 0.75), wide0 = 1.1 + 1.4 * q + 1.4 * big;
     f.can = static_cast<int>(f.pipes.size());
     if (p.muffler < 2) f.tuned = (p.muffler ? 0.35 : 1) * 0.0107 * std::max(0.0, q - 0.45) * u * u;

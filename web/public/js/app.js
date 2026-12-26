@@ -105,7 +105,7 @@ const app = {
   setLever(v) { if (!this.engine.gears) return; this.lever = v; this.takeOver(true); settings.automatic = v === 1; saveSettings(); this.sound.set('automatic', v === 1); if (!v) this.sound.send({ neutral: true }); else if (v === 2 && !this.snap?.[S.gear]) this.sound.send({ shift: 1 }); this.toldD ||= v === 1; this.deck.tell(); },
   shift(d) { if (this.lever !== 2) { this.lever = 2; this.sound.set('automatic', false); this.deck.tell(); } this.takeOver(true); this.sound.send({ shift: d }); this.revved = true; },
   view(v) { this.stage.look(v); this.deck.tell(); },
-  setEsc(v) { if (!this.engine.gears) return; settings.traction = v; saveSettings(); this.applySettings(); toast(v ? 'ESC on: the tyres keep their grip' : 'ESC off: flat out, the tyres can spin'); },
+  setEsc(v) { if (!this.engine.gears) return; settings.traction = v; saveSettings(); this.applySettings(); toast(v ? 'ESC on: the tires keep their grip' : 'ESC off: flat out, the tires can spin'); },
   setMic(v, say) { const was = settings.mic; settings.mic = v; saveSettings(); this.applySettings(); if (v === 3 && was !== 3) { this.demo = false; toast('Standing by the road. The car drives past by itself'); } else if (say) toast(`Listening: ${MICS[v][0].toLowerCase()}`); this.deck.refresh?.(); this.deck.tell(); },
   setTunnel(v, say) { settings.tunnel = v; saveSettings(); this.applySettings(); if (say) toast(v ? 'In a tunnel' : 'Out of the tunnel'); this.deck.refresh?.(); this.deck.tell(); },
   // The first step of slow motion: a tenth, and a fiftieth at high revs, where a tenth would still be a blur.

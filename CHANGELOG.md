@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.5.2 — 2026-12-26
+
+The Ford Focus RS and its 2.3 EcoBoost join the list, which makes 75 engines, and every app now has US spelling.
+
+### Added
+- **The 2.3 from the Ford Focus RS.** 350 hp at 6,000 rpm and 325 lb-ft held flat from low down, with Ford's own gear ratios, weight and tires, six speeds and four-wheel drive. The exhaust ports join inside the head, so its note is deeper and evener than the other turbo fours'. The valve in the tailpipe opens as the revs climb, and it burbles when you lift, as Ford tuned it to. Its idle, how fast the revs fall and its overtones were compared with a recording of a real one.
+
+### Changed
+- **US spelling everywhere:** tires, favorites, color, liters and the rest, in every app, the installers and the docs. Favorites you had stay where they are.
+
 ## v2.5.1 — 2026-12-26
 
 Twelve new engines, from a Bugatti Chiron to a farm engine of 1909. The static on Android is dealt with at its likely cause, big engines sound fuller on a phone's own speaker, and every app is steadier and easier to use.
@@ -12,7 +22,7 @@ Twelve new engines, from a Bugatti Chiron to a farm engine of 1909. The static o
   - **Porsche 917,** the air-cooled flat-twelve that won Le Mans in 1971.
   - **Bugatti Type 35B,** a supercharged straight-eight of 1927.
   - **Top Fuel dragster.** 11,000 hp of nitromethane, eight pipes that point up and back, and one gear.
-  - **Fiat S76,** the Beast of Turin. Four cylinders of seven litres each, slow enough to count the blasts.
+  - **Fiat S76,** the Beast of Turin. Four cylinders of seven liters each, slow enough to count the blasts.
   - **Toyota GR Yaris,** the first three-cylinder car here.
   - **Honda RC166.** A racing 250 of 1966 with six cylinders and six open megaphones, up to 18,500 rpm.
   - **Kawasaki Ninja H2.** Its supercharger turns nine times as fast as the crank and chirps when you lift.
@@ -46,7 +56,7 @@ Twelve new engines, from a Bugatti Chiron to a farm engine of 1909. The static o
 - **Build shows what you chose:** the rows of kits and maps open at the chosen one and stay where you left them. On phones "Back to stock" can be undone, as on the web.
 - **On a phone on its side** the quiz fits, the apps' first screen has a big engine, and in the browser Build shows more of its parts. Half a screen on Android has a layout of its own.
 - **Large text** on Android is no longer cut off. Small buttons on iPhone and the web are easier to hit.
-- **Easier for everyone:** arrow keys work on the parts and sliders in Build on a computer, screen readers say what is on, quiz marks have shapes as well as colours, and Calm picture follows your phone's own setting until you choose.
+- **Easier for everyone:** arrow keys work on the parts and sliders in Build on a computer, screen readers say what is on, quiz marks have shapes as well as colors, and Calm picture follows your phone's own setting until you choose.
 - **Search looks in all engines** when the chosen family has no match, in the browser and on the desktop.
 - **Today's five** is played once a day on the phones too.
 - **The phone's screen may go dark** while the engine is off or paused.
@@ -71,13 +81,13 @@ Turbos and superchargers sound like the real ones now, a supercharged Mini joins
 - **Every supercharger has its own whine.** The Hellcat's twin screws, the Mini's small Roots, the gasser's big one with its toothed belt and the Spitfire's gear-driven wheel each turn at their own ratio, with their own rotors. The note follows the crank exactly.
 - **Lift, and the whine drops away.** The engine pulls a vacuum behind the shut throttle. On the Mini that vacuum opens a valve around the supercharger, and on the Hellcat the computer opens it. The whine comes back when you press the gas. The gasser has no such valve.
 - **A smaller pulley spins the supercharger faster in the picture too,** and the turbo in the picture turns as fast as the one you hear.
-- **How the sound is made, told anew.** You start the engine and hear it first, then slow it down and follow one cylinder through intake, compression, combustion and exhaust. The flame grows from the plug as a thin blue sheet with curling golden flames behind it, as far as the simulation has burnt the charge. The last pages follow the pressure pulse through the exhaust, then speed the clock up from slow motion to real time until the single pulses are a note. You see the very wave that goes to your speakers, and each page has one sum with the engine's own numbers.
+- **How the sound is made, told anew.** You start the engine and hear it first, then slow it down and follow one cylinder through intake, compression, combustion and exhaust. The flame grows from the plug as a thin blue sheet with curling golden flames behind it, as far as the simulation has burned the charge. The last pages follow the pressure pulse through the exhaust, then speed the clock up from slow motion to real time until the single pulses are a note. You see the very wave that goes to your speakers, and each page has one sum with the engine's own numbers.
 - **Take the muffler off while it runs,** after the four strokes in that walk, and hear and see what the pipe does. There is no sound file to swap, only a pipe in the simulation.
 - **The air in the cylinders never stands still.** It streams in past the valve, winds up into a spiral and keeps turning while the piston turns around at the bottom. As the piston squeezes it flat, it spins faster.
 - **Spark and fire are clearer, most of all in slow motion.** The spark comes first and lights up the plug, the valves and the piston. The flame starts as a crisp, folded sheet of blue, and golden tongues with dark gaps between them follow. What is left streams to the exhaust valve in streaks, and its pattern no longer jumps when that valve opens.
 - **Zoom in on the fire.** Zooming in now goes to the cylinders that face you, and up to three times closer, so you can watch the air curl and the flame spread. Until now it went to the middle of everything, and the cylinders slid off the screen. Slow motion reminds you of it. The engine fades out behind the instruments meanwhile, so you can still read them.
 - **Slow goes down to 1,000 times.** Until now it stopped at 200. A spark lasts two seconds there, and you can follow its arcs.
-- **A new engine list.** Every engine has its own picture, drawn from the model you see running: a V8 looks like a V8, a rotary like a rotary, with its own turbos, carburettors and exhaust, and the paint the real one is known for. The cards have more room, each group says how many it holds, and the list opens at the engine you have.
+- **A new engine list.** Every engine has its own picture, drawn from the model you see running: a V8 looks like a V8, a rotary like a rotary, with its own turbos, carburetors and exhaust, and the paint the real one is known for. The cards have more room, each group says how many it holds, and the list opens at the engine you have.
 - **The arrows for the next and previous engine stay put.** They used to move with the length of the engine's name. Now you can keep pressing in one spot.
 - **The K04 kits are for the Volkswagen CC only,** the car with the first EA888. That is the engine they were built for.
 
@@ -95,16 +105,16 @@ The engines sound, rev and pull like the real cars now, the picture runs at thei
 ### Added
 
 - **See how the sound is made.** The first time you open the app, you follow one breath of air: drawn in cool and blue, squeezed until the blue fades, lit by the spark, let out into the header, thrown back and forth in the pipe, and out of the tailpipe as sound. It is the engine you hear, running up to 250 times slower. Nothing is a film: the flame, the numbers and the curves come from the simulation, with the sum behind each step. Then you hear single bangs speed up until they are a note, and you hold the gas yourself. Skip it if you like. It is under How the sound is made, on the start screen and in Settings, on every device.
-- **You can see the engine breathe.** Cool blue air streams into each cylinder and curls. It fades as the piston squeezes it, a violet spark lights it, and the fire spreads from the plug, white and then orange. What is left leaves through the exhaust valve as warm gas and runs on down the header. All of it is what the simulation is doing in that cylinder at that moment: how much air came in, how hot it is and how much has burnt. At idle you see each cylinder fire, at the redline they all glow orange, and slow motion shows every step. Diesels burn where their jets of fuel reach, two-strokes fill through the ports in their walls, and a rotary carries three charges around each rotor. In every app.
-- **An ESC button, on by default.** It stands above the gas in every app, on `F` and on button B of a gamepad. ESC works out how much torque the tyres can take in this gear, opens the throttle that far and eases it on from there. Until now 32 of the 57 cars, bikes and trucks spun their wheels flat out from a standstill, even with the traction control in Settings. With ESC none does, at 3% more time to 100 km/h at most, and the spark no longer stutters. The button's light flickers while it steps in. Switch it off for burnouts. It replaces the traction control and keeps your choice.
+- **You can see the engine breathe.** Cool blue air streams into each cylinder and curls. It fades as the piston squeezes it, a violet spark lights it, and the fire spreads from the plug, white and then orange. What is left leaves through the exhaust valve as warm gas and runs on down the header. All of it is what the simulation is doing in that cylinder at that moment: how much air came in, how hot it is and how much has burned. At idle you see each cylinder fire, at the redline they all glow orange, and slow motion shows every step. Diesels burn where their jets of fuel reach, two-strokes fill through the ports in their walls, and a rotary carries three charges around each rotor. In every app.
+- **An ESC button, on by default.** It stands above the gas in every app, on `F` and on button B of a gamepad. ESC works out how much torque the tires can take in this gear, opens the throttle that far and eases it on from there. Until now 32 of the 57 cars, bikes and trucks spun their wheels flat out from a standstill, even with the traction control in Settings. With ESC none does, at 3% more time to 100 km/h at most, and the spark no longer stutters. The button's light flickers while it steps in. Switch it off for burnouts. It replaces the traction control and keeps your choice.
 - **The firing order, seen from above.** The cylinders stand where they stand in the engine. Each lights up as it burns, and a spark runs to the one that fires next. A pale blue ring means there was no spark, at the rev limiter for example. It takes the place of the scrolling stroke chart.
 
 ### Changed
 
 - **The engine turns at its real speed.** The picture used to be slowed as soon as the engine did more than two turns a second. Now pistons, crank, valves, turbo and road move as fast as you hear them, with the blur your eye would see, and the cylinders glow instead of flickering. To follow the pistons, use Slow, or switch on Slowed picture under Settings, Picture.
 - **The web, Windows and Mac app is a cockpit now, like the phone apps.** Brake and gas sit in the bottom corners, and the instruments are always in view between them. One row holds the N-D-M lever, the tools and a round start button, and the engine has the rest of the window. On a phone it is the phone apps' screen. Nothing was removed: every part, map, microphone, instrument, key and link is still there.
-- **The sound, from the valves to the microphone.** All engines rang at the same few notes, which made them sound generated. Now every car has its own pipe run, cast manifolds and silencer, gas leaves the valves as fast as it really can, and nothing rings on its own while the revs climb. Four-cylinders, the EA888 most of all, are less deep and less harsh: a factory silencer now swallows the drone of everyday driving, as a real one does.
-- **Revs and speed like the real car.** Real gear ratios, weights, drag, tyres and turbo lag. A Golf GTI needs 1 second from idle to the redline in neutral instead of 0.5, and 6.6 seconds to 100 km/h.
+- **The sound, from the valves to the microphone.** All engines rang at the same few notes, which made them sound generated. Now every car has its own pipe run, cast manifolds and muffler, gas leaves the valves as fast as it really can, and nothing rings on its own while the revs climb. Four-cylinders, the EA888 most of all, are less deep and less harsh: a factory muffler now swallows the drone of everyday driving, as a real one does.
+- **Revs and speed like the real car.** Real gear ratios, weights, drag, tires and turbo lag. A Golf GTI needs 1 second from idle to the redline in neutral instead of 0.5, and 6.6 seconds to 100 km/h.
 - **Pops only where they belong.** Most stock cars don't pop when you lift. A few do because the real ones do, such as the RS3 and the C63. The Street, Race and Pops and bangs maps add them back, in that order. Anti-lag bangs only in gear. Lift off in automatic and the car holds its gear for a while instead of shifting up at once. Downshifts no longer crack, and a road car's rev limiter stutters instead of thumping.
 - **You stand behind the car.** The microphone outside hears the pipes first and the engine from further away, so at idle a V8 rumbles instead of ticking. The level control no longer pumps, so a pull swells and idle is quiet. Switching the microphone or slow motion no longer clicks, and lifting off under boost no longer cracks.
 - **Nothing goes through anything else.** On some engines the header pipes ran straight through the cylinders. The pipes, crank, valve gear and intake of all 61 engines are laid out anew, the way they run on a real one, with every exhaust you can fit. A test checks every pair of parts, turning and taken apart.
@@ -146,7 +156,7 @@ Manifold for Android, iPhone and iPad: native apps with the whole simulation ins
 - **A layout made for thumbs.** The engine fills the screen, and the pedals sit where your thumbs are: hold one and slide up to press harder. The gas pedal's holes glow with the heat of the exhaust. On its side, the phone puts a pedal at each corner; a tablet puts the instruments between them.
 - **One gear lever: N, D, M.** N revs freely, D drives and shifts by itself, and M gives you a paddle above each pedal.
 - **An engine you can feel.** It ticks at idle, kicks on each pop and shakes at the limiter, on phones that can. The engine also turns a little as you tilt your hand.
-- **All of the rest:** 61 engines with favourites and search, every exhaust part and tune, the dyno, slow motion, five instruments to swipe through, the microphones and the tunnel, the demo drive, recording to a WAV file you can share, and Guess the engine with the same five a day as the web app.
+- **All of the rest:** 61 engines with favorites and search, every exhaust part and tune, the dyno, slow motion, five instruments to swipe through, the microphones and the tunnel, the demo drive, recording to a WAV file you can share, and Guess the engine with the same five a day as the web app.
 - **Check everything, reports and debug mode** in both apps, as in the web app.
 
 ## v2.2.0 — 2026-12-24
@@ -187,7 +197,7 @@ Firing Order leaves the terminal. It now has a face, sixty engines, an exhaust a
 ### Added
 
 - **An engine you can see into.** Every engine is drawn as a working cutaway from the numbers the simulation uses: pistons, rods, valves, cams, turbos, superchargers, rotors and propellers. Turn it, zoom in, or take it apart. It stands on its own rev counter.
-- **Forty engines, for sixty in all.** Including the BMW N55, S54, S65 and S85, Audi RS3, Nissan RB26 and VR38, Honda F20C with VTEC, Ferrari F40, Lexus LFA, Mazda 787B, a John Deere B and a chainsaw. The earlier ones now carry the name of the car they were modelled on.
+- **Forty engines, for sixty in all.** Including the BMW N55, S54, S65 and S85, Audi RS3, Nissan RB26 and VR38, Honda F20C with VTEC, Ferrari F40, Lexus LFA, Mazda 787B, a John Deere B and a chainsaw. The earlier ones now carry the name of the car they were modeled on.
 - **Exhaust parts.** Headers, catalyst, middle section, muffler, exit, valve, material and diameters. On cars, straight pipes come out 14 to 21 dB louder than stock, and equal-length headers take the rumble out of a Subaru, because the pipes themselves change.
 - **A tune.** Pops and burble (amount, loudness, character, how long, from what speed), brap on quick shifts, anti-lag, launch control, limiter type, boost, turbo size, blow-off or flutter, cam, redline, idle, flywheel and final drive.
 - **A dyno.** Every change is measured in the background against stock, for power and loudness. Hold a button to hear stock again.

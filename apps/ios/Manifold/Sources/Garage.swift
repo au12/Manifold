@@ -20,19 +20,19 @@ struct Kit { let name: String; let text: String; let set: [(id: Int, v: Double)]
 
 final class Car: Identifiable {
     let index: Int, id: String, name: String, short: String, code: String, blurb: String, note: String, family: String, layout: String, words: String, order: String
-    let hp: Int, redline: Int, gears: Int, litres: Double, turbo: Bool, stock: [Double], presets: [Kit], maps: [Kit], exhaust: [Section], tune: [Section]
+    let hp: Int, redline: Int, gears: Int, liters: Double, turbo: Bool, stock: [Double], presets: [Kit], maps: [Kit], exhaust: [Section], tune: [Section]
 
     init(_ i: Int, _ o: [String: Any]) {
         func s(_ k: String) -> String { o[k] as? String ?? "" }; func n(_ k: String) -> Double { (o[k] as? NSNumber)?.doubleValue ?? 0 }
         index = i; id = s("id"); name = s("name"); short = s("short"); code = s("code"); blurb = s("blurb"); note = s("note"); family = s("family"); layout = s("layout"); words = s("words"); order = s("order")
-        hp = Int(n("hp")); redline = Int(n("redline")); gears = Int(n("gears")); litres = n("litres"); turbo = o["turbo"] as? Bool ?? false
+        hp = Int(n("hp")); redline = Int(n("redline")); gears = Int(n("gears")); liters = n("liters"); turbo = o["turbo"] as? Bool ?? false
         var b = [Double](repeating: 0, count: Int(MF_BUILD)); for (id, v) in Car.pairs(o["stock"]) { b[id] = v }; stock = b
         func kits(_ k: String) -> [Kit] { Car.list(o[k]).map { Kit(name: $0["name"] as? String ?? "", text: $0["text"] as? String ?? "", set: Car.pairs($0["set"])) } }
         presets = kits("presets"); maps = kits("maps"); exhaust = Car.list(o["exhaust"]).map(Car.section); tune = Car.list(o["tune"]).map(Car.section)
     }
     /// How many settings of `b` aren't stock.
     func changes(_ b: [Double]) -> Int { (20...59).filter { abs(b[$0] - stock[$0]) > 1e-6 }.count }
-    var facts: String { [layout, litres > 0 ? String(format: "%.1f L", litres) : nil, hp > 0 ? "\(commas(Double(hp))) hp" : nil].compactMap { $0?.replacingOccurrences(of: " ", with: "\u{00a0}") }.joined(separator: " · ") }
+    var facts: String { [layout, liters > 0 ? String(format: "%.1f L", liters) : nil, hp > 0 ? "\(commas(Double(hp))) hp" : nil].compactMap { $0?.replacingOccurrences(of: " ", with: "\u{00a0}") }.joined(separator: " · ") }
 
     private static func list(_ v: Any?) -> [[String: Any]] { v as? [[String: Any]] ?? [] }
     private static func pairs(_ v: Any?) -> [(id: Int, v: Double)] { (v as? [[NSNumber]] ?? []).map { ($0[0].intValue, $0[1].doubleValue) } }

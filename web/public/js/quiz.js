@@ -23,7 +23,7 @@ export function makeRound(engines, count, hard, r) {
 }
 const MODES = { daily: ['today', 'Today\'s five', 'The same five for everyone, new every day'], easy: ['note', 'Easy ten', 'Engines that sound nothing alike'], hard: ['wave', 'Hard ten', 'Close relatives, every time'], endless: ['endless', 'Endless', 'Hard, until you miss one'] };
 const said = (marks) => ({ role: 'img', 'aria-label': [['y', 'right'], ['h', 'with a hint'], ['n', 'wrong']].map(([m, word]) => [marks.filter((q) => q === m).length, word]).filter(([n]) => n).map((q) => q.join(' ')).join(', ') || 'None answered yet' });
-const facts = (e) => [layoutName(e), e.litres && `${e.litres.toFixed(1)} L`, e.hp && `${e.hp.toLocaleString('en-US')} hp`, e.years].filter(Boolean).join(' \u00b7 ');
+const facts = (e) => [layoutName(e), e.liters && `${e.liters.toFixed(1)} L`, e.hp && `${e.hp.toLocaleString('en-US')} hp`, e.years].filter(Boolean).join(' \u00b7 ');
 
 export class Quiz {
   constructor(app) { this.app = app; this.box = $('#quiz'); this.on = false; this.phase = 'menu'; }

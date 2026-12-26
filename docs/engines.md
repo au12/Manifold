@@ -1,6 +1,6 @@
 # The engines
 
-Seventy-four, in the order the app lists them. This page is written from `core/garage.hpp` by `npm run build -- --docs`.
+Seventy-five, in the order the app lists them. This page is written from `core/garage.hpp` by `npm run build -- --docs`.
 
 ## Sixes
 
@@ -24,6 +24,7 @@ Seventy-four, in the order the app lists them. This page is written from `core/g
 | Volkswagen Golf GTI (Mk7) | EA888 Gen 3 | 2013-2020 | 220 hp | 6,800 | Four pulses in two turns make a plain, buzzy note. The turbo mutes it, and the DSG's late spark puts a thud between gears. |
 | Volkswagen CC 2.0 TSI | EA888 Gen 1 | 2009-2012 | 200 hp | 6,800 | A small turbo bolted almost to the head wakes early and rounds off every pulse. What is left is a soft four-cylinder thrum under a clear whistle. |
 | Mitsubishi Lancer Evolution IX | 4G63T | 2005-2007 | 286 hp | 7,300 | An iron-block four at high boost. Hard, flat and angry, with flutter when you lift. |
+| Ford Focus RS (Mk3) | 2.3 EcoBoost | 2016-2018 | 350 hp | 6,800 | The exhaust ports join inside the head, so short, equal pipes give a deep, even four. A valve in the tailpipe opens it up, and Ford tuned in burbles when you lift. |
 | Mini Cooper S (R53) | W11 1.6 supercharged | 2005-2006 | 168 hp | 6,950 | A belt turns two rotors twice as fast as the engine, twelve gulps of air per turn of the crank: the whine. Lift, and a bypass opens and hushes it. |
 | Honda S2000 (AP1) | F20C | 1999-2003 | 240 hp | 9,000 | Two engines in one: at 6,000 rpm it switches to a second, wilder set of cam lobes and the note hardens at once. |
 | Honda Integra Type R (DC5) | K20A | 2001-2006 | 217 hp | 8,400 | Induction noise leads here: a short intake and big cams make it bark through the airbox past 5,800. |
@@ -52,7 +53,7 @@ Seventy-four, in the order the app lists them. This page is written from `core/g
 | Ford Mustang GT | 5.0 Coyote | 2015-2023 | 435 hp | 7,500 | The same uneven beat as any American V8, but four valves per cylinder let it rev on to 7,500 and turn from burble to roar. |
 | Ford Mustang Shelby GT350 | 5.2 Voodoo | 2015-2020 | 526 hp | 8,250 | An American V8 with a flat-plane crank: the banks take turns, the burble goes, and a harder, higher bark takes its place. |
 | Dodge Challenger SRT Hellcat | 6.2 Hemi supercharged | 2015-2023 | 707 hp | 6,200 | The whine is the supercharger's rotors meshing, tied exactly to engine speed. Under it sits a cross-plane rumble. |
-| Ford Mustang Mach 1 (1969) | 428 Cobra Jet | 1969-1970 | 335 hp | 5,800 | Seven litres, a big cam and carburettors. At idle exhaust leaks back into the intake, so it lopes and never beats the same way twice. |
+| Ford Mustang Mach 1 (1969) | 428 Cobra Jet | 1969-1970 | 335 hp | 5,800 | Seven liters, a big cam and carburetors. At idle exhaust leaks back into the intake, so it lopes and never beats the same way twice. |
 | Chevrolet Bel Air drag gasser (1955) | Blown 400 small-block | drag strip | 750 hp | 7,200 | No mufflers at all: a pipe per cylinder into a short collector, and a belt-driven blower on top. |
 | Mercedes-Benz C 63 AMG (W204) | M156 6.2 | 2007-2015 | 451 hp | 7,200 | A cross-plane V8 that revs like a race engine. Deep at idle, thunder at 7,000, with snaps on the way down. |
 | BMW M3 (E92) | S65B40 | 2007-2013 | 414 hp | 8,300 | Small cylinders, a stiff block and a throttle for each: a cross-plane V8 that wails instead of rumbling. |
@@ -78,8 +79,8 @@ Seventy-four, in the order the app lists them. This page is written from `core/g
 |---|---|---|---|---|---|
 | Porsche 911 Carrera (993) | M64 3.6 | 1994-1998 | 272 hp | 6,800 | Cooling fins, a fan and no water jacket: you hear the metal. Two threes, breathing out behind the rear axle. |
 | Porsche 911 GT3 (992) | 4.0 flat-six | 2021-today | 502 hp | 9,000 | Individual throttles and a race-bred valvetrain. Below 5,000 it growls, above 7,000 it shrieks. |
-| Subaru Impreza WRX STI | EJ257 | 2004-2021 | 300 hp | 6,900 | The rumble is a plumbing accident: two cylinders have a metre more pipe to the turbo. Fit equal-length headers and it vanishes. |
-| Volkswagen Beetle 1600 | Type 1 1600 | 1971-1979 | 50 hp | 4,600 | Two pea-shooter tailpipes with tiny silencers whistle along with every pulse. The fan does the rest. |
+| Subaru Impreza WRX STI | EJ257 | 2004-2021 | 300 hp | 6,900 | The rumble is a plumbing accident: two cylinders have a meter more pipe to the turbo. Fit equal-length headers and it vanishes. |
+| Volkswagen Beetle 1600 | Type 1 1600 | 1971-1979 | 50 hp | 4,600 | Two pea-shooter tailpipes with tiny mufflers whistle along with every pulse. The fan does the rest. |
 
 ## Rotaries
 
@@ -109,14 +110,14 @@ Seventy-four, in the order the app lists them. This page is written from `core/g
 
 | Engine | Code | Years | Rated | Redline | Why it sounds like that |
 |---|---|---|---|---|---|
-| Volvo FH semi-truck | D13 diesel | 2005-today | 500 hp | 2,150 | Thirteen litres that never pass 2,150 rpm. Clatter from the injection, and a turbo whistling the tune. |
+| Volvo FH semi-truck | D13 diesel | 2005-today | 500 hp | 2,150 | Thirteen liters that never pass 2,150 rpm. Clatter from the injection, and a turbo whistling the tune. |
 | Dodge Ram 2500 Cummins | 5.9 24-valve | 1998-2007 | 325 hp | 3,300 | A truck engine in a pickup. Big mechanical clatter at idle, then the turbo takes over completely. |
 | John Deere Model B tractor | 2.9 twin | 1935-1952 | 25 hp | 1,350 | Two sideways cylinders fire 180 degrees apart, then rest for 540. Farmers called it Johnny Popper. |
 | Ford Model T | 2.9 flathead four | 1908-1927 | 20 hp | 1,900 | Low compression, tiny valves and a pipe out of the back. It putters. Fifteen million were sold sounding like this. |
 | Professional chainsaw | 70 cc two-stroke | any forest | 5.6 hp | 13,000 | A two-stroke with a box instead of a tuned pipe. No gears, no road: just revs and a chain to drag round. The brake pedal is the wood. |
-| Supermarine Spitfire | Rolls-Royce Merlin | 1936-1948 | 1470 hp | 3,000 | Twelve cylinders, twelve stubby pipes, no silencer. The propeller turns at half speed and chops everything. |
+| Supermarine Spitfire | Rolls-Royce Merlin | 1936-1948 | 1470 hp | 3,000 | Twelve cylinders, twelve stubby pipes, no muffler. The propeller turns at half speed and chops everything. |
 | Wright R-1820 Cyclone | R-1820 radial | 1931-1950s | 1000 hp | 2,400 | Nine cylinders in a star around one crankpin, firing every second one: 1-3-5-7-9-2-4-6-8. The pipes differ in length, so it chuffs. |
-| Fiat S76, the Beast of Turin | 28.4 four | 1910-1911 | 290 hp | 1,900 | Each cylinder holds seven litres and ends in a short open pipe. At idle you can count the blasts, and whatever hasn't burnt by then burns outside. |
+| Fiat S76, the Beast of Turin | 28.4 four | 1910-1911 | 290 hp | 1,900 | Each cylinder holds seven liters and ends in a short open pipe. At idle you can count the blasts, and whatever hasn't burned by then burns outside. |
 | Detroit Diesel 8V-71 truck | 8V-71N two-stroke diesel | 1957-1995 | 318 hp | 2,250 | A two-stroke fires on every turn, so at 2,100 rpm it sounds like 4,200. The blower that feeds its cylinders from below screams along. |
 | Fairbanks-Morse farm engine | Type T, 2 hp | 1909 | 2 hp | 420 | When it runs fast enough it props its exhaust valve open and coasts. Slower, it fires once. The gas sets the speed, and the brake is the work. |
 | The Fart Engine | 100 cc, natural gas | after lunch | 1 hp | 8,000 | One loose valve and a pressure problem. Press the gas to let it out, hold the brake to hold it in. Physically accurate, sadly. |

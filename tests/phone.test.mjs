@@ -94,12 +94,12 @@ test('when a phone is turned, the engine keeps its size and glides to its new pl
 });
 test('the firing order is the web\'s, mark for mark', async () => {
   globalThis.ResizeObserver ||= class { observe() {} }; globalThis.devicePixelRatio ||= 1; const { Order, cycleOf } = await import('../web/public/js/panels.js'), { S } = await import('../web/public/js/audio.js');
-  const colour = (c) => { const h = /^#(..)(..)(..)$/.exec(c); return h ? [...h.slice(1).map((v) => parseInt(v, 16) / 255), 1] : c.match(/[\d.]+/g).map(Number).map((v, i) => (i < 3 ? v / 255 : v)); }, runs = {}; let n = 0, worst = 0;
+  const color = (c) => { const h = /^#(..)(..)(..)$/.exec(c); return h ? [...h.slice(1).map((v) => parseInt(v, 16) / 255), 1] : c.match(/[\d.]+/g).map(Number).map((v, i) => (i < 3 ? v / 255 : v)); }, runs = {}; let n = 0, worst = 0;
   for (const row of (await order).trim().split('\n').map((l) => JSON.parse(l))) {
     const e = engines.find((q) => q.id === row.id), key = `${row.id} at ${row.rpm}`, out = []; let path = [];
-    // What the web puts on its canvas: every line, every disc with its colours from the middle out, every word.
-    const paint = (c) => (typeof c === 'string' ? [[0, colour(c)]] : c.stops.map(([t, q]) => [t, colour(q)]));
-    const pen = { setTransform() {}, clearRect() {}, beginPath() { path = []; }, moveTo(x, y) { path.push([x, y]); }, lineTo(x, y) { path.push([x, y]); }, arc(x, y, r) { path = { x, y, r }; }, createRadialGradient: () => { const stops = []; return { stops, addColorStop: (...s) => stops.push(s) }; }, fillText(t, x, y) { out.push([`word ${t}`, [x, y, parseFloat(this.font.slice(4))], [[0, colour(this.fillStyle)]]]); },
+    // What the web puts on its canvas: every line, every disc with its colors from the middle out, every word.
+    const paint = (c) => (typeof c === 'string' ? [[0, color(c)]] : c.stops.map(([t, q]) => [t, color(q)]));
+    const pen = { setTransform() {}, clearRect() {}, beginPath() { path = []; }, moveTo(x, y) { path.push([x, y]); }, lineTo(x, y) { path.push([x, y]); }, arc(x, y, r) { path = { x, y, r }; }, createRadialGradient: () => { const stops = []; return { stops, addColorStop: (...s) => stops.push(s) }; }, fillText(t, x, y) { out.push([`word ${t}`, [x, y, parseFloat(this.font.slice(4))], [[0, color(this.fillStyle)]]]); },
       fill() { out.push(['disc', [path.x, path.y, path.r], paint(this.fillStyle)]); }, stroke() { out.push([path.r ? 'ring' : 'line', path.r ? [path.x, path.y, path.r, this.lineWidth] : [...path.flat(), this.lineWidth], paint(this.strokeStyle)]); } };
     const snap = new Float32Array(1404); snap[S.rpm] = row.rpm; snap[S.cycle] = cycleOf(e); snap[S.seconds] = 5; snap[S.events] = 0; const t = runs[key] ||= new Order({ getContext: () => null }); if (t.n === undefined) { t.take(snap); const news = []; e.cyl.forEach((_, c) => { if (c !== 5) news.unshift([0.004 * (c % 4), c, c % 7 === 3 ? 2 : c % 4 === 2 ? 1 : 0]); }); news.forEach((q, i) => snap.set(q, S.event + i * 3)); snap[S.events] = news.length; t.take(snap); }
     t.b.x = pen; t.b.w = row.w; t.b.h = row.h; t.b.fresh = true; t.draw(e, snap, row.turned, row.rpm * 6, 0.5);
@@ -110,7 +110,7 @@ test('the firing order is the web\'s, mark for mark', async () => {
       else if (op === 7) { const m = v[i + 4], c = []; for (let k = 0; k < m; k++) c.push([v[i + 5 + k * 5], v.slice(i + 6 + k * 5, i + 10 + k * 5)]); mine.push(['disc', [v[i + 1], v[i + 2], v[i + 3]], c]); i += 5 + m * 5; } else { const m = v[i + 9]; assert.equal(v[i + 4], 2); mine.push([`word ${String.fromCharCode(...v.slice(i + 10, i + 10 + m))}`, [v[i + 1], v[i + 2], v[i + 3]], [[0, v.slice(i + 5, i + 9)]]]); i += 10 + m; }
     }
     const where = `${key}, ${row.w} by ${row.h}, ${row.turned} degrees`; assert.deepEqual(mine.map((q) => q[0]), out.map((q) => q[0]), `${where}: the same marks in the same order`);
-    mine.forEach((q, i) => { const w = out[i]; q[1].forEach((x, k) => { worst = Math.max(worst, Math.abs(x - w[1][k])); assert.ok(Math.abs(x - w[1][k]) < 0.05, `${where}, ${q[0]} ${i}: ${q[1]} here, ${w[1]} on the web`); }); assert.equal(q[2].length, w[2].length, where); q[2].forEach(([t, c], k) => { assert.ok(Math.abs(t - w[2][k][0]) < 1e-3, where); c.forEach((x, j) => assert.ok(c[3] < 0.004 || Math.abs(x - w[2][k][1][j]) < 0.02, `${where}, ${q[0]} ${i}: colour ${c} here, ${w[2][k][1]} on the web`)); }); n++; });
+    mine.forEach((q, i) => { const w = out[i]; q[1].forEach((x, k) => { worst = Math.max(worst, Math.abs(x - w[1][k])); assert.ok(Math.abs(x - w[1][k]) < 0.05, `${where}, ${q[0]} ${i}: ${q[1]} here, ${w[1]} on the web`); }); assert.equal(q[2].length, w[2].length, where); q[2].forEach(([t, c], k) => { assert.ok(Math.abs(t - w[2][k][0]) < 1e-3, where); c.forEach((x, j) => assert.ok(c[3] < 0.004 || Math.abs(x - w[2][k][1][j]) < 0.02, `${where}, ${q[0]} ${i}: color ${c} here, ${w[2][k][1]} on the web`)); }); n++; });
   }
   assert.ok(n > 5000, `${n}`); console.log(`# ${n} marks, at most ${worst.toFixed(3)} of a point apart`);
 });
@@ -141,7 +141,7 @@ test('the iPhone\'s picture has no name the engine\'s code has too', async () =>
     const theirs = new Set(files.flatMap((f) => names(readFileSync(join(root, f), 'utf8')))), own = names(readFileSync(join(root, 'apps/ios/Manifold/Sources/Picture.mm'), 'utf8'));
     assert.ok(own.length > 3 && theirs.has('Engine')); assert.deepEqual(own.filter((n) => theirs.has(n)), []);
 });
-test('and give the web\'s colours, wherever the light falls', async () => {
+test('and give the web\'s colors, wherever the light falls', async () => {
   const { SHADERS } = await import('../web/public/js/gl.js'), rows = await compareShaders(SHADERS, readFileSync(join(root, 'apps/ios/Manifold/Sources/Shaders.h'), 'utf8'), join(root, 'build/phone'), cxx);
   for (const { name, lit, worst } of rows) { assert.ok(lit > 10000, `${name}: only ${lit} points are lit`); assert.ok(worst < 1e-4, `${name} is off by up to ${worst}`); }
 });

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // The engine standing on its own rev counter: camera, floor and light, and what every part should be doing now.
 // The same picture as web/public/js/stage.js, framed for a screen held in the hand: the camera finds the place
-// from which this engine fills the space it is given, and the pipes come towards you. Change both together.
+// from which this engine fills the space it is given, and the pipes come toward you. Change both together.
 #pragma once
 #include <chrono>
 #include <deque>
@@ -16,7 +16,7 @@ namespace flag { enum { running = 1, limiter = 2, shifting = 4, slipping = 8, tr
 inline double niceTop(double red) { const double s = red > 12000 ? 2000 : red <= 2400 ? 250 : red <= 4800 ? 500 : 1000; return std::ceil(red * 1.06 / s) * s; }
 
 // ---- flat shapes on the screen: the floor under the engine, and what lies over it -------------------------------
-struct Corner { float x, y; uint8_t r, g, b, a; };                                // clip space, colour times alpha
+struct Corner { float x, y; uint8_t r, g, b, a; };                                // clip space, color times alpha
 struct Ink { double r = 1, g = 1, b = 1, a = 1; Ink fade(double k) const { return {r, g, b, a * k}; } };
 inline Ink rgb(double r, double g, double b, double a = 1) { return {r / 255, g / 255, b / 255, a}; }
 inline Ink ink(V3 c, double a = 1) { return {c.x, c.y, c.z, a}; }
@@ -35,20 +35,20 @@ public:
         const double o[4] = {-h - px / 2, -h + px / 2, h - px / 2, h + px / 2}; const auto at = [&](P2 p, double k) { return P2{p.x + nx * k, p.y + ny * k}; };
         for (int k = 0; k < 3; ++k) quad(at(a, o[k]), at(b, o[k]), at(b, o[k + 1]), at(a, o[k + 1]), k ? x : x0, k ? y : y0, k == 2 ? y0 : y, k == 2 ? x0 : x);
     }
-    // A strip between two rows of points, each step with its own colour.
+    // A strip between two rows of points, each step with its own color.
     void band(const std::vector<P2>& a, const std::vector<P2>& b, const std::vector<Ink>& c) {
         for (size_t k = 0; k + 1 < a.size(); ++k) {
             quad(a[k], a[k + 1], b[k + 1], b[k], c[k], c[k + 1], c[k + 1], c[k]);
             for (int side = 0; side < 2; ++side) { const auto& p = side ? b : a; const auto& q = side ? a : b; const P2 u = away(p[k], q[k]), w = away(p[k + 1], q[k + 1]); quad(p[k], p[k + 1], w, u, c[k], c[k + 1], c[k + 1].fade(0), c[k].fade(0)); }
         }
     }
-    // Light pooling in an ellipse, from the middle out through three colours to nothing.
+    // Light pooling in an ellipse, from the middle out through three colors to nothing.
     void pool(P2 c, double rx, double ry, Ink in, Ink mid, Ink out) {
         const int n = 48; const auto at = [&](int k, double r) { const double a = k * TURN / n; return P2{c.x + std::cos(a) * rx * r, c.y + std::sin(a) * ry * r}; };
         const Ink half{(in.r + mid.r) / 2, (in.g + mid.g) / 2, (in.b + mid.b) / 2, in.a * 0.62 + mid.a * 0.38}, far{(mid.r + out.r) / 2, (mid.g + out.g) / 2, (mid.b + out.b) / 2, mid.a * 0.36};
         for (int k = 0; k < n; ++k) { tri(c, at(k, 0.26), at(k + 1, 0.26), in, half, half); quad(at(k, 0.26), at(k + 1, 0.26), at(k + 1, 0.55), at(k, 0.55), half, half, mid, mid); quad(at(k, 0.55), at(k + 1, 0.55), at(k + 1, 0.78), at(k, 0.78), mid, mid, far, far); quad(at(k, 0.78), at(k + 1, 0.78), at(k + 1, 1), at(k, 1), far, far, out, out); }
     }
-    // A whole number, centred on a point.
+    // A whole number, centered on a point.
     void number(int n, P2 c, double size, Ink x) {
         char t[12]; std::snprintf(t, sizeof t, "%d", n); double w = 0; for (char* q = t; *q; ++q) w += DIGITS[*q - '0'].wide;
         const double k = size / 1000; double X0 = c.x - w * k / 2; const double Y0 = c.y + DIGIT_CAP * k / 2;
@@ -151,7 +151,7 @@ public:
         deg = std::fmod(deg + moved, cyc * 6); turned += moved; speed = seen * 360; needle = s ? mix(needle, rpm, ease(dt, 38)) : 0;      // the needle glides between two snapshots
         spool += dt * (s ? whirl(rpm, s[snap::spool], s[snap::wheel], pace, slowed) : 0);
         load = mix(load, on ? std::max(0.08, clamp((s[snap::map] - 0.25) / (0.8 + boost))) : 0, k); heat = mix(heat, s ? clamp(s[snap::heat] * 0.95 + (on ? 0.06 : 0)) : 0, ease(dt, 1.6));
-        const double torque = s ? clamp(s[snap::nm] / (spec.litres * 100 * (1 + boost)), -1, 1.4) : 0;
+        const double torque = s ? clamp(s[snap::nm] / (spec.liters * 100 * (1 + boost)), -1, 1.4) : 0;
         for (double left = std::min(dt, 0.1); left > 0; left -= 0.008) {                       // small steps, or a slow frame would throw the engine off its mounts
             const double h = std::min(left, 0.008); rockV += ((torque * 0.045 - rock) * 180 - rockV * 14) * h + (on ? (chance() - 0.5) * 0.11 * (1 - clamp(rpm / 3000)) : 0) + (spec.flap && s ? (chance() - 0.5) * 0.6 * s[snap::lips] : 0); rock = clamp(rock + rockV * h, -0.12, 0.12);
         }
@@ -200,7 +200,7 @@ private:
         model->gain = flash = n > 1 ? clamp(by / 18 * (0.5 + 0.5 / fresh), 1, 9) : 1; return at;
     }
 
-    // Where to stand. On a tall screen you look down on the engine from behind, so the pipes and their flames come towards you.
+    // Where to stand. On a tall screen you look down on the engine from behind, so the pipes and their flames come toward you.
     Shot shot() const {
         const bool tall = area.h > area.w * 0.86, rotary = spec.kind == Kind::Rotary;
         switch (view) {
@@ -271,7 +271,7 @@ private:
     void drawFloor(double dt, double rpm, int flags, const float* s, double pace) {
         const double right = std::atan2(cam.right.z, cam.right.x), R = now[RADIUS], mx = now[AT_X], mz = now[AT_Z], low = now[LOW]; Painter& x = floor;
         const auto ground = [&](double gx, double gz) { const Seen p = project(cam.vp, {gx, low, gz}); return P2{(p.x * 0.5 + 0.5) * W, (0.5 - p.y * 0.5) * H}; };
-        const auto at = [&](double r, double a) { return ground(mx + std::cos(right + a) * r, mz + std::sin(right + a) * r); };               // 0: screen right, 90 degrees: towards you
+        const auto at = [&](double r, double a) { return ground(mx + std::cos(right + a) * r, mz + std::sin(right + a) * r); };               // 0: screen right, 90 degrees: toward you
         // light from the engine pooling on the floor. Close up, its near side would come behind you, and the dial's too. Both fade before that
         const P2 mid = at(0, 0); const double depth = project(cam.vp, {mx, low, mz}).w, ahead = clamp((depth - R * RIM * std::hypot(cam.back.x, cam.back.z) - 0.25) * 2), g = glow * 0.35 + heat * 0.28, on = (0.45 + 0.55 * lit) * ahead, half = std::fabs(at(R, 0).x - at(R, PI).x) / 2, rad = half * 1.32, squash = std::max(0.30, std::fabs(cam.back.y) * 0.95);
         if (ahead > 0) x.pool(mid, rad, rad * squash, rgb(70 + 150 * g, 80 + 40 * g, 86 - 30 * g, (0.24 + g * 0.36) * on), rgb(50 + 90 * g, 60 + 10 * g, 66, (0.12 + g * 0.10) * on), rgb(20, 26, 28, 0));

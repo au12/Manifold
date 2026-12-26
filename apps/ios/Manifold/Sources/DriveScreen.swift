@@ -90,7 +90,7 @@ private struct Foot: View { let m: Machine, gas: Bool
         Pedal(name: gas ? "Gas" : "Brake", holes: gas ? 7 : 5, glow: { gas ? Double(m[MF_THROTTLE] * m[MF_ON] * (0.45 + 0.55 * m[MF_HEAT])) : Double(m[MF_BRAKE] * min(0.75, max(0, m[MF_SPEED] / 160))) }) { m.press(gas ? 0 : 1, $0) }
     } }
 }
-/// ESC eases the throttle so that the tyres don't spin. Its light flickers while it does, as in a car.
+/// ESC eases the throttle so that the tires don't spin. Its light flickers while it does, as in a car.
 private struct Esc: View { let m: Machine, narrow: Bool
     var body: some View { let _ = m.settings; let on = m.store.traction, lit = m.escLit, ink = lit ? C.floor : on ? C.chalk : C.quiet, name = on ? "ESC on" : "ESC off"
         Button { m.setEsc(!on) } label: { Group {

@@ -1,4 +1,4 @@
-// What you chose, kept on this device: settings, favourites, a build per engine, quiz scores. And links that carry a build.
+// What you chose, kept on this device: settings, favorites, a build per engine, quiz scores. And links that carry a build.
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* not allowed here; it still works until you close it */ } };
 

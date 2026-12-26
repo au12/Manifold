@@ -24,7 +24,7 @@ const gas = (v) => (p) => p.evaluate((g) => { const a = window.manifold; a.ped.g
 const all = (...f) => async (p) => { for (const g of f) await g(p); };
 await shot('desktop-drive', { id: 'ferrari-458', scale: 2, act: all(js(() => window.manifold.setLever(1)), gas(1)), wait: 5200 });       // the one shown at full width
 await shot('desktop-exhaust', { id: 'corvette-c6', act: all(press('#b-garage', '#drawer .chip:has-text("Full sport")'), js(() => window.manifold.setPace(0.1)), gas(0.7)), wait: 9000 });
-// Nothing is drawn until the third cylinder to fire is half burnt: here one picture takes longer than that flame.
+// Nothing is drawn until the third cylinder to fire is half burned: here one picture takes longer than that flame.
 await shot('desktop-fire', { id: 'integra-type-r', scale: 2, act: all(js(async () => { const a = window.manifold; window.gasAt = (await import('/js/audio.js')).S.gas; a.setPace(0.005); Object.assign(a.stage.turn, { yaw: 0.1, pitch: 0.2, zoom: 0.2, to: 0.2 }); a.stage.r.draw = () => {}; }), gas(0.5)), wait: 3000, until: () => { const s = window.manifold.snap, q = window.gasAt + 2 * 7; return s[q + 3] > 0.45 && s[q + 3] < 0.8 && s[q + 6] >= 0; } });
 await shot('desktop-tune', { id: 'golf-gti', act: all(press('#b-garage', '#drawer .seg >> text=Engine', '#drawer >> text=Pops and bangs'), gas(0.8)), wait: 4500 });
 await shot('desktop-apart', { id: 'bmw-435i', act: all(js(() => window.manifold.view('apart')), gas(0.5)), wait: 5500 });

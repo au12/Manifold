@@ -67,7 +67,7 @@ const val REPO = "https://github.com/au12/Manifold"
     if (crash != null && crash != s.crashSeen) Notice("Manifold closed by itself last time", "Make a report so it can be fixed.") { s.crashSeen = crash; open(Sub.HELP) }
     if (s.volume < 0.02f) Notice("The volume is all the way down", "Turn it up under Sound.") { open(Sub.SOUND) }
     Group("Hear and see") { NavRow(Icons.AutoMirrored.Outlined.VolumeUp, "Sound", "Volume ${(s.volume * 100).toInt()}%, vibration ${if (s.haptics) "on" else "off"}") { open(Sub.SOUND) }; Rule(); NavRow(Icons.Outlined.ViewInAr, "Picture", listOf("Detail adjusts itself", "High detail", "Low detail")[s.detail]) { open(Sub.PICTURE) } }
-    Group("Drive") { NavRow(Icons.Outlined.Speed, "Driving", "${if (s.mph) "Miles" else "Kilometres"}, gas on the ${if (s.lefty) "left" else "right"}") { open(Sub.DRIVING) }; Rule(); NavRow(Icons.Outlined.Build, "Your builds", if (built == 0) "Every engine is stock" else if (built == 1) "One engine changed from stock" else "$built engines changed from stock") { open(Sub.BUILDS) } }
+    Group("Drive") { NavRow(Icons.Outlined.Speed, "Driving", "${if (s.mph) "Miles" else "Kilometers"}, gas on the ${if (s.lefty) "left" else "right"}") { open(Sub.DRIVING) }; Rule(); NavRow(Icons.Outlined.Build, "Your builds", if (built == 0) "Every engine is stock" else if (built == 1) "One engine changed from stock" else "$built engines changed from stock") { open(Sub.BUILDS) } }
     Group("Help") { NavRow(Icons.Outlined.GraphicEq, "How the sound is made", "From the four strokes to the note you hear") { m.openTour() }; Rule(); NavRow(Icons.Outlined.Cyclone, "Turbos and superchargers", "How boost is made, and what you hear") { m.openTour(Machine.BOOST) }; Rule(); NavRow(Icons.AutoMirrored.Outlined.HelpOutline, "Help and support", if (Trace.on) "Debug mode is on" else "Check everything, send a report", if (Trace.on) C.warn else null) { open(Sub.HELP) }; Rule(); NavRow(Icons.Outlined.History, "Activity", "What the app has been doing") { open(Sub.ACTIVITY) }; Rule(); NavRow(Icons.Outlined.Info, "About", "Version ${BuildConfig.VERSION_NAME}") { open(Sub.ABOUT) } }
     Text("Manifold ${BuildConfig.VERSION_NAME} · github.com/au12/Manifold", Modifier.align(Alignment.CenterHorizontally).clip(Small).clickable { browse(c, REPO) }.padding(12.dp), style = T.small)
 }
@@ -75,7 +75,7 @@ const val REPO = "https://github.com/au12/Manifold"
 @Composable private fun ColumnScope.Sound(m: Machine) { val s = m.store
     Says("Every sound is worked out as you listen: there are no recordings in the app.")
     State(if (m.on) C.good else C.quiet, if (m.on) "Playing" else "The engine is off", "Phone speakers can't play the lowest notes, which is where a V8 lives. Headphones or a speaker make the biggest difference of anything here.")
-    Card { Labelled("Volume", "On top of the phone's own volume.") { Slide(s.volume, { v -> m.setting { volume = v } }, name = "Volume") } ; Rule()
+    Card { Labeled("Volume", "On top of the phone's own volume.") { Slide(s.volume, { v -> m.setting { volume = v } }, name = "Volume") } ; Rule()
         SwitchRow("Fuller phone speaker", "Lets you hear the low notes that the phone's own speaker can't play. Headphones, other speakers and recordings stay as they are.", s.fuller) { v -> m.setting { fuller = v } }; Rule()
         SwitchRow("Vibration", if (m.buzz.works) "Feel the engine through the pedal, and every pop, shift and limiter hit." else "This device can't vibrate.", s.haptics) { v -> m.setting { haptics = v }; m.say(if (v) "Vibration on" else "Vibration off"); m.buzz.thump() } }
 }
@@ -88,14 +88,14 @@ const val REPO = "https://github.com/au12/Manifold"
         SwitchRow("Slowed picture", "Draws a fast engine slower than it turns, so your eye can follow the pistons. The sound stays real.", s.slowed) { v -> m.setting { slowed = v } } }
 }
 @Composable private fun ColumnScope.Driving(m: Machine) { val s = m.store
-    Says("Hold a pedal and slide up to press harder. N revs freely, D drives and shifts by itself, and M leaves the shifting to you. ESC, above the gas, eases the throttle so that the tyres don't spin.")
-    Card { Picker("Units", listOf("Kilometres, Nm, bar", "Miles, lb-ft, psi"), if (s.mph) 1 else 0) { v -> m.setting { mph = v == 1 }; m.say("Saved") }; Rule(); Picker("Gas pedal", listOf("On the right", "On the left"), if (s.lefty) 1 else 0) { v -> m.setting { lefty = v == 1 }; m.say("Saved") } }
+    Says("Hold a pedal and slide up to press harder. N revs freely, D drives and shifts by itself, and M leaves the shifting to you. ESC, above the gas, eases the throttle so that the tires don't spin.")
+    Card { Picker("Units", listOf("Kilometers, Nm, bar", "Miles, lb-ft, psi"), if (s.mph) 1 else 0) { v -> m.setting { mph = v == 1 }; m.say("Saved") }; Rule(); Picker("Gas pedal", listOf("On the right", "On the left"), if (s.lefty) 1 else 0) { v -> m.setting { lefty = v == 1 }; m.say("Saved") } }
 }
 @Composable private fun ColumnScope.Builds(m: Machine) { val n = m.store.builds()
     Says("What you change on an engine is kept with that engine, on this phone.")
     if (n.isEmpty()) State(C.quiet, "Every engine is stock", "Tap Build under the engine to change its exhaust, its tune or its cam.")
     else { Card { n.mapNotNull { m.garage[it] }.sortedBy { it.index }.forEachIndexed { i, c -> if (i > 0) Rule(); Row(Modifier.fillMaxWidth().clickable { m.choose(c) }.padding(16.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) { Portrait(c, Modifier.width(60.dp)); Spacer(Modifier.width(14.dp)); Column(Modifier.weight(1f)) { Text(c.short, style = T.item); val k = c.changes(m.store.build(c)); Text(if (k == 1) "One change" else "$k changes", style = T.small) } } } }
-        Danger("Put every engine back to stock", "This forgets the builds of ${n.size} ${if (n.size == 1) "engine" else "engines"}. Favourites and quiz scores stay.", "Back to stock") { m.forgetBuilds(); m.say("Every engine is stock again") } }
+        Danger("Put every engine back to stock", "This forgets the builds of ${n.size} ${if (n.size == 1) "engine" else "engines"}. Favorites and quiz scores stay.", "Back to stock") { m.forgetBuilds(); m.say("Every engine is stock again") } }
 }
 @Composable private fun ColumnScope.Help(m: Machine, onShare: (File) -> Unit) { val c = LocalContext.current; val scope = rememberCoroutineScope(); var found by remember { mutableStateOf<List<Finding>?>(null) }; var busy by remember { mutableStateOf(false) }; var debug by remember { mutableStateOf(Trace.on) }; var crash by remember { mutableStateOf(Crash.last(c)) }
     Says("Most problems show up here in a few seconds.")
@@ -116,7 +116,7 @@ const val REPO = "https://github.com/au12/Manifold"
     Says("${m.garage.cars.size} engines you can hear, see into, modify and drive. The app works without a connection, and never makes one.")
     Card { val a = c.packageManager.getPackageInfo(c.packageName, 0); Fact("Version", BuildConfig.VERSION_NAME); Rule(); Fact("Installed", DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(a.lastUpdateTime))); Rule(); Fact("Engines", "${m.garage.cars.size}"); Rule(); Fact("Graphics", Core.pictureName().ifEmpty { "not started" }); Rule(); Fact("Sound", Core.speakerFacts().let { if (it[0] == 1) "${it[1] / 1000} kHz, ${it[3] * 1000 / it[1].coerceAtLeast(1)} ms ahead" else "none" }) }
     Card { NavRow(Icons.Outlined.Code, "Source code", "github.com/au12/Manifold") { browse(c, REPO) }; Rule(); NavRow(Icons.Outlined.NewReleases, "What's new", "Every release, with its notes") { browse(c, "$REPO/releases") }; Rule(); NavRow(Icons.Outlined.BugReport, "Report a problem", "Opens GitHub") { browse(c, "$REPO/issues") } }
-    Text("Built on Firing Order by Meenic, MIT licence. The typeface is Barlow by The Barlow Project Authors, SIL Open Font Licence. Car names only say what was modelled; Manifold isn't connected with any maker.", Modifier.padding(4.dp), style = T.small)
+    Text("Built on Firing Order by Meenic, MIT license. The typeface is Barlow by The Barlow Project Authors, SIL Open Font License. Car names only say what was modeled; Manifold isn't connected with any maker.", Modifier.padding(4.dp), style = T.small)
 }
 
 // ---- rows -----------------------------------------------------------------------------------------------------------------
@@ -131,7 +131,7 @@ const val REPO = "https://github.com/au12/Manifold"
     Column(Modifier.weight(1f)) { Text(title, style = T.item); Row(verticalAlignment = Alignment.CenterVertically) { if (dot != null) { Dot(dot); Spacer(Modifier.width(7.dp)) }; Text(status, style = T.small) } }; Icon(Icons.Outlined.ChevronRight, null, Modifier.size(20.dp), C.quiet)
 }
 @Composable private fun SwitchRow(title: String, text: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange).padding(16.dp, 11.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f).padding(end = 14.dp)) { Text(title, style = T.item); Text(text, style = T.small) }; Flip(on) }
-@Composable private fun Labelled(title: String, text: String, content: @Composable () -> Unit) = Column(Modifier.padding(16.dp, 11.dp)) { Text(title, style = T.item); content(); Text(text, style = T.small) }
+@Composable private fun Labeled(title: String, text: String, content: @Composable () -> Unit) = Column(Modifier.padding(16.dp, 11.dp)) { Text(title, style = T.item); content(); Text(text, style = T.small) }
 @Composable private fun Picker(title: String, options: List<String>, chosen: Int, onPick: (Int) -> Unit) { var open by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().clickable(role = Role.DropdownList) { open = true }.heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(title, style = T.item); Text(options[chosen], style = T.small) }
         Box { Icon(Icons.Outlined.UnfoldMore, null, Modifier.size(20.dp), C.quiet); DropdownMenu(open, { open = false }, containerColor = C.iron2) { options.forEachIndexed { i, o -> DropdownMenuItem({ Text(o, style = T.item) }, { open = false; onPick(i) }, trailingIcon = { if (i == chosen) Icon(Icons.Outlined.Check, null, Modifier.size(18.dp), C.chalk) }) } } } }

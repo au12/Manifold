@@ -67,15 +67,15 @@ export class Tour {
 
 // The drawing orders, see core/show.hpp.
 function play(x, v) {
-  const colour = (k, a = v[k + 3]) => `rgba(${v[k] * 255},${v[k + 1] * 255},${v[k + 2] * 255},${a})`; x.lineJoin = 'round'; x.lineCap = 'butt';
+  const color = (k, a = v[k + 3]) => `rgba(${v[k] * 255},${v[k + 1] * 255},${v[k + 2] * 255},${a})`; x.lineJoin = 'round'; x.lineCap = 'butt';
   for (let i = 0; i < v.length;) {
     const X = v[i + 1], Y = v[i + 2], r = v[i + 3];
     switch (v[i]) {
-      case 1: case 2: { const n = v[i + 6]; x.beginPath(); for (let k = 0; k < n; k++) x.lineTo(v[i + 7 + k * 2], v[i + 8 + k * 2]); if (v[i] === 1) { x.lineWidth = X; x.strokeStyle = colour(i + 2); x.stroke(); } else { x.fillStyle = colour(i + 2); x.fill(); } i += 7 + n * 2; break; }
-      case 3: x.fillStyle = colour(i + 5); x.fillRect(X, Y, r, v[i + 4]); i += 9; break;
-      case 4: { const n = v[i + 9]; x.font = `500 ${r}px Barlow, system-ui, sans-serif`; x.textAlign = ['left', 'center', 'right'][v[i + 4] + 1]; x.fillStyle = colour(i + 5); x.fillText(UTF8.decode(Uint8Array.from(v.subarray(i + 10, i + 10 + n))), X, Y); i += 10 + n; break; }
-      case 5: { const g = x.createRadialGradient(X, Y, 0, X, Y, r); g.addColorStop(0, colour(i + 4)); g.addColorStop(1, colour(i + 4, 0)); x.fillStyle = g; x.fillRect(X - r, Y - r, 2 * r, 2 * r); i += 8; break; }
-      case 6: x.fillStyle = colour(i + 4); x.beginPath(); x.arc(X, Y, r, 0, 7); x.fill(); i += 8; break;
+      case 1: case 2: { const n = v[i + 6]; x.beginPath(); for (let k = 0; k < n; k++) x.lineTo(v[i + 7 + k * 2], v[i + 8 + k * 2]); if (v[i] === 1) { x.lineWidth = X; x.strokeStyle = color(i + 2); x.stroke(); } else { x.fillStyle = color(i + 2); x.fill(); } i += 7 + n * 2; break; }
+      case 3: x.fillStyle = color(i + 5); x.fillRect(X, Y, r, v[i + 4]); i += 9; break;
+      case 4: { const n = v[i + 9]; x.font = `500 ${r}px Barlow, system-ui, sans-serif`; x.textAlign = ['left', 'center', 'right'][v[i + 4] + 1]; x.fillStyle = color(i + 5); x.fillText(UTF8.decode(Uint8Array.from(v.subarray(i + 10, i + 10 + n))), X, Y); i += 10 + n; break; }
+      case 5: { const g = x.createRadialGradient(X, Y, 0, X, Y, r); g.addColorStop(0, color(i + 4)); g.addColorStop(1, color(i + 4, 0)); x.fillStyle = g; x.fillRect(X - r, Y - r, 2 * r, 2 * r); i += 8; break; }
+      case 6: x.fillStyle = color(i + 4); x.beginPath(); x.arc(X, Y, r, 0, 7); x.fill(); i += 8; break;
       default: return;
     }
   }

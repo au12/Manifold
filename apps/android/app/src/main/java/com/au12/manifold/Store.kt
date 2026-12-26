@@ -5,7 +5,7 @@ import androidx.core.content.edit
 import org.json.JSONObject
 import java.util.Locale
 
-/** What you chose, kept on this phone: settings, a build for each engine, favourites and quiz scores. */
+/** What you chose, kept on this phone: settings, a build for each engine, favorites and quiz scores. */
 class Store(private val p: SharedPreferences) {
     var mph by flag("mph", Locale.getDefault().country in setOf("US", "GB", "LR", "MM"))
     var volume by number("volume", 0.8f)
@@ -33,7 +33,7 @@ class Store(private val p: SharedPreferences) {
         get() = p.getString("last", null)
         set(v) = p.edit { putString("last", v) }
 
-    var favourites: Set<String>
+    var favorites: Set<String>
         get() = p.getString("favourites", "")!!.split(' ').filter { it.isNotEmpty() }.toSet()
         set(v) = p.edit { putString("favourites", v.joinToString(" ")) }
 

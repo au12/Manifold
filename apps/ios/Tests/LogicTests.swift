@@ -25,7 +25,7 @@ import XCTest
         m.press(0, 1); run(m, 1.5); XCTAssertGreaterThan(m.rpm, 3500); XCTAssertTrue(m.canFlip); m.flip(true); run(m, 0.5); XCTAssertTrue(m.flipped); XCTAssertGreaterThan(m.rpm, 3500); m.leaveTour(); run(m, 1.5); XCTAssertTrue(m.on); XCTAssertLessThan(m.rpm, 2000); XCTAssertEqual(m.page, .drive)
     }
     /// It is on from the start, and the light on its button shows when it steps in.
-    func testEscKeepsTheTyresFromSpinning() throws {
+    func testEscKeepsTheTiresFromSpinning() throws {
         let m = try machine(), strong = try XCTUnwrap(m.garage["hellcat"]); XCTAssertTrue(m.store.traction)
         for esc in [true, false] {
             if !esc { m.setEsc(false) }; m.choose(strong, start: 2); run(m, 1); m.setLever(1); m.press(0, 1); var slip: Float = 0, lit = false

@@ -21,7 +21,7 @@ enum Panel { case none, build, listen, slow }
     private(set) var stock = false
     /// The first start: until then there is one button on the screen.
     private(set) var awake = false
-    private(set) var favourites: Set<String>
+    private(set) var favorites: Set<String>
     private(set) var toast: String?
     /// Counts up whenever a setting is changed, for screens that show settings.
     private(set) var settings = 0
@@ -68,7 +68,7 @@ enum Panel { case none, build, listen, slow }
     func flag(_ bit: Int) -> Bool { Int(self[MF_FLAGS]) & bit != 0 }
 
     init(garage: Garage, store: Store, tapes: URL) {
-        self.garage = garage; self.store = store; self.tapes = tapes; core = mf_new()!; speaker = Speaker(core); let c = garage[store.last] ?? garage["vw-cc"] ?? garage.cars[0]; car = c; build = store.build(c); favourites = store.favourites
+        self.garage = garage; self.store = store; self.tapes = tapes; core = mf_new()!; speaker = Speaker(core); let c = garage[store.last] ?? garage["vw-cc"] ?? garage.cars[0]; car = c; build = store.build(c); favorites = store.favorites
         applySettings(); mf_choose(core, Int32(c.index), build, 0); Trace.log("engine", "\(c.id), \(c.changes(build)) changes from stock")
         speaker.onPause = { [weak self] why, passing in MainActor.assumeIsolated { self?.pause(why, passing) } }; speaker.onResume = { [weak self] in MainActor.assumeIsolated { self?.returned() } }; speaker.onRoute = { [weak self] in MainActor.assumeIsolated { self?.applySettings() } }
     }
@@ -105,14 +105,14 @@ enum Panel { case none, build, listen, slow }
         page = .drive; pops = -1; mf_choose(core, Int32(c.index), build, start ?? (awake ? 1 : 0)); measured(); Trace.log("engine", "\(c.id), \(c.changes(build)) changes from stock")
     }
     func surprise() { if let c = garage.cars.filter({ $0.id != car.id }).randomElement() { buzz.thump(); choose(c) } }
-    func favourite(_ c: Car) { if favourites.contains(c.id) { favourites.remove(c.id) } else { favourites.insert(c.id) }; store.favourites = favourites; buzz.click() }
+    func favorite(_ c: Car) { if favorites.contains(c.id) { favorites.remove(c.id) } else { favorites.insert(c.id) }; store.favorites = favorites; buzz.click() }
     func ignition() { buzz.thump(); awake = true; mf_ignition(core) }
     /// In the demo and at the roadside the car drives and shifts, whatever the lever says. Touching the lever takes over.
     var byItself: Bool { demo || mic == 3 }
     func setLever(_ v: Int) { guard v != lever || byItself else { return }; buzz.click(); mf_set(core, Int32(MF_LEVER), Double(v)); lever = v }
     func shift(_ d: Int32) { buzz.click(); mf_shift(core, d) }
-    /// ESC eases the throttle so that the tyres don't spin. It is on until you want them to.
-    func setEsc(_ v: Bool) { buzz.click(); setting { $0.traction = v }; say(v ? "ESC on: the tyres keep their grip" : "ESC off: flat out, the tyres can spin") }
+    /// ESC eases the throttle so that the tires don't spin. It is on until you want them to.
+    func setEsc(_ v: Bool) { buzz.click(); setting { $0.traction = v }; say(v ? "ESC on: the tires keep their grip" : "ESC off: flat out, the tires can spin") }
     /// How far down a foot is: the gas is 0, the brake 1.
     func press(_ foot: Int, _ v: Double) { if v > 0, feet[foot] == 0 { buzz.tick() }; feet[foot] = v; let any = feet[0] > 0 || feet[1] > 0; if buzz.touching != any { buzz.touching = any }; mf_pedals(core, feet[0], feet[1]) }
     func lift() { press(0, 0); press(1, 0) }
@@ -184,7 +184,7 @@ enum Panel { case none, build, listen, slow }
     /// How many pages, the one you can leave from, and the first about turbos and superchargers.
     static let pages = Int(MF_PAGES), live = Int(MF_LIVE), boost = Int(MF_FORCED)
     func openTour(_ first: Int = 0) { if panel != .none { open(panel) }; if pace != 1 { setPace(1) }; if stock { compare(false) }; if recording { kept = record() }; tour = first; if first > 0 { awake = true }; page = .tour; mf_show(core, Int32(first)); canFlip = mf_show_switch(core, -1) == 1; flipped = false; Trace.log("tour", "opened") }
-    /// Whoever goes past the first page has heard the engine, and finds it running afterwards.
+    /// Whoever goes past the first page has heard the engine, and finds it running afterward.
     func turn(to: Int) { guard page == .tour, (0..<Machine.pages).contains(to) else { return }; lift(); flipped = false; tour = to; if to > 0 { awake = true }; mf_show(core, Int32(to)); canFlip = mf_show_switch(core, -1) == 1; buzz.click() }
     /// The switch of the open page: the muffler off, the turbo with or without the engine, the blow-off valve gone. And back.
     private(set) var canFlip = false

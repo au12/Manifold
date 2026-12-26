@@ -1,5 +1,5 @@
 // Builds a working drawing of any engine from the same numbers the simulation uses, and moves it. valves.js adds the valves, pipes.js the exhaust, intake.js the way in.
-// Lengths are metres times a scale that makes a motorcycle and a truck engine fill the same stage.
+// Lengths are meters times a scale that makes a motorcycle and a truck engine fill the same stage.
 // Nothing goes through anything else: tests/clearance.test.mjs turns every engine over with every exhaust, and looks.
 import { S } from './audio.js';
 import { Geo } from './gl.js';
@@ -156,7 +156,7 @@ export class EngineModel {
     for (const b of banks) {
       const xs = b.list.map((c) => c.x), lo = Math.min(...xs), hi = Math.max(...xs), len = radial ? B * 1.05 : hi - lo + B * (vr ? 0.98 : 1.17), at = mul(A, (lo + hi) / 2), wide = B * (tight ? 2.24 : side ? 1.63 : 1.12), cw = wide / 2 + B * (tight ? 0.12 : 0.04), top = two || side ? 0.36 : narrow ? 0.47 : 0.52, cyl = radial ? b.list[0].i : undefined;
       shell('head', new Geo().box(0, D + B * top / 2, side ? B * 0.255 : 0, len, B * top, wide), frame(at, A, b.u, b.w), mul(b.u, 0.62), { cyl });
-      const z = len / 2 - Math.min(len * 0.01, B * 0.072), z0 = end && !radial ? (lo + hi) / 2 - l - B * 0.44 : -z, z1 = radial && end ? B * 0.90 : z;                        // a star's rocker boxes reach forward to the pushrods, a motorcycle's towards you
+      const z = len / 2 - Math.min(len * 0.01, B * 0.072), z0 = end && !radial ? (lo + hi) / 2 - l - B * 0.44 : -z, z1 = radial && end ? B * 0.90 : z;                        // a star's rocker boxes reach forward to the pushrods, a motorcycle's toward you
       if (!two && !side) shell('cover', new Geo().extrude([[-cw, 0], [cw, 0], [cw, B * 0.36], [cw - B * 0.21, B * 0.53], [-cw + B * 0.21, B * 0.53], [-cw, B * 0.36]], z0, z1), frame(mad(at, b.u, D + B * (top + 0.01)), b.w, b.u, mul(A, -1)), mul(b.u, 1.05), { cyl });
     }
     // the block, and the crankcase under it
@@ -292,7 +292,7 @@ export class EngineModel {
       this.turns(this.add('gear', this.mesh(g), this.still(), { color: k % 2 ? BRASS : STEEL, rough: 0.3, out: add(mul(A, -0.55 * back), mul(fly, 0.4 * k / (many + 1))) }), turn, add(mul(Y, Math.cos(way) * far), mul(S, Math.sin(way) * far))); was = z;
     }
   }
-  // A supercharger that throws the air outwards: a wheel in a scroll like a turbo's, but on gears. Behind a motorcycle's cylinders, or in front of a V. It blows into the throttle.
+  // A supercharger that throws the air outward: a wheel in a scroll like a turbo's, but on gears. Behind a motorcycle's cylinders, or in front of a V. It blows into the throttle.
   scroll() {
     const { B, A, S, D, xEnd, nose, back, across, spec: s } = this, axis = across ? mul(A, -back) : X, at = across ? add(mul(Y, D - B * 1.16), mul(S, -B * 1.22)) : [-xEnd - B * 0.34, B * 1.35, 0], c = mad(at, axis, B * 0.66), away = across ? mul(S, -1) : Z, fly = across ? add(mul(S, -0.6), mul(Y, -0.5)) : [-0.7, 0.2, 0];
     const h = compressor(B, c, axis, Y, away); this.add('compressor', this.mesh(h.g), frame([0, 0, 0], X, Y, Z), { color: ALLOY, rough: 0.25, out: fly });

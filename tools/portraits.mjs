@@ -6,13 +6,13 @@ const { S, PARTS, numbers } = await import('../web/public/js/audio.js'), { Engin
 
 export const W = 360, H = 240;
 const OVER = 2;                                            // samples each way
-// The corner it is seen from: the front, exhaust side towards you. A rotary turns until you see its rotor and can count the housings, a star until it is one,
+// The corner it is seen from: the front, exhaust side toward you. A rotary turns until you see its rotor and can count the housings, a star until it is one,
 // and the Alfa from higher up, or its chrome pipes would hide behind the bank in front.
 const corner = (e) => (e.kind === 'rotary' ? [-2.1, 0.30] : e.layout === 'radial' ? [-1.1, 0.25] : e.id === 'alfa-156-gta' ? [-0.5, 0.75] : [-0.70, 0.32]);
 // Left out: what hangs behind an engine takes all the room, and a propeller hides it. A rotary shows its first rotor instead of the lid.
 const BEHIND = new Set(['pipe', 'collector', 'cat', 'resonator', 'muffler', 'tip', 'crossover', 'flame', 'can', 'prop']), LID = (it) => it.cyl === 0 && it.name === 'housing';
 const CAST = { block: [0.37, 0.41, 0.43], case: [0.27, 0.30, 0.32], head: [0.47, 0.50, 0.515], cover: [0.52, 0.55, 0.56], fins: [0.42, 0.45, 0.46], drum: [0.30, 0.33, 0.35], blower: [0.60, 0.62, 0.625], housing: [0.42, 0.455, 0.47], chamber: [0.60, 0.62, 0.62] };
-// The paint some engines are known by, as you see it with the bonnet up. Only what is sure: an engine that isn't here is bare metal.
+// The paint some engines are known by, as you see it with the hood up. Only what is sure: an engine that isn't here is bare metal.
 const RED = [0.54, 0.11, 0.10], BLUE = [0.13, 0.27, 0.50], GREEN = [0.17, 0.38, 0.17], SAGE = [0.27, 0.38, 0.31], ORANGE = [0.72, 0.29, 0.09], CHROME = [0.74, 0.76, 0.76], BLACK = [0.17, 0.18, 0.195];
 export const PAINT = {
   'skyline-r34': { cover: RED }, 'audi-rs3': { cover: RED }, 'evo-ix': { cover: RED }, 'honda-s2000': { cover: RED }, 'integra-type-r': { cover: RED }, 'ferrari-458': { plenum: RED, cover: RED }, 'ferrari-f40': { cover: RED }, 'ferrari-812': { plenum: RED, cover: RED }, 'dodge-viper': { plenum: RED, cover: RED }, 'subaru-sti': { plenum: RED, runner: RED },
@@ -67,8 +67,8 @@ export function portrait(m, paint = PAINT[m.spec.id]) {
   return out;
 }
 
-// ---- as a PNG of at most 64 colours: a quarter of the size, and nobody can tell at this one ---------------------------------
-// The colours come from halving the box that is spread widest, until there are enough.
+// ---- as a PNG of at most 64 colors: a quarter of the size, and nobody can tell at this one ---------------------------------
+// The colors come from halving the box that is spread widest, until there are enough.
 function reduce(rgba, most) {
   const count = new Map(), px = new Uint32Array(rgba.buffer, rgba.byteOffset, rgba.length / 4), near = (v) => ((v & 255) >> 2 << 2 | (v >> 8 & 255) >> 2 << 10 | (v >> 16 & 255) >> 2 << 18 | (v >>> 24) << 24) >>> 0;
   for (const v of px) { const q = v >>> 24 ? near(v) : 0; count.set(q, (count.get(q) || 0) + 1); } count.delete(0);

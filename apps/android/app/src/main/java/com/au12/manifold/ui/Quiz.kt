@@ -59,7 +59,7 @@ private fun dots(marks: String) = marks.count { it != 'n' }.let { "$it of ${mark
 }
 
 @Composable private fun Marks(m: Machine) { val marks = remember(m.quiz) { Core.text(Core.QUIZ_MARKS, 0.0) }; val n = m.ear(Q.SIZE); if (n <= 10) Row(Modifier.semantics { contentDescription = told(marks) }, horizontalArrangement = Arrangement.spacedBy(6.dp)) { repeat(n) { i -> Went(marks.getOrNull(i), 9.dp, if (i == m.ear(Q.AT)) C.chalk else C.line2) } } }
-/** How an answer went: right is a full dot, with a hint a dot with a hole, wrong only a ring. So it doesn't take colours to read them. */
+/** How an answer went: right is a full dot, with a hint a dot with a hole, wrong only a ring. So it doesn't take colors to read them. */
 @Composable private fun Went(mark: Char?, side: Dp, yet: Color, modifier: Modifier = Modifier) = Canvas(modifier.size(side)) { val r = size.minDimension / 2; when (mark) { 'y' -> drawCircle(C.good); 'h' -> drawCircle(C.warn, r * 0.68f, style = Stroke(r * 0.64f)); 'n' -> drawCircle(C.red, r * 0.86f, style = Stroke(r * 0.28f)); else -> drawCircle(yet) } }
 private fun told(marks: String) = "${marks.count { it == 'y' }} right, ${marks.count { it == 'h' }} with a hint, ${marks.count { it == 'n' }} wrong"
 

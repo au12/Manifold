@@ -4,7 +4,7 @@ Manifold for Android phones and tablets, and for iPhone and iPad. They are nativ
 
 | | | |
 |---|---|---|
-| ![A Ferrari 458 at 8,670 rpm in fourth gear](screenshots/app-drive.jpg) | ![Changing the exhaust of a BMW M3 while it revs](screenshots/app-build.jpg) | ![Choosing from 74 engines](screenshots/app-garage.jpg) |
+| ![A Ferrari 458 at 8,670 rpm in fourth gear](screenshots/app-drive.jpg) | ![Changing the exhaust of a BMW M3 while it revs](screenshots/app-build.jpg) | ![Choosing from 75 engines](screenshots/app-garage.jpg) |
 
 ## Install
 
@@ -16,7 +16,7 @@ Manifold for Android phones and tablets, and for iPhone and iPad. They are nativ
 
 - **Hold a pedal, and slide up to press harder.** The holes in the gas pedal glow with the heat of the exhaust.
 - **N, D, M.** N revs freely, D drives and shifts by itself, and M leaves the shifting to you, with a paddle above each pedal.
-- **ESC,** above the gas, eases the throttle so that the tyres don't spin. It is on from the start, and its light flickers while it steps in. Tap it for burnouts.
+- **ESC,** above the gas, eases the throttle so that the tires don't spin. It is on from the start, and its light flickers while it steps in. Tap it for burnouts.
 - **Swipe the numbers** for power and boost, the firing order, the spectrum, and the pressure in a cylinder. A tablet shows most of them at once.
 - **Turn the engine** with one finger and come closer with two. It also turns a little as you tilt your hand.
 - **It moves as fast as you hear it,** so at speed the pistons blur. Slow shows every stroke. Settings, Picture has Slowed picture, which slows only what you see.
@@ -32,7 +32,7 @@ Along the bottom: **Build** changes the exhaust and the engine, the next button 
 
 ## What is kept, and what leaves the phone
 
-Your settings, favourites, builds and best scores stay on the phone. Nothing is sent anywhere. Recordings and reports leave it only when you share them.
+Your settings, favorites, builds and best scores stay on the phone. Nothing is sent anywhere. Recordings and reports leave it only when you share them.
 
 ## When something is wrong
 

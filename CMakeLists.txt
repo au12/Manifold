@@ -3,7 +3,7 @@ file(READ ${CMAKE_CURRENT_SOURCE_DIR}/VERSION MANIFOLD_VERSION)
 string(STRIP "${MANIFOLD_VERSION}" MANIFOLD_VERSION)
 project(manifold VERSION ${MANIFOLD_VERSION} LANGUAGES CXX)
 
-# The simulation needs optimisation to keep up with live audio.
+# The simulation needs optimization to keep up with live audio.
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release)
 endif()

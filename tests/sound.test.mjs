@@ -96,7 +96,7 @@ test('a smaller pulley makes the Mini whine higher', () => {
   assert.ok(parts.muffler === 1 && on - off > 6, `${(on - off).toFixed(1)} dB`);
 });
 test('the Mini and the Hellcat do not whine alike', () => {
-  const colour = (id, order) => { const c = climb(id, {}, 0.6), a = c.snap()[S.rpm], y = c.hear(N / RATE), f = order * (a + c.snap()[S.rpm]) / 120, one = near(y, f); return [2, 3, 4, 1.5].map((k) => near(y, f * k) - one); }, mini = colour('mini-r53', 2.06 * 6), cat = colour('hellcat', 2.36 * 5);
+  const color = (id, order) => { const c = climb(id, {}, 0.6), a = c.snap()[S.rpm], y = c.hear(N / RATE), f = order * (a + c.snap()[S.rpm]) / 120, one = near(y, f); return [2, 3, 4, 1.5].map((k) => near(y, f * k) - one); }, mini = color('mini-r53', 2.06 * 6), cat = color('hellcat', 2.36 * 5);
   console.log(`# overtones 2, 3, 4 and the note at 1.5 against the note itself, dB: Mini ${mini.map((v) => v.toFixed(0))}, Hellcat ${cat.map((v) => v.toFixed(0))}`); assert.ok(mini[3] > -14 && mini[3] < -2, `the Mini's note between the two, ${mini[3].toFixed(0)} dB`); assert.ok(mini[0] - mini[2] > cat[0] - cat[2] + 6, 'the screws are strong in the high overtones, the Roots in the low ones');
 });
 test('the whine goes when you lift, because the vacuum opens the bypass, and comes back with the gas', () => {

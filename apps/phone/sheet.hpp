@@ -12,8 +12,8 @@ namespace draw {
 // Orders, all numbers floats:  1 line  [1, width, r,g,b,a, n, x,y...]   2 shape [2, 0, r,g,b,a, n, x,y...]
 //                              3 box   [3, x,y,w,h, r,g,b,a]            4 words [4, x,y, size, align, r,g,b,a, n, letters...]
 //                              5 glow  [5, x,y,r, r,g,b,a]: gone at its edge  6 disc  [6, x,y,r, r,g,b,a]
-//                              7 disc  [7, x,y,r, n, (t, r,g,b,a)...]: n colours, from the middle (t 0) to the edge (1)
-// align: -1 left of x, 0 centred on it, 1 right of it; 2 centred too, in the narrow bold letters of a number plate.
+//                              7 disc  [7, x,y,r, n, (t, r,g,b,a)...]: n colors, from the middle (t 0) to the edge (1)
+// align: -1 left of x, 0 centered on it, 1 right of it; 2 centered too, in the narrow bold letters of a number plate.
 class Sheet {
 public:
     std::vector<float> v; double w = 0, h = 0;
@@ -57,7 +57,7 @@ public:
             if (c.way.empty() || c.kind > 1) continue;
             const double l = c.run.back(), tail = std::max(speed * EYE, c.gap * 0.30), faint = std::min(1.0, std::pow(c.gap * 1.4 / tail, 1.4)), mean = tail / T * (1 - std::exp(-T / tail)), to = a / c.gap * l, near = a < c.gap ? clamp(1.6 - speed / 60 / c.gap) : 0;      // near: whether you could follow the spark itself
             size_t j = 1; while (j < c.way.size() - 1 && c.run[j] < to) ++j; const double t = clamp((to - c.run[j - 1]) / (c.run[j] - c.run[j - 1])); const P2 at{mix(c.way[j - 1].x, c.way[j].x, t), mix(c.way[j - 1].y, c.way[j].y, t)};
-            for (size_t q = 1; q < c.way.size(); ++q) { const bool here = q == j && near > 0.02; const double age = here ? 0 : a - c.run[q] / l * c.gap, f = mix(std::exp(-(age < 0 ? age + T : age) / tail), mean, even) * faint; if (f < 0.03) continue; x.line({c.way[q - 1], here ? at : c.way[q]}, (1.2 + 2.2 * f) * k, burnt(c.kind, 0.38 + 0.6 * f, f)); }
+            for (size_t q = 1; q < c.way.size(); ++q) { const bool here = q == j && near > 0.02; const double age = here ? 0 : a - c.run[q] / l * c.gap, f = mix(std::exp(-(age < 0 ? age + T : age) / tail), mean, even) * faint; if (f < 0.03) continue; x.line({c.way[q - 1], here ? at : c.way[q]}, (1.2 + 2.2 * f) * k, ember(c.kind, 0.38 + 0.6 * f, f)); }
             if (near > 0.02) { x.disc(at, 9 * k, {{0, hot(1, 0.9 * near)}, {0.3, hot(0.8, 0.5 * near)}, {1, hot(0.4, 0)}}); x.disc(at, 2.6 * k, rgb(255, 248, 234, near)); }
         }
         for (const Bore& c : R) bore(x, c);
@@ -97,10 +97,10 @@ private:
         const News* q = nullptr; for (int i : c.from) if (i < static_cast<int>(last.size()) && last[i].have && (!q || last[i].at > q->at)) q = &last[i];
         return q && s && std::fmod(s[snap::seconds] - q->at + 1000, 1000) <= std::max(0.12, s[snap::cycle] / 6 / std::max<double>(s[snap::rpm], 60) * 2.4) ? q->kind : 4;
     }
-    static Ink burnt(int kind, double t, double a) { return kind == 1 ? ink(mix(heat(t), V3{1, 0.824, 0.478}, 0.6), a) : hot(clamp(t), a); }                       // paler when it burned late
+    static Ink ember(int kind, double t, double a) { return kind == 1 ? ink(mix(heat(t), V3{1, 0.824, 0.478}, 0.6), a) : hot(clamp(t), a); }                       // paler when it burned late
     // One bore: iron while it rests, lit from the middle while it burns, blue at the edge when there was no spark.
     void bore(Sheet& x, const Bore& c) const {
-        const double l = c.kind < 2 ? c.light : 0; const auto warm = [&](double t, double a) { return burnt(c.kind, t, a); };
+        const double l = c.kind < 2 ? c.light : 0; const auto warm = [&](double t, double a) { return ember(c.kind, t, a); };
         if (l > 0.04) x.disc(c.at, r * 1.6, {{0.44, warm(0.35 + 0.45 * l, 0.40 * l)}, {1, warm(0.2, 0)}});
         x.disc(c.at, r, rgb(30, 38, 41)); if (l > 0.02) x.disc(c.at, r, {{0, warm(0.42 + 0.56 * l, std::min(1.0, l * 1.5))}, {0.55, warm(0.30 + 0.50 * l, std::min(1.0, l * 1.4))}, {1, warm(0.12 + 0.42 * l, std::min(1.0, l * 1.2))}});
         std::vector<P2> rim; for (int k = 0; k <= 48; ++k) rim.push_back({c.at.x + std::cos(k * TURN / 48) * r, c.at.y + std::sin(k * TURN / 48) * r}); x.line(rim, c.kind == 2 ? 1.25 + c.light : 1.25, c.kind == 2 ? rgb(143, 204, 230, 0.3 + 0.7 * c.light) : l > 0.05 ? warm(0.35 + 0.35 * l, 0.35 + 0.65 * l) : rgb(71, 86, 92));
@@ -116,10 +116,10 @@ public:
     double pressure(Sheet& x, const EngineSpec& e, const float* s, double speed) {
         const int N = 180; const double cyc = e.kind == Kind::TwoStroke ? 360 : 720; double top = 0; for (int i = 0; i < N; ++i) top = std::max<double>(top, s[snap::pv + i]);
         peak = std::max(top * 1.03, peak + (std::max(top * 1.08, 8.0) - peak) * 0.05); const double rl = e.rodRatio * 2, vc = 1 / (e.compression - 1); const auto Y0 = [&](double b) { return x.h - 4 - std::pow(clamp(b / peak), 0.62) * (x.h - 10); };
-        x.box(4, Y0(1.013), x.w - 8, 1, RULE); std::vector<P2> all(N + 1), run; int was = -1; const auto colour = [&](double b) { return static_cast<int>(std::lround((0.40 + 0.6 * std::sqrt(clamp(b / peak))) * 24)); };
-        for (int i = 0; i <= N; ++i) {                                                                          // one line for each run of a colour
+        x.box(4, Y0(1.013), x.w - 8, 1, RULE); std::vector<P2> all(N + 1), run; int was = -1; const auto color = [&](double b) { return static_cast<int>(std::lround((0.40 + 0.6 * std::sqrt(clamp(b / peak))) * 24)); };
+        for (int i = 0; i <= N; ++i) {                                                                          // one line for each run of a color
             const double b = s[snap::pv + i % N], a = (i % N) / static_cast<double>(N) * cyc * RAD, v = e.kind == Kind::Rotary ? (1 - std::cos(a)) / 2 : (1 + rl - std::cos(a) - std::sqrt(rl * rl - std::pow(std::sin(a), 2))) / 2; all[i] = {4 + (v + vc) / (1 + vc) * (x.w - 8), Y0(b)}; run.push_back(all[i]);
-            const int c = colour(b); if (i && c != was) { x.line(run, 2, hot(was / 24.0)); run = {all[i]}; } was = c;
+            const int c = color(b); if (i && c != was) { x.line(run, 2, hot(was / 24.0)); run = {all[i]}; } was = c;
         }
         x.line(run, 2, hot(was / 24.0)); const double f = std::fmod(std::fmod(turned - e.cyl[0].fireDeg, cyc) + cyc, cyc) / cyc * N; const int i = std::min(N - 1, static_cast<int>(f)); const double t = f - i; const P2 at{mix(all[i].x, all[i + 1].x, t), mix(all[i].y, all[i + 1].y, t)};
         const double tail = std::max(speed * EYE / cyc * N, 0.01), faint = std::min(1.0, 45 / tail), near = clamp(1.6 - speed / 60 / 180); const auto level = [&](double age) { return static_cast<int>(std::lround(std::exp(-age / tail) * faint * 12)); }; int c = level(t); run = {at};
@@ -155,7 +155,7 @@ public:
         for (int k = static_cast<int>(rings.size()) - 1; k >= 0; k -= k > 2 ? 3 : 1) { std::vector<P2> p; for (int i = 0; i <= N; ++i) { const double a = i * TURN / N - PI / 2, r = R * (0.60 + 0.34 * rings[k][i % N] - k * 0.012); p.push_back({x.w / 2 + std::cos(a) * r, x.h / 2 + std::sin(a) * r}); } if (!k) x.shape(p, rgb(240, 105, 42, 0.07)); x.line(p, k ? 1 : 2.4, k ? hot(0.62 - k * 0.03, 0.5 - k * 0.03) : CHALK); }
     }
 
-    // The exhaust from port to tip, with the pressure in it, and a flash towards its end at every pop. picked: parts to point out, as bits.
+    // The exhaust from port to tip, with the pressure in it, and a flash toward its end at every pop. picked: parts to point out, as bits.
     void strip(Sheet& x, const EngineSpec& e, const std::vector<PipeSpec>& sec, const float* s, const Stage& st, bool slow, unsigned picked) {
         if (sec.empty()) return;
         const double L = x.w * 0.13, y = x.h / 2, grow = x.h / 58; const auto weigh = [](const PipeSpec& q) { return q.part == Part::Turbo ? 0.62 : q.part == Part::Tip ? 0.45 : 0.30 + 0.75 * std::pow(q.len, 0.6); }; double sum = 0, big = 0, main = 0; for (auto& q : sec) { sum += weigh(q); big = std::max(big, q.dia); if (!main && (q.part == Part::Pipe || q.part == Part::Collector)) main = q.dia; } if (!main) main = sec[0].dia;

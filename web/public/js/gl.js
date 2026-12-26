@@ -229,7 +229,7 @@ void main(){
         p.y += H*.5; vec2 v = turn(p.xz - g[7].xy); float s = v.y/1.4546, u = s*s/.0289, face = v.x - .8398*(.5+.235*cos(s*3.1416)-.05*exp(-u*u)), r = length(p.xz);
         in_ = smoothstep(0.,.02,face) * smoothstep(0.,.02,(7.21+(p.x*p.x-p.z*p.z)/(r*r))/8.21-r); if (in_ < .01) continue; turned = vec3(v.y,face,p.y)*1.9;
       }
-      vec3 s = p - plug.xyz; float r = length(s); if (more.z > .003 && !rotor) { vec3 w = way(p,g[4]); float l = max(length(w),.05); c += w*vec3(1.,2./H,1.)*(pow(l*l*l+more.w*2.5, .33333)/l-1.); }   // what leaves is drawn towards its valve: a bit that is here now was further away, by as much as has gone since
+      vec3 s = p - plug.xyz; float r = length(s); if (more.z > .003 && !rotor) { vec3 w = way(p,g[4]); float l = max(length(w),.05); c += w*vec3(1.,2./H,1.)*(pow(l*l*l+more.w*2.5, .33333)/l-1.); }   // what leaves is drawn toward its valve: a bit that is here now was further away, by as much as has gone since
       if (air.x > .003 && sharp < .01) em += BLUE*air.x*.42; else if (air.x > .003) {
         vec3 k; float shape = 1.; if (rotor) k = turned; else {
           vec3 z = back(vec3(c.x, c.y+.06+.1*c.x, c.z-.05+.1*c.x), air.w, 4.8); float u = length(z.yz); vec2 f = z.yz/max(u,.25); k = vec3(u*3., z.x*.9, 0.) + f.x*vec3(.9,.3,1.1) + f.y*vec3(-.3,1.1,.8); }
@@ -310,7 +310,7 @@ void main(){
   c = c * (1. - .7 * smoothstep(0.,.9,max(em.r,max(em.g,em.b)))) + em; if (seen > .004) s = edge(sN,sD,p,h,v,g,y) * ghost * seen;
   c = mix(c, vec3(.74,.80,.82), s * .55); a = max(a, s * .5); if (g > 0.) { vec3 fl = GET(sF,p).rgb * ghost * seen; c += fl; a = max(a, max(fl.r,fl.b)); }
   c += bl; a = max(a, max(max(bl.r,max(bl.g,bl.b)), max(em.r,max(em.g,em.b))));
-  c = c / (1. + .18*max(c.r,max(c.g,c.b))); y = max(c.r,max(c.g,c.b)); if (y > 1.) c = mix(c/y, min(c,1.), .6);              // too bright for a screen: paler, but not of another colour
+  c = c / (1. + .18*max(c.r,max(c.g,c.b))); y = max(c.r,max(c.g,c.b)); if (y > 1.) c = mix(c/y, min(c,1.), .6);              // too bright for a screen: paler, but not of another color
   o = vec4(c, min(a,1.)) * reveal; }`;
 
 export const SHADERS = { VS, FS, SHELL, GLOW, GAS, QUAD, BLUR, MOMENT, MERGE, FINAL };       // the Android app draws with these too, see apps/phone/gles.hpp
@@ -396,7 +396,7 @@ export class Renderer {
 
   // items: { mesh, m, color, hot?, wave?, cold?, rough?, layer: 'solid' | 'shell' | 'glow' | 'gas', soft?, g?, hide?, quick? }; what glows never turns, and the gas always does
   // opt: ink and ghost, how strongly outlines and casings show; line, the width of an outline in canvas pixels; light and reveal, 0 to 1;
-  //      under(gl) and over(gl) draw on the canvas before and after the engine, colours multiplied by alpha. They may leave any state behind.
+  //      under(gl) and over(gl) draw on the canvas before and after the engine, colors multiplied by alpha. They may leave any state behind.
   //      moments: how many moments the picture is made of. Before each, pose(k) puts the quick items where they were. flash: how much brighter than
   //      iron a flash is; fresh: how much of what turns is from this picture, 1 is all of it, less leaves a trace of the ones before.
   draw(items, view, opt) {

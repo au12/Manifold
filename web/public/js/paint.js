@@ -1,4 +1,4 @@
-// Flat shapes with a colour at every corner: the floor under the engine, and the sparks over it. They are drawn into
+// Flat shapes with a color at every corner: the floor under the engine, and the sparks over it. They are drawn into
 // the engine's own picture, so the browser has one canvas to show instead of two. After Painter in apps/phone/stage.hpp.
 const VERT = `#version 300 es
 layout(location=0) in vec2 at; layout(location=1) in vec2 uv; layout(location=2) in vec4 ink; out vec2 t; out vec4 c;
@@ -8,7 +8,7 @@ precision highp float; precision highp sampler2D; uniform sampler2D letters; in 
 void main(){ o = c * texture(letters, t).a; }`;
 const STEP = 16, AW = 1024, AH = 128;                       // bytes in a corner; the sheet with the digits on it
 
-// A colour as one number, multiplied by its alpha. r, g, b from 0 to 255, a from 0 to 1.
+// A color as one number, multiplied by its alpha. r, g, b from 0 to 255, a from 0 to 1.
 const byte = (v) => (v < 0 ? 0 : v > 255 ? 255 : v + 0.5) & 255;
 export const rgba = (r, g, b, a = 1) => { a = a < 0 ? 0 : a > 1 ? 1 : a; return (byte(r * a) | byte(g * a) << 8 | byte(b * a) << 16 | byte(255 * a) << 24) >>> 0; };
 export const tint = (c, a = 1) => rgba(c[0] * 255, c[1] * 255, c[2] * 255, a);
@@ -40,25 +40,25 @@ export class Painter {
     this.quad(ax - nx * m, ay - ny * m, bx - nx * m, by - ny * m, bx + nx * m, by + ny * m, ax + nx * m, ay + ny * m, i, j, j, i);
     this.quad(ax + nx * m, ay + ny * m, bx + nx * m, by + ny * m, bx + nx * o, by + ny * o, ax + nx * o, ay + ny * o, i, j, 0, 0);
   }
-  // A strip between two rows of n points [x, y, x, y, ...], every step with a colour of its own.
+  // A strip between two rows of n points [x, y, x, y, ...], every step with a color of its own.
   band(P, Q, C, n) {
     for (let k = 0; k + 1 < n; k++) { const a = k * 2, b = a + 2; this.quad(P[a], P[a + 1], P[b], P[b + 1], Q[b], Q[b + 1], Q[a], Q[a + 1], C[k], C[k + 1], C[k + 1], C[k]); this.edge(P, Q, a, b, C[k], C[k + 1]); this.edge(Q, P, a, b, C[k], C[k + 1]); }
   }
   edge(P, Q, a, b, i, j) { const { px } = this, ux = P[a] - Q[a], uy = P[a + 1] - Q[a + 1], l = px / Math.max(1e-6, Math.hypot(ux, uy)), vx = P[b] - Q[b], vy = P[b + 1] - Q[b + 1], m = px / Math.max(1e-6, Math.hypot(vx, vy)); this.quad(P[a], P[a + 1], P[b], P[b + 1], P[b] + vx * m, P[b + 1] + vy * m, P[a] + ux * l, P[a + 1] + uy * l, i, j, 0, 0); }
-  // Light pooling in an ellipse, from the middle out through three colours to nothing.
+  // Light pooling in an ellipse, from the middle out through three colors to nothing.
   pool(cx, cy, rx, ry, inner, mid, out) {
     if (this.flat) { this.flat.under = (x) => { const g = x.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, css(inner)); g.addColorStop(0.55, css(mid)); g.addColorStop(1, 'transparent'); x.save(); x.translate(cx, cy); x.scale(rx, ry); x.fillStyle = g; x.fillRect(-1, -1, 2, 2); x.restore(); }; return; }
     const n = 48, a = half(inner, mid, 0.42), far = half(mid, out, 0.62), R = [0, 0.26, 0.55, 0.78, 1], I = [inner, a, mid, far, 0]; let ox = 1, oy = 0;
     for (let k = 1; k <= n; k++) { const t = k / n * Math.PI * 2, nx = Math.cos(t), ny = Math.sin(t); for (let q = 0; q < 4; q++) { const r = R[q], s = R[q + 1]; this.quad(cx + ox * rx * r, cy + oy * ry * r, cx + nx * rx * r, cy + ny * ry * r, cx + nx * rx * s, cy + ny * ry * s, cx + ox * rx * s, cy + oy * ry * s, I[q], I[q], I[q + 1], I[q + 1]); } ox = nx; oy = ny; }
   }
-  // A whole number, centred on a point.
+  // A whole number, centered on a point.
   number(n, x, y, size, ink) {
     if (this.flat) { this.flat.over.push([n, x, y, size, ink]); return; }
     const { at, size: S, cap } = digits(), t = String(n), k = size / S; let w = 0; for (let q = 0; q < t.length; q++) w += at[t.charCodeAt(q) - 48][1]; let X = x - w * k / 2; const y0 = y - (cap / 2 + 6) * k, y1 = y + (cap / 2 + 6) * k, U = 65535 / AW, V = 65535 / AH, v0 = 6 * V, v1 = (18 + cap) * V;
     for (let q = 0; q < t.length; q++) { const [u, wide] = at[t.charCodeAt(q) - 48], x0 = X - 6 * k, x1 = X + (wide + 6) * k, u0 = (u - 6) * U, u1 = (u + wide + 6) * U; this.put(x0, y0, ink, u0, v0); this.put(x1, y0, ink, u1, v0); this.put(x1, y1, ink, u1, v1); this.put(x0, y0, ink, u0, v0); this.put(x1, y1, ink, u1, v1); this.put(x0, y1, ink, u0, v1); X += wide * k; }
   }
 
-  // Everything put down since begin(), in one go. gl expects a pass that blends colours multiplied by their alpha.
+  // Everything put down since begin(), in one go. gl expects a pass that blends colors multiplied by their alpha.
   draw(gl) {
     if (!this.n) return; if (this.gl !== gl) this.make(gl); if (!this.p) return;
     gl.useProgram(this.p); gl.bindVertexArray(this.vao); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
@@ -72,7 +72,7 @@ export class Painter {
     this.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, digits().c); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
   }
-  // Without WebGL (flat is { over: [] }): the same triangles on an ordinary canvas, each in one colour, with real light and letters.
+  // Without WebGL (flat is { over: [] }): the same triangles on an ordinary canvas, each in one color, with real light and letters.
   plain(x, scale) {
     const { f, i, n, sx, sy } = this; x.setTransform(scale, 0, 0, scale, 0, 0); this.flat.under?.(x); const px = (k) => (f[k * 4] + 1) / sx, py = (k) => (f[k * 4 + 1] - 1) / sy;
     for (let k = 0; k < n; k += 3) { const c = half(half(i[k * 4 + 3], i[k * 4 + 7]), i[k * 4 + 11], 1 / 3); if (c >>> 24 < 10) continue; x.fillStyle = css(c); x.beginPath(); x.moveTo(px(k), py(k)); x.lineTo(px(k + 1), py(k + 1)); x.lineTo(px(k + 2), py(k + 2)); x.fill(); }
