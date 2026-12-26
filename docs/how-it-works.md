@@ -26,7 +26,10 @@ So the burble of an American V8 is not an effect. Its firing order gives each ba
 | Pops on the overrun | Unburnt fuel lights in the hot pipe, or a charge is lit so late that it finishes there |
 | Brap between gears | A full charge lit 60 to 90 degrees late during a dual-clutch shift |
 | Flutter | Air chopping back through the compressor when the throttle shuts |
-| Supercharger whine | Rotor lobes meshing, tied to crank speed |
+| Turbo whistle | The blades of the compressor wheel cutting the air. The wheel has weight, so it spools up, and runs on after you lift |
+| Turbo rasp | Blade tips going faster than sound, on a big wheel at high boost |
+| Supercharger whine | Pockets of air let out by the rotors, a set number for each turn of the crank. Each engine has its own ratio and rotors |
+| Whine that drops away when you lift | Vacuum behind the throttle opens a valve around the supercharger |
 | Metallic edge | The pipe walls ringing |
 | Hiss, flat out | Gas tearing past the edges of the pipes. It grows with the square of its speed, so a car with two or four tailpipes hisses less |
 | Ticking at idle | Valves landing on their seats, the chain, and the injectors of a direct-injection engine |

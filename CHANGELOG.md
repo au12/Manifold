@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased, for 2.5.0
+
+### Added
+
+- **Mini Cooper S R53, the supercharged one of 2006.** Its small Roots blower turns twice as fast as the crank and screams near the redline. It has its own gearing, weight and exhaust, and the blower hangs low on the front of the engine, where it does in the car.
+
+### Changed
+
+- **Turbos spool up like small jet engines.** The whistle now comes from the wheel itself: its size, its speed and its blades. It climbs with the boost, rises further as the gas pushes harder, and runs on for a second or so after you lift. Rushing air rides along with it, and big wheels at high boost rasp, because their tips go faster than sound. Two turbos never turn at quite the same speed, so you hear them beat.
+- **Every supercharger has its own whine.** The Hellcat's twin screws, the Mini's small Roots, the gasser's big one with its toothed belt and the Spitfire's gear-driven wheel each turn at their own ratio, with their own rotors. The note follows the crank exactly.
+- **Vacuum opens the bypass.** When you lift, the engine pulls a vacuum behind the throttle and that opens a valve around the supercharger. The whine drops away and comes back when you press the gas. The gasser has no such valve, so its blower never goes quiet.
+
 ## Unreleased
 
 ### Changed
