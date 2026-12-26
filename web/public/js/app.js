@@ -15,12 +15,12 @@ import { trace } from './debug.js';
 const app = {
   shell: window.__SHELL__ || '', version: 'dev', settings, sound: new Sound(), rhythm: new Rhythm(), started: false, on: false, ped: { gas: 0, brake: 0 }, keys: new Set(), pace: 1, demo: false, lever: settings.automatic ? 1 : 0, snapAt: 0, sections: '',
   async boot() {
-    const [list, wasm, ver] = await Promise.all([fetch('engines.json').then((r) => r.json()), fetch('engine.wasm').then((r) => { if (!r.ok) throw new Error('The simulation did not load'); return r.arrayBuffer(); }), fetch('version.json').then((r) => r.json()).catch(() => ({ version: 'dev' })), document.fonts?.load('600 20px "Barlow Condensed"')]);
+    const [list, wasm, ver] = await Promise.all([fetch('engines.json').then((r) => { if (!r.ok) throw new Error('The list of engines did not load'); return r.json(); }), fetch('engine.wasm').then((r) => { if (!r.ok) throw new Error('The simulation did not load'); return r.arrayBuffer(); }), fetch('version.json').then((r) => r.json()).catch(() => ({ version: 'dev' })), document.fonts?.load('600 20px "Barlow Condensed"')]);
     this.engines = list; this.wasm = wasm; this.version = ver.version; this.bench = await bench(wasm).catch(() => null); this.core = this.bench?.core;
     const shared = fromLink(location.hash, list); this.engine = shared?.engine || list.find((e) => e.id === last.get()) || list.find((e) => e.id === 'vw-cc') || list[0]; this.build = shared?.build || loadBuild(this.engine);
     this.sheet = $('#sheet'); this.stage = new Stage($('#scene')); this.garage = new Garage(this); this.quiz = new Quiz(this); this.deck = new Deck(this); this.tour = new Tour(this);
-    $('#app').hidden = false; this.wire(); this.layout(); this.show(); this.applySettings(); this.sound.onSnap = (s) => this.heard(s); this.sound.onInside = (m) => this.tour.hear(m); this.t = performance.now(); requestAnimationFrame((t) => this.frame(t));
-    const go = $('#go'); go.disabled = false; $('#go b').textContent = 'Start'; go.onclick = () => this.begin(); if (shared) $('#w-text').textContent = `Someone sent you a ${this.engine.name}. Hear what they did to it.`; go.focus({ preventScroll: true }); $('#w-tour').hidden = !this.tour.able; $('#w-tour').onclick = () => this.tour.open(); if (!toured.get() && !location.hash) this.tour.open();
+    document.body.classList.remove('loading'); this.wire(); this.layout(); this.show(); this.applySettings(); this.sound.onSnap = (s) => this.heard(s); this.sound.onInside = (m) => this.tour.hear(m); this.t = performance.now(); requestAnimationFrame((t) => this.frame(t));
+    const go = $('#go'); go.disabled = false; go.classList.remove('crank'); $('#go b').textContent = 'Start'; $('#w-err').textContent = ''; go.onclick = () => this.begin(); if (shared) $('#w-text').textContent = `Someone sent you a ${this.engine.name}. Hear what they did to it.`; go.focus({ preventScroll: true }); $('#w-tour').hidden = !this.tour.able; $('#w-tour').onclick = () => this.tour.open(); if (!toured.get() && !location.hash) this.tour.open();
     if (this.stage.r.none) $('#w-err').textContent = 'This browser cannot draw the engine, because WebGL 2 is off or missing. You can still hear and drive it.';
     this.offline(); trace('app', 'ready', `${list.length} engines, version ${this.version}`);
   },
@@ -150,4 +150,4 @@ const app = {
   reload() { navigator.serviceWorker.addEventListener('controllerchange', () => location.reload()); this.update?.postMessage('now'); },
 };
 window.manifold = app;
-app.boot().catch((e) => { trace('error', 'start', String(e.stack || e)); $('#app').hidden = false; $('#go b').textContent = 'No start'; $('#w-err').textContent = `${e.message}. Check the connection and reload.`; });
+app.boot().catch((e) => { trace('error', 'start', String(e.stack || e)); document.body.classList.add('loading'); window.failed?.(); $('#go').focus({ preventScroll: true }); });       // see boot.js

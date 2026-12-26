@@ -48,7 +48,7 @@ writeFileSync(join(out, 'version.json'), JSON.stringify({ version }));
 const files = [];
 const walk = (d) => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) walk(p); else files.push(relative(out, p).replaceAll('\\', '/')); } };
 walk(out);
-const keep = files.filter((f) => f !== 'sw.js' && f !== 'version.json' && !f.startsWith('og')).sort();
+const keep = files.filter((f) => f !== 'sw.js' && !f.startsWith('og')).sort();
 const hash = createHash('sha256'); for (const f of keep) hash.update(f).update(readFileSync(join(out, f)));
 const sw = readFileSync(join(out, 'sw.js'), 'utf8').replace('__CACHE__', `manifold-${version}-${hash.digest('hex').slice(0, 10)}`)
   .replace("['__FILES__']", JSON.stringify(['./', ...keep.filter((f) => f !== 'index.html')]));
