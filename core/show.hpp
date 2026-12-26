@@ -674,7 +674,7 @@ private:
     // The pockets a second as they rise, by octaves, past the place where they stop being knocks and are a note.
     void climb(double x, double y, double w, double h) {
         words("the note", x, y + 11, 12, -1, SOFT); words(whine() < 20 ? "too slow to be one" : fixed(whine(), 0) + " Hz", x + w, y + 11, 12, 1, CHALK); const double y0 = y + 17, ch = h - 20, top0 = std::log(2000.0), span = 6.5; const auto Y = [&](double hz) { return y0 + ch - clampd(std::log(std::max(1.0, hz)) / top0, 0, 1) * (ch - 3); };
-        box(x, y0 + ch, w, 1, RULE); box(x, Y(20), w, 1, RULE); if (ch > 60) words("from 20 Hz on you hear a note", x + w, Y(20) - 5, 12, 1, QUIET);
+        box(x, y0 + ch, w, 1, RULE); box(x, Y(20), w, 1, RULE); if (ch > 60) words("from 20 Hz on you hear a note", x, Y(20) - 5, 12, -1, QUIET);
         std::vector<Pt> l; const size_t skip = std::max<size_t>(1, past.size() / 200); for (size_t i = 0; i < past.size(); ++i) if ((i % skip == 0 || i + 1 == past.size()) && past[i].t > time - span) l.push_back({x + w * (1 - (time - past[i].t) / span), Y(past[i].turns * spec().rotors.pockets)}); if (l.size() < 2) return; line(l, 2.4, CHALK); disc(l.back().x - 2, l.back().y, 4, CHALK);
     }
 

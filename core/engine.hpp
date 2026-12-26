@@ -58,6 +58,7 @@ struct EngineSpec {
     double boostBar = 0, spool = 1.0, whistle = 1.0;
     Valve  bov = Valve::None;
     double wakes = 1;                            // how much more gas than usual the turbine wants before there is full boost
+    bool   vents = false;                        // the blow-off valve lets the air straight out, as those do that people fit
     int    turbos = 1;                           // they share the work, and never turn at quite the same speed
     Rotors rotors;                               // the supercharger, if it has one
 
@@ -182,9 +183,9 @@ public:
     // How far the blow-off valve is open, 0..1: as much as you hear of it. A turbo that flutters has none.
     double ventNow() const {
         if (bovT <= 0 || spec.bov == Valve::Flutter) return 0;
-        const double t = vented(), choked = 0.12 * (bovGust - 1);                    // full flow until the pressure drops
+        const double t = vented(), full = 0.20 * std::sqrt(bovGust);                 // it flies open, holds while there is pressure behind it, and then the spring shuts it
         const double hunts = spec.bov == Valve::Hunting ? 1 - (0.13 + 0.22 * smooth01(t / 0.35)) * (0.5 - 0.5 * std::cos(2 * PI * bovPhase)) : 1;
-        return bovAmp * hunts * std::exp(-std::max(0.0, t - choked) * 8.5 / std::pow(bovGust, 0.7)) * (1 - std::exp(-t * 220));
+        return bovAmp * hunts * std::exp(-1.5 * t - 11 * std::max(0.0, t - full)) * (1 - std::exp(-t * 300));
     }
     // The cushion of the fart engine: how full it is, 0..1, how far its lips are open, and the same 32 times over the last 1/64 of a second, oldest first.
     // Close to bursting it trembles with every stroke.
@@ -323,6 +324,7 @@ public:
     bool   twoTips() const { return banks.size() > 1; }               // each side has its own sound
     double topSpeed() const { return spec.gears ? spec.redline / 60 / (spec.gearing.back() * finalDrive) : 60; }       // m/s, as far as the revs go
     double road = 0;             // tyres and wind, a fifth microphone signal written by step()
+    double puff = 0;             // what the blow-off valve lets into the open, for the microphones to pick up
     bool   inCabin = false;      // set by the microphone: inside a car the hiss stays steady at any load
 
     // One simulation step. Fills the exhaust (stereo), intake and mechanical signals.
@@ -364,7 +366,7 @@ public:
         const double coast = lagging ? 1 : std::max(0.3, std::min(1.0, banged));
         hush += ((overrun && !plain ? coast : 1) - hush) * DT * (thrLP > 0.05 || coast > hush ? 60 : 3);
         exL *= hush * gEx * spec.exLevel; exR *= hush * gEx * spec.exLevel;
-        const double song = blowerSound(), sung = box2.lp(box1.lp(song * (parts.intake ? 1.35 : 1)));
+        const double song = blowerSound(), sung = box2.lp(box1.lp(song));
         in = in * gIn * spec.inLevel * airbox + sung;
         if (spec.blown == Blown::Turbo) { exL += song * outlet; exR += song * outlet; }        // with little in its way, the turbine is heard out of the tailpipe too
         if (spec.propeller) { double p = propSound(); exL += p; exR += p; }
@@ -375,7 +377,7 @@ public:
         if (watched) singing += (sung * sung - singing) * DT / 0.04;
         // Switched off and stopped: leftover pressure waves and the wind of a rolling car fade out.
         still = clampd(still + DT * (ignition || omega > 1 ? 10 : -1), 0, 1);
-        exL *= still; exR *= still; in *= still; mech *= still; road *= still;
+        exL *= still; exR *= still; in *= still; mech *= still; road *= still; puff *= still;
     }
 
 private:
@@ -548,7 +550,7 @@ private:
         if (spec.pumpInjector) { head.bandpass(690, 1.1, SR); needle.bandpass(2150, 1.4, SR); }
         wobble.set(12); housing.bandpass(1000, 1.0, SR); tickLp.set(5500); knockHp.set(700); mechLp.set(9000); ringLp1.set(1000); ringLp2.set(1000);
         kOpen = lpCoef(25); kClose = lpCoef(spec.shiftTime < 0.1 ? 18 : 11);
-        bovLp.set(5200); bovHp.set(900); propLp.set(700); propHp.set(60);
+        bovLp.set(5200); bovHp.set(900); jetHp.set(1200); propLp.set(700); propHp.set(60);
         roadLp.set(260); tread.bandpass(800, 0.7, SR); windLp.set(900); windHp.set(250); scrubLp.set(2600);
         sway.set(2.5); soft.set(2600); wet.set(3500); cheeks.bandpass(250, 1.1, SR);
         sq1.bandpass(815, 14, SR); sq2.bandpass(1240, 11, SR);
@@ -574,7 +576,7 @@ private:
         duct.init(spec.ductLen, wide, cIn, 1.19, parts.intake ? 9000 : 1800, parts.intake ? 0.85 : 0.7, 0);
         ductTip.set(clampd(0.18 * cIn / std::sqrt(wide / PI), 500, 6000));
         airbox = parts.intake ? 1.9 : 1;
-        const double box = parts.intake ? 14000 : spec.blown == Blown::Roots ? 5000 : 5500;      // and what the turbo sings into it
+        const double box = parts.intake ? 9000 : spec.blown == Blown::Roots ? 5000 : 5500;      // and what the turbo sings into it
         box1.set(box); box2.set(box);
     }
 
@@ -901,7 +903,7 @@ private:
             if (lastThr - thrLP > 0.35 && boost > 0.22e5 && (bovT <= 0 || (spec.bov == Valve::Flutter && bovT < 0.6)) && spec.bov != Valve::None) {
                 // More pressure in the same pipes takes longer to escape, and does it louder. 1 at the factory boost.
                 bovGust = clampd(boost / (std::max(0.2, stock.boostBar) * 1e5), 1, 4);
-                bovT = spec.bov != Valve::Flutter ? 0.55 * std::sqrt(bovGust) : 0.95;
+                bovT = spec.bov != Valve::Flutter ? bovLong() : 0.95;
                 bovAmp = clampd(boost / (spec.boostBar * 1e5), 0, 1);
                 if (spec.bov != Valve::Flutter) vent = 0.2 * turbo;
             }
@@ -1532,7 +1534,8 @@ private:
     }
 
     // ---- turbo, blow-off valve, supercharger, propeller ----------------------------------------
-    double vented() const { return 0.55 * std::sqrt(bovGust) - bovT; }                // seconds since the blow-off valve opened
+    double bovLong() const { return 0.60 * std::sqrt(bovGust); }
+    double vented() const { return bovLong() - bovT; }                // seconds since the blow-off valve opened
     double blowerSound() {
         if (muteExtras || spec.blown == Blown::None) return 0;
         wob += 0.0006 * (rng.bi() - wob); gust += 0.0012 * (rng.bi() - gust);
@@ -1542,12 +1545,17 @@ private:
             const double push = clampd((banks[0].join - banks[0].steady) / 3e4, -1, 1) * 0.004;
             y = whistle(spinning(), topSpin, clampd(exFlow / rushRef, 0, 1.2), push);
             if (bovT > 0) {
-                bovT -= DT;
+                bovT -= DT; if (bovT <= 0) puff = 0;
                 const double n = rng.bi(); double nz = bovLp.lp(n); nz = bovHp.hp(nz);
                 if (spec.bov != Valve::Flutter) {
                     if (spec.bov == Valve::Hunting) { bovPhase += (17 - 4 * vented()) * DT; bovPhase -= std::floor(bovPhase); }      // spring and pressure near balance: the valve hunts, about 15 times a second
-                    y += nz * bovGust * ventNow() * 0.95;
+                    // Air under pressure tears out through a gap a few millimetres wide: noise from a thousand hertz to the end of hearing, hardest in
+                    // the first moment. As the pressure falls it gets duller and its pitch sinks. It goes straight into the open, not through the airbox.
+                    const double p = ventNow(), first = std::exp(-vented() * 16);
+                    jetLp += (0.45 + 0.40 * p) * (n - jetLp);
+                    puff = (jetHp.hp(jetLp) * (0.55 + 0.45 * first) + 0.8 * plume.run(n, 2200 + 4400 * p, 0.35)) * p * std::pow(bovGust, 0.6) * (parts.intake || spec.vents || spec.bov != stock.bov ? 3.2 : 0.6);      // a factory valve lets the air back into the intake, so less of it gets out
                 } else {
+                    puff = 0;                                                    // no valve, or it was just taken off
                     // Compressor surge, "stu-tu-tu": the air chops back through the wheel, and each time the blades sing a short note, lower as the shaft slows down.
                     const double t = 0.95 - bovT;
                     bovPhase += (22 - 5 * t) * DT; bovPhase -= std::floor(bovPhase);
@@ -1588,7 +1596,7 @@ private:
         // Air torn off at the blade tips: a rush whose pitch climbs with the wheel. Loudest when there is much boost and little flow yet,
         // the moment you step on it.
         const double rush = std::pow(spin, 1.8) * (0.4 + 0.6 * thr) * (0.5 + 0.8 * flow + 1.2 * std::max(0.0, turbo - flow));
-        return y + hiss.run(rng.bi(), 500 + 2.6 * spin * top, 0.6) * rush * 3.4 * (0.4 + 0.6 * spec.whistle);
+        return y + hiss.run(rng.bi(), 500 + 2.6 * spin * top, 0.6) * rush * 2.8 * (0.5 + 0.4 * spec.whistle);
     }
     // The compressor follows from the power: so much air for so many horses, through a wheel just wide enough. Its rim has to run at a certain
     // speed to make the boost, so a small one whistles high and a truck's low.
@@ -1599,7 +1607,7 @@ private:
         const double rim = std::sqrt(2 * 1005 * 298 * 0.5 * (std::pow(1 + std::max(0.15, spec.boostBar), 0.2857) - 1) / (0.72 * 0.65));
         tipMach = rim / 346; topSpin = rim / (PI * wheelDia());
     }
-    Turn sing, saw, song; Sweep hiss, surge; Pipe snout;
+    Turn sing, saw, song; Sweep hiss, surge, plume; double jetLp = 0; OnePole jetHp; Pipe snout;
     double gust = 0, drift = 0, topSpin = 2000, tipMach = 1;
     double propSound() {
         if (muteExtras) return 0;

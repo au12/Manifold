@@ -52,12 +52,12 @@ public:
             // Another microphone is a cut in a film: the old one fades out, then the new one comes in.
             if (want == heard) cut = std::min(1.0, cut + 1 / 480.0); else if ((cut -= 1 / 240.0) <= 0) listen(want);
             const int m = heard; e.inCabin = m == static_cast<int>(Mic::Cabin);
-            double s[5];
-            if (!slow) { record(e, s); for (int q = 0; q < 5; ++q) { t0[q] = t1[q]; t1[q] = s[q]; } tapeAt = 0; }
+            double s[6];
+            if (!slow) { record(e, s); for (int q = 0; q < 6; ++q) { t0[q] = t1[q]; t1[q] = s[q]; } tapeAt = 0; }
             else {                                                              // play the tape slower than it is recorded
                 tapeAt += speed;
-                while (tapeAt >= 1) { tapeAt -= 1; double x[5]; record(e, x); for (int q = 0; q < 5; ++q) { t0[q] = t1[q]; t1[q] = x[q]; } }
-                for (int q = 0; q < 5; ++q) s[q] = t0[q] + (t1[q] - t0[q]) * tapeAt;
+                while (tapeAt >= 1) { tapeAt -= 1; double x[6]; record(e, x); for (int q = 0; q < 6; ++q) { t0[q] = t1[q]; t1[q] = x[q]; } }
+                for (int q = 0; q < 6; ++q) s[q] = t0[q] + (t1[q] - t0[q]) * tapeAt;
             }
             deep += 0.001 * ((slow ? 1.6 : 1.0) - deep);                        // low notes sound quieter
             for (double& x : s) x *= deep;
@@ -66,19 +66,19 @@ public:
             // Sound is always on its way to where each microphone stands, so a new one hears it from the first moment.
             tip[0].write(s[0]); tip[1].write(s[1]); const double block = e.beside() * s[3];
             front.write((e.spec.rearEngine ? 0.55 : 0.32) * s[2] + 0.62 * block);
-            air[0].write((xL + xR) * 0.7); air[1].write(0.8 * s[2] + 0.5 * block + 0.9 * s[4]);       // the bonnet keeps half of the valves and chain in
+            air[0].write((xL + xR) * 0.7); air[1].write(0.8 * s[2] + 0.5 * block + 0.9 * s[4] + 0.8 * s[5]);       // the bonnet keeps half of the valves and chain in
             if (m == 3) { roadside(L, R); wet = 0.06; }
             else if (m == 0) {
                 // Three metres behind the car, a step to the right. The pipes on each side reach each ear at their own
                 // moment, so the two banks never quite melt together. The engine is a car's length further away.
                 if (e.twoTips()) { L = 0.56 * tip[0].read(60) + 0.83 * tip[1].read(1); R = 0.56 * tip[0].read(75) + 0.83 * tip[1].read(1); }
                 else L = R = 0.707 * (s[0] + s[1]);
-                const double x = (e.spec.rearEngine ? front.read(60) : front.read(520)) + 0.6 * s[4];
+                const double x = (e.spec.rearEngine ? front.read(60) : front.read(520)) + 0.6 * s[4] + s[5];
                 L += x; R += x; wet = 0.16; near = 1;
             }
-            else if (m == 1) { double x = 1.5 * s[2] + 1.6 * s[3] + 0.3 * s[4]; L = 0.45 * exLp[0].run(xL) + x; R = 0.45 * exLp[1].run(xR) + x; wet = 0.10; }
+            else if (m == 1) { double x = 1.5 * s[2] + 1.6 * s[3] + 0.3 * s[4] + 1.2 * s[5]; L = 0.45 * exLp[0].run(xL) + x; R = 0.45 * exLp[1].run(xR) + x; wet = 0.10; }
             else {
-                double x = 1.2 * inLp.run(s[2]) + 1.2 * meLp.run(s[3]) + 0.10 * s[2] + 0.8 * s[4];
+                double x = 1.2 * inLp.run(s[2]) + 1.2 * meLp.run(s[3]) + 0.10 * s[2] + 0.8 * s[4] + 0.45 * s[5];
                 L = wall[0].run(xL) * 0.85 + 0.05 * xL + x; R = wall[1].run(xR) * 0.85 + 0.05 * xR + x;
                 L += 0.6 * boom[0].run(L); R += 0.6 * boom[1].run(R); wet = 0.05;
             }
@@ -142,9 +142,9 @@ public:
 
 private:
     static constexpr int TAPS = 47;
-    double fir[TAPS]{}, hist[5][TAPS * 2]{};
+    double fir[TAPS]{}, hist[6][TAPS * 2]{};
     int pos = 0;
-    double t0[5]{}, t1[5]{}, tapeAt = 0, wetT = 0;
+    double t0[6]{}, t1[6]{}, tapeAt = 0, wetT = 0;
     Delay fdn[4], ground[2], tun[4], slap[2], air[2], tip[2], front, yard[2], ahead[2];
     double fl[4]{}, tl[4]{};
     OnePole fdLp[4], tuLp[4], dcOut[2], far[2], yardLp[2], ear[2];
@@ -168,11 +168,11 @@ private:
     void record(Engine& e, double* s) {
         for (int k = 0; k < 2; ++k) {
             double a, b, c, d; e.step(a, b, c, d);
-            const double x[5] = {a, b, c, d, e.road};
-            for (int q = 0; q < 5; ++q) hist[q][pos] = hist[q][pos + TAPS] = x[q];     // written twice, so a window never wraps
+            const double x[6] = {a, b, c, d, e.road, e.puff};
+            for (int q = 0; q < 6; ++q) hist[q][pos] = hist[q][pos + TAPS] = x[q];     // written twice, so a window never wraps
             if (++pos == TAPS) pos = 0;
         }
-        for (int q = 0; q < 5; ++q) {
+        for (int q = 0; q < 6; ++q) {
             const double* h = hist[q] + pos; double y = 0;
             for (int i = 0; i < TAPS; ++i) y += fir[i] * h[i];
             s[q] = y;
