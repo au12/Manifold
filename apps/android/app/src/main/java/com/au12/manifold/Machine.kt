@@ -70,7 +70,7 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
 
     // ---- the engine ------------------------------------------------------------------------------------------
     fun choose(c: Car, start: Int = if (awake) 1 else 0) {
-        if (stock) compare(false); if (c.id != car.id) { car = c; build = store.build(c); store.last = c.id }
+        if (stock) compare(false); before = null; if (c.id != car.id) { car = c; build = store.build(c); store.last = c.id }
         page = Page.DRIVE; pops = -1; Core.choose(c.index, build, start); Trace.log("engine") { "${c.id}, ${c.changes(build)} changes from stock" }
     }
     fun surprise() = choose(garage.cars.filter { it.id != car.id }.random())
@@ -89,7 +89,7 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
 
     // ---- what you see and hear ---------------------------------------------------------------------------------
     fun open(p: Panel) {
-        if (stock) compare(false); panel = if (panel == p) Panel.NONE else p; buzz.click()
+        if (stock) compare(false); before = null; panel = if (panel == p) Panel.NONE else p; buzz.click()
         if (panel == Panel.BUILD) { Core.view(1); Core.dyno() } else { Core.view(view); Core.set(Core.POINT, 0.0) }
         if (p == Panel.SLOW) { if (panel != Panel.SLOW) { if (pace != 1.0) pace(1.0) } else if (pace == 1.0) pace(if (this[S.RPM] > 2500) 0.02 else 0.1) }      // one tap slows it: to a tenth, and at high revs, where that is still a blur, to a fiftieth
     }
@@ -101,8 +101,11 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
     // ---- the build -----------------------------------------------------------------------------------------------
     fun change(id: Int, v: Double) { if (build[id] == v) return; apply(build.copyOf().also { it[id] = v }) }
     fun fit(k: Kit) { buzz.click(); apply(k.onto(build)) }
-    fun reset() { buzz.click(); apply(car.stock.copyOf()) }
-    private fun apply(b: DoubleArray) { build = b; Core.build(b); store.keep(car, b) }
+    /** The build that Back to stock took away, until you change something else or leave Build. */
+    var before by mutableStateOf<DoubleArray?>(null); private set
+    fun reset() { buzz.click(); val was = build; apply(car.stock.copyOf()); before = was }
+    fun unreset() { val b = before ?: return; buzz.click(); apply(b) }
+    private fun apply(b: DoubleArray) { before = null; build = b; Core.build(b); store.keep(car, b) }
     /** After a change has settled: measure it, and write it down. */
     fun settled() { Core.dyno(); Trace.log("build") { "${car.id}: " + (20..59).filter { build[it] != car.stock[it] }.joinToString { "$it=${"%.3g".format(Locale.US, build[it])}" }.ifEmpty { "stock" } } }
     fun compare(v: Boolean) { if (stock == v) return; stock = v; buzz.click(); Core.compare(v) }
@@ -161,7 +164,7 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
         Core.set(Core.VOLUME, store.volume.toDouble()); Core.set(Core.MPH, if (store.mph) 1.0 else 0.0); Core.set(Core.CALM, if (store.calm) 1.0 else 0.0); Core.set(Core.SLOWED, if (store.slowed) 1.0 else 0.0); Core.set(Core.DETAIL, store.detail.toDouble()); Core.set(Core.TRACTION, if (store.traction) 1.0 else 0.0)
         if (!store.tilt) Core.tilt(0.0, 0.0); buzz.on = store.haptics
     }
-    fun forgetBuilds() { store.forgetBuilds(); build = car.stock.copyOf(); Core.build(build); settings++ }
+    fun forgetBuilds() { before = null; store.forgetBuilds(); build = car.stock.copyOf(); Core.build(build); settings++ }
     fun say(t: String) { toast = t }
 
     companion object {
