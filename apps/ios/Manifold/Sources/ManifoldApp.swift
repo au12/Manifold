@@ -11,7 +11,7 @@ import SwiftUI
 }
 
 /// The engine behind, the controls over it, and the pages that cover both.
-struct Root: View { let m: Machine; @State private var parcel: Parcel?; @State private var lean = Lean(); @State private var beat: Beat?; @State private var stage = Stage(); @State private var turned = CGSize.zero; @State private var zoomed = 1.0; @Environment(\.accessibilityReduceMotion) private var calm; @Environment(\.displayScale) private var scale
+struct Root: View { let m: Machine; @State private var parcel: Parcel?; @State private var lean = Lean(); @State private var beat: Beat?; @State private var stage = Stage(); @State private var turned = CGSize.zero; @State private var zoomed = 1.0; @Environment(\.accessibilityReduceMotion) private var calm; @Environment(\.displayScale) private var scale; @Environment(\.scenePhase) private var phase
     var body: some View {
         GeometryReader { whole in
             ZStack(alignment: .top) {
@@ -28,8 +28,11 @@ struct Root: View { let m: Machine; @State private var parcel: Parcel?; @State p
         }
         .coordinateSpace(.named("whole")).preferredColorScheme(.dark).statusBarHidden(false).persistentSystemOverlays(.hidden).defersSystemGestures(on: .bottom).dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .sheet(item: $parcel) { Share(things: $0.things).presentationDetents([.medium, .large]) }
+        .onChange(of: owed) { _, now in if now, let u = m.collect() { share([u]) } }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true; if beat == nil { beat = Beat(m) }; lean.start(m); mf_set(m.core, Int32(MF_CALM), m.store.calm || calm ? 1 : 0) }
     }
+    /// You are back, and there is a recording that ended when you left.
+    private var owed: Bool { m.kept != nil && m.page != .tour && !m.paused && phase == .active }
     private func share(_ things: [Any]) { parcel = Parcel(things: things) }
     private var turn: some Gesture { DragGesture(minimumDistance: 3).onChanged { d in mf_drag(m.core, d.translation.width - turned.width, d.translation.height - turned.height); turned = d.translation }.onEnded { _ in turned = .zero; mf_fling(m.core) } }
     private var pinch: some Gesture { MagnifyGesture().onChanged { p in mf_pinch(m.core, p.magnification / zoomed); zoomed = p.magnification }.onEnded { _ in zoomed = 1 } }

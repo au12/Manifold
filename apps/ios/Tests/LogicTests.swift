@@ -48,6 +48,11 @@ import XCTest
     }
     func testARecordingIsARealFile() throws { let m = try machine(); m.choose(m.garage.cars[0], start: 2); XCTAssertNil(m.record()); run(m, 1); let u = try XCTUnwrap(m.record()), d = try Data(contentsOf: u); XCTAssertGreaterThan(d.count, 48000 * 4 * 8 / 10); XCTAssertEqual(String(decoding: d.prefix(4), as: UTF8.self), "RIFF") }
 
+    func testARecordingYouWalkAwayFromIsKept() throws {
+        let m = try machine(); m.choose(m.garage.cars[0], start: 2); XCTAssertNil(m.record()); run(m, 1); m.openTour(); XCTAssertFalse(m.recording); m.leaveTour()
+        let u = try XCTUnwrap(m.collect()); XCTAssertGreaterThan(try Data(contentsOf: u).count, 48000 * 4 * 8 / 10); XCTAssertNil(m.collect(), "offered once")
+    }
+
     private func first(_ f: Report.Facts) -> String { Report.summary(Report.check(f), [], crash: nil, troubles: [], newest: []).components(separatedBy: "\n")[2] }
     func testTheReportNamesTheCause() {
         XCTAssertEqual(first(.init()), "Everything checked is working."); XCTAssertTrue(first(.init(speaker: .silent)).hasPrefix("Sound: This device gave the app no loudspeaker")); XCTAssertTrue(first(.init(moving: false)).contains("stopped")); XCTAssertTrue(first(.init(volume: 0)).contains("all the way down")); XCTAssertTrue(first(.init(media: 0)).contains("volume is off"))

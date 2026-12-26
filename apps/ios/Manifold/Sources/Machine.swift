@@ -39,6 +39,8 @@ enum Panel { case none, build, listen, slow }
     private(set) var lever = 0
     private(set) var demo = false
     private(set) var recording = false
+    /// A recording that ended because you left, until it has been offered.
+    private(set) var kept: URL?
     private(set) var tapeSeconds = 0
     private(set) var hint = ""
     private(set) var note = ""
@@ -142,12 +144,16 @@ enum Panel { case none, build, listen, slow }
     /// Starts a recording, or ends it and returns the file to share.
     func record() -> URL? {
         if !recording {
+            kept = nil
             try? FileManager.default.removeItem(at: tapes); try? FileManager.default.createDirectory(at: tapes, withIntermediateDirectories: true)      // the last one has been shared or not wanted
             let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyyMMdd-HHmmss"; let u = tapes.appendingPathComponent("manifold-\(car.id)-\(f.string(from: Date())).wav")
             if mf_record(core, u.path) != 0 { tape = u; recording = true; buzz.thump() } else { say("There is no room to record") }; return nil
         }
         recording = false; buzz.thump(); let s = mf_record_stop(core); Trace.log("record", String(format: "%.1f s", s)); if s > 0.3 { return tape }; say("That was too short to keep"); return nil
     }
+
+    /// Hands over the recording that ended when you left, once.
+    func collect() -> URL? { defer { kept = nil }; return kept }
 
     // MARK: quiz
     func ear<T: BinaryInteger>(_ q: T) -> Int { Int(quiz[Int(q)]) }
@@ -173,7 +179,7 @@ enum Panel { case none, build, listen, slow }
     private(set) var tour = 0
     /// How many pages, the one you can leave from, and the first about turbos and superchargers.
     static let pages = Int(MF_PAGES), live = Int(MF_LIVE), boost = Int(MF_FORCED)
-    func openTour(_ first: Int = 0) { if panel != .none { open(panel) }; if pace != 1 { setPace(1) }; if stock { compare(false) }; if recording { _ = record() }; tour = first; if first > 0 { awake = true }; page = .tour; mf_show(core, Int32(first)); canFlip = mf_show_switch(core, -1) == 1; flipped = false; Trace.log("tour", "opened") }
+    func openTour(_ first: Int = 0) { if panel != .none { open(panel) }; if pace != 1 { setPace(1) }; if stock { compare(false) }; if recording { kept = record() }; tour = first; if first > 0 { awake = true }; page = .tour; mf_show(core, Int32(first)); canFlip = mf_show_switch(core, -1) == 1; flipped = false; Trace.log("tour", "opened") }
     /// Whoever goes past the first page has heard the engine, and finds it running afterwards.
     func turn(to: Int) { guard page == .tour, (0..<Machine.pages).contains(to) else { return }; lift(); flipped = false; tour = to; if to > 0 { awake = true }; mf_show(core, Int32(to)); canFlip = mf_show_switch(core, -1) == 1; buzz.click() }
     /// The switch of the open page: the muffler off, the turbo with or without the engine, the blow-off valve gone. And back.
@@ -194,7 +200,7 @@ enum Panel { case none, build, listen, slow }
     // MARK: coming and going
     @ObservationIgnored private var visible = false
     func appear() { guard !visible else { return }; visible = true; Trace.log("app", "shown"); if !paused { speaker.start() } }
-    func vanish() { guard visible else { return }; visible = false; Trace.log("app", "hidden"); lift(); if recording { _ = record() }; speaker.stop(); Trace.flush() }
+    func vanish() { guard visible else { return }; visible = false; Trace.log("app", "hidden"); lift(); if recording { kept = record() }; speaker.stop(); Trace.flush() }
     /// `passing`: another app only wants the sound for a moment. Headphones that come out meanwhile are the reason that counts, or the engine would go on aloud.
     func pause(_ why: String, _ passing: Bool = false) {
         guard visible else { return }; borrowed = passing && (borrowed || !paused); guard !paused else { return }
