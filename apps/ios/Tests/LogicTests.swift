@@ -39,7 +39,7 @@ import XCTest
     }
     func testARoundOfTheQuizCanBePlayedToTheEnd() throws {
         let m = try machine(); m.quizBegin(0); XCTAssertEqual(m.asked, 0, "no round behind another screen"); m.openQuiz(); m.quizBegin(0); XCTAssertEqual(m.asked, 1); for _ in 0..<5 { m.quizAnswer(m.ear(MQ_ANSWER)); XCTAssertEqual(m.asked, 2); m.quizNext() }
-        XCTAssertEqual(m.asked, 3); XCTAssertEqual(m.ear(MQ_RIGHT), 5); XCTAssertEqual(m.store.daily?.marks, "yyyyy"); XCTAssertTrue(m.text(MF_QUIZ_SHARE).contains("🟩")); m.quizLeave(true); XCTAssertEqual(m.asked, 0)
+        XCTAssertEqual(m.asked, 3); XCTAssertEqual(m.ear(MQ_RIGHT), 5); XCTAssertEqual(m.store.daily?.marks, "yyyyy"); XCTAssertEqual(tally("yhnny"), "2 right, 1 with a hint, 2 wrong"); XCTAssertTrue(m.text(MF_QUIZ_SHARE).contains("🟩")); m.quizLeave(true); XCTAssertEqual(m.asked, 0)
     }
     /// After a call it goes on by itself. After headphones came out it waits for you, also when that was during the call.
     func testItGoesOnByItselfOnlyAfterACall() throws {
