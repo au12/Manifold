@@ -3,6 +3,7 @@
 // pipes.hpp, intake.hpp and model.hpp build it, each the C++ of the file with that name in web/public/js.
 #pragma once
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include "../../core/garage.hpp"
@@ -12,15 +13,15 @@ namespace draw {
 
 // Named places in a snapshot, see Host::snapshot().
 namespace snap { enum { rpm, throttle, pedal, brake, clutch, map, boost, kmh, kw, nm, slip, g, gear, flags, valve, egt, crank, cycle, seconds, carX, distance, doppler, cyls, headers, banks, sections, cross, events, load, heat, spool, redline,
-                       cyl = 32, header = 80, section = 176, pipe = 224, pv = 320, event = 500, intake = 596, vent = 644, spark, bag, lips, wheel = 680, pulley, gas = 700, notes = 784 }; }
+                       cyl = 32, header = 96, section = 224, pipe = 272, pv = 368, event = 548, intake = 644, vent = 708, spark, bag, lips, wheel = 744, pulley, propped, gas = 752, notes = 864 }; }
 
 constexpr V3 STEEL{0.46, 0.49, 0.50}, ALLOY{0.62, 0.64, 0.63}, DARK{0.20, 0.22, 0.235}, IRON{0.30, 0.31, 0.32}, BRASS{0.66, 0.56, 0.38}, COLD{0.30, 0.37, 0.41}, TITAN{0.50, 0.49, 0.53}, RUST{0.40, 0.33, 0.29};
 
 // An engine as the drawing needs it: core/garage.hpp's numbers, with bore and stroke worked out.
 struct Look {
     struct Cyl { int num, side, slot; double fire; int bank; double header; };
-    std::string id; Kind kind; Layout layout; Blown blown; Valvetrain train; bool diesel, bov, flap, propeller, bike, finned, rear, fixed; int cross;
-    double bankAngle, litres, headerDia, bore, stroke, rod, evo, evc, ivo, ivc, camRpm, idle, redline, propGear, drive; int blades, gears, valves;
+    std::string id; Kind kind; Layout layout; Blown blown; Valvetrain train; bool diesel, bov, flap, propeller, bike, finned, rear, fixed, uniflow, hitMiss, geared, wheel, raised; int cross, turbos;
+    double bankAngle, narrow, wheels, litres, headerDia, bore, stroke, rod, evo, evc, ivo, ivc, camRpm, idle, redline, propGear, drive; int blades, gears, valves;
     std::vector<Cyl> cyl;
     double cycle() const { return kind == Kind::TwoStroke ? 360 : kind == Kind::Rotary ? 1080 : 720; }
     int rotors() const { return static_cast<int>(cyl.size()) / 3; }
@@ -28,6 +29,7 @@ struct Look {
     static Look of(const EngineSpec& s) {
         Look e; const int n = static_cast<int>(s.cyl.size()); const bool rot = s.kind == Kind::Rotary;
         e.id = s.id; e.kind = s.kind; e.layout = s.layout; e.blown = s.blown; e.train = s.train; e.diesel = s.diesel; e.bov = s.bov != Valve::None; e.flap = s.flap; e.propeller = s.propeller; e.bike = s.family == "Bikes"; e.finned = s.finned; e.rear = s.rearEngine; e.fixed = s.line.fixed; e.cross = s.line.cross;
+        e.uniflow = s.uniflow; e.hitMiss = s.hitMiss; e.geared = s.geared; e.wheel = s.blown == Blown::Roots && s.rotors.type == Rotors::Wheel; e.raised = s.raised; e.turbos = s.turbos; e.narrow = s.narrow; e.wheels = s.wheels;
         e.bankAngle = s.bankAngle; e.litres = s.litres; e.headerDia = s.headerDia; const double shown = rot ? s.litres * 1e-3 / (n / 3.0) : s.litres * 1e-3 / n;
         e.bore = std::cbrt(4 * shown * s.boreStroke / PI); e.stroke = e.bore / s.boreStroke; e.rod = e.stroke * s.rodRatio;
         e.evo = s.evo; e.evc = s.evc; e.ivo = s.ivo; e.ivc = s.ivc; e.camRpm = s.camRpm; e.idle = s.idle; e.redline = s.redline; e.propGear = s.propGear; e.drive = s.rotors.ratio; e.blades = s.propBlades; e.gears = s.propeller ? 0 : s.gears; e.valves = s.valves;
@@ -62,7 +64,8 @@ struct Pose { double deg = 0, heat = 0, load = 0, fuel = 0, late = 0, spool = 0,
 // The engine as valves.hpp and pipes.hpp see it: where its cylinders stand, how big it is, and the parts so far.
 struct Body {
     // u: up the bore, w: across it, ex: its exhaust side, axis: where the crank passes it. off: how far the bore passes beside the crank's middle.
-    struct Place { int i = 0; double x = 0, a = 0; V3 u, w, ex, axis, o; double off = 0, fire = 0, pin = 0; int bank = 0, slot = 0; double sign = 1; };
+    // hu, hw, hx: the same for its head, which stands between two narrow rows. lane: the row it is in.
+    struct Place { int i = 0; double x = 0, a = 0; V3 u, w, ex, axis, o, hu, hw, hx; double off = 0, fire = 0, pin = 0; int bank = 0, slot = 0; double sign = 1, lane = 1; };
     struct Port { V3 p, d; Place c; };
     struct Tip { Item* it; V3 p, x, y, z; double r; int bank; double life = 0, size = 0; };
     struct Section { PipeSpec q; V3 a, b; double r; Item* it; Wave* wave; int bank, j; };
@@ -70,20 +73,21 @@ struct Body {
     struct Log { Item* it; Wave* wave; std::vector<int> from; };
     struct Wheel { Item* it; V3 at; };
     struct Mouth { V3 p, d, turn, out; double reach = 0; bool there = false; };                  // where the plenum breathes in, which way, and where the pipe bends to
-    struct Cold { V3 mouth, out, d; bool room; };                                                // a compressor: its mouth, its outlet and which way that points. room: for a filter
+    struct Cold { V3 mouth, out, d, axis; bool room; std::optional<V3> fly; };                   // a compressor: its mouth, its outlet and which way that points, and the line it turns about, from its mouth inwards. room: for a filter. fly: how that one moves when the engine is taken apart, if not like the rest of the intake
     struct Plate { Item* it = nullptr; V3 at, d, x; };
     struct Cushion { Item *bag = nullptr, *neck = nullptr, *lips[2] = {nullptr, nullptr}; V3 a; double R = 1, k = 1, hinge = 0, L = 0, back = 0; Tip puff{}; };       // the fart engine's, see cushion.hpp
     struct Gear { const Place* c; int e; Item *it, *sp; V3 seat, up; double x; V3 top; double mid, k; const std::vector<float>* lift = nullptr; double camX = 0; V3 way{}; Item *push = nullptr, *rock = nullptr; V3 pushAt{}, rockU{}, rockG{}; double arm = 1; };
 
-    // What a cylinder or a chamber holds: tip is the end of its plug. lit: the parts its fire shines on, and under the one it burns against. now: its gas, a: where it is in its cycle of 720 degrees, swept: how far it came in this moment of the picture, start: where the spark is.
-    struct Charge { V3 tip; Item *space = nullptr, *pocket = nullptr, *ports[2] = {nullptr, nullptr}, *sparks[2] = {nullptr, nullptr}, *under = nullptr; std::vector<Item*> lit; std::array<float, 6> now{}; double seed = 0, fire = 0, swept = 0, a = 0, start = 0; };
+    // What a cylinder or a chamber holds: tip is the end of its plug. lit: the parts its fire shines on, and under the one it burns against. now: its gas, a: where it is in its cycle of 720 degrees, swept: how far it came in this moment of the picture, start: where the spark is. leads: which of its ports lead out.
+    struct Charge { V3 tip; Item *space = nullptr, *pocket = nullptr, *ports[2] = {nullptr, nullptr}, *sparks[2] = {nullptr, nullptr}, *under = nullptr; bool leads[2] = {false, true}; std::vector<Item*> lit; std::array<float, 6> now{}; double seed = 0, fire = 0, swept = 0, a = 0, start = 0; };
 
     Look s; std::vector<std::unique_ptr<Item>> items, exhaustItems; std::vector<Tip> tips; std::vector<Section> line; std::vector<Wave> pulse, suck; std::vector<double> flash;
     double B = 0, P = 0, R = 0, LL = 0, D = 0, cr = 0, k = 0, span = 0, low = 0; int crossAt = -1;
     // under: how far the crankcase reaches down. face: how far out the exhaust side of the head is. half: of the angle between the banks. xEnd: where the
     // flywheel sits, and nose the pulley at the other end. length: half the block's. back: the flywheel's end, away from you. cam: where one in the block turns.
-    double under = 0, face = 0, half = 0, lean = 0, length = 0, xEnd = 0, nose = 0, drum = 0, drumX = 0; int back = 1; bool across = false, two = false, vr = false, flat = false, vee = false, radial = false; V3 S = Z, A = X, cam;
-    std::vector<Place> place; std::vector<Port> port; std::vector<Turning> turning; std::vector<Wheel> wheels; std::vector<Cold> cold; Mouth mouth; Plate plate; Cushion cushion; Wave* boost = nullptr; std::vector<Tip> breath; std::vector<Log> logs; std::vector<std::unique_ptr<Wave>> waves;
+    // two: a two-stroke with nothing but ports. tight: two rows of cylinders under one head. fed: the compressor of a supercharger, which stays when the exhaust changes.
+    double under = 0, face = 0, half = 0, lean = 0, length = 0, xEnd = 0, nose = 0, drum = 0, drumX = 0; int back = 1; bool across = false, two = false, vr = false, tight = false, flat = false, vee = false, radial = false; V3 S = Z, A = X, cam;
+    std::vector<Place> place; std::vector<Port> port; std::vector<Turning> turning; std::vector<Wheel> wheels; std::vector<Cold> cold; std::optional<Cold> fed; Mouth mouth; Plate plate; Cushion cushion; Wave* boost = nullptr; std::vector<Tip> breath; std::vector<Log> logs; std::vector<std::unique_ptr<Wave>> waves;
     // gasR: the radius of the space it fills. whole: how many of the 720 degrees of a cycle the picture shows, awake: how clearly the gas shows, own: whether it is each cylinder's own
     // opens and shuts: when its way in does, swirls: whether the charge goes round the bore instead of rolling over. flow: how far it has, and how far it has streamed in and out (momentum in gas.hpp)
     struct Flow { std::vector<float> roll, into, out; };
@@ -108,6 +112,8 @@ struct Body {
     void turns(Item* it, double rate, V3 where = {}, bool belt = false) { it->quick = true; turning.push_back({it, rate, where, belt}); }
     // A point beside a cylinder: up the bore, out of its exhaust side, x along the crank.
     V3 by(const Place& c, double up, double out, double x = 0) const { return c.o + (A * x + (c.u * up + c.ex * out)); }
+    // The same in terms of a head that two narrow rows share.
+    V3 head(const Place& c, double up, double out) const { return c.axis + (c.hu * up + c.hx * out); }
     double phase(double deg, double fire) const { const double a = std::fmod(deg - fire, s.cycle()); return a < 0 ? a + s.cycle() : a; }
     double lift(double busy) const { return 1 + (gain - 1) * 0.40 * std::pow(1 - std::min(1.0, busy), 2); }     // how much brighter than the rest a pulse in a pipe is taken for. busy: what part of the time there is one
     // Something that moves, such as a pulse in a pipe, is drawn as long as the way it has come and that much fainter, as an eye would see it.

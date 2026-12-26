@@ -97,7 +97,7 @@ static std::vector<EngineSpec> makeEngines() {
     });
 
     // ---- fives, fours, threes -----------------------------------------------------
-    add("audi-quattro-s1", "Fives and fours", "Audi Quattro S1", "Audi Sport Quattro S1 (Group B)", "2.1 20V Turbo", "1985-1986", "Group B five, anti-lag bangs",
+    add("audi-quattro-s1", "Threes to fives", "Audi Quattro S1", "Audi Sport Quattro S1 (Group B)", "2.1 20V Turbo", "1985-1986", "Group B five, anti-lag bangs",
         "Five cylinders fire every 144 degrees, so pulses overlap in a pattern that never settles: the warble. Anti-lag burns fuel in the manifold.", [](EngineSpec& s) {
         s.hp = 476;
         fires(s, {1, 2, 4, 5, 3}, {0.40, 0.52, 0.43, 0.46, 0.58});
@@ -106,7 +106,7 @@ static std::vector<EngineSpec> makeEngines() {
         s.steep = 1.25; s.crackle = 0.8; s.popWindow = 2; s.sparkCut = true; s.exNoise = 1.2; s.antiLag = true;
         turbo(s, 1.6, 1.2, Valve::Flutter, 1.2); s.inLevel = 0.45; s.gearWhine = 0.7; car(s, 1165, 0.9, 0.12, 0.95); topSpeeds(s, {68, 98, 128, 158, 189, 220}); s.squeal = 0.2; s.pedalTime = 0.14;
     });
-    add("audi-rs3", "Fives and fours", "Audi RS3", "Audi RS3", "DAZA 2.5 TFSI", "2017-today", "2.5 turbo five, seven-speed DSG",
+    add("audi-rs3", "Threes to fives", "Audi RS3", "Audi RS3", "DAZA 2.5 TFSI", "2017-today", "2.5 turbo five, seven-speed DSG",
         "The same 1-2-4-5-3 as the old Quattro, now with a dual-clutch box that lights a charge late on every shift: the brap.", [](EngineSpec& s) {
         s.hp = 394;
         fires(s, {1, 2, 4, 5, 3}, {0.30, 0.21, 0.13, 0.22, 0.31});
@@ -114,7 +114,7 @@ static std::vector<EngineSpec> makeEngines() {
         s.headerDia = 0.042; s.line.dia = 0.073; s.line.tip = 0.090; s.line.valve = true; s.line.valveRpm = 0.42; s.line.quiet = 1.0; s.steep = 1.1;
         s.crackle = 0.45; s.popWindow = 1.5; s.brap = 0.8; turbo(s, 1.35, 0.6, Valve::BlowOff, 0.8); s.inLevel = 0.38; car(s, 1590, 0.71, 0.06, 1.1); gears(s, 2.0, 1, {14.46, 8.71, 5.79, 4.15, 3.20, 2.63, 2.19});
     });
-    add("golf-gti", "Fives and fours", "VW Golf GTI Mk7", "Volkswagen Golf GTI (Mk7)", "EA888 Gen 3", "2013-2020", "2.0 turbo four, DSG",
+    add("golf-gti", "Threes to fives", "VW Golf GTI Mk7", "Volkswagen Golf GTI (Mk7)", "EA888 Gen 3", "2013-2020", "2.0 turbo four, DSG",
         "Four pulses in two turns make a plain, buzzy note. The turbo mutes it, and the DSG's late spark puts a thud between gears.", [](EngineSpec& s) {
         s.direct = true; s.hp = 220;
         fires(s, {1, 3, 4, 2}, {0.16, 0.13, 0.13, 0.16});
@@ -124,7 +124,7 @@ static std::vector<EngineSpec> makeEngines() {
     });
     // From Meenic/firing-order #6 by HiggsWRX. There it is any EA888 hot hatch; here it is the CC with the first
     // generation, whose exhaust manifold is a casting of its own, so each port has its own pipe to the turbo.
-    add("vw-cc", "Fives and fours", "VW CC 2.0 TSI", "Volkswagen CC 2.0 TSI", "EA888 Gen 1", "2009-2012", "2.0 turbo four, quick spool, DSG",
+    add("vw-cc", "Threes to fives", "VW CC 2.0 TSI", "Volkswagen CC 2.0 TSI", "EA888 Gen 1", "2009-2012", "2.0 turbo four, quick spool, DSG",
         "A small turbo bolted almost to the head wakes early and rounds off every pulse. What is left is a soft four-cylinder thrum under a clear whistle.", [](EngineSpec& s) {
         s.direct = true; s.hp = 200;
         fires(s, {1, 3, 4, 2}, {0.16, 0.12, 0.12, 0.16});
@@ -138,7 +138,7 @@ static std::vector<EngineSpec> makeEngines() {
                    {{"boost", 2.2}, {"spool", 0.8}, {"whistle", 1.6}, {"redline", 7000}, {"crackle", 0.35}, {"popWindow", 1.4}, {"brap", 0.7}, {"water", 1}, {"bov", 3}},
                    {{"cat", 2}, {"intake", 1}}}};
     });
-    add("evo-ix", "Fives and fours", "Mitsubishi Evo IX", "Mitsubishi Lancer Evolution IX", "4G63T", "2005-2007", "2.0 turbo four with flutter",
+    add("evo-ix", "Threes to fives", "Mitsubishi Evo IX", "Mitsubishi Lancer Evolution IX", "4G63T", "2005-2007", "2.0 turbo four with flutter",
         "An iron-block four at high boost. Hard, flat and angry, with flutter when you lift.", [](EngineSpec& s) {
         s.hp = 286;
         fires(s, {1, 3, 4, 2}, {0.34, 0.27, 0.29, 0.36});
@@ -146,7 +146,7 @@ static std::vector<EngineSpec> makeEngines() {
         s.headerDia = 0.043; s.line.dia = 0.076; s.line.tip = 0.100; s.line.quiet = 0.9; s.steep = 1.15; s.crackle = 0.1; s.popWindow = 0.8;
         turbo(s, 1.4, 0.8, Valve::Flutter, 1.2); s.inLevel = 0.40; s.gearWhine = 0.15; car(s, 1485, 0.79, 0.2, 1.1); gears(s, 1.99, 4.583, {2.909, 1.944, 1.434, 1.1, 0.868, 0.693});
     });
-    add("mini-r53", "Fives and fours", "Mini Cooper S R53", "Mini Cooper S (R53)", "W11 1.6 supercharged", "2005-2006", "1.6 four, supercharger whine",
+    add("mini-r53", "Threes to fives", "Mini Cooper S R53", "Mini Cooper S (R53)", "W11 1.6 supercharged", "2005-2006", "1.6 four, supercharger whine",
         "A belt turns two rotors twice as fast as the engine, twelve gulps of air per turn of the crank: the whine. Lift, and a bypass opens and hushes it.", [](EngineSpec& s) {
         s.hp = 168;
         fires(s, {1, 3, 4, 2}, {0.34, 0.27, 0.27, 0.34});
@@ -158,7 +158,7 @@ static std::vector<EngineSpec> makeEngines() {
         s.kits = {{"The Italian Job (2003) spec", "A smaller pulley and a new belt for 14.5 psi, and a sport exhaust. Our idea of the film's Minis. The whine sits higher than stock.",
                    {{"boost", 1.0}, {"crackle", 0.3}}, {{"muffler", 1}}}};
     });
-    add("honda-s2000", "Fives and fours", "Honda S2000", "Honda S2000 (AP1)", "F20C", "1999-2003", "2.0 four, VTEC, 9,000 rpm",
+    add("honda-s2000", "Threes to fives", "Honda S2000", "Honda S2000 (AP1)", "F20C", "1999-2003", "2.0 four, VTEC, 9,000 rpm",
         "Two engines in one: at 6,000 rpm it switches to a second, wilder set of cam lobes and the note hardens at once.", [](EngineSpec& s) {
         s.hp = 240;
         fires(s, {1, 3, 4, 2}, {0.52, 0.50, 0.50, 0.52});
@@ -166,7 +166,7 @@ static std::vector<EngineSpec> makeEngines() {
         s.camRpm = 6000; s.cam2 = 14; s.camLift = 1.35;
         s.headerDia = 0.043; s.line.dia = 0.060; s.line.tip = 0.075; s.line.quiet = 0.75; s.steep = 1.15; s.crackle = 0.05; s.popWindow = 0.6; s.runnerLen = 0.24; s.inLevel = 0.70; car(s, 1320, 0.64, 0.18, 0.95); gears(s, 1.95, 4.756, {3.133, 2.045, 1.481, 1.161, 0.97, 0.81});
     });
-    add("integra-type-r", "Fives and fours", "Integra Type R DC5", "Honda Integra Type R (DC5)", "K20A", "2001-2006", "2.0 four, i-VTEC, 8,400 rpm",
+    add("integra-type-r", "Threes to fives", "Integra Type R DC5", "Honda Integra Type R (DC5)", "K20A", "2001-2006", "2.0 four, i-VTEC, 8,400 rpm",
         "Induction noise leads here: a short intake and big cams make it bark through the airbox past 5,800.", [](EngineSpec& s) {
         s.hp = 217;
         fires(s, {1, 3, 4, 2}, {0.60, 0.66, 0.64, 0.62});
@@ -174,7 +174,7 @@ static std::vector<EngineSpec> makeEngines() {
         s.camRpm = 5800; s.cam2 = 11; s.camLift = 1.28;
         s.headerDia = 0.042; s.line.dia = 0.060; s.line.quiet = 0.85; s.crackle = 0.05; s.popWindow = 0.6; s.inLevel = 0.62; car(s, 1255, 0.64, 0.18, 0.8); gears(s, 1.93, 4.785, {3.266, 2.13, 1.517, 1.212, 0.972, 0.78});
     });
-    add("ae86", "Fives and fours", "Toyota AE86", "Toyota Sprinter Trueno (AE86)", "4A-GE on throttle bodies", "1983-1987", "1.6 twin-cam on four throttles",
+    add("ae86", "Threes to fives", "Toyota AE86", "Toyota Sprinter Trueno (AE86)", "4A-GE on throttle bodies", "1983-1987", "1.6 twin-cam on four throttles",
         "Open trumpets on each port: more intake than exhaust, and a cam that stumbles at idle.", [](EngineSpec& s) {
         s.hp = 160;
         fires(s, {1, 3, 4, 2}, {0.62, 0.60, 0.60, 0.62});
@@ -182,20 +182,29 @@ static std::vector<EngineSpec> makeEngines() {
         s.headerDia = 0.040; s.line.dia = 0.054; s.line.tip = 0.080; s.line.cats = false; s.line.quiet = 0.45; s.steep = 1.25; s.crackle = 0.25; s.carburettor = true;
         s.runnerLen = 0.22; s.plenum = 0.9; s.ductLen = 0.12; s.inLevel = 0.95; car(s, 1010, 0.65, 0.18, 0.8); gears(s, 1.79, 4.3, {3.587, 2.022, 1.384, 1, 0.861});
     });
-    add("mx5-na", "Fives and fours", "Mazda MX-5 NA", "Mazda MX-5 (NA)", "B6-ZE", "1989-1993", "1.6 four, light and rorty",
+    add("mx5-na", "Threes to fives", "Mazda MX-5 NA", "Mazda MX-5 (NA)", "B6-ZE", "1989-1993", "1.6 four, light and rorty",
         "Mazda tuned the exhaust to sound like an old British roadster. A tubular header helps.", [](EngineSpec& s) {
         s.hp = 115;
         fires(s, {1, 3, 4, 2}, {0.55, 0.50, 0.52, 0.57});
         s.litres = 1.6; s.boreStroke = 0.933; s.compression = 9.4; s.idle = 850; s.redline = 7200; s.inertia = 0.16; cams(s, 126, 376, 346, 588);
         s.headerDia = 0.038; s.line.dia = 0.050; s.line.tip = 0.060; s.line.quiet = 0.7; s.crackle = 0.05; s.popWindow = 0.6; s.inLevel = 0.45; s.mechLevel = 0.2; car(s, 1030, 0.65, 0.18, 0.85); gears(s, 1.79, 4.3, {3.136, 1.888, 1.33, 1, 0.814});
     });
-    add("golf-tdi", "Fives and fours", "VW Golf 1.9 TDI", "Volkswagen Golf 1.9 TDI (Mk4)", "1.9 PD", "1999-2004", "1.9 pump-injector diesel",
+    add("golf-tdi", "Threes to fives", "VW Golf 1.9 TDI", "Volkswagen Golf 1.9 TDI (Mk4)", "1.9 PD", "1999-2004", "1.9 pump-injector diesel",
         "No spark: fuel sprayed in at enormous pressure lights all at once, and that first bang is the clatter.", [](EngineSpec& s) {
         s.hp = 130;
         s.diesel = true; fires(s, {1, 3, 4, 2}, {0.24, 0.25, 0.20, 0.21});
         s.litres = 1.9; s.boreStroke = 0.83; s.compression = 19; s.idle = 900; s.redline = 4700; s.inertia = 0.28; s.breath = 0.85; cams(s, 128, 372, 348, 578); s.burnVar = 0.05;
         s.headerDia = 0.036; s.line.dia = 0.055; s.line.tip = 0.055; s.line.quiet = 1.1; s.steep = 0.8; turbo(s, 1.2, 0.75, Valve::None, 0.8);
         s.inLevel = 0.32; s.mechLevel = 0.50; s.plain = true; s.pumpInjector = true; car(s, 1385, 0.66, 0.25, 0.75); gears(s, 1.97, 1, {13.0, 7.2, 4.57, 3.37, 2.69, 2.25}); s.block = {{800, 1750, 3300}};
+    });
+    // Gears and weight are Toyota's own; fifth and sixth run on a final drive of their own.
+    add("gr-yaris", "Threes to fives", "Toyota GR Yaris", "Toyota GR Yaris", "G16E-GTS", "2024-today", "1.6 turbo triple, four-wheel drive",
+        "Three cylinders fire every 240 degrees, a slower beat than any four's, and that is the growl. The turbo sits right on the head and swaps the bark for a whoosh.", [](EngineSpec& s) {
+        s.direct = true; s.hp = 276;
+        fires(s, {1, 2, 3}, {0.17, 0.12, 0.18});
+        s.litres = 1.618; s.boreStroke = 0.975; s.compression = 10.5; s.idle = 850; s.redline = 7000; s.inertia = 0.19; s.breath = 0.72; cams(s, 126, 376, 346, 588); s.burnVar = 0.045;
+        s.headerDia = 0.042; s.line.dia = 0.070; s.line.tip = 0.090; s.line.quiet = 0.6; s.steep = 1.35; s.crackle = 0.2; s.popWindow = 0.8;
+        turbo(s, 1.6, 0.6, Valve::BlowOff, 0.75); s.inLevel = 0.42; car(s, 1370, 0.77, 0.2, 1.1); gears(s, 1.97, 1, {13.94, 8.82, 6.05, 4.58, 3.62, 3.02});
     });
 
     // ---- V6 and VR6 ------------------------------------------------------------------
@@ -322,14 +331,14 @@ static std::vector<EngineSpec> makeEngines() {
     });
 
     // ---- V10, V12 ---------------------------------------------------------------------------
-    add("bmw-m5-e60", "V10 and V12", "BMW M5 E60", "BMW M5 (E60)", "S85B50", "2005-2010", "5.0 V10 in a family saloon",
+    add("bmw-m5-e60", "V10 and up", "BMW M5 E60", "BMW M5 (E60)", "S85B50", "2005-2010", "5.0 V10 in a family saloon",
         "Ten cylinders, ten throttles, five pulses per turn. Like a race car heard through a good door.", [](EngineSpec& s) {
         s.hp = 500;
         vee(s, 90, Numbering::Split); fires(s, {1, 6, 5, 10, 2, 7, 3, 8, 4, 9}, {0.50, 0.52, 0.49, 0.53, 0.51, 0.52, 0.50, 0.54, 0.49, 0.51});
         s.litres = 5.0; s.boreStroke = 1.22; s.compression = 12; s.idle = 850; s.redline = 8250; s.inertia = 0.33; s.breath = 1.18; cams(s, 120, 382, 338, 600);
         s.headerDia = 0.041; s.line.dia = 0.063; s.line.tip = 0.080; s.line.cross = 1; s.line.crossMix = 0.55; s.line.quiet = 0.85; s.steep = 1.15; s.crackle = 0.12; s.popWindow = 0.8; s.brap = 0.25; s.runnerLen = 0.22; s.plenum = 2.4; s.inLevel = 0.5; car(s, 1830, 0.71, 0.09, 0.95); gears(s, 2.1, 3.62, {3.985, 2.652, 1.806, 1.392, 1.159, 1, 0.833});
     });
-    add("huracan", "V10 and V12", "Lambo Huracan", "Lamborghini Huracán", "5.2 V10", "2014-2024", "5.2 V10, 8,700 rpm",
+    add("huracan", "V10 and up", "Lambo Huracan", "Lamborghini Huracán", "5.2 V10", "2014-2024", "5.2 V10, 8,700 rpm",
         "Two five-cylinder banks answering each other. The five's warble is still in there, one octave up.", [](EngineSpec& s) {
         s.hp = 602;
         vee(s, 90, Numbering::Split); fires(s, {1, 6, 5, 10, 2, 7, 3, 8, 4, 9}, {0.600, 0.606, 0.612, 0.597, 0.609, 0.603, 0.598, 0.614, 0.607, 0.601});
@@ -337,7 +346,7 @@ static std::vector<EngineSpec> makeEngines() {
         s.headerDia = 0.042; rear(s, 0.066); s.line.tip = 0.090; s.line.cross = 1; s.line.crossMix = 0.38; s.line.quiet = 0.45; s.line.valve = true; s.line.valveRpm = 0.42; s.steep = 1.15; s.crackle = 0.55; s.popWindow = 1.5; s.brap = 0.5;
         s.inLevel = 0.42; car(s, 1600, 0.72, 0.05, 1.15); topSpeeds(s, {73, 110, 151, 183, 233, 291, 337}); s.pedalTime = 0.16;
     });
-    add("lexus-lfa", "V10 and V12", "Lexus LFA", "Lexus LFA", "1LR-GUE 4.8", "2010-2012", "4.8 V10 tuned by Yamaha",
+    add("lexus-lfa", "V10 and up", "Lexus LFA", "Lexus LFA", "1LR-GUE 4.8", "2010-2012", "4.8 V10 tuned by Yamaha",
         "Equal-length titanium headers and an intake shaped by Yamaha's instrument makers keep only the pure firing notes.", [](EngineSpec& s) {
         s.hp = 553;
         vee(s, 72, Numbering::Split); fires(s, {1, 6, 5, 10, 2, 7, 3, 8, 4, 9}, {0.640, 0.641, 0.640, 0.639, 0.640, 0.641, 0.639, 0.640, 0.640, 0.641});
@@ -345,7 +354,7 @@ static std::vector<EngineSpec> makeEngines() {
         s.headerDia = 0.043; s.line.dia = 0.063; s.line.tip = 0.080; s.line.cross = 1; s.line.crossMix = 0.75; s.line.quiet = 0.4; s.line.valve = true; s.line.valveRpm = 0.33; s.steep = 1.0; s.crackle = 0.18; s.popWindow = 0.8; s.brap = 0.2;
         s.runnerLen = 0.25; s.inLevel = 0.72; car(s, 1560, 0.65, 0.15, 1); topSpeeds(s, {80, 118, 161, 210, 266, 325}); s.pedalTime = 0.12;
     });
-    add("dodge-viper", "V10 and V12", "Dodge Viper", "Dodge Viper GTS", "8.0 V10", "1996-2002", "8.0 pushrod V10, side pipes",
+    add("dodge-viper", "V10 and up", "Dodge Viper", "Dodge Viper GTS", "8.0 V10", "1996-2002", "8.0 pushrod V10, side pipes",
         "A 90-degree block with shared crankpins fires at uneven 54 and 90 degree gaps. Loping and truck-like, nothing like an exotic V10.", [](EngineSpec& s) {
         s.hp = 450;
         vee(s, 90, Numbering::Alternate); fires(s, {1, 10, 9, 4, 3, 6, 5, 8, 7, 2}, {0.44, 0.50, 0.42, 0.55, 0.46, 0.48, 0.52, 0.45, 0.58, 0.47}, {54, 90, 54, 90, 54, 90, 54, 90, 54, 90});
@@ -361,7 +370,48 @@ static std::vector<EngineSpec> makeEngines() {
         s.steep = 1.4; s.exNoise = 0.8; s.crackle = 0.35; s.popWindow = 0.8; s.brap = 0.3; s.sparkCut = true; s.runnerLen = 0.13; s.plenum = 9; s.ductLen = 0.25; s.inLevel = 0.40; s.mechLevel = 0.14; s.gearWhine = 0.9; car(s, 620, 1.4, 0.045, 1.6); topSpeeds(s, {100, 137, 174, 213, 255, 300, 350});
         s.block = {{1400, 2900, 5200}}; s.pedalTime = 0.12;
     });
-    add("aventador", "V10 and V12", "Lambo Aventador", "Lamborghini Aventador", "L539 6.5", "2011-2022", "6.5 V12, single-clutch box",
+    // Bore, stroke and power of the 4.9 that won Le Mans in 1971. The gears are the short tail's Le Mans set, 15:29, 21:29, 24:23 and 32:23 on 8:37.
+    add("porsche-917", "Racing", "Porsche 917", "Porsche 917 K (Le Mans 1971)", "Type 912 4.9", "1969-1971", "4.9 air-cooled flat-twelve",
+        "Twelve air-cooled cylinders lie six a side, and each six breathes out through one short open pipe. Together they fire six times a turn: a howl with a hard edge.", [](EngineSpec& s) {
+        s.hp = 592;
+        vee(s, 180, Numbering::Split); fires(s, {1, 9, 5, 12, 3, 8, 6, 10, 2, 7, 4, 11}, {0.58, 0.56, 0.54, 0.55, 0.57, 0.59});
+        s.litres = 4.907; s.boreStroke = 1.222; s.compression = 10.5; s.idle = 1300; s.redline = 8700; s.inertia = 0.21; s.breath = 1.2; cams(s, 110, 396, 324, 612); s.burnVar = 0.055; s.friction = 1.2;
+        s.headerDia = 0.044; s.line.fixed = true; s.rearEngine = true; s.exhaust = {{0.40, 0.076, 14000, 0.99, 0, Part::Collector}, {0.42, 0.084, 14000, 0.99, 0, Part::Tip}};
+        s.steep = 1.35; s.exNoise = 1.1; s.crackle = 0.4; s.popWindow = 1.5; s.carburettor = true; s.sparkCut = true; s.runnerLen = 0.18; s.plenum = 3; s.ductLen = 0.14; s.inLevel = 0.55; s.mechLevel = 0.24; s.gearWhine = 0.8;
+        car(s, 920, 0.72, 0.18, 1.45); gears(s, 2.1, 4.625, {1.933, 1.381, 0.958, 0.719}); s.block = {{950, 2100, 4000}}; s.pedalTime = 0.14;
+    });
+    // The stroke, the power and the rear axle are known; the speeds in the lower gears are estimates.
+    add("bugatti-35b", "Racing", "Bugatti Type 35B", "Bugatti Type 35B", "2.3 straight-eight", "1927-1930", "2.3 supercharged straight-eight",
+        "Eight small cylinders in a row, a crank on ball and roller bearings, a blower on gears and one straight pipe to the tail. People say it sounds like tearing calico.", [](EngineSpec& s) {
+        s.hp = 138;
+        fires(s, {1, 5, 2, 6, 3, 7, 4, 8}, {0.30, 0.24, 0.20, 0.17, 0.18, 0.21, 0.25, 0.31});
+        s.litres = 2.262; s.boreStroke = 0.6; s.compression = 6.5; s.idle = 850; s.redline = 5500; s.inertia = 0.26; s.breath = 0.95; cams(s, 118, 384, 340, 592); s.burnVar = 0.07; s.rodRatio = 1.9;
+        s.headerDia = 0.036; s.line.fixed = true; s.exhaust = {{0.45, 0.054, 13000, 0.985, 0, Part::Collector}, {2.05, 0.056, 13000, 0.985}, {0.18, 0.058, 13000, 0.99, 0, Part::Tip}};
+        s.steep = 1.2; s.exNoise = 0.6; s.airHz = 4500; s.crackle = 0.25; s.popWindow = 1.5; s.carburettor = true; s.blown = Blown::Roots; s.boostBar = 0.65; s.rotors = {Rotors::Roots, 1.0, 6, {{1, 0.55, 0.40, 0.28, 0.16, 0.10, 0.06, 0, 0}}, 0.22, 36, 0.20, false}; s.whistle = 0.9;
+        s.inLevel = 0.42; s.mechLevel = 0.30; s.gearWhine = 0.5; car(s, 830, 0.78, 0.35, 0.65); topSpeeds(s, {76, 106, 147, 197}); s.squeal = 0.4; s.block = {{700, 1600, 3200}}; s.pedalTime = 0.2;
+    });
+    add("brm-v16", "Racing", "BRM V16", "BRM Type 15 V16", "1.5 V16 supercharged", "1950-1955", "1.5 V16, 12,000 rpm",
+        "Sixteen cylinders of 93 cc, a stub for each, and a two-stage blower on gears. Its pressure grows with the square of the revs, so little happens until 8,000, and then everything.", [](EngineSpec& s) {
+        s.hp = 585;
+        vee(s, 135, Numbering::Split); fires(s, {1, 10, 6, 13, 2, 16, 5, 11, 8, 15, 3, 12, 7, 9, 4, 14}, {0.14});
+        for (size_t i = 0; i < s.cyl.size(); ++i) s.cyl[i].bank = s.order[i] - 1;
+        s.litres = 1.488; s.boreStroke = 1.026; s.compression = 7.5; s.idle = 2200; s.redline = 12000; s.inertia = 0.075; s.breath = 1.25; cams(s, 108, 398, 324, 612); s.burnVar = 0.06; s.friction = 1.4; s.rodRatio = 2.0;
+        s.headerDia = 0.030; s.line.fixed = true; s.exhaust = {{0.16, 0.032, 16000, 0.99, 0, Part::Tip}};
+        s.steep = 1.4; s.crackle = 0.4; s.popWindow = 1.5; s.carburettor = true; s.sparkCut = true; s.exNoise = 0.5; s.blown = Blown::Roots; s.boostBar = 3.6; s.rotors = {Rotors::Wheel, 4.0, 12}; s.rotors.full = 0.76; s.rotors.bypass = false; s.whistle = 0.8;
+        s.runnerLen = 0.12; s.plenum = 2.5; s.inLevel = 0.42; s.mechLevel = 0.22; s.gearWhine = 0.8; car(s, 860, 0.85, 0.22, 0.9); topSpeeds(s, {118, 164, 212, 258, 300}); s.squeal = 0.6; s.block = {{1100, 2500, 4600}}; s.pedalTime = 0.14;
+    });
+    // One gear and a clutch that slips: that is all a dragster has. Its slicks and its wing hold it down with several times its weight.
+    add("top-fuel", "Racing", "Top Fuel dragster", "Top Fuel dragster", "500 Hemi on nitro", "today", "8.2 blown nitro V8, 11,000 hp",
+        "Nitromethane brings its own oxygen, so each cylinder burns many times the fuel a petrol engine could. It is still burning as the valve opens: that is the crack, and the flame.", [](EngineSpec& s) {
+        s.hp = 11000;
+        vee(s, 90, Numbering::Alternate); fires(s, {1, 8, 4, 3, 6, 5, 7, 2}, {0.12});
+        for (size_t i = 0; i < s.cyl.size(); ++i) s.cyl[i].bank = s.order[i] - 1;
+        s.litres = 8.19; s.boreStroke = 0.93; s.compression = 6.5; s.idle = 2300; s.redline = 8400; s.inertia = 0.75; s.breath = 1.15; cams(s, 108, 396, 326, 608); s.burnVar = 0.12; s.burnDur = 78; s.friction = 1.4;
+        s.headerDia = 0.068; s.line.fixed = true; s.exhaust = {{0.34, 0.070, 14000, 0.99, 0, Part::Tip}};
+        s.steep = 1.5; s.exNoise = 0.8; s.crackle = 0.7; s.popWindow = 1.5; s.carburettor = true; s.sparkCut = true; s.blown = Blown::Roots; s.boostBar = 3.6; s.rotors = {Rotors::Roots, 1.5, 6, {{1, 0.55, 0.45, 0.30, 0.20, 0.12, 0.08, 0.05, 0}}, 0.22, 48, 0.14, false}; s.whistle = 1.2;
+        s.inLevel = 0.45; s.bare = 1; car(s, 1060, 1.5, 0.1, 5.4); s.rolling = 0.02; gears(s, 3.45, 3.2, {1}); s.squeal = 0.3; s.pedalTime = 0.1;
+    });
+    add("aventador", "V10 and up", "Lambo Aventador", "Lamborghini Aventador", "L539 6.5", "2011-2022", "6.5 V12, single-clutch box",
         "Six pulses a turn, loud and barely muffled, with a brutal single-clutch shift and flames on the way down.", [](EngineSpec& s) {
         s.hp = 691;
         vee(s, 60, Numbering::Split); fires(s, {1, 12, 4, 9, 2, 11, 6, 7, 3, 10, 5, 8}, {0.500, 0.510, 0.496, 0.506, 0.512, 0.498, 0.504, 0.514, 0.500, 0.508, 0.496, 0.510});
@@ -369,19 +419,28 @@ static std::vector<EngineSpec> makeEngines() {
         s.headerDia = 0.043; rear(s, 0.070); s.line.tip = 0.110; s.line.cross = 1; s.line.crossMix = 0.5; s.line.quiet = 0.35; s.line.valve = true; s.line.valveRpm = 0.42; s.steep = 1.3; s.crackle = 0.6; s.popWindow = 1.5; s.brap = 0.6;
         s.inLevel = 0.4; car(s, 1765, 0.7, 0.08, 1.15); topSpeeds(s, {76, 122, 165, 205, 252, 308, 354}); s.pedalTime = 0.16;
     });
-    add("ferrari-812", "V10 and V12", "Ferrari 812", "Ferrari 812 Superfast", "F140 GA 6.5", "2017-2024", "6.5 front V12, 8,900 rpm",
+    add("ferrari-812", "V10 and up", "Ferrari 812", "Ferrari 812 Superfast", "F140 GA 6.5", "2017-2024", "6.5 front V12, 8,900 rpm",
         "Overlapping, perfectly even pulses. The only thing left to hear is one rising note, with silk around it.", [](EngineSpec& s) {
         s.hp = 789;
         vee(s, 65, Numbering::Split); fires(s, {1, 7, 5, 11, 3, 9, 6, 12, 2, 8, 4, 10}, {0.575, 0.580, 0.586, 0.572, 0.588, 0.581, 0.577, 0.585, 0.583, 0.574, 0.590, 0.579});
         s.litres = 6.5; s.boreStroke = 1.2; s.compression = 13.6; s.idle = 850; s.redline = 8900; s.inertia = 0.37; s.breath = 1.18; cams(s, 122, 380, 340, 600); s.burnVar = 0.02;
         s.headerDia = 0.042; s.line.dia = 0.066; s.line.tip = 0.090; s.line.cross = 1; s.line.crossMix = 0.25; s.line.quiet = 0.55; s.line.valve = true; s.steep = 1.1; s.crackle = 0.28; s.brap = 0.3; s.inLevel = 0.5; car(s, 1705, 0.73, 0.06, 1); topSpeeds(s, {78, 110, 148, 187, 234, 287, 345}); s.pedalTime = 0.17;
     });
-    add("mclaren-f1", "V10 and V12", "McLaren F1", "McLaren F1", "BMW S70/2 6.1", "1992-1998", "6.1 V12 with a roof intake",
+    add("mclaren-f1", "V10 and up", "McLaren F1", "McLaren F1", "BMW S70/2 6.1", "1992-1998", "6.1 V12 with a roof intake",
         "The air intake runs over the driver's head, so the induction is the loudest thing in the car. Switch the mic to Cabin.", [](EngineSpec& s) {
         s.hp = 618;
         vee(s, 60, Numbering::Split); fires(s, {1, 7, 5, 11, 3, 9, 6, 12, 2, 8, 4, 10}, {0.46, 0.47, 0.455, 0.465, 0.475, 0.46, 0.468, 0.458, 0.472, 0.462, 0.47, 0.456});
         s.litres = 6.06; s.boreStroke = 0.989; s.compression = 11; s.idle = 850; s.redline = 7500; s.inertia = 0.42; s.breath = 1.12; cams(s, 121, 382, 339, 600);
         s.headerDia = 0.042; rear(s, 0.063); s.line.tip = 0.075; s.line.cross = 1; s.line.crossMix = 0.5; s.line.quiet = 0.7; s.steep = 1.15; s.crackle = 0.1; s.popWindow = 0.8; s.runnerLen = 0.2; s.ductLen = 0.6; s.inLevel = 0.95; car(s, 1215, 0.57, 0.18, 1); topSpeeds(s, {111, 164, 210, 258, 309, 386});
+    });
+    // Two rows of eight that are 15 degrees apart make a bank, and two of those stand at 90 degrees. Firing order as Bugatti's.
+    add("bugatti-chiron", "V10 and up", "Bugatti Chiron", "Bugatti Chiron", "8.0 W16", "2016-2022", "8.0 W16, four turbos, 1,479 hp",
+        "Two narrow banks of eight, each with a pair of turbos. Sixteen pulses every two turns blur into one deep hum, and you hear as much air going in as gas coming out.", [](EngineSpec& s) {
+        s.direct = true; s.hp = 1479;
+        vee(s, 90, Numbering::Split); s.narrow = 15; fires(s, {1, 14, 9, 4, 7, 12, 15, 6, 13, 8, 3, 16, 11, 2, 5, 10}, {0.24, 0.30, 0.20, 0.26, 0.20, 0.26, 0.24, 0.30});
+        s.litres = 7.993; s.boreStroke = 1.0; s.compression = 9.0; s.idle = 700; s.redline = 6700; s.inertia = 0.62; s.breath = 1.0; cams(s, 124, 378, 344, 590);
+        s.headerDia = 0.040; rear(s, 0.093); s.line.tip = 0.115; s.line.cross = 1; s.line.crossMix = 0.3; s.line.quiet = 0.85; s.line.valve = true; s.line.valveRpm = 0.45; s.steep = 1.1; s.exNoise = 0.5; s.crackle = 0.15; s.popWindow = 0.8; s.brap = 0.2;
+        turbo(s, 1.25, 0.8, Valve::BlowOff, 0.7); s.turbos = 4; s.plenum = 8; s.inLevel = 0.46; car(s, 2075, 0.79, 0.05, 1.25); topSpeeds(s, {103, 150, 203, 262, 323, 386, 445}); s.pedalTime = 0.17;
     });
 
     // ---- boxers ---------------------------------------------------------------------------------
@@ -511,6 +570,38 @@ static std::vector<EngineSpec> makeEngines() {
                      {0.10, 0.060, 12000, 0.99, 0, Part::Chamber}, {0.22, 0.026, 12000, 0.98, 0, Part::Pipe}, {0.24, 0.036, 5000, 0.93, 0.10, Part::Muffler}, {0.05, 0.030, 12000, 0.99, 0, Part::Tip}};
         s.steep = 1.2; s.runnerLen = 0.12; s.plenum = 0.6; s.ductLen = 0.25; s.inLevel = 0.40; s.mechLevel = 0.20; car(s, 185, 0.65, 0.09, 0.65); topSpeeds(s, {42, 58, 77, 98, 125}); s.squeal = 0; s.block = {{1300, 2800, 5000}}; s.pedalTime = 0.12;
     });
+    // Bore, stroke, power and weight are Honda's; the seven speeds are estimates.
+    add("honda-rc166", "Bikes", "Honda RC166", "Honda RC166 (Grand Prix 250)", "250 cc six", "1966-1967", "250 cc six, six megaphones",
+        "Six cylinders the size of egg cups, four valves in each, and an open megaphone for every one. At 18,000 rpm it fires 900 times a second.", [](EngineSpec& s) {
+        s.hp = 60;
+        fires(s, {1, 5, 3, 6, 2, 4}, {0.34, 0.345, 0.35, 0.348, 0.343, 0.338});
+        for (size_t i = 0; i < s.cyl.size(); ++i) s.cyl[i].bank = s.order[i] - 1;
+        s.litres = 0.2456; s.boreStroke = 1.323; s.compression = 11; s.idle = 4200; s.redline = 18500; s.inertia = 0.0042; s.breath = 1.3; cams(s, 112, 394, 326, 612); s.burnVar = 0.05; s.burnDur = 58; s.friction = 1.6; s.rodRatio = 2.1;
+        s.headerDia = 0.023; s.line.fixed = true; s.exhaust = {{0.16, 0.030, 15000, 0.99, 0, Part::Chamber}, {0.14, 0.041, 15000, 0.99, 0, Part::Chamber}, {0.12, 0.053, 15000, 0.99, 0, Part::Tip}};
+        s.steep = 1.35; s.exNoise = 0.7; s.crackle = 0.25; s.popWindow = 1; s.carburettor = true; s.sparkCut = true; s.runnerLen = 0.09; s.plenum = 1.2; s.ductLen = 0.08; s.inLevel = 0.5; s.mechLevel = 0.24; s.gearWhine = 0.4;
+        car(s, 190, 0.24, 0.12, 0.85); topSpeeds(s, {104, 136, 163, 187, 208, 227, 246}); s.squeal = 0.4; s.block = {{1600, 3400, 5600}}; s.pedalTime = 0.1;
+    });
+    add("ninja-h2", "Bikes", "Kawasaki Ninja H2", "Kawasaki Ninja H2", "998 supercharged", "2015-2018", "1.0 supercharged four that chirps",
+        "Gears spin a wheel as wide as your palm nine times faster than the crank. Shut the throttle, and a valve lets the packed air out of the airbox in quick puffs: the chirp.", [](EngineSpec& s) {
+        s.hp = 197;
+        fires(s, {1, 2, 4, 3}, {0.430, 0.436, 0.438, 0.428});
+        s.litres = 0.998; s.boreStroke = 1.382; s.compression = 8.5; s.rodRatio = 2.0; s.idle = 1200; s.redline = 14000; s.inertia = 0.046; s.breath = 0.95; cams(s, 122, 380, 342, 598); s.friction = 1.4;
+        s.headerDia = 0.039; s.line.fixed = true; s.exhaust = {{0.55, 0.054, 13000, 0.98, 0, Part::Collector}, {0.34, 0.095, 1200, 0.91, 0.25, Part::Muffler, false, 0.4}, {0.08, 0.055, 13000, 0.99, 0, Part::Tip}};
+        s.steep = 1.25; s.crackle = 0.2; s.brap = 0.2; s.sparkCut = true; s.runnerLen = 0.13; s.plenum = 6; s.ductLen = 0.25; s.blown = Blown::Roots; s.boostBar = 1.1; s.rotors = {Rotors::Wheel, 9.2, 6}; s.rotors.full = 0.70; s.whistle = 1.2; s.bov = Valve::Flutter; s.vents = true;
+        s.inLevel = 0.55; s.mechLevel = 0.22; s.gearWhine = 0.2; car(s, 315, 0.36, 0.05, 1.05); gears(s, 2.0, 3.791, {3.188, 2.526, 2.045, 1.727, 1.524, 1.348}); s.squeal = 0.7; s.block = {{1300, 2700, 4800}}; s.pedalTime = 0.13;
+    });
+    // Overall gear ratios, 4,610 turns of the crank to the mile in top and the weight are from Cycle World's road test.
+    add("kawasaki-h1", "Bikes", "Kawasaki H1 500", "Kawasaki H1 Mach III", "500 two-stroke triple", "1969-1975", "500 cc two-stroke triple",
+        "A two-stroke fires on every turn, so three cylinders beat like a six. Each has an exhaust of its own, tuned to one speed: below 5,500 it burbles, and then it goes.", [](EngineSpec& s) {
+        s.hp = 60;
+        s.kind = Kind::TwoStroke; fires(s, {1, 2, 3}, {0.20, 0.205, 0.202}, {}, false, 360);
+        for (size_t i = 0; i < s.cyl.size(); ++i) s.cyl[i].bank = s.order[i] - 1;
+        s.litres = 0.4985; s.friction = 1.4; s.boreStroke = 1.02; s.compression = 6.8; s.idle = 1200; s.redline = 8800; s.inertia = 0.030; s.breath = 1.5; s.evo = 90; s.ivo = 118; s.burnVar = 0.12; s.burnDur = 46;
+        s.headerDia = 0.036; s.line.fixed = true;
+        s.exhaust = {{0.30, 0.047, 12000, 0.99, 0, Part::Chamber}, {0.24, 0.066, 12000, 0.99, 0, Part::Chamber}, {0.26, 0.082, 12000, 0.99, 0, Part::Chamber},
+                     {0.12, 0.052, 12000, 0.99, 0, Part::Chamber}, {0.20, 0.026, 12000, 0.98, 0, Part::Pipe}, {0.22, 0.040, 3200, 0.93, 0.10, Part::Muffler}, {0.06, 0.032, 12000, 0.99, 0, Part::Tip}};
+        s.steep = 1.2; s.carburettor = true; s.runnerLen = 0.12; s.plenum = 1.6; s.ductLen = 0.25; s.inLevel = 0.48; s.mechLevel = 0.24; car(s, 249, 0.45, 0.16, 0.75); gears(s, 2.039, 1, {15.95, 10.15, 7.90, 6.66, 5.84}); s.squeal = 0.6; s.block = {{1200, 2700, 4900}}; s.pedalTime = 0.13;
+    });
 
     // ---- work, war and other business ---------------------------------------------------------------------
     add("volvo-fh", "Heavy and odd", "Volvo FH truck", "Volvo FH semi-truck", "D13 diesel", "2005-today", "13 L turbo diesel six",
@@ -571,6 +662,34 @@ static std::vector<EngineSpec> makeEngines() {
         s.headerDia = 0.072; s.line.fixed = true; s.exhaust = {{0.60, 0.120, 9000, 0.98, 0, Part::Collector}, {0.40, 0.120, 9000, 0.98, 0, Part::Tip}};
         s.steep = 1.1; s.crackle = 0.25; s.popWindow = 2.5; s.carburettor = true; s.exNoise = 0.7; s.airHz = 3200; s.plenum = 14; s.runnerLen = 0.6; s.inLevel = 0.2; s.mechLevel = 0.22; s.propeller = true; s.propGear = 0.5625; s.propBlades = 3; s.propLevel = 0.75; s.block = {{520, 1200, 2400}}; s.pedalTime = 0.9;
     });
+    add("fiat-s76", "Heavy and odd", "Fiat S76", "Fiat S76, the Beast of Turin", "28.4 four", "1910-1911", "28 L four, four open stubs",
+        "Each cylinder holds seven litres and ends in a short open pipe. At idle you can count the blasts, and whatever hasn't burnt by then burns outside.", [](EngineSpec& s) {
+        s.hp = 290; s.byHand = true;
+        fires(s, {1, 3, 4, 2}, {0.24});
+        for (size_t i = 0; i < s.cyl.size(); ++i) s.cyl[i].bank = s.order[i] - 1;
+        s.litres = 28.353; s.boreStroke = 0.76; s.compression = 4.8; s.idle = 380; s.redline = 1900; s.inertia = 14; s.breath = 0.8; cams(s, 122, 376, 350, 582); s.burnVar = 0.13; s.friction = 0.9;
+        s.headerDia = 0.100; s.line.fixed = true; s.exhaust = {{0.20, 0.105, 12000, 0.99, 0, Part::Tip}};
+        s.steep = 1.3; s.exNoise = 0.7; s.airHz = 3000; s.crackle = 0.6; s.popWindow = 2.5; s.carburettor = true; s.plenum = 12; s.runnerLen = 0.5; s.inLevel = 0.25; s.mechLevel = 0.26; s.gearWhine = 0.25;
+        car(s, 1800, 1.35, 0.6, 0.55); topSpeeds(s, {62, 104, 155, 216}); s.squeal = 0.3; s.block = {{420, 1000, 2100}}; s.pedalTime = 0.5;
+    });
+    // Firing order from Detroit Diesel's own tune-up sheet, for an engine that turns to the right. The angle of the V is an estimate.
+    add("detroit-8v71", "Heavy and odd", "Detroit 8V-71", "Detroit Diesel 8V-71 truck", "8V-71N two-stroke diesel", "1957-1995", "9.3 two-stroke diesel V8, 318 hp",
+        "A two-stroke fires on every turn, so at 2,100 rpm it sounds like 4,200. A blower on gears pushes air in at the foot of each cylinder and screams along.", [](EngineSpec& s) {
+        s.hp = 318;
+        s.kind = Kind::TwoStroke; s.uniflow = true; s.diesel = true; vee(s, 63.5, Numbering::Split); fires(s, {1, 7, 3, 8, 4, 6, 2, 5}, {0.22, 0.17, 0.17, 0.22}, {26.5, 63.5, 26.5, 63.5, 26.5, 63.5, 26.5, 63.5}, false, 360);
+        s.litres = 9.3; s.boreStroke = 0.85; s.compression = 18.7; s.rodRatio = 2.0; s.idle = 520; s.redline = 2250; s.inertia = 5.5; s.evo = 98; s.evc = 236; s.ivo = 132; s.ivc = 228; s.burnVar = 0.05; s.friction = 1.2;
+        s.headerDia = 0.055; s.line.dia = 0.108; s.line.tip = 0.127; s.line.cats = false; s.line.resonator = false; s.line.quiet = 0.52; s.steep = 1.25; s.plenum = 9; s.runnerLen = 0.08; s.blown = Blown::Roots; s.boostBar = 0.3; s.rotors = {Rotors::Roots, 2.05, 6, {{1, 0.45, 0.30, 0.20, 0.10, 0.06, 0, 0, 0}}, 0.12, 40, 0.10, false}; s.whistle = 1.2;
+        s.inLevel = 0.42; s.mechLevel = 0.55; car(s, 15000, 7, 0.45, 0.4); topSpeeds(s, {9, 12, 16, 22, 29, 38, 50, 66, 86, 110}); s.squeal = 0.6; s.block = {{640, 1480, 2800}}; s.pedalTime = 0.25;
+    });
+    // Bore, stroke, speed and flywheels as listed for the 1909 Type T, one of the few that stood upright.
+    add("hit-and-miss", "Heavy and odd", "Hit-and-miss engine", "Fairbanks-Morse Type T farm engine", "2 hp upright", "1909", "1.2 L single, fires when it has to",
+        "Its governor props the exhaust valve open once it runs fast enough, so it coasts and puffs. Slow down, and it fires once. The gas sets the speed, the brake is the work.", [](EngineSpec& s) {
+        s.hp = 2;
+        s.hitMiss = s.byHand = true; fires(s, {1}, {0.12});
+        s.litres = 1.236; s.boreStroke = 0.667; s.compression = 4.2; s.idle = 280; s.redline = 420; s.inertia = 5.0; s.breath = 0.55; cams(s, 134, 372, 368, 566); s.burnVar = 0.10; s.friction = 0.45; s.rodRatio = 2.3;
+        s.headerDia = 0.036; s.line.fixed = true; s.exhaust = {{0.16, 0.036, 9000, 0.98, 0, Part::Pipe}, {0.20, 0.090, 2000, 0.95, 0.05, Part::Muffler}, {0.10, 0.034, 9000, 0.98, 0, Part::Tip}};
+        s.steep = 1.0; s.exNoise = 0.6; s.airHz = 3500; s.carburettor = true; s.plenum = 1.0; s.runnerLen = 0.10; s.ductLen = 0.12; s.inLevel = 0.5; s.mechLevel = 0.45; s.squeal = 0; s.block = {{520, 1300, 2700}}; s.pedalTime = 0.3;
+    });
     add("fart", "Heavy and odd", "Fart Engine", "The Fart Engine", "100 cc, natural gas", "after lunch", "100 cc, one loose valve",
         "One loose valve and a pressure problem. Press the gas to let it out, hold the brake to hold it in. Physically accurate, sadly.", [](EngineSpec& s) {
         s.hp = 1;
@@ -605,13 +724,16 @@ static std::vector<EngineSpec> makeEngines() {
         {"rx7-fd", 0.40, 0.42, 0.90, 0.31}, {"rx3-peripheral", 0.35, 0.65, 1.05, 0.40}, {"ferrari-458", 0.21, 0.26, 0.22, 0.41},
         {"ferrari-f40", 0.29, 0.42, 0.40, 0.23}, {"huracan", 0.20, 0.26, 0.36, 0.34, 2}, {"aventador", 0.20, 0.29, 0.40, 0.23},
         {"mclaren-f1", 0.22, 0.28, 0.52, 0.22, 2}, {"porsche-993", 0.26, 0.36, 0.32, 0.22}, {"porsche-gt3", 0.18, 0.26, 0.38, 0.30},
-        {"f1-v6-hybrid", 0.22, 0.33, 0.39, 0.16}, {"volvo-fh", 0.50, 0.70, 1.90, 1.60}, {"cummins", 0.40, 0.75, 2.20, 0.55}
+        {"f1-v6-hybrid", 0.22, 0.33, 0.39, 0.16}, {"volvo-fh", 0.50, 0.70, 1.90, 1.60}, {"cummins", 0.40, 0.75, 2.20, 0.55},
+        {"gr-yaris", 0.37, 1.08, 1.47, 0.25, 2}, {"bugatti-chiron", 0.33, 0.37, 0.54, 0.43, 2}, {"detroit-8v71", 0.43, 0.86, 1.74, 1.51}
         }) for (EngineSpec& s : list) if (s.id == r.id) { s.line.col = r.col; s.line.front = r.front; s.line.mid = r.mid; s.line.rear = r.rear; s.line.tails = r.tails; }
     // What the drawing needs besides: how many valves, what works them, and which engines are cooled by air.
     const auto each = [&](std::initializer_list<const char*> ids, auto set) { for (const char* id : ids) for (EngineSpec& s : list) if (s.id == id) set(s); };
-    each({"golf-tdi", "golf-vr6", "corvette-c6", "hellcat", "mustang-69", "gasser-55", "nascar", "dodge-viper", "porsche-993", "vw-beetle", "john-deere-b", "model-t", "wright-cyclone"}, [](EngineSpec& s) { s.valves = 2; });
-    each({"corvette-c6", "hellcat", "mustang-69", "gasser-55", "nascar", "dodge-viper", "vw-beetle", "harley", "cummins", "john-deere-b", "wright-cyclone"}, [](EngineSpec& s) { s.train = Valvetrain::Pushrods; });
+    each({"golf-tdi", "golf-vr6", "corvette-c6", "hellcat", "mustang-69", "gasser-55", "nascar", "dodge-viper", "porsche-993", "vw-beetle", "john-deere-b", "model-t", "wright-cyclone", "porsche-917", "brm-v16", "top-fuel", "hit-and-miss"}, [](EngineSpec& s) { s.valves = 2; });
+    each({"corvette-c6", "hellcat", "mustang-69", "gasser-55", "nascar", "dodge-viper", "vw-beetle", "harley", "cummins", "john-deere-b", "wright-cyclone", "top-fuel", "detroit-8v71", "hit-and-miss"}, [](EngineSpec& s) { s.train = Valvetrain::Pushrods; });
     each({"model-t"}, [](EngineSpec& s) { s.train = Valvetrain::SideValves; });
-    each({"porsche-993", "vw-beetle", "harley", "chainsaw", "wright-cyclone"}, [](EngineSpec& s) { s.finned = true; });
+    each({"porsche-993", "vw-beetle", "harley", "chainsaw", "wright-cyclone", "porsche-917", "honda-rc166", "kawasaki-h1"}, [](EngineSpec& s) { s.finned = true; });
+    each({"bugatti-35b", "brm-v16", "ninja-h2", "detroit-8v71"}, [](EngineSpec& s) { s.geared = true; });
+    each({"hit-and-miss"}, [](EngineSpec& s) { s.wheels = 3; }); each({"top-fuel"}, [](EngineSpec& s) { s.raised = true; });
     return list;
 }

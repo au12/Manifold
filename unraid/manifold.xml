@@ -9,7 +9,7 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/au12/Manifold/issues</Support>
   <Project>https://github.com/au12/Manifold</Project>
-  <Overview>Sixty-two engines you can hear, see into, modify and drive in a browser. Every sound is worked out live from gas, pipes and firing order, with no recordings. Swap downpipes, cats, mufflers and headers and hear the difference, edit the pops and burble, slow time down to watch pressure waves run through the exhaust, or play Guess the engine. Installs on phones and works offline once it is behind https. It stores nothing on the server.</Overview>
+  <Overview>Seventy-four engines you can hear, see into, modify and drive in a browser. Every sound is worked out live from gas, pipes and firing order, with no recordings. Swap downpipes, cats, mufflers and headers and hear the difference, edit the pops and burble, slow time down to watch pressure waves run through the exhaust, or play Guess the engine. Installs on phones and works offline once it is behind https. It stores nothing on the server.</Overview>
   <Category>MediaApp:Other Status:Stable</Category>
   <WebUI>http://[IP]:[PORT:18436]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/au12/Manifold/main/unraid/manifold.xml</TemplateURL>

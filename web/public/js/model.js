@@ -4,7 +4,7 @@
 import { S } from './audio.js';
 import { Geo } from './gl.js';
 import { RAD, add, clamp, cross, dot, frame, hull, mad, mix, mul, norm, smooth } from './math.js';
-import { ALLOY, COLD, DARK, IRON, PART, STEEL, X, Y, Z, fitPipes, moveLine, rod, turnWheels } from './pipes.js';
+import { ALLOY, BRASS, COLD, DARK, IRON, PART, STEEL, X, Y, Z, compressor, fitPipes, moveLine, rod, turnWheels, wheel } from './pipes.js';
 import { fitIntake, moveIntake } from './intake.js';
 import { can, fitChambers, fitGas, moveChambers, moveGas, readGas, shineGas } from './gas.js';
 import { fitValves, moveValves } from './valves.js';
@@ -35,10 +35,12 @@ export class EngineModel {
   turns(it, rate, at = [0, 0, 0], belt = false) { it.quick = true; this.turning.push({ it, rate, at, belt }); return it; }
   // A point beside cylinder c: up the bore, out of its exhaust side, x along the crank.
   by(c, up, out, x = 0) { return add(c.o, add(mul(this.A, x), add(mul(c.u, up), mul(c.ex, out)))); }
+  // The same in terms of a head that two narrow rows share.
+  head(c, up, out) { return add(c.axis, add(mul(c.hu, up), mul(c.hx, out))); }
 
   build() {
-    const s = this.spec, n = s.cyl.length, vee = s.layout === 'v', vr = vee && s.bankAngle < 30, flat = s.layout === 'flat', radial = s.layout === 'radial', two = s.kind === 'two-stroke', bike = s.family === 'Bikes';
-    const slots = Math.max(...s.cyl.map((c) => c.slot)) + 1, half = vee || flat ? s.bankAngle / 2 : 0, L = s.rod, r0 = s.stroke / 2, bore = s.bore, pitch = bore * (vr ? 1.6 : 1.2), deck = r0 + L + bore * 0.28, tall = deck + bore * 0.62;
+    const s = this.spec, n = s.cyl.length, vee = s.layout === 'v', vr = vee && s.bankAngle < 30, w = s.narrow > 0, tight = this.tight = vr || w, flat = s.layout === 'flat', radial = s.layout === 'radial', two = s.kind === 'two-stroke' && !s.uniflow, bike = s.family === 'Bikes';      // tight: two rows under one head. w: two of those
+    const slots = Math.max(...s.cyl.map((c) => c.slot)) + 1, half = vee || flat ? s.bankAngle / 2 : 0, L = s.rod, r0 = s.stroke / 2, bore = s.bore, pitch = bore * (vr ? 1.6 : w ? 0.8 : 1.2), deck = r0 + L + bore * 0.28, tall = deck + bore * 0.62;
 
     // ---- how it lies ----------------------------------------------------------------
     // Two rods share a crankpin when both pistons reach the top as the firing order says: that decides which bank is on which side.
@@ -48,22 +50,24 @@ export class EngineModel {
     // A car carries its crank lengthwise. A motorcycle carries it across, cylinder 1 in front, and a single is best seen along its crank too.
     const across = this.across = bike || n === 1, S = this.S = !across ? Z : bike && (!vee || flip) ? [-1, 0, 0] : X, A = this.A = cross(Y, S);
     const lean = across && n === 2 && half >= 40 ? 35 : 0;                                                   // an L-twin: one cylinder lies forward, the other stands
-    const below = flat && s.train === 1, top = deck + bore * 1.06, under = below ? r0 + bore * 0.81 : (r0 + bore * 0.323) * 1.18, tilt = (vr ? 0 : half) * RAD, high = radial ? tall * 1.72 : flat ? bore * 3 : top * Math.cos(tilt) + bore * 0.57 * Math.sin(tilt) + under;
+    const below = flat && s.train === 1, top = deck + bore * 1.06, under = below ? r0 + bore * 0.81 : (r0 + bore * 0.323) * 1.18, tilt = (vr ? 0 : half) * RAD, high = radial ? tall * 1.72 : flat ? bore * 3 : top * Math.cos(tilt) + bore * (w ? 1.2 : 0.57) * Math.sin(tilt) + Math.max(under, bore * s.wheels);
     const width = flat || radial ? tall * 2 : vee ? tall * 1.5 : bore * 2.6, k = this.k = Math.min(1.62 / Math.max(slots * pitch * 1.25, width * 0.86, bore * 2.2), 1.30 / high);
     const B = this.B = bore * k, P = this.P = pitch * k, R = this.R = r0 * k, LL = this.LL = L * k, D = this.D = deck * k, cr = this.cr = R + B * 0.323, span = this.span = slots * P;
     this.two = two; this.vr = vr; this.flat = flat; this.vee = vee && !vr; this.radial = radial; this.half = half; this.lean = lean;
-    this.under = under * k; this.low = radial ? -(D + B * 1.06) : -this.under;                                 // under: how far the crankcase reaches down
-    this.face = B * (vr ? 1.14 : two ? (s.finned ? 0.67 : 0.575) : s.train === 2 ? 1.07 : 0.56);                    // face: how far out the exhaust side of the head is
+    this.under = under * k; this.low = radial ? -(D + B * 1.06) : -Math.max(this.under, B * s.wheels);                                 // under: how far the crankcase reaches down
+    this.face = B * (tight ? 1.14 : two ? (s.finned ? 0.67 : 0.575) : s.train === 2 ? 1.07 : 0.56);                    // face: how far out the exhaust side of the head is
 
     // ---- each cylinder's place ---------------------------------------------------
     // u: up the bore, w: across it, ex: its exhaust side, axis: where the crank passes it. off: how far the bore passes beside the crank's middle.
+    // hu, hw, hx: the same for its head, which stands between two narrow rows. lane: the row it is in.
     this.place = s.cyl.map((c, i) => {
-      const sign = (c.side ? 1 : -1) * (flip ? -1 : 1), a = radial ? (c.num - 1) * 360 / n : vee || flat ? sign * half + lean : 0, off = vr ? sign * B * 0.154 : 0;
-      const u = add(mul(Y, Math.cos(a * RAD)), mul(S, Math.sin(a * RAD))), w = cross(A, u), x = -span / 2 + P * (c.slot + 0.5) + (vr ? sign * P * 0.25 : vee || flat ? sign * B * 0.15 : 0), axis = mul(A, x);
-      return { i, x, a, u, w, ex: mul(w, this.vee || flat ? sign : 1), axis, o: mad(axis, w, off), off, fire: c.fire, pin: a + Math.asin(off / (R + LL)) / RAD - c.fire, bank: c.bank, slot: c.slot, sign };
+      const sign = (c.side ? 1 : -1) * (flip ? -1 : 1), row = c.slot % 2 ? 1 : -1, mid = radial ? (c.num - 1) * 360 / n : vee || flat ? sign * half + lean : 0, a = mid + (w ? row * s.narrow / 2 : 0), off = vr ? sign * B * 0.154 : w ? row * B * 0.19 : 0;
+      const u = add(mul(Y, Math.cos(a * RAD)), mul(S, Math.sin(a * RAD))), w_ = cross(A, u), x = -span / 2 + P * (c.slot + 0.5) + (vr ? sign * P * 0.25 : vee || flat ? sign * B * 0.15 : 0), axis = mul(A, x);
+      const hu = vr ? Y : w ? add(mul(Y, Math.cos(mid * RAD)), mul(S, Math.sin(mid * RAD))) : u, hw = vr ? S : w ? cross(A, hu) : w_;
+      return { i, x, a, u, w: w_, ex: mul(w_, this.vee || flat ? sign : 1), hu, hw, hx: mul(hw, this.vee || flat ? sign : 1), lane: w ? sign * 2 + row : sign, axis, o: mad(axis, w_, off), off, fire: c.fire, pin: a + Math.asin(off / (R + LL)) / RAD - c.fire, bank: c.bank, slot: c.slot, sign };
     });
     this.long = radial ? B * 0.6 : Math.max(...this.place.map((c) => Math.abs(c.x))) + B * 0.545;           // half the length of the block
-    this.xEnd = span / 2 + B * (radial ? 0.45 : 0.3); this.nose = this.across && this.vee && s.train === 1 ? this.long + B * 0.50 : this.xEnd;      // where the flywheel sits, and the pulley at the other end
+    this.xEnd = span / 2 + B * (radial ? 0.45 : 0.3); this.nose = this.across && this.vee && s.train === 1 ? this.long + B * 0.50 : this.xEnd + (s.geared ? B * 0.12 : 0);      // where the flywheel sits, and the pulley at the other end, in front of the gears if there are any
     this.cam = this.camAt(s.train);
     this.crankshaft();
     if (radial) this.star(); else this.rods();
@@ -72,15 +76,15 @@ export class EngineModel {
     this.sparks();
     this.ends();
     if (radial) this.breathers(); else if (!s.flap) this.inlet();
-    if (s.blown === 'roots' && !s.propeller) this.blower();
-    this.port = this.place.map((c) => ({ p: vr ? add(c.axis, add(mul(Y, D + B * 0.217), mul(S, this.face))) : this.by(c, D + B * (two ? -0.34 : s.train === 2 ? -0.26 : 0.217), this.face, s.train === 2 ? B * 0.235 : 0), d: vr ? S : c.ex, c }));
+    if (s.blown === 'roots' && !s.propeller) { if (s.wheel) this.scroll(); else this.blower(); }
+    this.port = this.place.map((c) => ({ p: tight ? this.head(c, D + B * 0.217, this.face) : this.by(c, D + B * (two ? -0.34 : s.train === 2 ? -0.26 : 0.217), this.face, s.train === 2 ? B * 0.235 : 0), d: c.hx, c }));
     fitGas(this);
   }
 
   // Where a camshaft in the block turns: in the valley of a V, under a boxer, beside a row of cylinders, round the crank of a star.
   camAt(train) {
-    const { B, S, cr, radial, vee, flat, across } = this, far = cr + B * 0.25, side = train === 2 ? 1 : -1; if (!train) return null;
-    return radial ? [0, 0, 0] : vee && across ? mul(Y, B * 0.45) : vee ? mul(Y, far) : flat ? mul(Y, -far) : add(mul(S, side * B * 0.80), mul(Y, Math.sqrt(Math.max(B * B * 0.1, far * far - B * B * 0.64))));
+    const { B, R, S, cr, radial, vee, flat, across } = this, far = cr + B * 0.25, side = train === 2 ? 1 : -1; if (!train) return null;
+    return radial ? [0, 0, 0] : vee && across ? mul(Y, B * 0.45) : vee ? mul(Y, far + Math.max(0, R - B * 0.55) * 2.2) : flat ? mul(Y, -far) : add(mul(S, side * B * 0.80), mul(Y, Math.sqrt(Math.max(B * B * 0.1, far * far - B * B * 0.64))));
   }
 
   // ---- the crank: a pin for every rod, or one for two where their angles meet, and a web on either side ------------
@@ -137,8 +141,8 @@ export class EngineModel {
 
   // ---- casings, drawn as ghosts --------------------------------------------------------
   casings() {
-    const { B, A, S, R, LL, D, cr, place, vr, vee, flat, radial, two, across, half, long: l, under } = this, { finned, train } = this.spec, rods = train === 1, side = train === 2, end = rods && (radial || (vee && across));
-    const hw = B * (vr ? 1.08 : 0.571), sn = Math.sin(half * RAD), cs = Math.cos(half * RAD), n = place.length, slab = frame([0, 0, 0], S, Y, mul(A, -1)), meet = radial ? Math.tan(Math.PI / n) : vee ? sn / cs : 0;
+    const { B, A, S, R, LL, D, cr, place, vr, tight, vee, flat, radial, two, across, half, long: l, under } = this, { finned, train, narrow } = this.spec, rods = train === 1, side = train === 2, end = rods && (radial || (vee && across));
+    const hw = B * (tight ? 1.08 : 0.571), sn = Math.sin(half * RAD), cs = Math.cos(half * RAD), n = place.length, slab = frame([0, 0, 0], S, Y, mul(A, -1)), meet = radial ? Math.tan(Math.PI / n) : vee ? sn / cs : 0;
     const shell = (name, g, m, out, o) => this.add(name, this.mesh(g), m, { layer: 'shell', out, ...o }), block = (p, mid) => shell('block', new Geo().extrude(p, -l, l, true, mid), slab, [0, flat ? 0 : 0.3, 0]), both = (p) => [...p, ...p.map(([x, y]) => [-x, y]).reverse()];
     const foot = Math.max(LL - R - B * 0.05, meet && B * 0.54 / meet, flat ? cr * 1.02 : 0), liner = this.mesh(new Geo().lathe([[B * 0.52, foot], [B * 0.52, D]], 32));
     for (const c of place) this.add('liner', liner, frame(c.o, A, c.u, c.w), { layer: 'shell', cyl: c.i, out: mul(c.u, 0.36) });
@@ -148,12 +152,12 @@ export class EngineModel {
       const m = this.mesh(g); for (const c of place) this.add('fins', m, frame(c.o, A, c.u, c.w), { layer: 'shell', cyl: c.i, out: mul(c.u, 0.36) });
     }
     // heads and covers, one to a bank
-    const banks = this.banks = []; for (const c of place) { const b = !radial && banks.find((q) => vr || q.sign === c.sign); if (b) b.list.push(c); else banks.push({ sign: c.sign, list: [c], u: vr ? Y : c.u, w: vr ? S : c.w }); }
+    const banks = this.banks = []; for (const c of place) { const b = !radial && banks.find((q) => vr || q.sign === c.sign); if (b) b.list.push(c); else banks.push({ sign: c.sign, list: [c], u: c.hu, w: c.hw }); }
     for (const b of banks) {
-      const xs = b.list.map((c) => c.x), lo = Math.min(...xs), hi = Math.max(...xs), len = radial ? B * 1.05 : hi - lo + B * (vr ? 0.98 : 1.17), at = mul(A, (lo + hi) / 2), wide = B * (vr ? 2.24 : side ? 1.63 : 1.12), cw = wide / 2 + B * (vr ? 0.12 : 0.04), top = two || side ? 0.36 : 0.52, cyl = radial ? b.list[0].i : undefined;
+      const xs = b.list.map((c) => c.x), lo = Math.min(...xs), hi = Math.max(...xs), len = radial ? B * 1.05 : hi - lo + B * (vr ? 0.98 : 1.17), at = mul(A, (lo + hi) / 2), wide = B * (tight ? 2.24 : side ? 1.63 : 1.12), cw = wide / 2 + B * (tight ? 0.12 : 0.04), top = two || side ? 0.36 : narrow ? 0.47 : 0.52, cyl = radial ? b.list[0].i : undefined;
       shell('head', new Geo().box(0, D + B * top / 2, side ? B * 0.255 : 0, len, B * top, wide), frame(at, A, b.u, b.w), mul(b.u, 0.62), { cyl });
-      const z = len * 0.49, z0 = end && !radial ? (lo + hi) / 2 - l - B * 0.44 : -z, z1 = radial && end ? B * 0.90 : z;                        // a star's rocker boxes reach forward to the pushrods, a motorcycle's towards you
-      if (!two && !side) shell('cover', new Geo().extrude([[-cw, 0], [cw, 0], [cw, B * 0.36], [cw - B * 0.21, B * 0.53], [-cw + B * 0.21, B * 0.53], [-cw, B * 0.36]], z0, z1), frame(mad(at, b.u, D + B * 0.53), b.w, b.u, mul(A, -1)), mul(b.u, 1.05), { cyl });
+      const z = len / 2 - Math.min(len * 0.01, B * 0.072), z0 = end && !radial ? (lo + hi) / 2 - l - B * 0.44 : -z, z1 = radial && end ? B * 0.90 : z;                        // a star's rocker boxes reach forward to the pushrods, a motorcycle's towards you
+      if (!two && !side) shell('cover', new Geo().extrude([[-cw, 0], [cw, 0], [cw, B * 0.36], [cw - B * 0.21, B * 0.53], [-cw + B * 0.21, B * 0.53], [-cw, B * 0.36]], z0, z1), frame(mad(at, b.u, D + B * (top + 0.01)), b.w, b.u, mul(A, -1)), mul(b.u, 1.05), { cyl });
     }
     // the block, and the crankcase under it
     if (radial) {
@@ -171,10 +175,12 @@ export class EngineModel {
       if (!finned) for (const b of banks) { const x = b.list.map((c) => c.x), lo = Math.min(...x), hi = Math.max(...x); shell('block', new Geo().box(0, (D + cr * 0.95) / 2, 0, hi - lo + B * 1.17, D - cr * 0.95, hw * 2), frame(mul(A, (lo + hi) / 2), A, b.u, b.w), mul(b.u, 0.3)); } return;
     }
     if (vee) {
-      const wide = Math.max(cr * 1.1, hw / cs), y = Math.max(0, (wide - hw * cs) / sn * cs - hw * sn), p = (s, e) => [s * sn + e * cs, s * cs - e * sn], floor = cr + B * 0.55, inner = rods ? [[(floor - hw * sn) / cs * sn - hw * cs, floor]] : [[0.0001, hw / sn]];       // the valley, with a floor over the camshaft
+      const wide = Math.max(cr * 1.1, hw / cs), y = Math.max(0, (wide - hw * cs) / sn * cs - hw * sn), p = (s, e) => [s * sn + e * cs, s * cs - e * sn], floor = rods ? cr + B * 0.55 : cr - B * 0.07, inner = rods || floor > hw / sn ? [[(floor - hw * sn) / cs * sn - hw * cs, floor]] : [[0.0001, hw / sn]];       // the valley, with a floor over the camshaft, or over the crank where the V is wide
       block(both([[wide, 0], [wide, y], p(D, hw), p(D, -hw), ...inner]), [0, hw / sn * 0.4]); this.sump(slab, wide, l, shell); return;
     }
-    const sk = Math.max(cr * 1.1, hw), plain = finned ? [[sk, 0], [sk, cr * 0.35], [B * 0.6, foot + B * 0.03]] : sk > hw ? [[sk, 0], [sk, cr * 0.35], [hw, cr * 1.05], [hw, D]] : [[sk, 0], [hw, D]], c = this.cam ? this.cam[1] : 0;
+    // A long stroke swings its rods out further than the bore is wide: there the wall comes in higher up.
+    const swing = (y) => { let far = 0; for (let a = 30; a <= 120; a += 5) { const q = R * Math.sin(a * RAD); far = Math.max(far, q * (1 - (y - R * Math.cos(a * RAD)) / Math.sqrt(LL * LL - q * q))); } return far + B * 0.14; }; let neck = cr * 1.05; while (swing(neck) > hw) neck += B * 0.05;
+    const sk = Math.max(cr * 1.1, hw), plain = finned ? [[sk, 0], [sk, cr * 0.35], [B * 0.6, foot + B * 0.03]] : sk > hw ? [[sk, 0], [sk, cr * 0.35], [hw, neck], [hw, D]] : [[sk, 0], [hw, D]], c = this.cam ? this.cam[1] : 0;
     const right = side ? [[sk, 0], [this.face, Math.max(B * 0.1, c - B * 0.24)], [this.face, D]] : plain, left = rods ? [[sk, 0], [Math.max(sk, B * 1.04), Math.max(B * 0.1, c - B * 0.24)], [B * 1.04, c + B * 0.14], [B * 0.86, c + B * 0.42], [B * 0.60, D - B * 0.10], [hw, D]] : plain;
     block([...right, ...left.map(([x, y]) => [-x, y]).reverse()], [0, cr]); this.sump(slab, sk, l, shell);
   }
@@ -185,7 +191,7 @@ export class EngineModel {
     rod(g, [0, 0, 0], [0, -B * 0.022, 0], B * (s.diesel ? 0.022 : 0.012), 8); if (!s.diesel) g.box(B * 0.042, -B * 0.028, 0, B * 0.014, B * 0.056, B * 0.022).box(B * 0.018, -B * 0.051, 0, B * 0.062, B * 0.012, B * 0.022);      // the wire in the middle, and the strap the spark jumps to
     const plug = this.mesh(g);
     for (const c of this.place) {
-      const beside = row && s.train !== 2, u = beside ? norm(mad(c.u, c.ex, -to * 0.25)) : c.u, at = this.by(c, D + B * (two || s.train === 2 ? 0.05 : this.vr ? 0.13 : 0.10), beside ? -to * B * 0.18 : s.train === 2 ? B * 0.40 : 0, s.valves === 2 && !row ? B * 0.14 : 0);                 // beside a row of valves, or between two rows
+      const beside = row && s.train !== 2, u = beside ? norm(mad(c.u, c.ex, -to * 0.25)) : c.u, at = this.by(c, D + B * (two || s.train === 2 ? 0.05 : this.tight ? 0.13 : 0.10), beside ? -to * B * 0.18 : s.train === 2 ? B * 0.40 : 0, s.valves === 2 && !row ? B * 0.14 : 0);                 // beside a row of valves, or between two rows
       this.gas.push({ c, tip: at, plug: this.add('plug', plug, frame(at, A, u, cross(A, u)), { cyl: c.i, color: s.diesel ? STEEL : ALLOY, out: mul(c.u, 0.85), quick: true }) });                      // it stands still, but its light comes and goes
     }
   }
@@ -206,6 +212,13 @@ export class EngineModel {
       const o = new Geo().put(pg, frame([-xEnd - ahead, 0, 0], Y, X, Z)); this.turns(this.add('prop', this.mesh(o), this.still(), { color: STEEL, rough: 0.5, out: [-0.5, 0, 0] }), s.propGear);
       return this.impeller(radial ? this.long + B * 0.03 : xEnd - B * 0.10);
     }
+    if (s.wheels) {                                                              // two big ones on spokes, heavy at the rim, where weight does most
+      const r = B * s.wheels, w = B * 0.40; for (const q of [to, -to]) {
+        const g = new Geo(), x = q * (q === to ? xEnd : nose); drum(g, x, q, [[r * 0.90, 0], [r, 0], [r, 0], [r, w], [r, w], [r * 0.90, w], [r * 0.90, w], [r * 0.90, 0]], 72); drum(g, x, q, [[0, w * 0.1], [B * 0.34, 0], [B * 0.34, 0], [B * 0.34, w], [B * 0.34, w], [0, w]], 28);
+        for (let j = 0; j < 6; j++) { const a = j / 6 * Math.PI * 2, d = [0, Math.cos(a), Math.sin(a)], m = [x + q * w / 2, 0, 0]; rod(g, mad(m, d, B * 0.25), mad(m, d, r * 0.93), B * 0.09, 12); }
+        this.turns(this.add('flywheel', this.mesh(g), this.still(), { color: IRON, rough: 0.5, out: mul(A, 0.35 * q) }), 1);
+      } return;
+    }
     const g = new Geo(); drum(g, xEnd * to, to, [[jr, 0], [fr * 0.96, 0], [fr * 0.96, 0], [fr, e], [fr, e * 4], [fr * 0.96, e * 5], [fr * 0.96, e * 5], [fr * 0.80, e * 5], [fr * 0.78, e * 3.6], [fr * 0.46, e * 3.6], [fr * 0.44, e * 5], [jr, e * 5]], 48);
     for (let j = 0; j < 6; j++) { const a = j / 6 * Math.PI * 2; g.put(new Geo().lathe([[0, 0], [fr * 0.07, 0], [fr * 0.07, 0], [fr * 0.07, e], [fr * 0.07, e], [0, e]], 10), frame([to * (xEnd + e * 5), Math.cos(a) * fr * 0.33, Math.sin(a) * fr * 0.33], Y, mul(X, to), Z)); }
     this.turns(this.add('flywheel', this.mesh(g), this.still(), { color: IRON, rough: 0.35, out: mul(A, 0.35 * to) }), 1);
@@ -223,13 +236,13 @@ export class EngineModel {
 
   // ---- intake: a plenum, and a runner to each port on the cool side --------------------------------
   inlet() {
-    const { B, A, S, D, span, place, vee, vr, flat, two, half, lean, spec: s } = this, n = place.length, flow = B * 0.13, rr = B * (n < 3 ? 0.27 : 0.33), low = this.beside(), roots = s.blown === 'roots' && !s.propeller && !low, long = Math.max(span * 0.94, B * 1.1), M = add(mul(Y, Math.cos(lean * RAD)), mul(S, Math.sin(lean * RAD))), N = cross(A, M), hi = D + B * (two ? -0.46 : 0.217), face = B * (vr ? 1.14 : two ? (s.finned ? 0.67 : 0.575) : 0.56);
-    const h = (D + B * 0.217) * Math.cos(half * RAD) + B * 0.56 * Math.sin(half * RAD) + B * 0.62, cool = -face - B * 1.06, side = s.train === 2;
+    const { B, A, S, D, span, place, vee, tight, flat, two, half, lean, spec: s } = this, n = place.length, flow = B * 0.13, rr = B * (n < 3 ? 0.27 : 0.33), low = this.beside(), wheel = s.wheel && !s.propeller, roots = s.blown === 'roots' && !s.propeller && !low && !wheel, long = Math.max(span * (s.narrow ? 1 : 0.94), B * 1.1), M = add(mul(Y, Math.cos(lean * RAD)), mul(S, Math.sin(lean * RAD))), N = cross(A, M), hi = s.uniflow ? D - this.R * 2 + B * 0.12 : D + B * (two ? -0.46 : 0.217), face = B * (tight ? 1.14 : two ? (s.finned ? 0.67 : 0.575) : 0.56);
+    const h = (D + B * 0.217) * Math.cos(half * RAD) + B * (tight ? 1.14 : 0.56) * Math.sin(half * RAD) + B * 0.62, cool = -face - B * 1.06, side = s.train === 2;
     const middle = vee ? mul(M, roots ? this.blowerAt() - B * 0.32 : h) : flat ? mul(Y, B * 1.62) : side ? add(mul(Y, D + B * 0.34), mul(S, this.face + B * 0.62)) : add(mul(Y, D + B * (two ? 0.1 : 0.5)), mul(S, cool));
     const fly = roots ? [0, 0.9, 0] : vee || flat ? mul(M, 0.9) : side ? mul(S, 0.7) : mul(S, -0.6);
     // where the air comes in: at the end away from the flywheel, or next to a turbo that sits behind the engine; on a motorcycle behind the plenum or above it, on a Harley at your side
     const behind = s.blown === 'turbo' && (vee || flat) && new Set(s.cyl.map((c) => c.bank)).size < 2, e = behind ? 1 : -1, beside = vee || flat;
-    if (!s.propeller) this.mouth = { out: fly, ...(roots ? { p: mul(Y, this.blowerAt() + B * 0.40), d: Y, turn: [-1, 0, 0] } : low ? { p: [0, low.y, low.z - B * 0.40], d: mul(Z, -1), turn: mul(Y, -1), out: mul(S, -0.6) } : !this.across ? { p: mad(middle, X, e * long / 2), d: mul(X, e), turn: beside ? Z : mul(Y, -1), reach: beside ? Math.max(B * 0.34, this.long + B * 0.16 - long / 2) : 0 }
+    if (!s.propeller) this.mouth = { out: fly, ...(roots ? { p: mul(Y, this.blowerAt() + B * 0.40), d: Y, turn: [-1, 0, 0] } : low ? { p: [0, low.y, low.z - B * 0.40], d: mul(Z, -1), turn: mul(Y, -1), out: mul(S, -0.6) } : wheel && this.across ? { p: mad(middle, Y, -rr * 0.9), d: mul(Y, -1) } : !this.across ? { p: mad(middle, X, e * long / 2), d: mul(X, e), turn: beside ? Z : mul(Y, -1), reach: beside ? Math.max(B * 0.34, this.long + B * 0.16 - long / 2) : 0 }
       : !vee ? { p: mad(middle, S, -rr * 0.9), d: norm(add(mul(S, -1), mul(Y, 0.35))) } : s.train === 1 ? { p: mad(middle, A, -this.back * long / 2), d: mul(A, -this.back) } : { p: mad(middle, M, rr * 0.9), d: M }) };
     this.plenum = middle; if (!roots) this.add('plenum', this.mesh(new Geo().lathe([[0, -long / 2], [rr * 0.75, -long / 2], [rr, -long / 2 + rr * 0.4], [rr, long / 2 - rr * 0.4], [rr * 0.75, long / 2], [0, long / 2]], 24)), frame(middle, Y, A, S), { color: DARK, rough: 0.7, out: fly });
     if (s.propeller) this.add('trunk', this.mesh(new Geo().pipe([[this.drumX + B * 0.30, this.drum, 0], [this.drumX + B * 0.30, h, 0], [long / 2 - rr * 0.1, h, 0]], B * 0.22, B * 0.4, 16)), frame([0, 0, 0], X, Y, Z), { color: DARK, rough: 0.7, out: mul(M, 0.9) });
@@ -237,7 +250,7 @@ export class EngineModel {
       const at = add(c.axis, middle); let way;
       if (side) { const p = this.by(c, D - B * 0.26, this.face, -B * 0.235); way = [p, mad(p, S, B * 0.22), add(p, [0, B * 0.42, B * 0.40]), add(p, [0, B * 0.55, B * 0.46])]; }
       else {
-        const P0 = vr ? add(c.axis, add(mul(Y, hi), mul(S, -face))) : this.by(c, hi, -face), out = vr ? mul(S, -1) : mul(c.ex, -1);
+        const P0 = tight ? this.head(c, hi, -face) : this.by(c, hi, -face), out = mul(c.hx, -1);
         way = roots ? [P0, mad(P0, out, B * 0.27), mad(mad(at, N, c.sign * B * 0.34), M, -B * 0.35), mad(mad(at, N, c.sign * B * 0.34), M, -B * 0.05)]
           : vee ? [P0, mad(P0, out, B * 0.27), mad(mad(at, N, c.sign * rr * 0.62), M, -rr * 0.75), mad(at, N, c.sign * rr * 0.3)] : flat ? [P0, mad(P0, out, B * 0.62), mad(at, N, c.sign * (hi - B * 0.8)), mad(at, N, c.sign * rr * 0.7)] : [P0, mad(P0, out, B * 0.40), mad(at, S, rr + B * 0.22), mad(at, S, rr * 0.7)];
       }
@@ -252,7 +265,7 @@ export class EngineModel {
   // Two rotors that roll on one another without touching, as in the real thing: tips and hollows are cut by the same small circle.
   // On top of a V. Beside a row of cylinders it hangs on the cool side, one rotor above the other, and blows up into the plenum.
   blowerAt() { return (this.D + this.B * 0.62) * 0.94; }
-  beside() { const { B, D, spec: s } = this; return s.blown === 'roots' && s.layout === 'inline' ? { y: D - B * 0.80, z: -B * 1.10 } : null; }
+  beside() { const { B, D, spec: s } = this; return s.blown === 'roots' && s.layout === 'inline' && !s.wheel ? { y: D - B * 0.80, z: -B * 1.10 } : null; }
   blower() {
     const { B, D, span, xEnd, back } = this, l = span * 0.86, a = B * 0.27, low = this.beside(), y = low ? low.y : this.blowerAt(), z0 = low ? low.z : 0, q0 = low ? -1 : 1, turned = low ? Math.PI / 2 : 0, E = [0, Math.sin(turned), Math.cos(turned)], F = [0, Math.cos(turned), -Math.sin(turned)], fly = low ? [0, 0, -0.6] : [0, 0.9, 0], rate = this.spec.drive, small = a / 6, lob = [], shell = [], rc = B * 0.40;
     for (let j = 0; j < 60; j++) { const t = j / 60 * Math.PI * 2, tip = Math.floor(j / 10) % 2 === 0, k = tip ? 7 : 5, R = tip ? a + small : a - small, f = tip ? -1 : 1, g = B * 0.006; const x = R * Math.cos(t) + f * small * Math.cos(k * t), z = R * Math.sin(t) - small * Math.sin(k * t), q = Math.hypot(x, z), m = (q - g) / q; lob.push([x * m, z * m]); }
@@ -260,10 +273,32 @@ export class EngineModel {
     for (let j = 0; j < 32; j++) { const t = (j + 0.5) / 32 * Math.PI * 2; shell.push([(Math.cos(t) > 0 ? a : -a) + Math.cos(t) * rc, Math.sin(t) * rc]); }
     this.add('blower', this.mesh(new Geo().extrude(shell, -l / 2 - B * 0.04, l / 2 + B * 0.04)), frame([0, y, z0], E, F, mul(X, -1)), { layer: 'shell', out: fly });
     if (low) this.add('duct', this.mesh(new Geo().pipe([[0, y + B * 0.66, z0], [0, D + B * 0.02, z0 - B * 0.08], [0, D + B * 0.32, z0 - B * 0.46]], B * 0.15, B * 0.2, 14)), frame([0, 0, 0], X, Y, Z), { color: COLD, rough: 0.5, out: fly });
-    // driven by a belt from the crank
+    // driven by gears or a belt from the crank
+    if (this.spec.geared) {
+      const at = add([0, y, z0], mul(E, a * q0)), g = new Geo(); this.gears(at, rate, fly); rod(g, [-back * (xEnd + B * 0.05), 0, 0], [-l / 2, 0, 0], B * 0.05, 12); this.turns(this.add('snout', this.mesh(g), this.still(), { color: IRON, out: fly }), rate, at, true); return;
+    }
     const r0 = B * 0.40, r1 = r0 / rate, x0 = -back * (xEnd + B * 0.05), p = new Geo(), zc = z0 + E[2] * a * q0, yc = y + E[1] * a * q0, way = Math.atan2(yc, zc), part = Math.acos((r0 - r1) / Math.hypot(zc, yc)), belt = (e) => { const o = []; for (let j = 0; j <= 20; j++) { const t = way + part + (Math.PI - part) * j / 10; o.push([Math.cos(t) * (r0 + e), Math.sin(t) * (r0 + e)]); } for (let j = 0; j <= 10; j++) { const t = way - part + part * j / 5; o.push([zc + Math.cos(t) * (r1 + e), yc + Math.sin(t) * (r1 + e)]); } return o; };
     drum(p, x0 - B * 0.06, 1, [[0, 0], [r1, 0], [r1, 0], [r1, B * 0.12], [r1, B * 0.12], [0, B * 0.12]], 22); rod(p, [x0, 0, 0], [-l / 2, 0, 0], B * 0.05, 12); this.turns(this.add('snout', this.mesh(p), this.still(), { color: IRON, out: fly }), rate, [0, yc, zc], true);
     this.add('belt', this.mesh(new Geo().band(belt(B * 0.035), belt(B * 0.005), -B * 0.045, B * 0.045)), frame([x0, 0, 0], Z, Y, mul(X, -1)), { color: DARK, rough: 0.8, out: [-0.5 * back, 0.2, 0] });
+  }
+
+  // A row of gears from the crank to what turns rate times as fast at at: the last is that much smaller, and one or three in between fill the way. They mesh as they turn.
+  gears(at, rate, fly) {
+    const { B, A, S, back, xEnd } = this, x = -back * (xEnd + B * 0.05), s = dot(at, S), to = Math.hypot(at[1], s), way = Math.atan2(s, at[1]), z0 = 40, z1 = Math.round(z0 / Math.min(rate, 4)), all = to / (B * 0.01), many = all - z0 - z1 > 170 ? 3 : 1, zi = Math.max(8, Math.round((all - z0 - z1) / (2 * many))), one = 2 * to / (z0 + z1 + 2 * many * zi);
+    let turn = 1, far = 0, was = 0, first = way; for (let k = 0; k < many + 2; k++) {                       // one: how much wider a gear gets for each tooth. first: where one of its teeth stands
+      const z = !k ? z0 : k > many ? z1 : zi, r = z * one / 2, step = Math.PI * 2 / z, line = [], g = new Geo(); if (k) { far += (was + z) * one / 2; first = way + Math.PI - ((first - way) / (Math.PI * 2 / was) + 0.5) * step; turn *= -was / z; }
+      for (let j = 0; j < z; j++) for (const [e, h] of [[-0.34, -1.1], [-0.15, 0.9], [0.15, 0.9], [0.34, -1.1]]) { const t = first + (j + e) * step, q = r + h * one / 2; line.push([Math.sin(t) * q, Math.cos(t) * q]); }
+      g.put(new Geo().extrude(line, -B * 0.045, B * 0.045, true, [0, 0]), frame([x, 0, 0], Z, Y, X)); drum(g, x - B * 0.07, 1, [[0, 0], [B * 0.07, 0], [B * 0.07, 0], [B * 0.07, B * 0.14], [B * 0.07, B * 0.14], [0, B * 0.14]], 14);
+      this.turns(this.add('gear', this.mesh(g), this.still(), { color: k % 2 ? BRASS : STEEL, rough: 0.3, out: add(mul(A, -0.55 * back), mul(fly, 0.4 * k / (many + 1))) }), turn, add(mul(Y, Math.cos(way) * far), mul(S, Math.sin(way) * far))); was = z;
+    }
+  }
+  // A supercharger that throws the air outwards: a wheel in a scroll like a turbo's, but on gears. Behind a motorcycle's cylinders, or in front of a V. It blows into the throttle.
+  scroll() {
+    const { B, A, S, D, xEnd, nose, back, across, spec: s } = this, axis = across ? mul(A, -back) : X, at = across ? add(mul(Y, D - B * 1.16), mul(S, -B * 1.22)) : [-xEnd - B * 0.34, B * 1.35, 0], c = mad(at, axis, B * 0.66), away = across ? mul(S, -1) : Z, fly = across ? add(mul(S, -0.6), mul(Y, -0.5)) : [-0.7, 0.2, 0];
+    const h = compressor(B, c, axis, Y, away); this.add('compressor', this.mesh(h.g), frame([0, 0, 0], X, Y, Z), { color: ALLOY, rough: 0.25, out: fly });
+    const dir = dot(axis, A) > 0 ? -1 : 1, p = mad(c, axis, -B * 0.84), g = new Geo().put(wheel(B), frame([0, 0, 0], Y, mul(X, dir), mul(Z, -dir))), q = new Geo(), gear = -back * (xEnd + B * 0.05); this.turns(this.add('impeller', this.mesh(g), this.still(), { color: STEEL, rough: 0.2, out: fly }), s.drive, p, true);
+    rod(q, [gear, 0, 0], [dot(mad(c, axis, -B * 0.45), A), 0, 0], B * 0.05, 12); this.gears(across ? mad(at, A, -dot(at, A)) : [0, at[1], 0], s.drive, fly); this.turns(this.add('snout', this.mesh(q), this.still(), { color: IRON, out: fly }), s.drive, mad(at, A, -dot(at, A)), true);
+    this.fed = { mouth: h.mouth, out: h.out, d: Y, axis, room: true, fly: mad(fly, axis, -0.25) };
   }
 
   // ---- rotary: housings, rotors, eccentric shaft ----------------------------------------------------------
@@ -282,7 +317,7 @@ export class EngineModel {
       const it = this.add('rotor', rm, frame([x, 0, 0], Z, Y, X), { cyl: r, rough: 0.3, out, quick: true, lamp: new Float32Array(12) });
       const al = (phase - 90) * RAD, c = [x, V(e) * Math.cos(al), V(e) * Math.sin(al)]; rod(shaft, add(c, [V(-wide * 0.42), 0, 0]), add(c, [V(wide * 0.42), 0, 0]), V(Rr * 0.26), 26);
       this.wankel.push({ x, phase, it, r }); fitChambers(this, round, ball, x, r, this.reach = V(Rr * 1.03 + e), this.thick = V(wide), out);
-      this.port.push({ p: [x, -bulge[1], bulge[0]], d: Z, c: { i: r, x, ex: Z, u: Y, bank: 0, sign: 1 } });
+      this.port.push({ p: [x, -bulge[1], bulge[0]], d: Z, c: { i: r, x, ex: Z, u: Y, hu: Y, hx: Z, bank: 0, sign: 1 } });
       this.add('runner', this.mesh(new Geo().pipe([[x, bulge[1], bulge[0]], [x, bulge[1], V(Rr * 1.42)], [x, V(Rr * 0.95), V(Rr * 1.55)], [x, V(Rr * 1.30), V(Rr * 1.55)]], V(Rr * 0.11), V(Rr * 0.24), 12)), frame([0, 0, 0], X, Y, Z), { cyl: r, color: COLD, wave: this.suck[r], cold: true, out: [0, 0.5, 0.2] });
     }
     const pl = V(Rr * 0.22), long = span * 0.45; this.add('plenum', this.mesh(new Geo().lathe([[0, -long], [pl * 0.75, -long], [pl, -long + pl * 0.4], [pl, long - pl * 0.4], [pl * 0.75, long], [0, long]], 24)), frame([0, V(Rr * 1.42), V(Rr * 1.55)], Y, X, Z), { color: DARK, rough: 0.7, out: [0, 0.6, 0.2] });
@@ -296,7 +331,7 @@ export class EngineModel {
   exhaust(sections, parts) {
     const had = new Map(this.exhaustItems.map((it) => [it.key, it.fresh])), count = {}, last = (it) => Math.max(0, it.out[0]);
     for (const it of this.exhaustItems) { it.mesh.free(); this.meshes.splice(this.meshes.indexOf(it.mesh), 1); }
-    this.items = this.items.filter((i) => !this.exhaustItems.includes(i)); this.exhaustItems = []; this.tips = []; this.wheels = []; this.cold = []; this.line = []; this.cushion = null; this.low = this.engineLow;
+    this.items = this.items.filter((i) => !this.exhaustItems.includes(i)); this.exhaustItems = []; this.tips = []; this.wheels = []; this.cold = this.fed ? [this.fed] : []; this.line = []; this.cushion = null; this.low = this.engineLow;
     fitPipes(this, sections, parts); fitIntake(this, parts);
     // Only what was not there before drops in: the front ones first, each from its own side. A slider stretches parts, it doesn't make new ones.
     for (const it of this.exhaustItems) { const n = count[it.name] = (count[it.name] ?? -1) + 1, [x, y, z] = it.out; it.key = `${it.name} ${n} ${madeFor(it.name, n, parts)}`; it.fresh = had.get(it.key) || 0; it.from ||= norm(Math.hypot(y, z) > 0.02 ? [0, y, z] : [x, y, z]); }
@@ -336,7 +371,7 @@ export class EngineModel {
   // What only shines, as it is on average over all of the picture: how brightly the cylinders burn, and the pulses in the pipes.
   // gain: how much brighter than the rest a flash is taken for, so that it still shows when it lasts only a small part of the picture.
   shine(st) {
-    const s = this.spec, two = this.cycle === 360, rotary = s.kind === 'rotary', each = rotary ? 3 : 1, turn = rotary ? 2 / 3 : 1, by = this.swept * turn, n = this.at.length, part = this.lift(each * 0.07) / n, load = 0.25 + 0.75 * st.load;
+    const s = this.spec, two = s.kind === 'two-stroke' && !s.uniflow, rotary = s.kind === 'rotary', each = rotary ? 3 : 1, turn = rotary ? 2 / 3 : 1, by = this.swept * turn, n = this.at.length, part = this.lift(each * 0.07) / n, load = 0.25 + 0.75 * st.load;
     const evc = two ? 360 - s.evo : s.evc, io = two ? 200 : s.ivo - 10, ic = two ? 330 : s.ivc + 30, { fresh } = this, blend = (w, v) => { for (let j = 0; j < 8; j++) w[j] = w[j] * (1 - fresh) + v[j] * fresh; };
     for (const p of rotary ? this.wankel : this.pistons) {
       const i = rotary ? p.r : p.c.i, fire = rotary ? p.phase : p.c.fire; HOT.fill(0); COOL.fill(0);

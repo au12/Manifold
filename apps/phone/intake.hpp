@@ -8,26 +8,26 @@ namespace draw {
 
 class Intake {
 public:
-    Intake(Body& body, const Parts& p) : m(body), B(body.B), open(p.intake), r(B * (open ? 0.180 : 0.155)), length(body.s.diesel ? 0 : B * 0.36), size(B * (!body.place.empty() && body.place.size() < 3 ? 0.8 : 1)) {}
+    Intake(Body& body, const Parts& p) : m(body), B(body.B), open(p.intake), r(B * (open ? 0.180 : 0.155)), length(body.s.diesel || body.s.hitMiss ? 0 : B * 0.36), size(B * (!body.place.empty() && body.place.size() < 3 ? 0.8 : 1)) {}
 
     void fit() {
         m.plate = {}; m.boost = nullptr; m.breath.clear(); if (!m.mouth.there) return;
         const Look& s = m.s; const V3 p = m.mouth.p, d = m.mouth.d, turn = m.mouth.turn, P = mad(p, d, length); const bool front = !m.cold.empty() && d.x < 0, bends = len(turn) > 0; out = front ? V3{-0.55, 0, 0} : mad(m.mouth.out, d, 0.35);
         if (s.blown == Blown::Roots && open && d.y == 1) return scoop(p);
-        if (length > 0) {                                                                // a diesel has none: its fuel steers it
+        if (length > 0) {                                                                // a diesel has none: its fuel steers it. A hit-and-miss engine has none either
             const double w = r + B * 0.05, e = B * 0.035; put("throttle", Geo().lathe({{r, 0}, {w, 0}, {w, 0}, {w, e}, {w, e}, {r * 1.08, e}, {r * 1.08, length - e}, {w, length - e}, {w, length - e}, {w, length}, {w, length}, {r, length}}, 24), facing(p, d), Style().shell());
             plate(mad(p, d, length / 2), d, across(d), r, {0});
         }
         if (m.cold.empty()) {                                                            // straight to its filter, or round one bend
-            const V3 c = mad(P, d, bends ? (m.mouth.reach > 0 ? m.mouth.reach : B * 0.34) : B * 0.10), e = bends ? mad(c, turn, B * 0.42) : c;
-            put("hose", Geo().pipe(bends ? std::vector<V3>{P, c, e} : std::vector<V3>{P, e}, r * 1.06, B * 0.30, 16), Body::here(), Style().color(DARK).rough(0.65)); return filter(e, bends ? turn : d, bends ? d : across(d));
+            const V3 c = mad(P, d, bends ? (m.mouth.reach > 0 ? m.mouth.reach : B * (length > 0 ? 0.34 : 0.62)) : B * 0.10), e = bends ? mad(c, turn, B * 0.42) : c;
+            put("hose", Geo().pipe(bends ? std::vector<V3>{P, c, e} : std::vector<V3>{P, e}, r * 1.06, B * 0.30, 16), Body::here(), Style().color(DARK).rough(0.65)); filter(e, bends ? turn : d, bends ? d : across(d)); return;
         }
         Geo g; m.waves.push_back(std::make_unique<Wave>()); m.boost = m.waves.back().get(); m.boost->fill(0);
         for (auto& c : m.cold) {                                                         // from each compressor, round the end of the engine, to the throttle
-            const double x = front ? std::min(P.x - B * 0.34, -(m.length + B * 0.30)) : c.out.x; const V3 a = mad(c.out, c.d, B * 0.26), meet{x, P.y, P.z}, e = mad(c.mouth, X, -B * 0.22);
-            g.pipe(front ? std::vector<V3>{c.out, a, {x, a.y, a.z}, meet, P} : std::vector<V3>{c.out, a, meet, P}, B * 0.165, B * 0.30, 16);
-            if (s.bov && front) blowoff(mix(a, {x, a.y, a.z}, 0.55), Z * (a.z > 0 ? 1 : -1), Y * -1); else if (s.bov) blowoff(mix(meet, P, 0.5), Y, Y);
-            if (c.room) { const V3 from = std::fabs(e.z) > B * 0.5 ? Z * (e.z > 0 ? 1 : -1) : Y; put("hose", Geo().pipe({c.mouth, e}, B * 0.34, B, 20), Body::here(), Style().shell().from(from)); filter(e, X * -1, Z, from); }
+            const bool own = c.fly.has_value(), round = front && !own; const double x = round ? std::min(P.x - B * 0.34, -(m.length + B * 0.30)) : c.out.x; const V3 a = mad(c.out, c.d, B * 0.26), meet{x, P.y, P.z}, e = mad(c.mouth, c.axis, -B * 0.22);
+            g.pipe(round ? std::vector<V3>{c.out, a, {x, a.y, a.z}, meet, P} : len(meet - P) > B * 0.01 ? std::vector<V3>{c.out, a, meet, P} : std::vector<V3>{c.out, P}, B * 0.165, B * 0.30, 16);
+            if (s.bov && front) blowoff(mix(a, {x, a.y, a.z}, 0.55), Z * (a.z > 0 ? 1 : a.z < 0 ? -1 : 0), Y * -1); else if (s.bov && own) blowoff(mix(c.out, P, 0.5), m.S * -1, m.A); else if (s.bov) blowoff(mix(meet, P, 0.5), Y, Y);
+            if (c.room) { const V3 from = std::fabs(e.z) > B * 0.5 ? Z * (e.z > 0 ? 1 : -1) : Y; Item* hose = put("hose", Geo().pipe({c.mouth, e}, B * 0.34, B, 20), Body::here(), Style().shell().from(from)); Item* box = filter(e, c.axis * -1, m.S, from); if (own) hose->out = box->out = *c.fly; }
         }
         put("charge", g, Body::here(), Style().color(COLD).rough(0.4).wave(m.boost).cold());
     }
@@ -36,7 +36,7 @@ private:
     Body& m; double B; bool open; double r, length, size; V3 out;
 
     Item* put(const char* name, const Geo& g, const M4& at, const Style& o) { Item* it = m.add(name, g.mesh(), at, o, true); it->out = out; it->air = true; return it; }
-    void filter(V3 at, V3 d, V3 x, V3 from = {}) { put(open ? "filter" : "airbox", open ? cone(size, r) : box(size), facing(at, d, x), Style().color(open ? STEEL : DARK).rough(open ? 0.9 : 0.75).from(from)); }
+    Item* filter(V3 at, V3 d, V3 x, V3 from = {}) { return put(open ? "filter" : "airbox", open ? cone(size, r) : box(size), facing(at, d, x), Style().color(open ? STEEL : DARK).rough(open ? 0.9 : 0.75).from(from)); }
     // The valve that lets the pressure off when the throttle shuts. It sits on the pipe at at and points along d; the air rushes out along to.
     void blowoff(V3 at, V3 d, V3 to) {
         const double a = B * 0.075, b = B * 0.15, y0 = B * 0.15, y1 = B * 0.22, y2 = B * 0.50, y3 = B * 0.54, h0 = B * 0.10, h1 = B * 0.27, h2 = B * 0.42; const V3 c = mad(at, d, B * 0.36); Geo g;

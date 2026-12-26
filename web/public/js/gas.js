@@ -20,7 +20,7 @@ const FLOW = 1200;
 function momentum(m, depth, open, close, evo, evc) {
   const by = 720 / m.cycle, roll = new Float32Array(FLOW), into = new Float32Array(FLOW), out = new Float32Array(FLOW), fall = (a) => (depth((a + 1) / by) - depth((a - 1) / by)) * by / 2; let v = 0, spin = 0, mass = 0.12, r = 0, s = 0;
   for (let a = Math.ceil(open); a < FLOW; a++) {
-    const H = depth(a / by), on = a < close; v += ((!on ? 0 : m.two ? 0.085 * Math.sin(Math.PI * (a - open) / (close - open)) : 6 * Math.max(0, fall(a))) - v) / (on ? 18 : 5) / by; if (on) { mass += v / by; spin += 0.16 * v * v / by; }
+    const H = depth(a / by), on = a < close; v += ((!on ? 0 : m.cycle === 360 ? 0.085 * Math.sin(Math.PI * (a - open) / (close - open)) : 6 * Math.max(0, fall(a))) - v) / (on ? 18 : 5) / by; if (on) { mass += v / by; spin += 0.16 * v * v / by; }
     const w = 3 * spin / (mass * H); spin -= spin * w * 0.10 / (H * H) / by; into[a] = s += v * 0.27 / by; roll[a] = r += (w + (a > 700 ? 0.012 * Math.exp(-Math.max(0, a - 720) / 300) : 0)) / by;
   }
   v = s = 0; for (let a = Math.ceil(evo); a < 720; a++) { const on = a < evc; v += ((on ? 6 * Math.max(0, -fall(a)) + 0.12 * Math.exp((evo - a) / 25) : 0) - v) / (on ? 12 : 5) / by; out[a] = s += v * 0.27 / by; }
@@ -29,8 +29,8 @@ function momentum(m, depth, open, close, evo, evc) {
 const flown = (t, a) => { const k = Math.min(FLOW - 2, Math.floor(a)); return mix(t[k], t[k + 1], a - k); };
 
 export function fitGas(m) {
-  const { B, A, D, R, LL, two, vr, place, spec: s } = m, r = m.gasR = B * 0.485, side = s.train === 2, four = s.valves !== 2, mesh = m.mesh(can()), ball = m.ball();
-  const depth = (a) => (R + LL - R * Math.cos(a * RAD) - Math.sqrt(LL * LL - (R * Math.sin(a * RAD)) ** 2) + B * (ROOF + 0.04)) / r, wall = (a) => -(depth(a) + depth(180)) / 2; m.opens = two ? s.ivo * 2 : Math.min(s.ivo, 352); m.shuts = two ? 720 - m.opens : s.ivc; m.swirls = !two && (s.diesel || !four); m.flow = momentum(m, depth, m.opens, m.shuts, two ? s.evo * 2 : s.evo, two ? 720 - s.evo * 2 : s.evc);
+  const { B, A, D, R, LL, tight, place, spec: s } = m, two = m.cycle === 360, r = m.gasR = B * 0.485, side = s.train === 2, four = s.valves !== 2, mesh = m.mesh(can()), ball = m.ball();
+  const depth = (a) => (R + LL - R * Math.cos(a * RAD) - Math.sqrt(LL * LL - (R * Math.sin(a * RAD)) ** 2) + B * (ROOF + 0.04)) / r, wall = (a) => -(depth(a) + depth(180)) / 2; m.opens = two ? s.ivo * 2 : Math.min(s.ivo, 352); m.shuts = s.uniflow ? s.ivc * 2 : two ? 720 - m.opens : s.ivc; m.swirls = s.uniflow || !two && (s.diesel || !four); m.flow = momentum(m, depth, m.opens, m.shuts, two ? s.evo * 2 : s.evo, s.uniflow ? s.evc * 2 : two ? 720 - s.evo * 2 : s.evc);
   for (const c of place) {
     const at = (p) => { const d = sub(p, c.o); return [dot(d, A) / r, (dot(d, c.u) - D - B * ROOF) / r, dot(d, c.ex) / r]; }, q = m.gas[c.i], out = mul(c.u, 0.36), g = (q.space = item(m, mesh, frame(c.o, A, c.u, c.ex), SPACE, { cyl: c.i, out })).g, list = m.valves.filter((v) => v.c === c);
     q.now = new Float32Array(GASES); q.lamp = q.plug.lamp = new Float32Array(12); q.under = new Float32Array(12); for (const v of list) v.it.lamp = q.lamp; for (const p of m.pistons) if (p.c === c) p.piston.lamp = q.under; q.seed = c.i * 0.83; q.fire = 0; q.ports = []; g.set(at(q.tip), 20);
@@ -39,12 +39,12 @@ export function fitGas(m) {
     // beside the bore there is a pocket over the valves
     if (side) { const p = q.pocket = item(m, mesh, frame(m.by(c, D - B * 0.02, B * 0.72), mul(A, B * 0.46), mul(c.u, B * 0.12), mul(c.ex, B * 0.36)), SPACE, { cyl: c.i, out }); p.g.set([-0.5, -0.3, 0.2, 0, 0.5, -0.3, 0.2, 0, 0, 0, -0.9, 0], 12); }
     if (two) { g.set([0, wall(s.ivo), -0.4, 1.25], 12); g.set([0, wall(s.evo), 1.3, 0], 16); }
-    for (const v of list) {
-      const { e, up } = v, [x, , z] = at(v.seat), w = cross(A, up), way = [m.port[c.i].p, vr ? add(c.axis, add(mul(Y, D + B * 0.217), mul(m.S, -m.face))) : m.by(c, D + B * (side ? -0.26 : 0.217), side ? m.face : -m.face, side ? -B * 0.235 : 0)][1 - e], geo = new Geo(); let long = 0;
+    list.forEach((v, n) => {
+      const { e, up } = v, [x, , z] = at(v.seat), w = cross(A, up), way = [m.port[c.i].p, tight ? m.head(c, D + B * 0.217, -m.face) : m.by(c, D + B * (side ? -0.26 : 0.217), side ? m.face : -m.face, side ? -B * 0.235 : 0)][1 - e], geo = new Geo(); let long = 0;
       g.set(side ? [x, -0.1, 1.75, 0] : [x, 0.42, z, four ? B * (m.row ? -0.21 : 0.19) / r : 0], 12 + e * 4);
       for (const k of four ? [-1, 1] : [0]) { const from = m.row ? mad(v.seat, w, k * B * 0.21) : mad(v.seat, A, k * B * 0.19), l = new Way([mad(from, up, B * 0.01), mad(from, up, B * 0.13), way], B * 0.25); long = l.length; geo.along(l, 0, long, [[B * (four ? 0.115 : 0.145), 0], [B * 0.105, 1]], 14); }
-      const it = q.ports[e] = item(m, m.mesh(geo), frame([0, 0, 0], X, Y, Z), PORT, { cyl: c.i, out: mul(c.u, side ? 0.36 : 0.62) }); it.g[27] = long / B * 3.2;
-    }
+      const it = q.ports[n] = item(m, m.mesh(geo), frame([0, 0, 0], X, Y, Z), PORT, { cyl: c.i, out: mul(c.u, side ? 0.36 : 0.62) }); it.e = e; it.g[27] = long / B * 3.2;
+    });
   }
 }
 // The three chambers of a rotor, between its faces and the housing. size: from the middle of the housing to where it reaches furthest, wide: how thick it is.
@@ -90,7 +90,7 @@ const hide = (q) => { q.space.hide = true; q.lamp?.fill(0); q.under?.fill(0); fo
 // H: how deep the space is, far: how far it reaches from the plug.
 function set(m, st, q, i, turn, by, H, far) {
   const snap = st.gas, { awake } = m; if (awake < 0.01) { hide(q); return; }
-  const { spec: s, two } = m, g = q.space.g, now = q.now, a = q.a = wrap(turn * by), swept = q.swept = span(m, st, m.swept * by); ask(m, snap, i, now, a, swept);
+  const { spec: s } = m, two = m.cycle === 360, g = q.space.g, now = q.now, a = q.a = wrap(turn * by), swept = q.swept = span(m, st, m.swept * by); ask(m, snap, i, now, a, swept);
   const piston = !!m.flow, open = piston ? m.opens : Math.min(s.ivo, 352), evo = two ? s.evo * 2 : s.evo, start = q.start = snap[S.spark] * (two ? 2 : 1), ph = a > 400 ? a - 720 : a, late = Math.max(0, a - 540), old = a >= open ? a : a + 720, slow = swept < 25, sharp = 1 - smooth((swept - 8) / 45), leaving = a < open + 60 ? smooth((a - evo) / 60) : 0;
   const { cold, lit, hot } = seen, T = now[1], fresh = now[2], xb = now[3], y = clamp(xb * (T + (1 - xb) * 1400) / T), fire = s.kind === 'rotary' ? lit * hot ** 3 * awake * m.gain : q.fire;
   // the air: how blue, unless fire outshines it (in a rotary only the chamber's own, because each part of the cycle has its place), how far it has come from its valve, how far it has streamed, how far it has rolled over
@@ -131,7 +131,7 @@ export function shineGas(m, st, h, share, turn, wave) {
 export function moveGas(m, st, c, crown, deg) {
   const { A, B, D } = m, { u, ex, o } = c, q = m.gas[c.i], it = q.space, h = it.home, r = m.gasR, tall = D + B * ROOF - crown, H = tall / r, by = 720 / m.cycle; set(m, st, q, c.i, deg - c.fire, by, H, Math.hypot(1.1, H) + Math.hypot(it.g[20], it.g[22]));
   for (let j = 0; j < 3; j++) { h[j] = A[j] * r; h[4 + j] = u[j] * tall; h[8 + j] = ex[j] * r; h[12 + j] = o[j] + u[j] * crown; }
-  if (m.awake > 0.01) q.ports.forEach((p, e) => { const w = p.g, f = (e ? seen.out * seen.lit * 1.3 : seen.in * 0.95) * m.awake; w[e ? 4 : 0] = f; w[5] = seen.hot; w[2] = e ? -it.g[11] * 2 : it.g[2] * 2; w[23] = it.g[23]; w[26] = it.g[26]; p.hide = f * (e ? seen.hot : 1) < 0.004; });
+  if (m.awake > 0.01) q.ports.forEach((p) => { const { e } = p, w = p.g, f = (e ? seen.out * seen.lit * 1.3 : seen.in * 0.95) * m.awake; w[e ? 4 : 0] = f; w[5] = seen.hot; w[2] = e ? -it.g[11] * 2 : it.g[2] * 2; w[23] = it.g[23]; w[26] = it.g[26]; p.hide = f * (e ? seen.hot : 1) < 0.004; });
   if (q.pocket) { const p = q.pocket, w = p.g; for (let j = 0; j < 12; j++) w[j] = it.g[j]; w[8] *= 1.2; w[9] *= 1.2; w[1] = 9; w[23] = it.g[23]; w[25] = it.g[25]; w[26] = it.g[26]; w[27] = 0.3; for (let j = 28; j < 31; j++) w[j] = it.g[j]; p.hide = it.hide; }
   const s = spark(m, st, q, c.i, by, deg); if (m.awake > 0.01) shineOn(q, s, q.lamp, q.under, mad(o, u, D + B * ROOF - Math.min(tall * 0.5, B * 0.3)), 0.4 * B);
 }

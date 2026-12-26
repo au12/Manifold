@@ -21,9 +21,9 @@ const model = check('model'), stand = check('stand'), turn = check('turn'), app 
 
 // A snapshot made up in the same way as in check.cpp, with a cylinder's gas at its most varied.
 const madeUp = (S, crank, cyc) => {
-  const s = new Float32Array(1324), u = (k) => k * 0.6180339887 % 1, gas = (at, k) => s.set([0.2 + 6 * u(k), 300 + 2200 * u(k + 1), u(k + 2), u(k + 3), 1.2 * u(k + 4) - 0.1, 1.5 * u(k + 5) - 0.1], at);
-  s[S.rpm] = 900; s[S.cycle] = cyc; s[S.crank] = crank; s[S.spark] = 700; for (let k = 0; k < 96; k++) { s[S.header + k] = u(k * 3) - 0.3; s[S.pipe + k] = u(k * 5) - 0.4; }
-  for (let k = 0; k < 34; k++) s[S.bag + k] = u(k * 7 + 2); for (let i = 0; i < 12; i++) { gas(S.gas + i * 7, i * 11); s[S.gas + i * 7 + 6] = i % 3 ? 2.4 * u(i) : -1; } for (let p = 0; p < 90; p++) gas(S.notes + p * 6, p * 13 + 5);
+  const s = new Float32Array(1404), u = (k) => k * 0.6180339887 % 1, gas = (at, k) => s.set([0.2 + 6 * u(k), 300 + 2200 * u(k + 1), u(k + 2), u(k + 3), 1.2 * u(k + 4) - 0.1, 1.5 * u(k + 5) - 0.1], at);
+  s[S.rpm] = 900; s[S.cycle] = cyc; s[S.crank] = crank; s[S.spark] = 700; s[S.propped] = crank > 100 ? 1 : 0; for (let k = 0; k < 128; k++) s[S.header + k] = u(k * 3) - 0.3; for (let k = 0; k < 96; k++) s[S.pipe + k] = u(k * 5) - 0.4;
+  for (let k = 0; k < 34; k++) s[S.bag + k] = u(k * 7 + 2); for (let i = 0; i < 16; i++) { gas(S.gas + i * 7, i * 11); s[S.gas + i * 7 + 6] = i % 3 ? 2.4 * u(i) : -1; } for (let p = 0; p < 90; p++) gas(S.notes + p * 6, p * 13 + 5);
   return s;
 };
 test('every engine is drawn as on the web, corner for corner, and its gas number for number', async () => {
@@ -101,7 +101,7 @@ test('the firing order is the web\'s, mark for mark', async () => {
     const paint = (c) => (typeof c === 'string' ? [[0, colour(c)]] : c.stops.map(([t, q]) => [t, colour(q)]));
     const pen = { setTransform() {}, clearRect() {}, beginPath() { path = []; }, moveTo(x, y) { path.push([x, y]); }, lineTo(x, y) { path.push([x, y]); }, arc(x, y, r) { path = { x, y, r }; }, createRadialGradient: () => { const stops = []; return { stops, addColorStop: (...s) => stops.push(s) }; }, fillText(t, x, y) { out.push([`word ${t}`, [x, y, parseFloat(this.font.slice(4))], [[0, colour(this.fillStyle)]]]); },
       fill() { out.push(['disc', [path.x, path.y, path.r], paint(this.fillStyle)]); }, stroke() { out.push([path.r ? 'ring' : 'line', path.r ? [path.x, path.y, path.r, this.lineWidth] : [...path.flat(), this.lineWidth], paint(this.strokeStyle)]); } };
-    const snap = new Float32Array(1324); snap[S.rpm] = row.rpm; snap[S.cycle] = cycleOf(e); snap[S.seconds] = 5; snap[S.events] = 0; const t = runs[key] ||= new Order({ getContext: () => null }); if (t.n === undefined) { t.take(snap); const news = []; e.cyl.forEach((_, c) => { if (c !== 5) news.unshift([0.004 * (c % 4), c, c % 7 === 3 ? 2 : c % 4 === 2 ? 1 : 0]); }); news.forEach((q, i) => snap.set(q, S.event + i * 3)); snap[S.events] = news.length; t.take(snap); }
+    const snap = new Float32Array(1404); snap[S.rpm] = row.rpm; snap[S.cycle] = cycleOf(e); snap[S.seconds] = 5; snap[S.events] = 0; const t = runs[key] ||= new Order({ getContext: () => null }); if (t.n === undefined) { t.take(snap); const news = []; e.cyl.forEach((_, c) => { if (c !== 5) news.unshift([0.004 * (c % 4), c, c % 7 === 3 ? 2 : c % 4 === 2 ? 1 : 0]); }); news.forEach((q, i) => snap.set(q, S.event + i * 3)); snap[S.events] = news.length; t.take(snap); }
     t.b.x = pen; t.b.w = row.w; t.b.h = row.h; t.b.fresh = true; t.draw(e, snap, row.turned, row.rpm * 6, 0.5);
     const mine = [], v = row.v; for (let i = 0; i < v.length;) {
       const op = v[i]; assert.ok([1, 4, 6, 7].includes(op), `${key}: order ${op}`);

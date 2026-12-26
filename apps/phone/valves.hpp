@@ -25,7 +25,7 @@ inline std::vector<P2> cutCam(double base, double lift, double open, double w, i
 }
 
 inline void fitValves(Body& m) {
-    const Look& s = m.s; const double B = m.B, D = m.D; const V3 A = m.A, S = m.S; const bool radial = m.radial, vr = m.vr, vee = m.vee, flat = m.flat, four = s.valves != 2, rods = s.train == Valvetrain::Pushrods, side = s.train == Valvetrain::SideValves;
+    const Look& s = m.s; const double B = m.B, D = m.D; const V3 A = m.A, S = m.S; const bool radial = m.radial, vr = m.vr, vee = m.vee, flat = m.flat, four = s.valves != 2, rods = s.train == Valvetrain::Pushrods, side = s.train == Valvetrain::SideValves; const double turn = s.cycle() == 360 ? 360 : 720;
     const bool end = rods && (radial || (vee && m.across)), row = side || (!end && (rods || !four)); const int to = flat ? 1 : -1;        // end: pushrods stand in front of the cylinder. row: intake and exhaust one behind the other. to: the side of the exhaust the pushrods are on
     const double gap = B * (four ? 0.21 : 0.235), vl = B * 0.59, foot = B * 0.028, bridge = four && rods ? B * 0.05 : 0, tip = vl + B * 0.04 + bridge, lift = B * 0.12, coil = vl * 0.40; const std::vector<double> xs = four ? std::vector<double>{-B * (row ? 0.21 : 0.19), B * (row ? 0.21 : 0.19)} : std::vector<double>{0};
     const auto pair = [&](const Geo& g) { Geo o; for (double x : xs) o.put(g, frame(row ? V3{0, 0, x} : V3{x, 0, 0}, X, Y, Z)); return o; };
@@ -37,16 +37,16 @@ inline void fitValves(Body& m) {
     std::vector<V3> wire; for (int j = 0; j <= 45; ++j) { const double a = j / 45.0 * TURN * 4.5; wire.push_back({std::cos(a) * B * 0.075, j / 45.0, std::sin(a) * B * 0.075}); }
     const auto spring = m.place.size() <= 8 ? pair(Geo().tube(wire, B * 0.011, 4, 54)).mesh() : nullptr;
 
-    // where each valve stands
+    // where each valve stands. A two-stroke that breathes in through its wall has exhaust valves only.
     m.coil = coil; m.row = row; m.to = to;
-    for (const auto& c : m.place) for (int e : {0, 1}) {                                                    // e: 0 intake, 1 exhaust
-        const int q = e ? 1 : -1; const double x = row ? q * gap : 0; const V3 up = side ? c.u * -1 : norm(mad(c.u, c.ex, row ? (rods ? to * 0.15 : 0) : q * 0.20)), seat = side ? m.by(c, D - B * 0.03, B * 0.80, x) : m.by(c, D + B * 0.08, row ? 0 : q * gap, x), z = cross(A, up), out = c.u * (side ? 0.36 : 0.75);
+    for (const auto& c : m.place) for (int q : {-1, 1}) {                                                   // e: 0 intake, 1 exhaust
+        const int e = q > 0 || s.uniflow ? 1 : 0; const double x = row ? q * gap : 0; const V3 up = side ? c.u * -1 : norm(mad(c.u, c.ex, row ? (rods ? to * 0.15 : 0) : q * 0.20)), seat = side ? m.by(c, D - B * 0.03, B * 0.80, x) : m.by(c, D + B * 0.08, row ? 0 : q * gap, x), z = cross(A, up), out = c.u * (side ? 0.36 : 0.75);
         Item* it = m.add("valve", valve[e], frame(seat, A, up, z), Style().color(e ? RUST : COLD).rough(0.3).out(out).quick().lamp()); Item* sp = spring ? m.add("spring", spring, frame(mad(seat, up, vl * 0.50), A, up * coil, z), Style().out(out).quick()) : nullptr;
         m.valves.push_back({&c, e, it, sp, seat, up, x, mad(seat, up, tip), c.fire + (e ? s.evo + s.evc : s.ivo + s.ivc) / 2, 1});
     }
 
     // ---- camshafts. A lobe's nose points at its valve when that valve should be furthest open.
-    const double wide = B * (end ? 0.034 : four && !rods ? 0.055 : 0.07), rate = radial ? -1.0 / 8 : 0.5, base = B * (radial ? 0.95 : 0.10), k = side || end || !rods ? 1 : 1.5; const int noses = radial ? 4 : 1;        // k: how much further the rocker moves the valve
+    const double wide = B * (end ? 0.034 : four && !rods ? 0.055 : 0.07), rate = radial ? -1.0 / 8 : 360 / turn, base = B * (radial ? 0.95 : 0.10), k = side || end || !rods ? 1 : 1.5; const int noses = radial ? 4 : 1;        // k: how much further the rocker moves the valve
     const std::vector<P2> cams[2] = {cutCam(base, lift / k, (s.ivc - s.ivo) * std::fabs(rate), foot, noses, m.lobes[0]), cutCam(base, lift / k, (s.evc - s.evo) * std::fabs(rate), foot, noses, m.lobes[1])}; const auto flatOf = [&](V3 p) { return mad(p, A, -dot(p, A)); };
     const auto shaft = [&](const std::vector<Body::Gear*>& list, V3 at, const std::function<V3(const Body::Gear&)>& way, V3 out) {
         Geo g; double lo = 1e9, hi = -1e9; for (auto* v : list) { lo = std::min(lo, v->camX); hi = std::max(hi, v->camX); } const double more = B * (end ? 0.06 : vr ? 0.2 : 0.28), gear = B * (rods || side ? 0.21 : 0.17);
@@ -63,9 +63,9 @@ inline void fitValves(Body& m) {
         m.turns(m.add("camshaft", g.mesh(), m.still(), Style().color(BRASS).rough(0.3).out(out)), rate, at);
     };
     if (!rods && !side) {
-        std::vector<double> signs; for (const auto& c : m.place) if (std::find(signs.begin(), signs.end(), c.sign) == signs.end()) signs.push_back(c.sign);
-        for (double sign : signs) for (int e : row ? std::vector<int>{-1} : std::vector<int>{0, 1}) {
-            std::vector<Body::Gear*> list; for (auto& v : m.valves) if (v.c->sign == sign && (e < 0 || v.e == e)) { v.camX = v.c->x + v.x; list.push_back(&v); }
+        std::vector<double> lanes; for (const auto& c : m.place) if (std::find(lanes.begin(), lanes.end(), c.lane) == lanes.end()) lanes.push_back(c.lane);
+        for (double lane : lanes) for (int e : row ? std::vector<int>{-1} : std::vector<int>{0, 1}) {
+            std::vector<Body::Gear*> list; for (auto& v : m.valves) if (v.c->lane == lane && (e < 0 || v.e == e)) { v.camX = v.c->x + v.x; list.push_back(&v); }
             shaft(list, flatOf(mad(list[0]->top, list[0]->up, base)), [](const Body::Gear& v) { return v.up * -1; }, list[0]->c->u * 0.95);
         }
         return;
@@ -74,7 +74,7 @@ inline void fitValves(Body& m) {
     const V3 C = m.cam; const double thick = B * (end ? 0.048 : 0.065); std::map<long, std::shared_ptr<Mesh>> rocker, push; const auto key = [](double v) { return std::lround(v * 1e4); }; std::vector<Body::Gear*> all;
     for (size_t i = 0; i < m.valves.size(); ++i) {
         auto& v = m.valves[i]; all.push_back(&v); const auto& c = *v.c; const V3 top = v.top; V3 p = top;
-        if (end) { const double x = radial ? -B * (v.e ? 0.70 : 0.80) : m.length + B * (0.08 + 0.10 * (v.e * 2 + static_cast<double>(i >> 1))); v.camX = x; p = mad(mad(top, A, x - dot(top, A)), c.u, -B * 0.02); } else { v.camX = c.x + v.x; if (!side) p = mad(mad(top, c.ex, to * B * (flat ? 0.46 : 0.33)), c.u, -B * 0.02); }
+        if (end) { const double x = radial ? -B * (v.e ? 0.70 : 0.80) : m.length + B * (0.08 + 0.10 * (v.e * 2 + static_cast<double>(i >> 1))); v.camX = x; p = mad(mad(top, A, x - dot(top, A)), c.u, -B * 0.02); } else { v.camX = c.x + v.x; if (!side) p = mad(mad(top, c.ex, to * B * (flat || s.uniflow ? 0.46 : 0.33)), c.u, -B * 0.02); }
         const V3 d = norm(flatOf(p) - C), from = mad(C, d, base) + A * v.camX; const double l = len(p - from); v.way = d;
         auto& pm = push[key(l)]; if (!pm) pm = Geo().lathe({{0, 0}, {foot, 0}, {thick, B * 0.035}, {thick, B * 0.24}, {thick, B * 0.24}, {B * 0.034, B * 0.25}, {B * 0.03, l - B * 0.05}, {B * 0.045, l - B * 0.04}, {B * 0.03, l - B * 0.005}, {0, l}}, 12).mesh();
         v.push = m.add("pushrod", pm, frame(from, A, d, cross(A, d)), Style().color(STEEL).rough(0.25).out(side ? c.u * 0.18 : end ? c.u * 0.5 + A * (radial ? -0.15 : 0.25) : c.u * 0.5).quick()); v.pushAt = from;
@@ -87,9 +87,11 @@ inline void fitValves(Body& m) {
     shaft(all, C, [](const Body::Gear& v) { return v.way; }, radial ? V3{-0.45, 0, 0} : end ? A * 0.4 : flat ? V3{0, -0.8, 0} : vee ? V3{0, 0.12, 0} : S * (side ? 0.5 : -0.5));
 }
 
-inline void moveValves(Body& m, double deg) {
+// propped: its governor holds the exhaust valve open, and with no vacuum the other one stays shut.
+inline void moveValves(Body& m, double deg, bool propped = false) {
+    const double turn = m.s.cycle() == 360 ? 360 : 720;
     for (auto& v : m.valves) {
-        const double f = (deg - v.mid) / 720, q = (f - std::floor(f)) * STEPS; const int i = std::min(STEPS - 1, static_cast<int>(q)); const auto& t = *v.lift; const double h = t[i] + (t[i + 1] - t[i]) * (q - i), open = h * v.k;
+        const double f = (deg - v.mid) / turn, q = (f - std::floor(f)) * STEPS; const int i = std::min(STEPS - 1, static_cast<int>(q)); const auto& t = *v.lift; const double h = propped ? v.e * t[0] : t[i] + (t[i + 1] - t[i]) * (q - i), open = h * v.k;
         set(v.it->home, 3, v.seat - v.up * open);
         if (v.sp) set(v.sp->home, 1, v.up * (m.coil - open));
         if (v.push) set(v.push->home, 3, mad(v.pushAt, v.way, h));

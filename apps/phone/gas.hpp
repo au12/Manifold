@@ -24,7 +24,7 @@ constexpr int FLOW = 1200;
 template <class F> Body::Flow momentum(const Body& m, const F& depth, double open, double close, double evo, double evc) {
     const double by = 720 / m.s.cycle(); Body::Flow f; for (auto* t : {&f.roll, &f.into, &f.out}) t->resize(FLOW); const auto fall = [&](double a) { return (depth((a + 1) / by) - depth((a - 1) / by)) * by / 2; }; double v = 0, spin = 0, mass = 0.12, r = 0, s = 0;
     for (int a = static_cast<int>(std::ceil(open)); a < FLOW; ++a) {
-        const double H = depth(a / by); const bool on = a < close; v += ((!on ? 0 : m.two ? 0.085 * std::sin(PI * (a - open) / (close - open)) : 6 * std::max(0.0, fall(a))) - v) / (on ? 18 : 5) / by; if (on) { mass += v / by; spin += 0.16 * v * v / by; }
+        const double H = depth(a / by); const bool on = a < close; v += ((!on ? 0 : m.s.cycle() == 360 ? 0.085 * std::sin(PI * (a - open) / (close - open)) : 6 * std::max(0.0, fall(a))) - v) / (on ? 18 : 5) / by; if (on) { mass += v / by; spin += 0.16 * v * v / by; }
         const double w = 3 * spin / (mass * H); spin -= spin * w * 0.10 / (H * H) / by; f.into[a] = static_cast<float>(s += v * 0.27 / by); f.roll[a] = static_cast<float>(r += (w + (a > 700 ? 0.012 * std::exp(-std::max(0, a - 720) / 300.0) : 0)) / by);
     }
     v = s = 0; for (int a = static_cast<int>(std::ceil(evo)); a < 720; ++a) { const bool on = a < evc; v += ((on ? 6 * std::max(0.0, -fall(a)) + 0.12 * std::exp((evo - a) / 25) : 0) - v) / (on ? 12 : 5) / by; f.out[a] = static_cast<float>(s += v * 0.27 / by); }
@@ -33,8 +33,8 @@ template <class F> Body::Flow momentum(const Body& m, const F& depth, double ope
 inline double flown(const std::vector<float>& t, double a) { const int k = std::min(FLOW - 2, static_cast<int>(std::floor(a))); return mix(t[k], t[k + 1], a - k); }
 
 inline void fitGas(Body& m) {
-    const Look& s = m.s; const double B = m.B, D = m.D, R = m.R, LL = m.LL, r = m.gasR = B * 0.485; const V3 A = m.A; const bool side = s.train == Valvetrain::SideValves, four = s.valves != 2; const auto mesh = can().mesh(), round = ball().mesh();
-    const auto depth = [&](double a) { return (R + LL - R * std::cos(a * RAD) - std::sqrt(LL * LL - std::pow(R * std::sin(a * RAD), 2)) + B * (ROOF + 0.04)) / r; }; const auto wall = [&](double a) { return -(depth(a) + depth(180)) / 2; }; m.opens = m.two ? s.ivo * 2 : std::min(s.ivo, 352.0); m.shuts = m.two ? 720 - m.opens : s.ivc; m.swirls = !m.two && (s.diesel || !four); m.flow = momentum(m, depth, m.opens, m.shuts, m.two ? s.evo * 2 : s.evo, m.two ? 720 - s.evo * 2 : s.evc);
+    const Look& s = m.s; const double B = m.B, D = m.D, R = m.R, LL = m.LL, r = m.gasR = B * 0.485; const V3 A = m.A; const bool side = s.train == Valvetrain::SideValves, four = s.valves != 2, two = s.cycle() == 360; const auto mesh = can().mesh(), round = ball().mesh();
+    const auto depth = [&](double a) { return (R + LL - R * std::cos(a * RAD) - std::sqrt(LL * LL - std::pow(R * std::sin(a * RAD), 2)) + B * (ROOF + 0.04)) / r; }; const auto wall = [&](double a) { return -(depth(a) + depth(180)) / 2; }; m.opens = two ? s.ivo * 2 : std::min(s.ivo, 352.0); m.shuts = s.uniflow ? s.ivc * 2 : two ? 720 - m.opens : s.ivc; m.swirls = s.uniflow || (!two && (s.diesel || !four)); m.flow = momentum(m, depth, m.opens, m.shuts, two ? s.evo * 2 : s.evo, s.uniflow ? s.evc * 2 : two ? 720 - s.evo * 2 : s.evc);
     for (auto& c : m.place) {
         const auto at = [&](V3 p) { const V3 d = p - c.o; return V3{dot(d, A) / r, (dot(d, c.u) - D - B * ROOF) / r, dot(d, c.ex) / r}; }; const V3 out = c.u * 0.36; Body::Charge& q = m.gas[c.i]; Item* g = q.space = gasItem(m, mesh, frame(c.o, A, c.u, c.ex), SPACE, out);
         q.seed = c.i * 0.83; const V3 tip = at(q.tip); put(g, 20, {tip.x, tip.y, tip.z});
@@ -42,12 +42,12 @@ inline void fitGas(Body& m) {
         // where it comes in and goes out: ports in the wall, or a valve or a pair of them overhead or beside the bore, each with a port through the head to its pipe
         // beside the bore there is a pocket over the valves
         if (side) { q.pocket = gasItem(m, mesh, frame(m.by(c, D - B * 0.02, B * 0.72), A * (B * 0.46), c.u * (B * 0.12), c.ex * (B * 0.36)), SPACE, out); put(q.pocket, 12, {-0.5, -0.3, 0.2, 0, 0.5, -0.3, 0.2, 0, 0, 0, -0.9, 0}); }
-        if (m.two) { put(g, 12, {0, wall(s.ivo), -0.4, 1.25}); put(g, 16, {0, wall(s.evo), 1.3, 0}); }
+        int n = 0; if (two) { put(g, 12, {0, wall(s.ivo), -0.4, 1.25}); put(g, 16, {0, wall(s.evo), 1.3, 0}); }
         for (auto& v : m.valves) if (v.c->i == c.i) {
-            const int e = v.e; q.lit.push_back(v.it); const V3 up = v.up, p = at(v.seat), w = cross(A, up), way = e ? m.port[c.i].p : m.vr ? c.axis + (Y * (D + B * 0.217) + m.S * -m.face) : m.by(c, D + B * (side ? -0.26 : 0.217), side ? m.face : -m.face, side ? -B * 0.235 : 0); Geo geo; double length = 0;
+            const int e = v.e; q.lit.push_back(v.it); const V3 up = v.up, p = at(v.seat), w = cross(A, up), way = e ? m.port[c.i].p : m.tight ? m.head(c, D + B * 0.217, -m.face) : m.by(c, D + B * (side ? -0.26 : 0.217), side ? m.face : -m.face, side ? -B * 0.235 : 0); Geo geo; double length = 0;
             if (side) put(g, 12 + e * 4, {p.x, -0.1, 1.75, 0}); else put(g, 12 + e * 4, {p.x, 0.42, p.z, four ? B * (m.row ? -0.21 : 0.19) / r : 0});
             for (int k = four ? -1 : 0; k <= (four ? 1 : 0); k += 2) { const V3 from = m.row ? mad(v.seat, w, k * B * 0.21) : mad(v.seat, A, k * B * 0.19); const Way l({mad(from, up, B * 0.01), mad(from, up, B * 0.13), way}, B * 0.25); length = l.length(); geo.along(l, 0, length, {{B * (four ? 0.115 : 0.145), 0}, {B * 0.105, 1}}, 14); }
-            q.ports[e] = gasItem(m, geo.mesh(), Body::here(), PORT, c.u * (side ? 0.36 : 0.62)); put(q.ports[e], 27, {length / B * 3.2});
+            q.leads[n] = e; Item* it = q.ports[n++] = gasItem(m, geo.mesh(), Body::here(), PORT, c.u * (side ? 0.36 : 0.62)); put(it, 27, {length / B * 3.2});
         }
     }
 }
@@ -100,8 +100,8 @@ inline Glow flame(double t) {
 // H: how deep the space is, far: how far it reaches from the plug.
 inline Sight setGas(const Body& m, const Pose& st, Body::Charge& q, int i, double turn, double by, double H, double far) {
     const float* s = st.gas; const double awake = m.awake; if (awake < 0.01) { q.space->hide = true; for (Item* p : q.lit) p->g.fill(0); if (q.under) q.under->g.fill(0); for (Item* p : q.ports) if (p) p->hide = true; if (q.pocket) q.pocket->hide = true; return {}; }
-    const Look& e = m.s; auto& g = q.space->g; const double a = q.a = wrap(turn * by), swept = q.swept = span(m, st, m.swept * by); const Sight seen = ask(m, s, i, q.now, a, swept);
-    const bool piston = e.kind != Kind::Rotary; const double open = piston ? m.opens : std::min(e.ivo, 352.0), evo = m.two ? e.evo * 2 : e.evo, start = q.start = s[snap::spark] * (m.two ? 2 : 1), ph = a > 400 ? a - 720 : a, late = std::max(0.0, a - 540), old = a >= open ? a : a + 720, sharp = 1 - smooth((swept - 8) / 45), leaving = a < open + 60 ? smooth((a - evo) / 60) : 0; const bool slow = swept < 25;
+    const Look& e = m.s; const bool two = e.cycle() == 360; auto& g = q.space->g; const double a = q.a = wrap(turn * by), swept = q.swept = span(m, st, m.swept * by); const Sight seen = ask(m, s, i, q.now, a, swept);
+    const bool piston = e.kind != Kind::Rotary; const double open = piston ? m.opens : std::min(e.ivo, 352.0), evo = two ? e.evo * 2 : e.evo, start = q.start = s[snap::spark] * (two ? 2 : 1), ph = a > 400 ? a - 720 : a, late = std::max(0.0, a - 540), old = a >= open ? a : a + 720, sharp = 1 - smooth((swept - 8) / 45), leaving = a < open + 60 ? smooth((a - evo) / 60) : 0; const bool slow = swept < 25;
     const double T = q.now[1], fresh = q.now[2], xb = q.now[3], y = clamp(xb * (T + (1 - xb) * 1400) / T), fire = e.kind == Kind::Rotary ? seen.lit * std::pow(seen.hot, 3) * awake * m.gain : q.fire;
     // the air: how blue, unless fire outshines it (in a rotary only the chamber's own, because each part of the cycle has its place), how far it has come from its valve, how far it has streamed, how far it has rolled over
     put(q.space, 0, {seen.cold * 0.95 * awake / (1 + 25 * fire * fire), a >= open && a < 600 && slow ? far * 1.25 * std::sqrt(clamp(fresh * std::min(1.0, 345 / T))) + 3 * smooth(late / 50) : 9, piston ? flown(m.flow.into, old) : 0.011 * (old - open), piston ? flown(m.flow.roll, old) : 0});
@@ -151,7 +151,7 @@ inline double shineOn(const Body::Charge& q, double s, Lamp& l, Lamp& u, V3 at, 
 inline void moveGas(Body& m, const Pose& st, const Body::Place& c, double crown, double deg) {
     Body::Charge& q = m.gas[c.i]; Item* it = q.space; const double r = m.gasR, tall = m.D + m.B * ROOF - crown, H = tall / r, by = 720 / m.s.cycle(); it->home = frame(c.o + c.u * crown, m.A * r, c.u * tall, c.ex * r);
     const Sight seen = setGas(m, st, q, c.i, deg - c.fire, by, H, std::hypot(1.1, H) + std::hypot(it->g[20], it->g[22])); const auto& g = it->g;
-    if (m.awake > 0.01) for (int e : {0, 1}) if (Item* p = q.ports[e]) { const double f = (e ? seen.out * seen.lit * 1.3 : seen.in * 0.95) * m.awake; put(p, e ? 4 : 0, {f}); put(p, 5, {seen.hot}); put(p, 2, {e ? -g[11] * 2 : g[2] * 2}); p->g[23] = g[23]; p->g[26] = g[26]; p->hide = f * (e ? seen.hot : 1) < 0.004; }
+    if (m.awake > 0.01) for (int n : {0, 1}) if (Item* p = q.ports[n]) { const bool e = q.leads[n]; const double f = (e ? seen.out * seen.lit * 1.3 : seen.in * 0.95) * m.awake; put(p, e ? 4 : 0, {f}); put(p, 5, {seen.hot}); put(p, 2, {e ? -g[11] * 2 : g[2] * 2}); p->g[23] = g[23]; p->g[26] = g[26]; p->hide = f * (e ? seen.hot : 1) < 0.004; }
     if (Item* p = q.pocket) { std::copy(g.begin(), g.begin() + 12, p->g.begin()); p->g[8] *= 1.2f; p->g[9] *= 1.2f; p->g[1] = 9; p->g[23] = g[23]; p->g[25] = g[25]; p->g[26] = g[26]; p->g[27] = 0.3f; std::copy(g.begin() + 28, g.begin() + 31, p->g.begin() + 28); p->hide = it->hide; }
     const double s = spark(m, st, q, c.i, by, deg); if (m.awake > 0.01) { Lamp l, u; shineOn(q, s, l, u, mad(c.o, c.u, m.D + m.B * ROOF - std::min(tall * 0.5, m.B * 0.3)), 0.4 * m.B); for (Item* p : q.lit) std::copy(l.begin(), l.end(), p->g.begin()); std::copy(u.begin(), u.end(), q.under->g.begin()); }
 }

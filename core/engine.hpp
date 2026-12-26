@@ -25,6 +25,10 @@ struct EngineSpec {
     std::string family;                          // group in the engine list
     Layout layout = Layout::Inline;
     double bankAngle = 0;                        // degrees between the banks
+    double narrow = 0;                           // a W: each bank is two rows, this many degrees apart
+    double wheels = 0;                           // a pair of big flywheels, one at either end: their radius in bores. 0 = the usual one
+    bool   geared = false;                       // gears drive the supercharger, not a belt
+    bool   raised = false;                       // the open pipes point up and back, as on a dragster: what leaves them presses it down
     std::vector<int> order;                      // cylinder numbers in firing order, as the maker counts them
     Numbering numbering = Numbering::Split;
     bool   rearEngine = false;
@@ -32,6 +36,8 @@ struct EngineSpec {
     Valvetrain train = Valvetrain::Overhead;
     bool   finned = false;                       // cooled by air
     Kind   kind = Kind::FourStroke;
+    bool   uniflow = false;                      // a two-stroke with valves in its head: a blower pushes the air in through ports at the bottom, see sweep()
+    bool   hitMiss = false;                      // its governor holds the exhaust valve open instead of closing a throttle, see govern()
     bool   diesel = false;
     bool   pumpInjector = false;                 // the camshaft drives the injectors, so they knock
     std::vector<CylSpec> cyl;
@@ -45,6 +51,7 @@ struct EngineSpec {
     double burnVar = 0.03;                       // how much each combustion differs
     double burnDur = 52;
     bool   flap = false;                         // the sound comes from a loose flap, see flapSound()
+    bool   byHand = false;                       // somebody turns it with a crank handle: no starter motor to be heard
 
     double headerDia = 0.042;
     Line   line;                                 // the factory exhaust system
@@ -179,7 +186,7 @@ public:
     // ---- for the picture: everything here is read, never written, by the screen ------
     double speed() const { return vel; }              // m/s
     double heatNow() const { return heat; }
-    double spoolNow() const { return spec.blown == Blown::Turbo ? shaft : 0; }
+    double spoolNow() const { return spec.blown == Blown::Turbo ? shaft : spec.rotors.full > 0 ? clampd(boost / (std::max(0.01, spec.boostBar) * 1e5), 0, 1) : 0; }
     double wheelNow() const { return spec.blown == Blown::Turbo ? spinning() * topSpin : 0; }                // turns a second of the turbo
     double pulleyNow() const { return spec.blown == Blown::Roots ? pulley() : 1; }                             // how much faster than stock the supercharger is driven
     // How far the blow-off valve is open, 0..1: as much as you hear of it.
@@ -205,10 +212,11 @@ public:
         omega = atRpm * 2 * PI / 60;
         exFlow = 1.2 * rushRef * atRpm / stock.redline * (1 + spec.boostBar) / (1 + stock.boostBar);      // about what it will settle at
         double sum = 0; int n = 0; OnePole h; h.set(180);
-        for (int i = 0; i < static_cast<int>(SR * 0.34); ++i) {
-            if (i == static_cast<int>(SR * 0.17)) { dynoSum = dragSum = 0; dynoN = 0; }
+        const int span = static_cast<int>(SR * std::max(0.17, std::ceil(0.17 * atRpm * 6 / cycle) * cycle / (atRpm * 6) * (atRpm * 6 * 0.17 < cycle)));      // a slow engine needs longer for one whole cycle
+        for (int i = 0; i < 2 * span; ++i) {
+            if (i == span) { dynoSum = dragSum = 0; dynoN = 0; }
             double a, b, c, d; step(a, b, c, d);
-            const double y = h.hp(0.7 * (a + b)); if (i > SR * 0.17) { sum += y * y; ++n; }
+            const double y = h.hp(0.7 * (a + b)); if (i > span) { sum += y * y; ++n; }
         }
         spec.spool = was; loud = 10 * std::log10(sum / n + 1e-9);
         return dynoSum / static_cast<double>(std::max(1, dynoN));
@@ -238,6 +246,7 @@ public:
     std::array<float, GAS> cylGas(int i) const { return gasIn(cyls[i]); }
     double cylSpark(int i) const { const Cylinder& c = cyls[i]; return c.burning || c.xb > 0 ? (c.lastPh - c.burnStart) / std::max(1.0, rpm() * 0.006 * norm) : -1; }      // milliseconds since its spark; below 0 there was none yet
     double sparkNow() const { return sparkLP; }      // where the plugs fire, degrees after the top
+    double proppedNow() const { return !cyls.empty() && cyls[0].propped; }      // does the governor hold the exhaust valve open
     float  notes[NOTES][GAS]{};                      // the same through a whole cycle, from the top where it fires: what the last few cylinders to pass that place had
     int    headerCount() const { return static_cast<int>(headers.size()); }
     int    bankCount() const { return static_cast<int>(banks.size()); }
@@ -346,8 +355,9 @@ public:
 
         double torque = 0, knock = 0, runnerFlow = 0;
         for (auto& c : cyls) {
-            if (spec.kind == Kind::TwoStroke) stepTwoStroke(c, dTheta, torque, knock, runnerFlow);
-            else                              stepFourStroke(c, dTheta, torque, knock, runnerFlow);
+            if (spec.kind != Kind::TwoStroke) stepFourStroke(c, dTheta, torque, knock, runnerFlow);
+            else if (spec.uniflow)            sweep(c, dTheta, torque, knock, runnerFlow);
+            else                              stepTwoStroke(c, dTheta, torque, knock, runnerFlow);
         }
 
         if (spec.pumpInjector) running += ((starter > 0 || catchT > 0 ? 0.0 : 1.0) - running) * DT * 24;
@@ -396,6 +406,7 @@ private:
         double eddy = 0, drift = 0;                        // the whirls in it
         double trim = 1;                                   // each cylinder is a little different
         double Pcc = PATM;                                 // crankcase pressure (two-stroke)
+        bool   propped = false;                            // the governor holds its exhaust valve open, see govern()
         double lastPh = 0;
         double fresh = 0, in = 0, out = 0; int note = -1;   // for the picture: how fresh the charge was before it burnt, the flow through its valves in kg/s, and the last place noted down
         Pipe   runner;
@@ -474,7 +485,7 @@ private:
     bool   tcOn = true;
     double allow = 1, trim = 1, perBar = 0, mapLP = PATM, inLP = PATM, airLP = 0, fuelLP = 0, meet = 0, calmT = 0, rubs = 0;           // see stability()
     double bovGust = 1, bovPhase = 0, bovT = 0, bovAmp = 0, lastThr = 0, vent = 0;
-    double phTurbo[2] = {0, 0.4}, solo = 0, singing = 0, motor = 0, phBlower = 0, phGear = 0, phStart = 0, phProp = 0;
+    double phTurbo[4] = {0, 0.4, 0.7, 0.15}, solo = 0, singing = 0, motor = 0, phBlower = 0, phGear = 0, phStart = 0, phProp = 0;
     OnePole propLp, propHp, roadLp, windLp, windHp, scrubLp;
     Biquad sq1, sq2, tread;
     double sqEnv = 0, clunk = 0;
@@ -512,7 +523,7 @@ private:
         const int breathers = spec.kind == Kind::Rotary ? n / 3 : n;
         // Few cylinders share a throttle poorly (their intake strokes do not overlap), so it must be larger.
         Athr = 0.085 * pistonA * breathers * spec.breath * std::pow(std::max(1.0, 4.0 / breathers), 0.7);
-        if (spec.kind == Kind::TwoStroke) Athr *= 1.4;
+        if (spec.kind == Kind::TwoStroke) Athr *= spec.uniflow ? 3 : 1.4;                 // a blower moves far more air than the cylinders hold
         Vpl = spec.plenum * 1e-3;
 
         const double cIn = 345, rhoIn = 1.19;
@@ -565,7 +576,7 @@ private:
         }
         const double perCycle = spec.kind == Kind::TwoStroke ? 2 : 1;
         const double shown = spec.litres * (spec.kind == Kind::Rotary ? 2 : 1);
-        peakTorque = 95 * shown * perCycle * (1 + 0.8 * spec.boostBar);
+        peakTorque = std::max(95 * shown * perCycle * (1 + 0.8 * spec.boostBar), 0.7 * spec.hp * 7127 / spec.redline);       // nitro makes far more of a litre than petrol
         exFlowRef = shown * 1e-3 * perCycle * 1.1 * spec.redline / 120 * 0.42;
         rushRef = exFlowRef / 0.42 * 0.7 * (1 + spec.boostBar);
         calm = plain ? 1 : 0.20;
@@ -697,7 +708,8 @@ private:
         const double red = spec.redline * 2 * PI / 60;
         double e = 0, i = 0, m = 0; int k = 0;
         OnePole hL, hR, hI; hL.set(35); hR.set(35); hI.set(35);
-        const int warm = static_cast<int>(SR * 0.35), total = static_cast<int>(SR * 0.95);
+        const double slow = std::max(1.0, spec.redline < 1000 ? 4000 / spec.redline : 1);                       // an old farm engine takes seconds for a few cycles
+        const int warm = static_cast<int>(SR * 0.35 * slow), total = static_cast<int>(SR * 0.95 * slow);
         t.spec.exLevel = t.spec.inLevel = t.spec.mechLevel = 1; t.muteExtras = true;
         for (int s = 0; s < total; ++s) {
             t.omega = red * (0.45 + 0.55 * std::max(0.0, (s - warm) / static_cast<double>(total - warm)));      // up to the redline: at one speed alone a pipe may ring, or be silent
@@ -857,7 +869,7 @@ private:
         if (spec.diesel) { thr = clampd(std::max(thrLP, clampd(idleTrim + 0.30 * err, 0, 0.5)), 0, 1); idleAir = 0; }
         else             { thr = clampd(thrLP, 0, 1); idleAir = clampd(idleTrim + 0.012 * err - 0.002 * rateLP, 0, 0.12); }
         if (firstFuel) thr = std::max(thr, clampd(1.3 - 1.17 * r / spec.idle, 0.16, 0.7));      // full fuel first, eased down on the way to idle
-        idleSpark = (r < spec.idle * 1.5 || settling) && thr < 0.05 ? clampd(1 + 2.5 * err, 0.45, 1.25) : 1;
+        idleSpark = (r < spec.idle * 1.5 || settling) && thr < 0.05 && !spec.hitMiss ? clampd(1 + 2.5 * err, 0.45, 1.25) : 1;
         if (!ignition) thr = idleAir = 0;
 
         // Rev limiter: cuts the spark until the revs have dropped a little. Holding the brake
@@ -866,13 +878,13 @@ private:
         // One cylinder after the other takes time, and so does closing the throttle: when the revs come up fast it starts a little early.
         const double early = (spec.softLimit ? 0.055 : hard ? 0 : 0.02) * std::max(0.0, alpha) * 60 / (2 * PI);
         if (limiting) { limitHold -= DT; if (limitHold <= 0 && r < lim * 0.978) limiting = false; }
-        else if (r + early > lim && !holdRpm) { limiting = true; limitHold = 0.012; }
+        else if (r + early > lim && !holdRpm && !spec.hitMiss) { limiting = true; limitHold = 0.012; }
         limitCut = hard ? limiting : limiting ? clampd(std::max(limitCut + DT / 0.05, (r / lim - 1) / 0.02), 0, 1) : std::max(0.0, limitCut - DT / 0.05);
 
         // Overrun: most injected engines stop fuelling when you lift off, and ease it back in near idle.
         settling = starter > 0 || catchT > 0 || (settling && want < 0.02 && (warm < 1 || r > spec.idle * 1.5));
         // It comes back sooner when the revs drop fast, or a light crank would be past idle before the fuel is there.
-        overrun = !settling && want < 0.02 && thrLP < 0.08 && !spec.diesel && r + 0.2 * spec.idle * std::min(0.0, rateLP) > spec.idle * (overrun ? 1.5 : 2.0);
+        overrun = !settling && want < 0.02 && thrLP < 0.08 && !spec.diesel && !spec.hitMiss && r + 0.2 * spec.idle * std::min(0.0, rateLP) > spec.idle * (overrun ? 1.5 : 2.0);
         overT = overrun ? overT + DT : 0;
         // Anti-lag keeps the turbo turning until you are back on the gas: only in gear, and a rally car holds on longer.
         lagging = spec.antiLag && overrun && gear > 0 && overT < (stock.antiLag ? 3 : 1.5) && r > spec.redline * 0.35 && ignition;
@@ -902,15 +914,7 @@ private:
             // A compressor moves only so much air. Asked for more than its wheel is made for, it lets the boost sag.
             const double asked = exFlow / (1.3 * rushRef * turbine * turbine);
             boost = spec.boostBar * 1e5 * turbo * turbo * std::max(0.5, 1 - 0.4 * std::max(0.0, asked - 1));
-            if (lastThr - thrLP > 0.35 && boost > 0.22e5 && (bovT <= 0 || vented() > 0.4) && spec.bov != Valve::None) {
-                // More pressure in the same pipes takes longer to escape, and does it louder. 1 at the factory boost.
-                bovGust = clampd(boost / (std::max(0.2, stock.boostBar) * 1e5), 1, 4);
-                bovT = bovLong(); bovPhase = 0;
-                bovAmp = clampd(boost / (spec.boostBar * 1e5), 0, 1);
-                vent = 0.2 * turbo;
-            }
-            lastThr += (thrLP - lastThr) * DT * 9;
-            if (thrLP > 0.3 && thrLP > lastThr) bovAmp -= bovAmp * DT / 0.04;      // the throttle is open again, the air has somewhere to go
+            if (blowOff()) vent = 0.2 * turbo;
             // The shaft gains speed with the boost, but nothing brakes it when you lift: it runs on for seconds. A compressor whose air
             // chops back and forth is braked harder. What is still turning when you step on the gas again fills the pipes at once.
             if (thr > 0.3 && turbo < std::min(gate, shaft)) turbo += (std::min(gate, shaft) - turbo) * DT / 0.15;
@@ -923,13 +927,32 @@ private:
             suck += (pPlenum - suck) * DT / 0.03;
             const double to = !spec.rotors.bypass || muteExtras ? 1 : smooth01((suck / PATM - 0.62) / 0.26);
             shut += (to - shut) * DT / (to > shut ? 0.07 : 0.05);
-            boost = spec.boostBar * 1e5 * smooth01(thr * 1.3) * clampd(r / red * 1.8, 0, 1) * shut;
+            if (spec.uniflow) boost = spec.boostBar * 1e5 * std::min(1.5, r * r / (red * red));       // no throttle: it blows at all times, and what the ports let through grows with the pressure
+            else if (spec.rotors.full > 0) {
+                // A wheel throws the air outwards. That makes pressure with the square of its speed, so there is next to none low down and everything at the top.
+                const double u = r / (red * spec.rotors.full), x = 1 + throws * u * u, made = x * x * x * std::sqrt(x) - 1;
+                boost = std::min(spec.boostBar, made) * 1e5 * smooth01(thr * 1.3) * shut;
+                if (spec.bov != Valve::None) blowOff();
+            } else boost = spec.boostBar * 1e5 * smooth01(thr * 1.3) * clampd(r / red * 1.8, 0, 1) * shut;
         }
         // Water and methanol boil off in the charge while there is boost, and carry its heat away.
         const double wet = spec.water ? smooth01(boost / 0.5e5) : 0;
         chargeT = 315 + 17e-5 * std::max(0.0, boost - stock.boostBar * 1e5) - (parts.intake ? 5 : 0) - 20 * wet;   // the factory intercooler falls behind
         double load = clampd(exFlow / exFlowRef, 0, 1);
         heat += (load - heat) * DT * 1.2;
+    }
+    // The throttle shuts on pipes full of air under pressure, and it has to go somewhere: that opens the blow-off valve. True in the step it does.
+    bool blowOff() {
+        const bool opens = lastThr - thrLP > 0.35 && boost > 0.22e5 && (bovT <= 0 || vented() > 0.4) && spec.bov != Valve::None;
+        if (opens) {
+            // More pressure in the same pipes takes longer to escape, and does it louder. 1 at the factory boost.
+            bovGust = clampd(boost / (std::max(0.2, stock.boostBar) * 1e5), 1, 4);
+            bovT = bovLong(); bovPhase = 0;
+            bovAmp = clampd(boost / (spec.boostBar * 1e5), 0, 1);
+        }
+        lastThr += (thrLP - lastThr) * DT * 9;
+        if (thrLP > 0.3 && thrLP > lastThr) bovAmp -= bovAmp * DT / 0.04;      // the throttle is open again, the air has somewhere to go
+        return opens;
     }
     bool spark = false, lagging = false;
     void log(int cyl, int kind) { events[eventCount++ & 255] = {seconds(), cyl, kind}; }
@@ -943,6 +966,7 @@ private:
         const double fuelMix = 2.55e6;                                   // J per kg of mixture
         double eff = 1, late = 0;
         c.burning = false; c.xb = 0; c.fresh = fresh;
+        if (c.propped) { log(static_cast<int>(&c - cyls.data()), 2); return; }                 // nothing in there to burn
 
         if (spec.diesel) {
             if (!ignition || catchT > 0) return;
@@ -1095,16 +1119,17 @@ private:
                 seat += running * (0.6 + 0.8 * thr) * (1 + 0.25 * camNoise.bi());
         }
         valveTicks(c, a);
+        if (spec.hitMiss && c.lastPh > 0 && c.lastPh < FULL && ph >= FULL) c.propped = govern(c.propped);
         c.lastPh = ph;
 
         compress(c, spec.kind == Kind::Rotary ? volume(a) : volumeNow(c), ph, dTheta, PATM, torque, knock); note(c, a);
         if (&c == cyls.data()) pv[std::min(PV - 1, static_cast<int>(a * (PV / 720.0)))] = static_cast<float>(c.P * 1e-5);
         const double w = spec.cam2 * camMix, lift = 1 + (spec.camLift - 1) * camMix;
-        exhaustFlow(c, Aex * lift * opening(a, spec.evo - w, spec.evc + w));
+        exhaustFlow(c, Aex * lift * (c.propped ? 1 : opening(a, spec.evo - w, spec.evc + w)));
 
         c.runner.arrive(1.0);
         double Up = 0; c.in = 0;
-        const double Aiv = Ain * lift * opening(a, spec.ivo - w, spec.ivc + w);
+        const double Aiv = c.propped ? 0 : Ain * lift * opening(a, spec.ivo - w, spec.ivc + w);
         if (Aiv > 1e-9) {
             const double Pp = PATM + 2 * c.runner.outB;
             const double md = valveFlow(c.P, c.T, c.V, Pp, chargeT, c.runner.Z, Aiv, Up);
@@ -1131,6 +1156,33 @@ private:
         c.mouth = c.runner.outF - inB;
         runnerFlow += (c.runner.outF - inB) * c.runner.Y;
         c.runner.send(inF, inB);
+    }
+
+    // Hit and miss: the engine has no throttle. When it runs faster than it is set to, weights on its flywheel fly out and push a catch under
+    // the rod of the exhaust valve, just as the cam holds it wide open. With that valve open the piston moves air in and out of the exhaust and
+    // squeezes nothing; the valve for the mixture, which only a vacuum opens, stays shut. So it coasts and puffs until it has slowed down enough,
+    // the catch lets go, and it takes one full charge again. The pedal sets the speed.
+    static constexpr double FULL = 250;          // degrees after it fired: the exhaust valve is wide open
+    bool govern(bool was) const { return !holdRpm && rpm() > (spec.idle + thrLP * (0.96 * spec.redline - spec.idle)) * (was ? 0.985 : 1); }
+
+    // ---- two-stroke with a blower: air comes in through ports at the foot of the cylinder and drives the burnt gas out through valves in the head --------
+    void sweep(Cylinder& c, double dTheta, double& torque, double& knock, double& runnerFlow) {
+        double a = thetaDeg - c.s.fireDeg;
+        if (a < 0) a += 360;
+        const double ph = a > 180 ? a - 360 : a, prev = c.lastPh < 0 ? c.lastPh + 360 : c.lastPh, r = rpm() / spec.redline;
+        if (c.lastPh < -75 && ph >= -75) armCombustion(c);
+        if (prev < spec.evc && a >= spec.evc) tick += (0.25 + r) * (0.25 + r) * (0.7 + 0.5 * rng.uni());                       // four valves drop on their seats
+        if (c.lastPh < -14 && ph >= -14) tick += (0.35 + r) * (0.6 + 0.9 * thr) * (0.7 + 0.5 * rng.uni());                 // and a rocker drives the plunger of the injector down, once every turn
+        c.lastPh = ph;
+        compress(c, volumeNow(c), ph, dTheta, PATM, torque, knock); note(c, a * 2);
+        if (&c == cyls.data()) pv[std::min(PV - 1, static_cast<int>(a * (PV / 360.0)))] = static_cast<float>(c.P * 1e-5);
+        const auto within = [&](double from, double to) { return clampd((a - from) / (to - from), 0, 1); };
+        exhaustFlow(c, Aex * 1.7 * valveArea(within(spec.evo, spec.evc)));
+        c.runner.arrive(1.0);
+        double Up = 0; c.in = 0;
+        const double u = within(spec.ivo, spec.ivc), ports = u > 0 && u < 1 ? Ain * 2.4 * std::sqrt(std::sin(PI * u)) : 0;
+        if (ports > 1e-9) intakeMass(c, valveFlow(c.P, c.T, c.V, PATM + 2 * c.runner.outB, chargeT, c.runner.Z, ports, Up));
+        finishRunner(c, Up, runnerFlow);
     }
 
     // ---- two-stroke: ports plus crankcase pumping ----------------------------------
@@ -1175,7 +1227,7 @@ private:
     void stepIntake(double runnerFlow, double& in) {
         duct.arrive(1.0);
         // The duct's engine end is at the throttle, its far end is the open inlet.
-        const double open = spec.diesel ? 1.0 : std::min(1.0, 0.0004 + idleAir + throttleArea());
+        const double open = spec.diesel || spec.hitMiss ? 1.0 : std::min(1.0, 0.0004 + idleAir + throttleArea());
         double Ud = 0;
         const double md = valveFlow(pPlenum, 320, Vpl, PATM + boost + 2 * duct.outB, 310, duct.Z, Athr * open, Ud);
         const double Pup = md >= 0 ? pPlenum : PATM + boost + 2 * duct.outB;
@@ -1411,6 +1463,8 @@ private:
         if (spec.propeller) {
             const double wr = spec.redline * 0.97 * 2 * PI / 60;
             load = peakTorque * 0.92 * (omega / wr) * (omega / wr);
+        } else if (spec.hitMiss) {                                          // a belt to a pump or a saw, which slips before it stalls the engine: the brake pedal is the work
+            load = spec.hp * 7127 / spec.redline * 0.9 * brake * smooth01((rpm() / spec.idle - 0.6) / 0.3);
         } else if (!spec.gears) {                                           // a chainsaw: its clutch grips by itself above idle, and the brake is the wood
             load = spec.hp * 7127 / (0.7 * spec.redline) * (0.05 + 0.85 * brake) * smooth01(rpm() / spec.idle - 1.3);
         } else {
@@ -1506,7 +1560,7 @@ private:
             mech += (0.30 + 1.65 * speed + 0.45 * turbo) * (2.5 * rattle + 1.16 * tap);
         }
 
-        whir += ((starter > 0 && !spec.flap ? 1 : 0) - whir) * DT * (starter > 0 ? 25 : 10);
+        whir += ((starter > 0 && !spec.flap && !spec.byHand ? 1 : 0) - whir) * DT * (starter > 0 ? 25 : 10);
         if (whir > 1e-3) {                                                  // starter: a small gear driving the flywheel's teeth
             motor += (starter > 0 ? (std::min(omega, 34.0) - motor) * (motor < 24 ? 40 : 9) : -motor * 4) * DT;     // lets go when the engine outruns it, then runs down
             phStart += motor * 10 * DT; if (phStart > 2 * PI) phStart -= 2 * PI;       // 10 motor turns per crank turn
@@ -1546,21 +1600,12 @@ private:
             // Every pulse of the exhaust gives the turbine a little push.
             const double push = clampd((banks[0].join - banks[0].steady) / 3e4, -1, 1) * 0.004;
             y = whistle(spinning(), topSpin, clampd(exFlow / rushRef, 0, 1.2), push);
-            if (bovT > 0) {
-                bovT -= DT; if (bovT <= 0) puff = 0;
-                const double n = rng.bi();
-                if (spec.bov == Valve::Flutter || spec.bov == Valve::Light) { bovPhase += (17 - 4 * vented()) * DT; bovPhase -= std::floor(bovPhase); }      // spring and pressure near balance: the valve hunts, about 15 times a second
-                // Air under pressure tears out through a gap a few millimetres wide: noise from a thousand hertz to the end of hearing, hardest in
-                // the first moment. As the pressure falls it gets duller and its pitch sinks. It goes straight into the open, not through the airbox.
-                const double p = ventNow(), first = std::exp(-vented() * 16);
-                jetLp += (0.45 + 0.40 * p) * (n - jetLp);
-                // A factory blow-off lets the air back into the intake, so less of it gets out.
-                const double heard = parts.intake || spec.vents || spec.bov != stock.bov ? 3.2 : 0.6;
-                puff = (jetHp.hp(jetLp) * (0.55 + 0.45 * first) + 0.8 * plume.run(n, 2200 + 4400 * p, 0.35)) * p * std::pow(bovGust, 0.6) * heard * (spec.bov == Valve::Flutter ? 1.4 : 1);
-            }
+            if (bovT > 0) letGo(17, 4);                                         // spring and pressure near balance: the valve hunts, about 15 times a second
         } else if (spec.rotors.type == Rotors::Wheel) {
             const double r = rpm() / stock.redline;
             y = whistle(r, stock.redline / 60 * spec.rotors.ratio * pulley(), r * thr, 0);
+            // Lift, and a valve on the airbox lets the packed air out. It hunts like any blow-off valve on a light spring, only quicker, as there is little air behind it: that is the chirp.
+            if (bovT > 0) { letGo(27, 9); y *= 1 + 2.5 * ventNow(); }
         } else {
             // Rotors on a belt: the pitch is tied to the crank. Each pocket that opens lets the boost burst back into it, so the whine follows
             // the boost. With the bypass open there is none, and only gears and a thin hum are left. A smaller pulley spins them faster.
@@ -1577,6 +1622,19 @@ private:
         const double back = -0.45 * snout.outF;
         snout.send(y + 0.45 * snout.outB, back);
         return 0.75 * y + 0.50 * snout.outF;
+    }
+    // What the blow-off valve lets out. hunts: how often a second it nearly shuts, if it is one that flutters, and how much slower that gets as the pressure falls.
+    void letGo(double hunts, double slower) {
+        bovT -= DT; if (bovT <= 0) puff = 0;
+        const double n = rng.bi();
+        if (spec.bov == Valve::Flutter || spec.bov == Valve::Light) { bovPhase += (hunts - slower * vented()) * DT; bovPhase -= std::floor(bovPhase); }
+        // Air under pressure tears out through a gap a few millimetres wide: noise from a thousand hertz to the end of hearing, hardest in
+        // the first moment. As the pressure falls it gets duller and its pitch sinks. It goes straight into the open, not through the airbox.
+        const double p = ventNow(), first = std::exp(-vented() * 16);
+        jetLp += (0.45 + 0.40 * p) * (n - jetLp);
+        // A factory blow-off lets the air back into the intake, so less of it gets out.
+        const double heard = parts.intake || spec.vents || spec.bov != stock.bov ? 3.2 : 0.6;
+        puff = (jetHp.hp(jetLp) * (0.55 + 0.45 * first) + 0.8 * plume.run(n, 2200 + 4400 * p, 0.35)) * p * std::pow(bovGust, 0.6) * heard * (spec.bov == Valve::Flutter ? 1.4 : 1);
     }
     // A compressor wheel: spin is 1 at full boost, top the turns a second it makes there, flow 1 at full power.
     double whistle(double spin, double top, double flow, double push) {
@@ -1600,10 +1658,10 @@ private:
     double wheelDia() const { return 0.051 * std::sqrt(stock.hp * (stock.diesel ? 1.5 : 1) / 220 / stock.turbos * turbine); }
     void tuneWhistle() {
         const double rim = std::sqrt(2 * 1005 * 298 * 0.5 * (std::pow(1 + std::max(0.15, spec.boostBar), 0.2857) - 1) / (0.72 * 0.65));
-        tipMach = rim / 346; topSpin = rim / (PI * wheelDia());
+        tipMach = rim / 346; topSpin = rim / (PI * wheelDia()); throws = std::pow(1 + spec.boostBar, 1 / 3.5) - 1;
     }
     Turn sing, saw, song; Sweep hiss, plume; double jetLp = 0; OnePole jetHp; Pipe snout;
-    double gust = 0, drift = 0, topSpin = 2000, tipMach = 1;
+    double gust = 0, drift = 0, topSpin = 2000, tipMach = 1, throws = 0;       // throws: how much the wheel of a supercharger heats what it packs, at full boost
     double propSound() {
         if (muteExtras) return 0;
         const double n = rpm() / spec.redline;

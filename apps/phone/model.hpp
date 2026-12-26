@@ -25,9 +25,9 @@ private:
     static Geo& round(Geo& g, double x, double dir, const Outline& profile, int seg) { return g.put(Geo().lathe(profile, seg), frame({x, 0, 0}, Y, X * dir, Z)); }
 
     void build() {
-        const int n = static_cast<int>(s.cyl.size()); const bool isV = s.layout == Layout::V; vr = isV && s.bankAngle < 30; flat = s.layout == Layout::Flat; radial = s.layout == Layout::Radial; two = s.kind == Kind::TwoStroke; vee = isV && !vr; const bool sided = isV || flat;
+        const int n = static_cast<int>(s.cyl.size()); const bool isV = s.layout == Layout::V; vr = isV && s.bankAngle < 30; flat = s.layout == Layout::Flat; radial = s.layout == Layout::Radial; two = s.kind == Kind::TwoStroke && !s.uniflow; vee = isV && !vr; const bool sided = isV || flat, w = s.narrow > 0; tight = vr || w;
         int slots = 0; for (auto& c : s.cyl) slots = std::max(slots, c.slot + 1);
-        half = sided ? s.bankAngle / 2 : 0; const double L = s.rod, r0 = s.stroke / 2, bore = s.bore, pitch = bore * (vr ? 1.6 : 1.2), deck = r0 + L + bore * 0.28, tall = deck + bore * 0.62;
+        half = sided ? s.bankAngle / 2 : 0; const double L = s.rod, r0 = s.stroke / 2, bore = s.bore, pitch = bore * (vr ? 1.6 : w ? 0.8 : 1.2), deck = r0 + L + bore * 0.28, tall = deck + bore * 0.62;
 
         // ---- how it lies ----------------------------------------------------------------
         // Two rods share a crankpin when both pistons reach the top as the firing order says: that decides which bank is on which side.
@@ -37,18 +37,18 @@ private:
         // A car carries its crank lengthwise. A motorcycle carries it across, cylinder 1 in front, and a single is best seen along its crank too.
         across = s.bike || n == 1; S = !across ? Z : s.bike && (!isV || flip) ? X * -1 : X; A = cross(Y, S);
         lean = across && n == 2 && half >= 40 ? 35 : 0;                                                   // an L-twin: one cylinder lies forward, the other stands
-        const bool below = flat && s.train == Valvetrain::Pushrods; const double top = deck + bore * 1.06, foot = below ? r0 + bore * 0.81 : (r0 + bore * 0.323) * 1.18, tilt = (vr ? 0 : half) * RAD, high = radial ? tall * 1.72 : flat ? bore * 3 : top * std::cos(tilt) + bore * 0.57 * std::sin(tilt) + foot;
+        const bool below = flat && s.train == Valvetrain::Pushrods; const double top = deck + bore * 1.06, foot = below ? r0 + bore * 0.81 : (r0 + bore * 0.323) * 1.18, tilt = (vr ? 0 : half) * RAD, high = radial ? tall * 1.72 : flat ? bore * 3 : top * std::cos(tilt) + bore * (w ? 1.2 : 0.57) * std::sin(tilt) + std::max(foot, bore * s.wheels);
         const double width = flat || radial ? tall * 2 : isV ? tall * 1.5 : bore * 2.6; k = std::min(1.62 / std::max({slots * pitch * 1.25, width * 0.86, bore * 2.2}), 1.30 / high);
-        B = bore * k; P = pitch * k; R = r0 * k; LL = L * k; D = deck * k; cr = R + B * 0.323; span = slots * P; under = foot * k; low = radial ? -(D + B * 1.06) : -under;
-        face = B * (vr ? 1.14 : two ? (s.finned ? 0.67 : 0.575) : s.train == Valvetrain::SideValves ? 1.07 : 0.56);
+        B = bore * k; P = pitch * k; R = r0 * k; LL = L * k; D = deck * k; cr = R + B * 0.323; span = slots * P; under = foot * k; low = radial ? -(D + B * 1.06) : -std::max(under, B * s.wheels);
+        face = B * (tight ? 1.14 : two ? (s.finned ? 0.67 : 0.575) : s.train == Valvetrain::SideValves ? 1.07 : 0.56);
 
         // ---- each cylinder's place ---------------------------------------------------
         for (int i = 0; i < n; ++i) {
-            const auto& c = s.cyl[i]; Place p; const double sign = (c.side ? 1 : -1) * (flip ? -1 : 1), a = radial ? (c.num - 1) * 360.0 / n : sided ? sign * half + lean : 0; p.i = i; p.a = a; p.sign = sign; p.off = vr ? sign * B * 0.154 : 0; p.fire = c.fire; p.bank = c.bank; p.slot = c.slot;
-            p.u = Y * std::cos(a * RAD) + S * std::sin(a * RAD); p.w = cross(A, p.u); p.x = -span / 2 + P * (c.slot + 0.5) + (vr ? sign * P * 0.25 : sided ? sign * B * 0.15 : 0); p.axis = A * p.x; p.ex = p.w * (vee || flat ? sign : 1); p.o = mad(p.axis, p.w, p.off); p.pin = a + std::asin(p.off / (R + LL)) / RAD - c.fire; place.push_back(p);
+            const auto& c = s.cyl[i]; Place p; const double sign = (c.side ? 1 : -1) * (flip ? -1 : 1), at = c.slot % 2 ? 1 : -1, mid = radial ? (c.num - 1) * 360.0 / n : sided ? sign * half + lean : 0, a = mid + (w ? at * s.narrow / 2 : 0), out = vee || flat ? sign : 1; p.i = i; p.a = a; p.sign = sign; p.lane = w ? sign * 2 + at : sign; p.off = vr ? sign * B * 0.154 : w ? at * B * 0.19 : 0; p.fire = c.fire; p.bank = c.bank; p.slot = c.slot;
+            p.u = Y * std::cos(a * RAD) + S * std::sin(a * RAD); p.w = cross(A, p.u); p.x = -span / 2 + P * (c.slot + 0.5) + (vr ? sign * P * 0.25 : sided ? sign * B * 0.15 : 0); p.axis = A * p.x; p.ex = p.w * out; p.hu = vr ? Y : w ? Y * std::cos(mid * RAD) + S * std::sin(mid * RAD) : p.u; p.hw = vr ? S : w ? cross(A, p.hu) : p.w; p.hx = p.hw * out; p.o = mad(p.axis, p.w, p.off); p.pin = a + std::asin(p.off / (R + LL)) / RAD - c.fire; place.push_back(p);
         }
         double most = 0; for (auto& c : place) most = std::max(most, std::fabs(c.x));
-        length = radial ? B * 0.6 : most + B * 0.545; xEnd = span / 2 + B * (radial ? 0.45 : 0.3); nose = across && vee && s.train == Valvetrain::Pushrods ? length + B * 0.50 : xEnd;
+        length = radial ? B * 0.6 : most + B * 0.545; xEnd = span / 2 + B * (radial ? 0.45 : 0.3); nose = across && vee && s.train == Valvetrain::Pushrods ? length + B * 0.50 : xEnd + (s.geared ? B * 0.12 : 0);      // in front of the gears if there are any
         cam = camAt();
         crankshaft();
         if (radial) star(); else rods();
@@ -57,15 +57,15 @@ private:
         sparks();
         ends();
         if (radial) breathers(); else if (!s.flap) inlet();
-        if (s.blown == Blown::Roots && !s.propeller) blower();
-        const bool side = s.train == Valvetrain::SideValves; for (auto& c : place) port.push_back({vr ? c.axis + (Y * (D + B * 0.217) + S * face) : by(c, D + B * (two ? -0.34 : side ? -0.26 : 0.217), face, side ? B * 0.235 : 0), vr ? S : c.ex, c});
+        if (s.blown == Blown::Roots && !s.propeller) { if (s.wheel) scroll(); else blower(); }
+        const bool side = s.train == Valvetrain::SideValves; for (auto& c : place) port.push_back({tight ? head(c, D + B * 0.217, face) : by(c, D + B * (two ? -0.34 : side ? -0.26 : 0.217), face, side ? B * 0.235 : 0), c.hx, c});
         fitGas(*this); for (auto& p : pistons) gas[p.c->i].under = p.piston;
     }
 
     // Where a camshaft in the block turns: in the valley of a V, under a boxer, beside a row of cylinders, round the crank of a star.
     V3 camAt() const {
         const double far = cr + B * 0.25, side = s.train == Valvetrain::SideValves ? 1 : -1; if (s.train == Valvetrain::Overhead || radial) return {};
-        return vee && across ? Y * (B * 0.45) : vee ? Y * far : flat ? Y * -far : S * (side * B * 0.80) + Y * std::sqrt(std::max(B * B * 0.1, far * far - B * B * 0.64));
+        return vee && across ? Y * (B * 0.45) : vee ? Y * (far + std::max(0.0, R - B * 0.55) * 2.2) : flat ? Y * -far : S * (side * B * 0.80) + Y * std::sqrt(std::max(B * B * 0.1, far * far - B * B * 0.64));
     }
 
     // ---- the crank: a pin for every rod, or one for two where their angles meet, and a web on either side ------------
@@ -130,7 +130,7 @@ private:
     static Outline both(Outline p) { for (size_t k = p.size(); k-- > 0;) p.push_back({-p[k].x, p[k].y}); return p; }
     void block(const Outline& p, P2 mid) { shell("block", Geo().extrude(p, -length, length, true, mid), slab(), {0, flat ? 0 : 0.3, 0}); }
     void casings() {
-        const bool rods = s.train == Valvetrain::Pushrods, side = s.train == Valvetrain::SideValves, end = rods && (radial || (vee && across)); const double l = length, hw = B * (vr ? 1.08 : 0.571), sn = std::sin(half * RAD), cs = std::cos(half * RAD); const int n = static_cast<int>(place.size()); const double meet = radial ? std::tan(PI / n) : vee ? sn / cs : 0;
+        const bool rods = s.train == Valvetrain::Pushrods, side = s.train == Valvetrain::SideValves, end = rods && (radial || (vee && across)); const double l = length, hw = B * (tight ? 1.08 : 0.571), sn = std::sin(half * RAD), cs = std::cos(half * RAD); const int n = static_cast<int>(place.size()); const double meet = radial ? std::tan(PI / n) : vee ? sn / cs : 0;
         const double foot = std::max({LL - R - B * 0.05, meet > 0 ? B * 0.54 / meet : 0, flat ? cr * 1.02 : 0}); const auto liner = Geo().lathe({{B * 0.52, foot}, {B * 0.52, D}}, 32).mesh();
         for (auto& c : place) add("liner", liner, frame(c.o, A, c.u, c.w), Style().shell().out(c.u * 0.36));
         if (s.finned) {
@@ -139,13 +139,13 @@ private:
             const auto m = g.mesh(); for (auto& c : place) add("fins", m, frame(c.o, A, c.u, c.w), Style().shell().out(c.u * 0.36));
         }
         // heads and covers, one to a bank
-        std::vector<Banked> banks; for (auto& c : place) { auto b = banks.end(); if (!radial) b = std::find_if(banks.begin(), banks.end(), [&](auto& q) { return vr || q.sign == c.sign; }); if (b != banks.end()) b->list.push_back(&c); else banks.push_back({c.sign, {&c}, vr ? Y : c.u, vr ? S : c.w}); }
+        std::vector<Banked> banks; for (auto& c : place) { auto b = banks.end(); if (!radial) b = std::find_if(banks.begin(), banks.end(), [&](auto& q) { return vr || q.sign == c.sign; }); if (b != banks.end()) b->list.push_back(&c); else banks.push_back({c.sign, {&c}, c.hu, c.hw}); }
         const auto reach = [](const Banked& b) { double lo = 1e9, hi = -1e9; for (auto* c : b.list) { lo = std::min(lo, c->x); hi = std::max(hi, c->x); } return P2{lo, hi}; };
         for (auto& b : banks) {
-            const auto [lo, hi] = reach(b); const double len0 = radial ? B * 1.05 : hi - lo + B * (vr ? 0.98 : 1.17), wide = B * (vr ? 2.24 : side ? 1.63 : 1.12), cw = wide / 2 + B * (vr ? 0.12 : 0.04), top = two || side ? 0.36 : 0.52; const V3 at = A * ((lo + hi) / 2);
+            const auto [lo, hi] = reach(b); const double len0 = radial ? B * 1.05 : hi - lo + B * (vr ? 0.98 : 1.17), wide = B * (tight ? 2.24 : side ? 1.63 : 1.12), cw = wide / 2 + B * (tight ? 0.12 : 0.04), top = two || side ? 0.36 : s.narrow > 0 ? 0.47 : 0.52; const V3 at = A * ((lo + hi) / 2);
             shell("head", Geo().box(0, D + B * top / 2, side ? B * 0.255 : 0, len0, B * top, wide), frame(at, A, b.u, b.w), b.u * 0.62);
-            const double z = len0 * 0.49, z0 = end && !radial ? (lo + hi) / 2 - l - B * 0.44 : -z, z1 = radial && end ? B * 0.90 : z;                        // a star's rocker boxes reach forward to the pushrods, a motorcycle's towards you
-            if (!two && !side) shell("cover", Geo().extrude({{-cw, 0}, {cw, 0}, {cw, B * 0.36}, {cw - B * 0.21, B * 0.53}, {-cw + B * 0.21, B * 0.53}, {-cw, B * 0.36}}, z0, z1), frame(mad(at, b.u, D + B * 0.53), b.w, b.u, A * -1), b.u * 1.05);
+            const double z = len0 / 2 - std::min(len0 * 0.01, B * 0.072), z0 = end && !radial ? (lo + hi) / 2 - l - B * 0.44 : -z, z1 = radial && end ? B * 0.90 : z;                        // a star's rocker boxes reach forward to the pushrods, a motorcycle's towards you
+            if (!two && !side) shell("cover", Geo().extrude({{-cw, 0}, {cw, 0}, {cw, B * 0.36}, {cw - B * 0.21, B * 0.53}, {-cw + B * 0.21, B * 0.53}, {-cw, B * 0.36}}, z0, z1), frame(mad(at, b.u, D + B * (top + 0.01)), b.w, b.u, A * -1), b.u * 1.05);
         }
         // the block, and the crankcase under it
         if (radial) {
@@ -164,10 +164,12 @@ private:
             return;
         }
         if (vee) {
-            const double wide = std::max(cr * 1.1, hw / cs), y = std::max(0.0, (wide - hw * cs) / sn * cs - hw * sn), floor = cr + B * 0.55; const auto p = [&](double t, double e) { return P2{t * sn + e * cs, t * cs - e * sn}; }; const P2 inner = rods ? P2{(floor - hw * sn) / cs * sn - hw * cs, floor} : P2{0.0001, hw / sn};       // the valley, with a floor over the camshaft
+            const double wide = std::max(cr * 1.1, hw / cs), y = std::max(0.0, (wide - hw * cs) / sn * cs - hw * sn), floor = rods ? cr + B * 0.55 : cr - B * 0.07; const auto p = [&](double t, double e) { return P2{t * sn + e * cs, t * cs - e * sn}; }; const P2 inner = rods || floor > hw / sn ? P2{(floor - hw * sn) / cs * sn - hw * cs, floor} : P2{0.0001, hw / sn};       // the valley, with a floor over the camshaft, or over the crank where the V is wide
             block(both({{wide, 0}, {wide, y}, p(D, hw), p(D, -hw), inner}), {0, hw / sn * 0.4}); sump(wide); return;
         }
-        const double sk = std::max(cr * 1.1, hw), c = s.train == Valvetrain::Overhead ? 0 : cam.y; const Outline plain = s.finned ? Outline{{sk, 0}, {sk, cr * 0.35}, {B * 0.6, foot + B * 0.03}} : sk > hw ? Outline{{sk, 0}, {sk, cr * 0.35}, {hw, cr * 1.05}, {hw, D}} : Outline{{sk, 0}, {hw, D}};
+        // A long stroke swings its rods out further than the bore is wide: there the wall comes in higher up.
+        const auto swing = [&](double y) { double far = 0; for (int a = 30; a <= 120; a += 5) { const double q = R * std::sin(a * RAD); far = std::max(far, q * (1 - (y - R * std::cos(a * RAD)) / std::sqrt(LL * LL - q * q))); } return far + B * 0.14; }; double neck = cr * 1.05; while (swing(neck) > hw) neck += B * 0.05;
+        const double sk = std::max(cr * 1.1, hw), c = s.train == Valvetrain::Overhead ? 0 : cam.y; const Outline plain = s.finned ? Outline{{sk, 0}, {sk, cr * 0.35}, {B * 0.6, foot + B * 0.03}} : sk > hw ? Outline{{sk, 0}, {sk, cr * 0.35}, {hw, neck}, {hw, D}} : Outline{{sk, 0}, {hw, D}};
         Outline right = side ? Outline{{sk, 0}, {face, std::max(B * 0.1, c - B * 0.24)}, {face, D}} : plain; const Outline left = rods ? Outline{{sk, 0}, {std::max(sk, B * 1.04), std::max(B * 0.1, c - B * 0.24)}, {B * 1.04, c + B * 0.14}, {B * 0.86, c + B * 0.42}, {B * 0.60, D - B * 0.10}, {hw, D}} : plain;
         for (size_t j = left.size(); j-- > 0;) right.push_back({-left[j].x, left[j].y});
         block(right, {0, cr}); sump(sk);
@@ -179,7 +181,7 @@ private:
         g.rod({0, 0, 0}, {0, -B * 0.022, 0}, B * (s.diesel ? 0.022 : 0.012), 8); if (!s.diesel) g.box(B * 0.042, -B * 0.028, 0, B * 0.014, B * 0.056, B * 0.022).box(B * 0.018, -B * 0.051, 0, B * 0.062, B * 0.012, B * 0.022);      // the wire in the middle, and the strap the spark jumps to
         const auto plug = g.mesh();
         for (auto& c : place) {
-            const V3 u = beside ? norm(mad(c.u, c.ex, -to * 0.25)) : c.u, at = by(c, D + B * (two || side ? 0.05 : vr ? 0.13 : 0.10), beside ? -to * B * 0.18 : side ? B * 0.40 : 0, s.valves == 2 && !row ? B * 0.14 : 0);                 // beside a row of valves, or between two rows
+            const V3 u = beside ? norm(mad(c.u, c.ex, -to * 0.25)) : c.u, at = by(c, D + B * (two || side ? 0.05 : tight ? 0.13 : 0.10), beside ? -to * B * 0.18 : side ? B * 0.40 : 0, s.valves == 2 && !row ? B * 0.14 : 0);                 // beside a row of valves, or between two rows
             add("plug", plug, frame(at, A, u, cross(A, u)), Style().color(s.diesel ? STEEL : ALLOY).out(c.u * 0.85).quick().lamp()); gas.emplace_back(); gas.back().tip = at; gas.back().lit = {items.back().get()};                  // it stands still, but its light comes and goes
         }
     }
@@ -199,6 +201,14 @@ private:
             turns(add("prop", Geo().put(pg, frame({-xEnd - ahead, 0, 0}, Y, X, Z)).mesh(), still(), Style().color(STEEL).rough(0.5).out({-0.5, 0, 0})), s.propGear);
             return impeller(radial ? length + B * 0.03 : xEnd - B * 0.10);
         }
+        if (s.wheels > 0) {                                                          // two big ones on spokes, heavy at the rim, where weight does most
+            const double r = B * s.wheels, w = B * 0.40; for (double q : {t, -t}) {
+                Geo g; const double x = q * (q == t ? xEnd : nose); round(g, x, q, {{r * 0.90, 0}, {r, 0}, {r, 0}, {r, w}, {r, w}, {r * 0.90, w}, {r * 0.90, w}, {r * 0.90, 0}}, 72); round(g, x, q, {{0, w * 0.1}, {B * 0.34, 0}, {B * 0.34, 0}, {B * 0.34, w}, {B * 0.34, w}, {0, w}}, 28);
+                for (int j = 0; j < 6; ++j) { const double a = j / 6.0 * TURN; const V3 d{0, std::cos(a), std::sin(a)}, m{x + q * w / 2, 0, 0}; g.rod(mad(m, d, B * 0.25), mad(m, d, r * 0.93), B * 0.09, 12); }
+                turns(add("flywheel", g.mesh(), still(), Style().color(IRON).rough(0.5).out(A * (0.35 * q))), 1);
+            }
+            return;
+        }
         Geo g; round(g, xEnd * t, t, {{jr, 0}, {fr * 0.96, 0}, {fr * 0.96, 0}, {fr, e}, {fr, e * 4}, {fr * 0.96, e * 5}, {fr * 0.96, e * 5}, {fr * 0.80, e * 5}, {fr * 0.78, e * 3.6}, {fr * 0.46, e * 3.6}, {fr * 0.44, e * 5}, {jr, e * 5}}, 48);
         for (int j = 0; j < 6; ++j) { const double a = j / 6.0 * TURN; g.put(Geo().lathe({{0, 0}, {fr * 0.07, 0}, {fr * 0.07, 0}, {fr * 0.07, e}, {fr * 0.07, e}, {0, e}}, 10), frame({t * (xEnd + e * 5), std::cos(a) * fr * 0.33, std::sin(a) * fr * 0.33}, Y, X * t, Z)); }
         turns(add("flywheel", g.mesh(), still(), Style().color(IRON).rough(0.35).out(A * (0.35 * t))), 1);
@@ -217,12 +227,12 @@ private:
     // ---- intake: a plenum, and a runner to each port on the cool side --------------------------------
     Geo tank(double r, double l) const { return Geo().lathe({{0, -l}, {r * 0.75, -l}, {r, -l + r * 0.4}, {r, l - r * 0.4}, {r * 0.75, l}, {0, l}}, 24); }
     void inlet() {
-        const int n = static_cast<int>(place.size()); const double flow = B * 0.13, rr = B * (n < 3 ? 0.27 : 0.33); const bool low = lowBlower(), roots = s.blown == Blown::Roots && !s.propeller && !low, side = s.train == Valvetrain::SideValves; const double reach = std::max(span * 0.94, B * 1.1); const V3 M = Y * std::cos(lean * RAD) + S * std::sin(lean * RAD), N = cross(A, M); const double hi = D + B * (two ? -0.46 : 0.217), f = B * (vr ? 1.14 : two ? (s.finned ? 0.67 : 0.575) : 0.56);
-        const double h = (D + B * 0.217) * std::cos(half * RAD) + B * 0.56 * std::sin(half * RAD) + B * 0.62, cool = -f - B * 1.06; const V3 up = vee || flat ? M : side ? S : S * -1;
+        const int n = static_cast<int>(place.size()); const double flow = B * 0.13, rr = B * (n < 3 ? 0.27 : 0.33); const bool low = lowBlower(), wheel = s.wheel && !s.propeller, roots = s.blown == Blown::Roots && !s.propeller && !low && !wheel, side = s.train == Valvetrain::SideValves; const double reach = std::max(span * (s.narrow > 0 ? 1 : 0.94), B * 1.1); const V3 M = Y * std::cos(lean * RAD) + S * std::sin(lean * RAD), N = cross(A, M); const double hi = s.uniflow ? D - R * 2 + B * 0.12 : D + B * (two ? -0.46 : 0.217), f = B * (tight ? 1.14 : two ? (s.finned ? 0.67 : 0.575) : 0.56);
+        const double h = (D + B * 0.217) * std::cos(half * RAD) + B * (tight ? 1.14 : 0.56) * std::sin(half * RAD) + B * 0.62, cool = -f - B * 1.06; const V3 up = vee || flat ? M : side ? S : S * -1;
         const V3 middle = vee ? M * (roots ? blowerAt() - B * 0.32 : h) : flat ? Y * (B * 1.62) : side ? Y * (D + B * 0.34) + S * (face + B * 0.62) : Y * (D + B * (two ? 0.1 : 0.5)) + S * cool;
         // where the air comes in: at the end away from the flywheel, or next to a turbo that sits behind the engine; on a motorcycle behind the plenum or above it, on a Harley at your side
         std::set<int> all; for (auto& c : s.cyl) all.insert(c.bank); const bool beside = vee || flat; const double e = s.blown == Blown::Turbo && beside && all.size() < 2 ? 1 : -1; const V3 fly = roots ? Y * 0.9 : up * (beside ? 0.9 : side ? 0.7 : 0.6);
-        if (!s.propeller) mouth = roots ? Mouth{Y * (blowerAt() + B * 0.40), Y, X * -1, fly, 0, true} : low ? Mouth{{0, blowerAt(), blowerZ() - B * 0.40}, Z * -1, Y * -1, S * -0.6, 0, true} : !across ? Mouth{mad(middle, X, e * reach / 2), X * e, beside ? Z : Y * -1, fly, beside ? std::max(B * 0.34, length + B * 0.16 - reach / 2) : 0, true}
+        if (!s.propeller) mouth = roots ? Mouth{Y * (blowerAt() + B * 0.40), Y, X * -1, fly, 0, true} : low ? Mouth{{0, blowerAt(), blowerZ() - B * 0.40}, Z * -1, Y * -1, S * -0.6, 0, true} : wheel && across ? Mouth{mad(middle, Y, -rr * 0.9), Y * -1, {}, fly, 0, true} : !across ? Mouth{mad(middle, X, e * reach / 2), X * e, beside ? Z : Y * -1, fly, beside ? std::max(B * 0.34, length + B * 0.16 - reach / 2) : 0, true}
             : !vee ? Mouth{mad(middle, S, -rr * 0.9), norm(S * -1 + Y * 0.35), {}, fly, 0, true} : s.train == Valvetrain::Pushrods ? Mouth{mad(middle, A, -back * reach / 2), A * -back, {}, fly, 0, true} : Mouth{mad(middle, M, rr * 0.9), M, {}, fly, 0, true};
         plenum = middle; if (!roots) add("plenum", tank(rr, reach / 2).mesh(), frame(middle, Y, A, S), Style().color(DARK).rough(0.7).out(fly));
         if (s.propeller) add("trunk", Geo().pipe({{drumX + B * 0.30, drum, 0}, {drumX + B * 0.30, h, 0}, {reach / 2 - rr * 0.1, h, 0}}, B * 0.22, B * 0.4, 16).mesh(), here(), Style().color(DARK).rough(0.7).out(M * 0.9));
@@ -230,7 +240,7 @@ private:
             const V3 at = c.axis + middle; std::vector<V3> way;
             if (side) { const V3 p = by(c, D - B * 0.26, face, -B * 0.235); way = {p, mad(p, S, B * 0.22), p + V3{0, B * 0.42, B * 0.40}, p + V3{0, B * 0.55, B * 0.46}}; }
             else {
-                const V3 p = vr ? c.axis + (Y * hi + S * -f) : by(c, hi, -f), o = vr ? S * -1 : c.ex * -1;
+                const V3 p = tight ? head(c, hi, -f) : by(c, hi, -f), o = c.hx * -1;
                 way = roots ? std::vector<V3>{p, mad(p, o, B * 0.27), mad(mad(at, N, c.sign * B * 0.34), M, -B * 0.35), mad(mad(at, N, c.sign * B * 0.34), M, -B * 0.05)}
                     : vee ? std::vector<V3>{p, mad(p, o, B * 0.27), mad(mad(at, N, c.sign * rr * 0.62), M, -rr * 0.75), mad(at, N, c.sign * rr * 0.3)} : flat ? std::vector<V3>{p, mad(p, o, B * 0.62), mad(at, N, c.sign * (hi - B * 0.8)), mad(at, N, c.sign * rr * 0.7)} : std::vector<V3>{p, mad(p, o, B * 0.40), mad(at, S, rr + B * 0.22), mad(at, S, rr * 0.7)};
             }
@@ -245,7 +255,7 @@ private:
 
     // Two rotors that roll on one another without touching, as in the real thing: tips and hollows are cut by the same small circle.
     // On top of a V. Beside a row of cylinders it hangs on the cool side, one rotor above the other, and blows up into the plenum.
-    bool lowBlower() const { return s.blown == Blown::Roots && s.layout == Layout::Inline; }
+    bool lowBlower() const { return s.blown == Blown::Roots && s.layout == Layout::Inline && !s.wheel; }
     double blowerAt() const { return lowBlower() ? D - B * 0.80 : (D + B * 0.62) * 0.94; }
     double blowerZ() const { return lowBlower() ? -B * 1.10 : 0; }
     void blower() {
@@ -255,11 +265,33 @@ private:
         for (int j = 0; j < 32; ++j) { const double t = (j + 0.5) / 32 * TURN; skin.push_back({(std::cos(t) > 0 ? a : -a) + std::cos(t) * rc, std::sin(t) * rc}); }
         shell("blower", Geo().extrude(skin, -l / 2 - B * 0.04, l / 2 + B * 0.04), frame({0, y, z0}, E, F, X * -1), fly);
         if (lowBlower()) add("duct", Geo().pipe({{0, y + B * 0.66, z0}, {0, D + B * 0.02, z0 - B * 0.08}, {0, D + B * 0.32, z0 - B * 0.46}}, B * 0.15, B * 0.2, 14).mesh(), here(), Style().color(COLD).rough(0.5).out(fly));
-        // driven by a belt from the crank
+        // driven by gears or a belt from the crank
+        if (s.geared) {
+            const V3 at = V3{0, y, z0} + E * (a * q0); gears(at, rate, fly); Geo g; g.rod({-back * (xEnd + B * 0.05), 0, 0}, {-l / 2, 0, 0}, B * 0.05, 12); turns(add("snout", g.mesh(), still(), Style().color(IRON).out(fly)), rate, at, true); return;
+        }
         const double r0 = B * 0.40, r1 = r0 / rate, x0 = -back * (xEnd + B * 0.05), zc = z0 + E.z * a * q0, yc = y + E.y * a * q0, way = std::atan2(yc, zc), part = std::acos((r0 - r1) / std::hypot(zc, yc)); Geo p;
         const auto belt = [&](double e) { Outline o; for (int j = 0; j <= 20; ++j) { const double t = way + part + (PI - part) * j / 10; o.push_back({std::cos(t) * (r0 + e), std::sin(t) * (r0 + e)}); } for (int j = 0; j <= 10; ++j) { const double t = way - part + part * j / 5; o.push_back({zc + std::cos(t) * (r1 + e), yc + std::sin(t) * (r1 + e)}); } return o; };
         round(p, x0 - B * 0.06, 1, {{0, 0}, {r1, 0}, {r1, 0}, {r1, B * 0.12}, {r1, B * 0.12}, {0, B * 0.12}}, 22).rod({x0, 0, 0}, {-l / 2, 0, 0}, B * 0.05, 12); turns(add("snout", p.mesh(), still(), Style().color(IRON).out(fly)), rate, {0, yc, zc}, true);
         add("belt", Geo().band(belt(B * 0.035), belt(B * 0.005), -B * 0.045, B * 0.045).mesh(), frame({x0, 0, 0}, Z, Y, X * -1), Style().color(DARK).rough(0.8).out({-0.5 * back, 0.2, 0}));
+    }
+
+    // A row of gears from the crank to what turns rate times as fast at at: the last is that much smaller, and one or three in between fill the way. They mesh as they turn.
+    void gears(V3 at, double rate, V3 fly) {
+        const double x = -back * (xEnd + B * 0.05), s0 = dot(at, S), to = std::hypot(at.y, s0), way = std::atan2(s0, at.y), all = to / (B * 0.01); const int z0 = 40, z1 = static_cast<int>(std::lround(z0 / std::min(rate, 4.0))), many = all - z0 - z1 > 170 ? 3 : 1, zi = std::max(8, static_cast<int>(std::lround((all - z0 - z1) / (2 * many)))); const double one = 2 * to / (z0 + z1 + 2 * many * zi);
+        double turn = 1, far = 0, first = way; int was = 0; for (int k = 0; k < many + 2; ++k) {                       // one: how much wider a gear gets for each tooth. first: where one of its teeth stands
+            const int z = !k ? z0 : k > many ? z1 : zi; const double r = z * one / 2, step = TURN / z; Outline line; Geo g; if (k) { far += (was + z) * one / 2; first = way + PI - ((first - way) / (TURN / was) + 0.5) * step; turn *= -static_cast<double>(was) / z; }
+            for (int j = 0; j < z; ++j) for (const P2 e : {P2{-0.34, -1.1}, P2{-0.15, 0.9}, P2{0.15, 0.9}, P2{0.34, -1.1}}) { const double t = first + (j + e.x) * step, q = r + e.y * one / 2; line.push_back({std::sin(t) * q, std::cos(t) * q}); }
+            g.put(Geo().extrude(line, -B * 0.045, B * 0.045, true, P2{0, 0}), frame({x, 0, 0}, Z, Y, X)); round(g, x - B * 0.07, 1, {{0, 0}, {B * 0.07, 0}, {B * 0.07, 0}, {B * 0.07, B * 0.14}, {B * 0.07, B * 0.14}, {0, B * 0.14}}, 14);
+            turns(add("gear", g.mesh(), still(), Style().color(k % 2 ? BRASS : STEEL).rough(0.3).out(A * (-0.55 * back) + fly * (0.4 * k / (many + 1)))), turn, Y * (std::cos(way) * far) + S * (std::sin(way) * far)); was = z;
+        }
+    }
+    // A supercharger that throws the air outwards: a wheel in a scroll like a turbo's, but on gears. Behind a motorcycle's cylinders, or in front of a V. It blows into the throttle.
+    void scroll() {
+        const V3 axis = across ? A * -back : X, at = across ? Y * (D - B * 1.16) + S * (-B * 1.22) : V3{-xEnd - B * 0.34, B * 1.35, 0}, c = mad(at, axis, B * 0.66), away = across ? S * -1 : Z, fly = across ? S * -0.6 + Y * -0.5 : V3{-0.7, 0.2, 0};
+        const Compressor h = compressor(B, c, axis, Y, away); add("compressor", h.g.mesh(), here(), Style().color(ALLOY).rough(0.25).out(fly));
+        const double dir = dot(axis, A) > 0 ? -1 : 1, gear = -back * (xEnd + B * 0.05); const V3 p = mad(c, axis, -B * 0.84); turns(add("impeller", Geo().put(wheel(B), frame({}, Y, X * dir, Z * -dir)).mesh(), still(), Style().color(STEEL).rough(0.2).out(fly)), s.drive, p, true);
+        Geo q; q.rod({gear, 0, 0}, {dot(mad(c, axis, -B * 0.45), A), 0, 0}, B * 0.05, 12); gears(across ? mad(at, A, -dot(at, A)) : V3{0, at.y, 0}, s.drive, fly); turns(add("snout", q.mesh(), still(), Style().color(IRON).out(fly)), s.drive, mad(at, A, -dot(at, A)), true);
+        fed = Cold{h.mouth, h.out, Y, axis, true, mad(fly, axis, -0.25)};
     }
 
     // ---- rotary: housings, rotors, eccentric shaft ----------------------------------------------------------
@@ -284,7 +316,7 @@ private:
             Item* it = add("rotor", rm, at, Style().rough(0.3).out(out).quick().lamp());
             const double al = (phase0 - 90) * RAD; const V3 c{x, V(e) * std::cos(al), V(e) * std::sin(al)}; shaft.rod(c + V3{V(-wide * 0.42), 0, 0}, c + V3{V(wide * 0.42), 0, 0}, V(Rr * 0.26), 26);
             wankel.push_back({x, phase0, it, r}); fitChambers(*this, tin, spark, x, r, bulge.x, bulge.y, reach, thick, out);
-            Place p; p.i = r; p.x = x; p.ex = Z; p.u = Y; port.push_back({{x, -bulge.y, bulge.x}, Z, p});
+            Place p; p.i = r; p.x = x; p.ex = p.hx = Z; p.u = p.hu = Y; port.push_back({{x, -bulge.y, bulge.x}, Z, p});
             runner(r, {{x, bulge.y, bulge.x}, {x, bulge.y, V(Rr * 1.42)}, {x, V(Rr * 0.95), V(Rr * 1.55)}, {x, V(Rr * 1.30), V(Rr * 1.55)}}, V(Rr * 0.11), V(Rr * 0.24), {0, 0.5, 0.2}, 0.6);
         }
         add("plenum", tank(V(Rr * 0.22), span * 0.45).mesh(), frame({0, V(Rr * 1.42), V(Rr * 1.55)}, Y, X, Z), Style().color(DARK).rough(0.7).out({0, 0.6, 0.2})); mouth = {{-span * 0.45, V(Rr * 1.42), V(Rr * 1.55)}, X * -1, Y * -1, {0, 0.6, 0.2}, 0, true};
@@ -305,7 +337,7 @@ public:
     // ---- the exhaust and the way in, rebuilt every time a part changes ---------------------------------------------
     void exhaust(const std::vector<PipeSpec>& sections, const Parts& parts) {
         std::map<size_t, double> had; for (auto& it : exhaustItems) had[it->key] = it->fresh; std::map<std::string, int> count; std::vector<Item*> made; const auto last = [](const Item& it) { return std::max(0.0, it.out.x); };
-        exhaustItems.clear(); tips.clear(); wheels.clear(); cold.clear(); line.clear(); logs.clear(); waves.clear(); cushion = {}; low = engineLow;
+        exhaustItems.clear(); tips.clear(); wheels.clear(); cold.clear(); if (fed) cold.push_back(*fed); line.clear(); logs.clear(); waves.clear(); cushion = {}; low = engineLow;
         Pipes(*this, sections, parts).fit(); Intake(*this, parts).fit();
         // Only what was not there before drops in: the front ones first, each from its own side. A slider stretches parts, it doesn't make new ones.
         for (auto& it : exhaustItems) {
@@ -327,7 +359,7 @@ public:
     void pose(int k) {
         const double back = went * (1 - at[k]), now = deg - back, turn = run - back * RAD, ahead = more - back * RAD * (st.pulley - 1);
         for (auto& t : turning) { const double a = (t.belt ? turn + ahead : turn) * t.rate, c = std::cos(a), q = std::sin(a); M4& m = t.it->home; set(m, 1, {S.x * q, c, S.z * q}); set(m, 2, {S.x * c, -q, S.z * c}); set(m, 3, t.at); }
-        if (s.kind == Kind::Rotary) turnRotors(now); else { movePistons(now); moveValves(*this, now); }
+        if (s.kind == Kind::Rotary) turnRotors(now); else { movePistons(now); moveValves(*this, now, s.hitMiss && st.gas && st.gas[snap::propped] > 0); }
         turnWheels(*this, 1 - at[k]); flapLips(*this, st, 1 - at[k]); each([&](Item& it) { if (it.quick) stand(it); });
     }
     void pop(int bank, double size) { for (auto& t : tips) if (t.bank == bank || tips.size() == 1 || (tips.size() == 2 && flicker(100 + t.bank) < 0.5)) { t.life = 1; t.size = std::max(0.12, size) * 0.42; } }

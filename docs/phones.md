@@ -4,7 +4,7 @@ Manifold for Android phones and tablets, and for iPhone and iPad. They are nativ
 
 | | | |
 |---|---|---|
-| ![A Ferrari 458 at 8,670 rpm in fourth gear](screenshots/app-drive.jpg) | ![Changing the exhaust of a BMW M3 while it revs](screenshots/app-build.jpg) | ![Choosing from 62 engines](screenshots/app-garage.jpg) |
+| ![A Ferrari 458 at 8,670 rpm in fourth gear](screenshots/app-drive.jpg) | ![Changing the exhaust of a BMW M3 while it revs](screenshots/app-build.jpg) | ![Choosing from 74 engines](screenshots/app-garage.jpg) |
 
 ## Install
 

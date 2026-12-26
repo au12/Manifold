@@ -20,7 +20,7 @@ enum Param { P_THROTTLE, P_BRAKE, P_CLUTCH, P_VOLUME, P_MIC, P_PACE, P_TUNNEL, P
 
 class Host {
 public:
-    static constexpr int SNAP = 1324, BLOCK = 1024;          // floats in a snapshot, frames in one render at most
+    static constexpr int SNAP = 1404, BLOCK = 1024;          // floats in a snapshot, frames in one render at most
     std::unique_ptr<Engine> engine;
     Studio studio;
     Parts  parts;
@@ -88,7 +88,7 @@ public:
         int flags = 0; int bit = 0;
         for (bool b : {t.running, t.limiter, t.shifting, t.clutchSlip, t.traction, t.launch, t.automatic, t.tcOn, t.cam2, tooFast, studio.tunnel.load(), t.cranking}) flags |= b << bit++;
         tooFast = false;
-        const int nc = std::min(12, e.cylinders()), nh = std::min(12, e.headerCount()), nb = e.bankCount(), ns = std::min<int>(12, static_cast<int>(f.pipes.size()));
+        const int nc = std::min(16, e.cylinders()), nh = std::min(16, e.headerCount()), nb = e.bankCount(), ns = std::min<int>(12, static_cast<int>(f.pipes.size()));
         const double head[] = {t.rpm, t.throttle, t.pedal, t.brake, t.clutch, t.map, t.boost, t.kmh, t.kw, t.nm, t.slip, t.g, static_cast<double>(t.gear), static_cast<double>(flags),
                                t.valve, t.egt, e.crankDeg(), e.cycleDeg(), std::fmod(e.seconds(), 1000.0), studio.carX, studio.distance(), studio.doppler(),
                                static_cast<double>(nc), static_cast<double>(nh), static_cast<double>(nb), static_cast<double>(ns), static_cast<double>(f.crossAfter),
@@ -96,20 +96,20 @@ public:
         for (int i = 0; i < 32; ++i) snap[i] = static_cast<float>(head[i]);
         auto put = [&](int at, double v) { snap[at] = static_cast<float>(v); };
         for (int i = 0; i < nc; ++i) { put(32 + i * 4, e.cylPressure(i) * 1e-5); put(33 + i * 4, e.cylTemp(i)); put(34 + i * 4, e.cylGlow(i)); }
-        for (int h = 0; h < nh; ++h) for (int k = 0; k < 8; ++k) put(80 + h * 8 + k, e.headerWave(h, (k + 0.5) / 8) * 1e-5);
-        for (int k = 0; k < ns; ++k) { const PipeSpec& p = f.pipes[k]; put(176 + k * 4, p.len); put(177 + k * 4, p.dia); put(178 + k * 4, static_cast<int>(p.part)); put(179 + k * 4, p.valved); }
-        for (int b = 0; b < std::min(2, nb); ++b) for (int k = 0; k < ns; ++k) for (int j = 0; j < 4; ++j) put(224 + (b * 12 + k) * 4 + j, e.pipeWave(b, k, (j + 0.5) / 4) * 1e-5);
-        for (int i = 0; i < Engine::PV; ++i) snap[320 + i] = e.pv[i];
+        for (int h = 0; h < nh; ++h) for (int k = 0; k < 8; ++k) put(96 + h * 8 + k, e.headerWave(h, (k + 0.5) / 8) * 1e-5);
+        for (int k = 0; k < ns; ++k) { const PipeSpec& p = f.pipes[k]; put(224 + k * 4, p.len); put(225 + k * 4, p.dia); put(226 + k * 4, static_cast<int>(p.part)); put(227 + k * 4, p.valved); }
+        for (int b = 0; b < std::min(2, nb); ++b) for (int k = 0; k < ns; ++k) for (int j = 0; j < 4; ++j) put(272 + (b * 12 + k) * 4 + j, e.pipeWave(b, k, (j + 0.5) / 4) * 1e-5);
+        for (int i = 0; i < Engine::PV; ++i) snap[368 + i] = e.pv[i];
         for (uint32_t i = 0; i < 32 && i < e.eventCount; ++i) {
             const FireEvent& v = e.events[(e.eventCount - 1 - i) & 255];
-            put(500 + i * 3, e.seconds() - v.t); put(501 + i * 3, v.cyl); put(502 + i * 3, v.kind);
+            put(548 + i * 3, e.seconds() - v.t); put(549 + i * 3, v.cyl); put(550 + i * 3, v.kind);
         }
-        for (int i = 0; i < nc; ++i) for (int k = 0; k < 4; ++k) put(596 + i * 4 + k, e.intakeWave(i, (k + 0.5) / 4) * 1e-5);
-        put(644, e.ventNow()); put(645, e.sparkNow());
-        put(646, e.bagNow()); put(647, e.lipsNow()); for (int k = 0; k < 32; ++k) put(648 + k, e.lipsAt(k));      // the fart engine's cushion
-        put(680, e.wheelNow()); put(681, e.pulleyNow());
-        for (int i = 0; i < nc; ++i) { const auto g = e.cylGas(i); for (int k = 0; k < Engine::GAS; ++k) put(700 + i * 7 + k, g[k]); put(706 + i * 7, e.cylSpark(i)); }
-        for (int k = 0; k < Engine::NOTES; ++k) for (int j = 0; j < Engine::GAS; ++j) snap[784 + k * Engine::GAS + j] = e.notes[k][j];
+        for (int i = 0; i < nc; ++i) for (int k = 0; k < 4; ++k) put(644 + i * 4 + k, e.intakeWave(i, (k + 0.5) / 4) * 1e-5);
+        put(708, e.ventNow()); put(709, e.sparkNow());
+        put(710, e.bagNow()); put(711, e.lipsNow()); for (int k = 0; k < 32; ++k) put(712 + k, e.lipsAt(k));      // the fart engine's cushion
+        put(744, e.wheelNow()); put(745, e.pulleyNow()); put(746, e.proppedNow());
+        for (int i = 0; i < nc; ++i) { const auto g = e.cylGas(i); for (int k = 0; k < Engine::GAS; ++k) put(752 + i * 7 + k, g[k]); put(758 + i * 7, e.cylSpark(i)); }
+        for (int k = 0; k < Engine::NOTES; ++k) for (int j = 0; j < Engine::GAS; ++j) snap[864 + k * Engine::GAS + j] = e.notes[k][j];
     }
 
     // What the walk through the simulation (show.hpp) draws: everything about cylinder 1, the waves in its pipe all the way to the tip, and one cycle at five places.
@@ -117,7 +117,7 @@ public:
     void inside(float* o) const {
         std::fill(o, o + INSIDE, 0.0f); if (!engine) return;
         const Engine& e = *engine; const Fitted& f = e.system(); const Engine::Inside c = e.inside(0); const Telemetry t = e.telemetry();
-        const int nc = std::min(12, e.cylinders()), ns = std::min<int>(12, static_cast<int>(f.pipes.size()));
+        const int nc = std::min(16, e.cylinders()), ns = std::min<int>(12, static_cast<int>(f.pipes.size()));
         const double head[] = {std::fmod(e.seconds(), 8.0), e.crankDeg(), t.rpm, static_cast<double>(nc), c.after, c.P * 1e-5, c.T, c.V * 1e6, c.m * 1e6, c.fresh, c.xb, static_cast<double>(c.burning), c.start, c.dur, c.Q, c.ex, c.in, c.out * 1e3,
                                t.map, t.boost, e.soundSpeed(), static_cast<double>(ns), t.throttle, static_cast<double>(t.running), studio.pace, held, e.spec.cyl[0].headerLen, e.spec.headerDia};
         for (size_t i = 0; i < sizeof head / sizeof *head; ++i) o[i] = static_cast<float>(head[i]);

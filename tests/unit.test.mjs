@@ -10,14 +10,14 @@ const mod = new WebAssembly.Module(bytes), need = {}; for (const i of WebAssembl
 const fresh = () => { const x = new WebAssembly.Instance(mod, need).exports; x._initialize?.(); return x; };
 const at = (id) => engines.findIndex((e) => e.id === id);
 const { S, FLAG, PARTS, TUNE } = await js('audio.js'), { EngineModel } = await js('model.js');
-const snap = (x) => new Float32Array(x.memory.buffer, x.fo_snapshot(), 645).slice();
+const snap = (x) => new Float32Array(x.memory.buffer, x.fo_snapshot(), 709).slice();
 const run = (x, secs) => { let peak = 0; for (let i = 0; i < secs * 375; i++) { const p = x.fo_render(128), a = new Float32Array(x.memory.buffer, p, 256); for (const v of a) { assert.ok(Number.isFinite(v)); peak = Math.max(peak, Math.abs(v)); } } return peak; };
 // The drawing of engine i, with the exhaust that the simulation x has for it.
-const all = (x) => new Float32Array(x.memory.buffer, x.fo_snapshot(), 1324).slice();
+const all = (x) => new Float32Array(x.memory.buffer, x.fo_snapshot(), 1404).slice();
 const drawing = (x, i) => { const f = all(x), m = new EngineModel({ mesh: (g) => ({ g, free() {} }) }, engines[i]); m.crossAt = f[S.cross]; m.exhaust(Array.from({ length: f[S.sections] }, (_, k) => { const [len, dia, part, valved] = f.subarray(S.section + k * 4); return { len, dia, part, valved }; }), { pipe: 1, tip: 1 }); return m; };
 
-test('sixty-two engines, each with what the screen needs', () => {
-  assert.equal(engines.length, 62);
+test('seventy-four engines, each with what the screen needs', () => {
+  assert.equal(engines.length, 74);
   for (const e of engines) { assert.match(e.id, /^[a-z0-9-]+$/); assert.ok(e.name && e.code && e.years && e.note && e.hp > 0 && e.scale > 0, e.id); assert.ok(e.levels.every((l) => l > 0 && Number.isFinite(l)), e.id); assert.ok(e.note.length < 190, `${e.id} note is ${e.note.length} long`); assert.doesNotMatch(e.note, /—/); }
 });
 test('every engine has a portrait of its own, and the image is built with the tool that draws it', async () => {
@@ -92,7 +92,7 @@ test('in slow motion the spark comes first and then the flame, and a rotary keep
 test('the charge keeps turning over while the piston stands still at the bottom, and never jumps', () => {
   const x = fresh(); let slowest = 9, fastest = 0;
   for (const [i, e] of engines.entries()) if (e.kind !== 'rotary') {
-    x.fo_select(i, ...e.levels); const m = drawing(x, i), c = m.cycle, two = c === 360, s = new Float32Array(1324); s[S.rpm] = 900; s[S.cycle] = c; s[S.spark] = two ? 350 : 700; e.cyl.forEach((_, k) => s.set([1, 350, 1, 0, 0.2, 0.2, -1], S.gas + k * 7));
+    x.fo_select(i, ...e.levels); const m = drawing(x, i), c = m.cycle, two = c === 360, s = new Float32Array(1404); s[S.rpm] = 900; s[S.cycle] = c; s[S.spark] = two ? 350 : 700; e.cyl.forEach((_, k) => s.set([1, 350, 1, 0, 0.2, 0.2, -1], S.gas + k * 7));
     // from when most of it is in until it burns, a degree at a time: how far it turns, in radians
     let was; for (let deg = two ? 165 : 450; deg < c + 40; deg++) {
       s[S.crank] = deg % c; m.update({ deg, by: 1, fresh: 1, heat: 0, load: 0.8, fuel: 1, late: 0, spool: 0, vent: 0, explode: 0, rock: 0, gas: s }, 1 / 60); const { g } = m.gas[0].space, now = deg < c ? g[3] : g[6];

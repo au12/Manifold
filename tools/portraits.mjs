@@ -18,7 +18,7 @@ export const PAINT = {
   'skyline-r34': { cover: RED }, 'audi-rs3': { cover: RED }, 'evo-ix': { cover: RED }, 'honda-s2000': { cover: RED }, 'integra-type-r': { cover: RED }, 'ferrari-458': { plenum: RED, cover: RED }, 'ferrari-f40': { cover: RED }, 'ferrari-812': { plenum: RED, cover: RED }, 'dodge-viper': { plenum: RED, cover: RED }, 'subaru-sti': { plenum: RED, runner: RED },
   hellcat: { block: ORANGE }, 'gasser-55': { block: ORANGE, head: ORANGE, case: ORANGE, cover: CHROME }, 'mustang-69': { block: BLUE, head: BLUE, case: BLUE, cover: CHROME }, 'john-deere-b': { block: GREEN, head: GREEN, case: GREEN, cover: GREEN },
   'bmw-435i': { cover: BLACK }, 'bmw-m3-e46': { cover: BLACK }, 'bmw-m3-e92': { cover: BLACK }, 'golf-gti': { cover: BLACK }, 'vw-cc': { cover: BLACK }, 'golf-tdi': { cover: BLACK }, 'mustang-gt': { cover: BLACK }, spitfire: { cover: BLACK, head: BLACK, block: BLACK, case: BLACK },
-  'alfa-156-gta': { runner: CHROME }, 'volvo-fh': { block: SAGE, head: SAGE, case: SAGE }, cummins: { block: BLACK, head: BLACK, case: BLACK },
+  'alfa-156-gta': { runner: CHROME }, 'volvo-fh': { block: SAGE, head: SAGE, case: SAGE }, 'detroit-8v71': { block: SAGE, head: SAGE, case: SAGE }, cummins: { block: BLACK, head: BLACK, case: BLACK },
 };
 const norm = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
@@ -38,7 +38,7 @@ export function portrait(m, paint = PAINT[m.spec.id]) {
     const { p, n } = it.mesh.g, M = it.m, P = new Float32Array(p.length), N = new Float32Array(p.length);
     for (let q = 0; q < p.length; q += 3) {
       const x = M[0] * p[q] + M[4] * p[q + 1] + M[8] * p[q + 2] + M[12], y = M[1] * p[q] + M[5] * p[q + 1] + M[9] * p[q + 2] + M[13], z = M[2] * p[q] + M[6] * p[q + 1] + M[10] * p[q + 2] + M[14], d = x * bx + y * by + z * bz, f = 6 / (6 - d), u = (x * rx + z * rz) * f, v = (x * ux + y * uy + z * uz) * f;
-      P[q] = u; P[q + 1] = v; P[q + 2] = d; if (u < x0) x0 = u; if (u > x1) x1 = u; if (v < y0) y0 = v; if (v > y1) y1 = v;
+      P[q] = u; P[q + 1] = v; P[q + 2] = f; if (u < x0) x0 = u; if (u > x1) x1 = u; if (v < y0) y0 = v; if (v > y1) y1 = v;
       const a = M[0] * n[q] + M[4] * n[q + 1] + M[8] * n[q + 2], b = M[1] * n[q] + M[5] * n[q + 1] + M[9] * n[q + 2], c = M[2] * n[q] + M[6] * n[q + 1] + M[10] * n[q + 2], l = Math.hypot(a, b, c) || 1; N[q] = a / l; N[q + 1] = b / l; N[q + 2] = c / l;
     }
     seen.push({ P, N, I: it.mesh.g.i, color: paint?.[it.name] || (it.layer === 'shell' && CAST[it.name]) || it.color });
@@ -50,7 +50,7 @@ export function portrait(m, paint = PAINT[m.spec.id]) {
       const lx = Math.max(0, Math.ceil(ax + Math.min(0, ex, gx) - 0.5)), hx = Math.min(w - 1, Math.floor(ax + Math.max(0, ex, gx) - 0.5)), ly = Math.max(0, Math.ceil(ay + Math.min(0, ey, gy) - 0.5)), hy = Math.min(h - 1, Math.floor(ay + Math.max(0, ey, gy) - 0.5));
       for (let y = ly; y <= hy; y++) for (let x = lx; x <= hx; x++) {
         const X = x + 0.5 - ax, Y = y + 0.5 - ay, u = (X * gy - Y * gx) / area, v = (ex * Y - ey * X) / area, t = 1 - u - v; if (u < 0 || v < 0 || t < 0) continue;
-        const z = P[a + 2] * t + P[b + 2] * u + P[c + 2] * v, at = y * w + x; if (z <= Z[at]) continue; Z[at] = z; id[at] = part + 1;
+        const z = 6 - 6 / (P[a + 2] * t + P[b + 2] * u + P[c + 2] * v), at = y * w + x; if (z <= Z[at]) continue; Z[at] = z; id[at] = part + 1;
         let i = N[a] * t + N[b] * u + N[c] * v, j = N[a + 1] * t + N[b + 1] * u + N[c + 1] * v, o = N[a + 2] * t + N[b + 2] * u + N[c + 2] * v; const s = (i * bx + j * by + o * bz < 0 ? -1 : 1) / (Math.hypot(i, j, o) || 1); i *= s; j *= s; o *= s;
         const lit = Math.max(0, i * light[0] + j * light[1] + o * light[2]), rim = (1 - (i * bx + j * by + o * bz)) ** 3, f = 0.34 + 0.86 * lit + 0.22 * rim, shine = lit ** 24 * 0.16;
         for (let r = 0; r < 3; r++) C[at * 3 + r] = color[r] * f + shine; F[at * 3] = i; F[at * 3 + 1] = j; F[at * 3 + 2] = o;
@@ -67,7 +67,7 @@ export function portrait(m, paint = PAINT[m.spec.id]) {
   return out;
 }
 
-// ---- as a PNG of at most 128 colours: a third of the size, and nobody can tell at this one ---------------------------------
+// ---- as a PNG of at most 64 colours: a quarter of the size, and nobody can tell at this one ---------------------------------
 // The colours come from halving the box that is spread widest, until there are enough.
 function reduce(rgba, most) {
   const count = new Map(), px = new Uint32Array(rgba.buffer, rgba.byteOffset, rgba.length / 4), near = (v) => ((v & 255) >> 2 << 2 | (v >> 8 & 255) >> 2 << 10 | (v >> 16 & 255) >> 2 << 18 | (v >>> 24) << 24) >>> 0;
@@ -80,6 +80,6 @@ function reduce(rgba, most) {
 const CRC = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
 export function png(rgba) {
   const chunk = (t, d) => { const b = Buffer.concat([Buffer.from(t), Buffer.from(d)]); let c = 0xffffffff; for (const v of b) c = CRC[(c ^ v) & 255] ^ (c >>> 8); const o = Buffer.alloc(8 + b.length); o.writeUInt32BE(d.length, 0); b.copy(o, 4); o.writeUInt32BE((c ^ 0xffffffff) >>> 0, 4 + b.length); return o; };
-  const { colors, index } = reduce(rgba, 128), head = Buffer.alloc(13), raw = Buffer.alloc((W + 1) * H); head.writeUInt32BE(W, 0); head.writeUInt32BE(H, 4); head.set([8, 3, 0, 0, 0], 8); for (let y = 0; y < H; y++) raw.set(index.subarray(y * W, (y + 1) * W), y * (W + 1) + 1);
+  const { colors, index } = reduce(rgba, 64), head = Buffer.alloc(13), raw = Buffer.alloc((W + 1) * H); head.writeUInt32BE(W, 0); head.writeUInt32BE(H, 4); head.set([8, 3, 0, 0, 0], 8); for (let y = 0; y < H; y++) raw.set(index.subarray(y * W, (y + 1) * W), y * (W + 1) + 1);
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('PLTE', colors.flatMap((c) => c.slice(0, 3))), chunk('tRNS', colors.map((c) => c[3])), chunk('IDAT', deflateSync(raw, { level: 9 })), chunk('IEND', [])]);
 }

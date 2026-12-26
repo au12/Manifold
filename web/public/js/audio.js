@@ -102,5 +102,5 @@ function wav(chunks) {
 // Named places in a snapshot, see fo_snapshot().
 export const S = { rpm: 0, throttle: 1, pedal: 2, brake: 3, clutch: 4, map: 5, boost: 6, kmh: 7, kw: 8, nm: 9, slip: 10, g: 11, gear: 12, flags: 13, valve: 14, egt: 15,
   crank: 16, cycle: 17, seconds: 18, carX: 19, distance: 20, doppler: 21, cyls: 22, headers: 23, banks: 24, sections: 25, cross: 26, events: 27, load: 28, heat: 29, spool: 30, redline: 31,
-  cyl: 32, header: 80, section: 176, pipe: 224, pv: 320, event: 500, intake: 596, vent: 644, spark: 645, bag: 646, lips: 647, wheel: 680, pulley: 681, gas: 700, notes: 784 };
+  cyl: 32, header: 96, section: 224, pipe: 272, pv: 368, event: 548, intake: 644, vent: 708, spark: 709, bag: 710, lips: 711, wheel: 744, pulley: 745, propped: 746, gas: 752, notes: 864 };
 export const FLAG = { running: 1, limiter: 2, shifting: 4, slipping: 8, traction: 16, launch: 32, automatic: 64, tc: 128, cam2: 256, tooFast: 512, tunnel: 1024, cranking: 2048 };

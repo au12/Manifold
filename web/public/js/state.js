@@ -36,7 +36,7 @@ export function fromLink(hash, engines) {
 }
 // How far each tune slider goes, for this engine.
 export const RANGE = {
-  idle: (e) => [e.tune.idle * 0.75, e.tune.idle * 1.8], redline: (e) => [e.tune.redline * 0.6, e.tune.redline * 1.25], boost: (e) => [0, Math.max(1, e.tune.boost * 1.8, ...e.kits.map((k) => (k.tune.boost || 0) * 1.15))], spool: () => [0.2, 2.2], whistle: () => [0, 2.5],
+  idle: (e) => [e.tune.idle * 0.75, e.tune.idle * 1.8], redline: (e) => [e.tune.redline * 0.6, e.tune.redline * 1.25], boost: (e) => [e.uniflow ? e.tune.boost * 0.5 : 0, Math.max(e.uniflow ? 0 : 1, e.tune.boost * 1.8, ...e.kits.map((k) => (k.tune.boost || 0) * 1.15))], spool: () => [0.2, 2.2], whistle: () => [0, 2.5],
   crackle: () => [0, 1.6], popLoud: () => [0, 2.5], popSharp: (e) => (e.flap ? [0.25, 1.3] : [0.35, 2.5]), popWindow: () => [0.3, 8], popFrom: () => [0.05, 0.8], brap: () => [0, 1], launch: () => [0.05, 0.95], lope: () => [0, 1], flywheel: () => [0.4, 2], finalDrive: () => [0.7, 1.5],
 };
 

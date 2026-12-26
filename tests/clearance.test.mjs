@@ -18,7 +18,7 @@ const HOLDS = pairs({ block: 'case liner piston rod crank camshaft pushrod valve
 // the parts of one cylinder
 const CYLINDER = pairs({ piston: 'rod', liner: 'piston rod valve', fins: 'liner piston rod valve', flange: 'header stub', housing: 'chamber rotor', chamber: 'rotor' });
 // one bolted or welded to the next, on the same bank or between the two
-const JOINED = pairs({ crank: 'flywheel pulley prop impeller', plenum: 'runner trunk throttle charge duct', blower: 'throttle scoop duct', throttle: 'hose charge', hose: 'filter airbox compressor', charge: 'compressor blowoff', header: 'log merge ring collector pipe', turbine: 'log merge join', join: 'merge collector muffler', ring: 'pipe', bag: 'pipe neck', neck: 'lip' });
+const JOINED = pairs({ crank: 'flywheel pulley prop impeller', plenum: 'runner trunk throttle charge duct hose', blower: 'throttle scoop duct', throttle: 'hose charge', hose: 'filter airbox compressor', charge: 'compressor blowoff', header: 'log merge ring collector pipe', turbine: 'log merge join', gear: 'gear crank snout pulley', join: 'merge collector muffler pipe cat', compressor: 'impeller snout', snout: 'impeller', ring: 'pipe', bag: 'pipe neck', neck: 'lip' });
 const SECTION = new Set(['pipe', 'collector', 'cat', 'resonator', 'muffler', 'tip', 'chamberpipe']);
 function belong(a, b) {
   const p = `${a.name} ${b.name}`, bank = a.bank === undefined || b.bank === undefined || a.bank === b.bank, one = SECTION.has(a.name), two = SECTION.has(b.name);
@@ -49,7 +49,7 @@ function build(i, choice) {
 const stand = (m, deg, explode = 0, gas = null) => m.update({ deg, explode, gas, heat: 0, load: 0, fuel: 0, late: 0, spool: 0, rock: 0 }, 0.016);
 
 // ---- one engine, with one exhaust or all of them ---------------------------------------------------------------------------
-const MOVES = new Set(['piston', 'rod', 'valve', 'crank', 'camshaft', 'rotor', 'prop', 'spring', 'lobe', 'pushrod', 'rocker', 'impeller', 'snout']), CASTINGS = new Set(['liner', 'head', 'cover', 'block', 'case', 'fins']);
+const MOVES = new Set(['piston', 'rod', 'valve', 'crank', 'camshaft', 'rotor', 'prop', 'spring', 'lobe', 'pushrod', 'rocker', 'impeller', 'snout', 'gear']), CASTINGS = new Set(['liner', 'head', 'cover', 'block', 'case', 'fins']);
 const box = (it) => { const s = solid(it.mesh).box, M = it.m, o = []; for (let r = 0; r < 3; r++) { let c = M[12 + r], h = 0; for (let k = 0; k < 3; k++) { c += M[k * 4 + r] * (s[k] + s[k + 3]) / 2; h += Math.abs(M[k * 4 + r]) * (s[k + 3] - s[k]) / 2; } o.push(c - h, c + h); } return o; };
 function look(i, list = Object.entries(choices(engines[i])), spoil = null) {
   const found = [], named = (it) => (it.cyl === undefined ? it.name : `${it.name} ${it.cyl + 1}`);
@@ -79,7 +79,7 @@ function look(i, list = Object.entries(choices(engines[i])), spoil = null) {
       }
     }
     // the fart engine's cushion, empty and with its lips wide open
-    if (m.cushion) { const s = new Float32Array(1324); s.fill(1, S.lips, S.lips + 33); stand(m, 7, 0, s); check(gas, null, 'its cushion empty'); check(gas, rest, 'its cushion empty'); }
+    if (m.cushion) { const s = new Float32Array(1404); s.fill(1, S.lips, S.lips + 33); stand(m, 7, 0, s); check(gas, null, 'its cushion empty'); check(gas, rest, 'its cushion empty'); }
     // taken apart, flames and air still come out of a pipe
     stand(m, 7, 1); for (const t of [...m.tips, ...m.breath]) {
       let near = Infinity; for (const it of m.exhaustItems) if (it.layer === 'solid') { const { p } = it.mesh.g, M = it.m; for (let k = 0; k < p.length; k += 3) near = Math.min(near, Math.hypot(...[0, 1, 2].map((r) => M[r] * p[k] + M[4 + r] * p[k + 1] + M[8 + r] * p[k + 2] + M[12 + r] - t.it.m[12 + r]))); }

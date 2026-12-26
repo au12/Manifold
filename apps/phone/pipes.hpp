@@ -6,6 +6,20 @@
 
 namespace draw {
 
+// A compressor: its scroll, wound around axis in front of c, which blows along blow on its away side. Its mouth is at the end of the axis. And the wheel in it, its nose along y.
+struct Compressor { Geo g; V3 out, mouth; };
+inline std::vector<P2> inBores(double B, std::vector<P2> p) { for (P2& q : p) { q.x *= B; q.y *= B; } return p; }
+inline Compressor compressor(double B, V3 c, V3 axis, V3 blow, V3 away) {
+    Compressor o; std::vector<V3> way; const V3 c2 = mad(c, axis, B * -0.66); const double ring = B * 0.40; for (int j = 0; j <= 26; ++j) { const double a = (36 + j * 12.46) * PI / 180; way.push_back(c2 + (away * (std::cos(a) * ring) + blow * (std::sin(a) * ring))); } way.push_back(c2 + (away * ring + blow * (B * 0.24))); way.push_back(c2 + (away * ring + blow * (B * 0.50)));
+    o.g.tube(way, [&](double t) { return B * mix(0.06, 0.165, std::min(1.0, t * 1.1)); }, 14, 56).put(Geo().lathe(inBores(B, {{0, -0.47}, {0.32, -0.47}, {0.37, -0.54}, {0.37, -0.76}, {0.31, -0.86}, {0.30, -1.0}, {0.34, -1.02}, {0.34, -1.06}, {0.28, -1.06}, {0.28, -1.06}, {0.27, -0.82}, {0.27, -0.82}, {0, -0.82}}), 28), frame(c, Y, axis, cross(axis, Y)));
+    o.out = way.back(); o.mouth = mad(c, axis, B * -1.06); return o;
+}
+inline Geo wheel(double B) {
+    Geo w; w.lathe(inBores(B, {{0, 0.20}, {0.045, 0.17}, {0.075, 0.08}, {0.24, 0.015}, {0.24, 0}, {0, 0}}), 20);
+    for (int i = 0; i < 9; ++i) { const double a = i / 9.0 * TURN; const V3 d{std::cos(a), 0, std::sin(a)}, t = cross(Y, d), e = norm(d + t * 0.2), f = norm(Y + t * 0.55); w.put(Geo().box(0, 0, 0, B * 0.17, B * 0.13, B * 0.014), frame(d * (B * 0.150) + V3{0, B * 0.085, 0}, e, f, norm(cross(e, f)))); }
+    return w;
+}
+
 class Pipes {
 public:
     using Port = Body::Port; using Section = Body::Section; using Points = std::vector<V3>;
@@ -14,13 +28,16 @@ public:
         r = B * (parts.manifold ? 0.150 : 0.140); gap = r * 2.12; bend = B * 0.32; clear = m.cr * 1.15 + B * 0.07;                       // clear: past the crankcase and the flywheel
         kind = m.crossAt >= 0 ? (parts.mid == 2 ? 1 : parts.mid == 3 ? 2 : m.s.cross) : 0;                                                  // 1 an X between the two sides, 2 an H
         const PipeSpec* big = &sections[0]; for (auto& q : sections) if (q.part == Part::Pipe || q.part == Part::Collector) { big = &q; break; }
-        double fat = 0; for (auto& q : sections) if (q.part == Part::Chamber) fat = std::max(fat, q.dia);
+        std::set<int> all; for (auto& q : m.port) all.insert(q.c.bank);
+        lanes = m.across && !m.vee && all.size() > 2;                                                                                     // lanes: a motorcycle with a pipe for each cylinder
+        double fat = 0; for (auto& q : sections) if (q.part == Part::Chamber || lanes) fat = std::max(fat, q.dia);
         unit = fat > 0 ? B * 0.56 / fat : B * clamp(0.30 * big->dia / m.s.bore, 0.16, 0.33) / big->dia; main = rad(*big);
     }
 
     void fit() {
         std::set<int> all; for (auto& q : m.port) all.insert(q.c.bank);
         const bool many = all.size() > 1, turbo = sections[0].part == Part::Turbo;
+        if (lanes) return sideBySide();
         if (all.size() > 2) return stubs();
         if (m.radial) return ring();
         if (m.across) return m.place.size() > 1 && !m.vee ? underneath() : m.vee ? astride() : single();
@@ -28,18 +45,18 @@ public:
         if (m.vee && !many) return centre();
         for (int bank : all) {
             Bank b; b.no = bank; for (auto& q : m.port) if (q.c.bank == bank) b.list.push_back(&q);
-            std::stable_sort(b.list.begin(), b.list.end(), [](auto* a, auto* c) { return a->c.x < c->c.x; }); const auto& c = b.list[0]->c; b.u = m.vr ? Y : c.u; b.ex = m.vr ? Z : c.ex; b.side = many ? c.sign : 1;
+            std::stable_sort(b.list.begin(), b.list.end(), [](auto* a, auto* c) { return a->c.x < c->c.x; }); const auto& c = b.list[0]->c; b.u = c.hu; b.ex = c.hx; b.side = many ? c.sign : 1;
             double mean = 0; for (auto* q : b.list) mean += header(q->c.i) / static_cast<double>(b.list.size());
-            b.log = !parts.manifold && mean < m.s.bore * 4 && b.list.size() > 1; b.up = dot(b.list[0]->p, b.u); b.out = dot(b.list[0]->p, b.ex); b.wall = m.s.kind == Kind::Rotary || m.vr || m.s.train == Valvetrain::SideValves ? m.face : B * 0.571; b.first = c.x; b.last = b.list.back()->c.x;
-            fly = b.ex * 0.42; if (turbo) blown(b); else if (b.log) cast(b); else fan(b);
+            b.log = !parts.manifold && mean < m.s.bore * 4 && b.list.size() > 1; b.up = dot(b.list[0]->p, b.u); b.out = dot(b.list[0]->p, b.ex); b.wall = m.s.kind == Kind::Rotary || m.tight || m.s.train == Valvetrain::SideValves ? m.face : B * 0.571; b.first = c.x; b.last = b.list.back()->c.x;
+            fly = b.ex * 0.42; if (turbo && m.s.turbos > 3) blownTwice(b); else if (turbo) blown(b); else if (b.log) cast(b); else fan(b);
         }
         join(static_cast<int>(all.size()));
     }
 
 private:
-    struct Bank { int no = 0; std::vector<const Port*> list; V3 u, ex; double side = 1, up = 0, out = 0, wall = 0, first = 0, last = 0; bool log = false; };
+    struct Bank { int no = 0; std::vector<const Port*> list; V3 u, ex; double side = 1, up = 0, out = 0, wall = 0, first = 0, last = 0; bool log = false, inner = false; };
     struct Inlet { V3 inlet, outlet; };
-    Body& m; const std::vector<PipeSpec>& sections; const Parts& parts; double B; V3 A, S, metal; double r, gap, bend, clear, unit, main; int kind; V3 fly, trail{0, -0.05, 0.30};          // how the pipes at the engine, and those behind it, move in the exploded view
+    Body& m; const std::vector<PipeSpec>& sections; const Parts& parts; double B; V3 A, S, metal; double r, gap, bend, clear, unit, main; int kind; bool lanes = false; V3 fly, trail{0, -0.05, 0.30};          // how the pipes at the engine, and those behind it, move in the exploded view
 
     double rad(const PipeSpec& q) const { return clamp(q.dia * unit, B * 0.07, B * 0.72); }
     double header(int i) const { const double h = i < static_cast<int>(m.s.cyl.size()) ? m.s.cyl[i].header : 0; return h > 0 ? h : 0.4; }
@@ -67,7 +84,8 @@ private:
         // where each pipe turns: far enough behind the one below it for both to bend side by side
         std::vector<double> xa(n); for (int k = 0; k < n; ++k) { if (!row[k].row) { xa[k] = b.last + B * (n == 1 ? 0.4 : 0.52) + (far ? B * 1.25 : equal ? B * 0.15 : 0); continue; } const double fall = std::hypot(spot[k].x - up, spot[k].y - o1 - row[k].lay * wide), way = xa[k - 1] - list[k]->c.x; xa[k] = xa[k - 1] + g * std::tan(std::atan2(fall, way) / 2); }
         const double xc = *std::max_element(xa.begin(), xa.end()) + B * 0.36; Points ends;
-        const auto way = [&](int k, double more) { const double o = o1 + row[k].lay * wide + more, x = dot(list[k]->p, A); return Points{list[k]->p, at(b, x, up, o), at(b, xa[k], spot[k].x, spot[k].y), at(b, xc + B * 0.03, spot[k].x, spot[k].y)}; };
+        const bool comb = m.flat && n > 4;      // too little room to fall slowly past many ports, so each goes to its own lane at once
+        const auto way = [&](int k, double more) { const double o = o1 + row[k].lay * wide + more, x = dot(list[k]->p, A); return Points{list[k]->p, at(b, x, up, o), at(b, comb ? std::min(xa[k], x + (up - spot[k].x) * 0.9) : xa[k], spot[k].x, spot[k].y), at(b, xc + B * 0.03, spot[k].x, spot[k].y)}; };
         const double want = equal ? sum(way(0, 0)) + B * 0.25 : 0; double more = 0;
         for (int k = 0; k < n; ++k) {
             if (equal) { double lo = more, hi = B * 1.7; for (int j = 0; j < 24; ++j) { const double mid = (lo + hi) / 2; if (sum(way(k, mid)) < want) lo = mid; else hi = mid; } more = lo; }
@@ -87,8 +105,8 @@ private:
         o.wave = wave(); o.it = put("log", g, Style().color(mix(metal, RUST, 0.55)).rough(0.7).wave(o.wave).heats().out(b.ex * 0.42)); o.it->log = true; m.logs.push_back(o);
     }
     // A turbo hangs beside the block under the ports. Pipes come from the front and the back and drop into it, nearest ones innermost.
-    void blown(const Bank& b) {
-        const bool rotary = m.s.kind == Kind::Rotary; const double top = b.up, xt = (b.first + b.last) / 2, eT = b.wall + B * 0.73, hT = top - B * (rotary ? 0.95 : 1.15); const Inlet t = turbo(at(b, xt, hT, eT), b.u, b.ex, b.ex * 0.42, m.vee || rotary ? b.u : b.u * -1, b.ex);
+    V3 blown(const Bank& b, bool on = true) {
+        const bool rotary = m.s.kind == Kind::Rotary; const double top = b.up, xt = (b.first + b.last) / 2, eT = b.wall + B * 0.73, hT = top - B * (rotary ? 0.95 : 1.15); const Inlet t = turbo(at(b, xt, hT, eT), b.u, b.ex, b.ex * 0.42, m.vee || rotary ? b.u : b.u * -1, b.ex, !b.inner);
         if (b.log) { const std::pair<double, V3> neck{xt, t.inlet}; log(b, std::max(b.out + B * 0.42, b.wall + B * 0.30), top - B * 0.10, B * 0.19, b.last + B * 0.18, &neck); }
         else {
             struct One { const Port* q; int dir, lay; }; const double g = gap, e0 = std::max(b.out + B * 0.34, b.wall + r + B * 0.1), hm = std::min(top - B * 0.40, hT + B * 0.75); const Port* mid = nullptr; for (auto* q : b.list) if (!mid && std::fabs(q->c.x - xt) < B * 0.3) mid = q;
@@ -100,23 +118,28 @@ private:
             Points ends; for (auto& o : all) { const Points w = way(o, want > 0 ? clamp((want - sum(way(o, 0))) / 2, 0, B * 1.15) : 0); header(*o.q, w, B * 0.24); ends.push_back(mad(w.back(), b.u, B * 0.03)); }
             const Way w({at(b, xt, hm, e0 + (std::max(most[0], most[1]) + first - 1) * g / 2), t.inlet}, B); put("merge", Geo().merge(w, 0, w.length(), ends, r, B * 0.19), Style().color(metal).rough(0.4).heats().out(b.ex * 0.40).header(b.list[0]->c.i));
         }
+        if (!on) return t.outlet;
         const V3 p = t.outlet; const double y = rotary ? p.y : -B * 0.50, z = std::max(std::fabs(p.z) * (m.vee ? 0.72 : 1), clear + main) * b.side, x = std::max(m.xEnd + B * 0.55, p.x + B * 0.4 + std::fabs(p.y - y) * 0.85);
-        lay(b.no, b.side, {p, mad(p, X, B * 0.32), {x, y, z}}, 1);
+        lay(b.no, b.side, {p, mad(p, X, B * 0.32), {x, y, z}}, 1); return p;
+    }
+    // Half of a W's bank on each of two turbos. The front one's pipe dives under the rear one and joins its pipe behind it.
+    void blownTwice(const Bank& b) {
+        const auto n = static_cast<long>(b.list.size() / 2); V3 ends[2]; for (int k : {0, 1}) { Bank h = b; h.list = k ? std::vector<const Port*>(b.list.begin() + n, b.list.end()) : std::vector<const Port*>(b.list.begin(), b.list.begin() + n); h.first = h.list[0]->c.x; h.last = h.list.back()->c.x; h.inner = k > 0; ends[k] = blown(h, false); }
+        const V3 front = ends[0], rear = ends[1]; const double y = -B * 1.05, z = std::max(std::fabs(rear.z) * 0.72, clear + main) * b.side, x = std::max(m.xEnd + B * 0.55, rear.x + B * 0.4 + std::fabs(rear.y - y) * 0.85);
+        lay(b.no, b.side, {rear, mad(rear, X, B * 0.32), {x, y, z}}, 1);
+        put("join", Geo().pipe({front, mad(front, X, B * 0.34), {front.x + B * 1.2, y, z}, {x - B * 0.1, y, z}}, main * 0.92, B * 0.40, 18), Style().color(metal).heats().out(b.ex * 0.42 + V3{0, -0.3, 0}).rough(0.4));
     }
 
     // The turbine behind, the compressor in front, on one shaft along the crank. up: where the gas comes in from; out: away from the engine.
     // blow: which way the compressor blows, and on which side of it. room: for a filter in front of it.
     Inlet turbo(V3 c, V3 up, V3 out, V3 away, V3 blow, V3 side, bool room = true) {
-        const double ring = B * 0.40; Points pts{mad(mad(c, out, -ring), up, B * 0.33)}; const M4 along = frame(c, Y, X, Z); Geo g; const auto cut = [&](std::vector<P2> p) { for (P2& q : p) { q.x *= B; q.y *= B; } return p; };
+        const double ring = B * 0.40; Points pts{mad(mad(c, out, -ring), up, B * 0.33)}; const M4 along = frame(c, Y, X, Z); Geo g; const auto cut = [&](const std::vector<P2>& p) { return inBores(B, p); };
         for (int j = 0; j <= 25; ++j) { const double a = j * 12 * PI / 180; pts.push_back(c + (out * (-std::cos(a) * ring) + up * (-std::sin(a) * ring))); }
         g.tube(pts, [&](double t) { return B * mix(0.19, 0.075, t); }, 14, 52).put(Geo().lathe(cut({{0, -0.22}, {0.30, -0.22}, {0.37, -0.13}, {0.37, 0.12}, {0.27, 0.22}, {0.26, 0.30}, {0.33, 0.30}, {0.33, 0.30}, {0.33, 0.36}, {0.33, 0.36}, {0, 0.36}}), 26), along);
         put("turbine", g, Style().color(RUST).rough(0.7).heats().out(away))->turbine = true;
         put("core", Geo().put(Geo().lathe(cut({{0, -0.47}, {0.25, -0.47}, {0.25, -0.47}, {0.25, -0.43}, {0.25, -0.43}, {0.15, -0.42}, {0.15, -0.27}, {0.25, -0.26}, {0.25, -0.26}, {0.25, -0.22}, {0.25, -0.22}, {0, -0.22}}), 22), along), Style().color(IRON).out(away));
-        Points way; const V3 c2 = mad(c, X, B * -0.66); for (int j = 0; j <= 26; ++j) { const double a = (36 + j * 12.46) * PI / 180; way.push_back(c2 + (side * (std::cos(a) * ring) + blow * (std::sin(a) * ring))); } way.push_back(c2 + (side * ring + blow * (B * 0.24))); way.push_back(c2 + (side * ring + blow * (B * 0.50)));
-        put("compressor", Geo().tube(way, [&](double t) { return B * mix(0.06, 0.165, std::min(1.0, t * 1.1)); }, 14, 56).put(Geo().lathe(cut({{0, -0.47}, {0.32, -0.47}, {0.37, -0.54}, {0.37, -0.76}, {0.31, -0.86}, {0.30, -1.0}, {0.34, -1.02}, {0.34, -1.06}, {0.28, -1.06}, {0.28, -1.06}, {0.27, -0.82}, {0.27, -0.82}, {0, -0.82}}), 28), along), Style().color(ALLOY).rough(0.25).out(away));
-        Geo w; w.lathe(cut({{0, 0.20}, {0.045, 0.17}, {0.075, 0.08}, {0.24, 0.015}, {0.24, 0}, {0, 0}}), 20);
-        for (int i = 0; i < 9; ++i) { const double a = i / 9.0 * TURN; const V3 d{std::cos(a), 0, std::sin(a)}, t = cross(Y, d), e = norm(d + t * 0.2), f = norm(Y + t * 0.55); w.put(Geo().box(0, 0, 0, B * 0.17, B * 0.13, B * 0.014), frame(d * (B * 0.150) + V3{0, B * 0.085, 0}, e, f, norm(cross(e, f)))); }
-        m.wheels.push_back({put("wheel", w, Style().color(STEEL).rough(0.2).out(away).quick()), mad(c, X, B * -0.84)}); m.cold.push_back({mad(c, X, B * -1.06), way.back(), blow, room});
+        const Compressor cold = compressor(B, c, X, blow, side); put("compressor", cold.g, Style().color(ALLOY).rough(0.25).out(away));
+        m.wheels.push_back({put("wheel", wheel(B), Style().color(STEEL).rough(0.2).out(away).quick()), mad(c, X, B * -0.84)}); m.cold.push_back({cold.mouth, cold.out, blow, X, room, {}});
         return {pts[0], mad(c, X, B * 0.36)};
     }
 
@@ -129,6 +152,15 @@ private:
             header(q, {q.p, P(q.c.x, q.p.y, s), P(mix(q.c.x, to, 0.42), y, s), P(to, y, -xc + B * 0.5), P(to, y, -xc - B * 0.03)}, B * 0.42); ends.push_back(P(to, y, -xc));
         }
         const double y = y0 - (n > 2 ? g / 2 : 0), x = std::max(xc + B * 0.7, cr * 1.3); lay(0, 1, {{xc, y, 0}, {x, y, 0}, {x + B * 1.1, B * 0.05, B * 0.9}}, 0, ends);
+    }
+    // A pipe for each of a motorcycle's cylinders: down in front, and back under the engine side by side, each in its own lane.
+    void sideBySide() {
+        const bool bellied = m.two; double fat = 0; for (auto& q : sections) fat = std::max(fat, rad(q));
+        const double cr = m.cr, front = std::max(m.face + B * 0.30, cr * 1.1 + B * 0.10 + (bellied ? fat : r)), y = -m.under - B * 0.08 - fat, fall = bellied ? -1.4 : -1.15; fly = {-0.15, fall, 0}; trail = {0, fall, 0};
+        for (auto& q : m.port) {
+            const auto& c = q.c; const auto P = [&](double up, double s) { return A * c.x + (Y * up + S * s); }; const double up = q.p.y, y1 = up - B * 0.52; header(q, bellied ? Points{q.p, P(up, front), P(y1, front)} : Points{q.p, P(up, front), P(y, front), P(y, 0)}, B * 0.45);
+            lay(c.bank, 1, bellied ? Points{P(y1, front), P(y, front), P(y, -B * 0.5)} : Points{P(y, 0)}, 0, {}, bellied ? 1e9 : 0);
+        }
     }
     // A V across the frame: one pipe comes down in front and passes the crankcase, the other comes down behind and meets it.
     void astride() {
@@ -206,9 +238,10 @@ private:
         put("ring", Geo().tube(pts, in, 12, 96), Style().color(metal).rough(0.5).heats().out({0.45, 0, 0}).header(0));
         lay(0, 1, {{x, std::cos(from) * rr, std::sin(from) * rr}});
     }
-    void stubs() {                                                                                                                  // a short pipe for every cylinder, swept back
+    void stubs() {                                                                                                                  // a short pipe for every cylinder, swept back. A dragster's are long and point up
+        const bool raised = m.s.raised;
         for (auto& q : m.port) {
-            fly = q.c.ex * 0.42; const V3 d = q.d, a = q.p, b = mad(a, d, B * 0.36), e = b + (X * (B * 0.46) + d * (B * 0.10)); const Way w({a, b, e}, B * 0.30); const double in = r * 1.05; flange(a, d, in);
+            fly = q.c.ex * 0.42; const V3 d = q.d, a = q.p, b = mad(a, d, B * (raised ? 0.50 : 0.36)), e = b + (raised ? (q.c.u + (X * 0.62 + d * 0.10)) * (B * 1.95) : X * (B * 0.46) + d * (B * 0.10)); const Way w({a, b, e}, B * (raised ? 0.40 : 0.30)); const double in = r * (raised ? 1.45 : 1.05); flange(a, d, in);
             const Item* it = put("stub", Geo().along(w, 0, w.length(), {{in, 0}, {in, 0.6}, {in * 0.92, 1}, {in * 0.92, 1}, {in * 0.80, 1}, {in * 0.80, 1}, {in * 0.80, 0.55}, {0, 0.55}}, 16), Style().color(metal).wave(&m.pulse[q.c.i]).heats().out(q.c.ex * 0.4).header(q.c.i)); flame(e, norm(e - b), in * 0.9, q.c.bank, it);
         }
     }
@@ -220,7 +253,7 @@ private:
     void lay(int bank, double side, const Points& corners, int first = 0, const Points& ends = {}, double belly = 0) {
         const std::vector<PipeSpec> list(sections.begin() + first, sections.end()); const int n = static_cast<int>(list.size()); const V3 last = corners.back(); const double soften = B * 0.55, turned = side < 0 ? -1 : 1; if (first) m.line.push_back({sections[0], corners[0], corners[0], B * 0.4, nullptr, wave(), bank, 0});
         const auto weigh = [](const PipeSpec& q) { return 0.10 + 0.72 * std::pow(q.len, 0.62); }; const auto chamber = [&](const PipeSpec& q) { return belly > 0 && q.part == Part::Chamber; }; double sum = 0, cl = 0; for (auto& q : list) if (chamber(q)) cl += q.len; else sum += weigh(q);
-        const double total = clamp(sum * 0.52, 0.35, std::max(0.6, std::min(1.62, 2.12 - last.x))); const auto run = [&](Points p) { if (p.size() < 2) return 0.0; p.push_back(mad(p.back(), X, B * 1.2)); return Way(p, soften).length() - B * 1.2; }; const double lead = run(corners);
+        const double total = clamp(sum * 0.52, 0.35, std::max(0.6, std::min(1.62, 2.12 - last.x))); const auto run = [&](Points p) { if (p.size() < 2) return 0.0; p.push_back(mad(p.back(), X, B * 1.2)); return Way(p, soften).length() - B * 1.2; }; const double lead = run(corners); belly = std::min(belly, lead);
         int soft = 0; for (int i = n - 1; i >= 0; --i) if (list[i].part == Part::Pipe || list[i].part == Part::Collector) soft = i;
         std::vector<double> big; for (auto& q : list) big.push_back(chamber(q) ? q.len / cl * belly : weigh(q) / sum * total);
         // what has to be longer than its share takes the room from the plain pipes; a muffler and a catalyst keep their proportions up to a length
@@ -286,9 +319,9 @@ private:
 
 // ---- motion: heat and pressure in the pipes, the turbo's wheel, flames ------------------------------------------------
 // Further down, the pulses of one bank follow one another.
-inline double follow(const Body& m, const Body::Section& l, int k, const Pose& st, bool two) {
+inline double follow(const Body& m, const Body::Section& l, int k, const Pose& st, int banks) {
     double y = 0; int count = 0; const Look& s = m.s; const double cyc = s.cycle(), f = (l.j + (k + 0.5) / 8) * 0.55 / std::max(3.0, static_cast<double>(m.line.size()));
-    for (auto& c : s.cyl) { if (s.kind != Kind::Rotary && two && c.bank != l.bank) continue; ++count; for (double at : m.at) { double a = m.phase(st.deg - m.went * (1 - at), c.fire) / cyc - s.evo / 720 - 0.20 - f; a -= std::floor(a); if (a > 0.5) a -= 1; y += std::exp(-a * a * m.thin); } }
+    for (auto& c : s.cyl) { if (s.kind != Kind::Rotary && banks > 1 && c.bank != l.bank) continue; ++count; for (double at : m.at) { double a = m.phase(st.deg - m.went * (1 - at), c.fire) / cyc - s.evo / 720 - 0.20 - f; a -= std::floor(a); if (a > 0.5) a -= 1; y += std::exp(-a * a * m.thin); } }
     return y / static_cast<double>(m.at.size()) * m.lift(count * 0.0555) * m.faint * (0.10 + 0.60 * st.load) * std::max(st.fuel, 0.1) * (1 - l.j * 0.06);
 }
 // The turbo's wheel, a part of the way back to where it was in the last picture.
@@ -303,10 +336,10 @@ inline void moveLine(Body& m, const Pose& st, double dt) {
         if (it->fresh > 0) it->fresh = std::max(0.0, it->fresh - dt * 2.2);
     }
     for (auto& l : m.logs) for (int k = 0; k < 8; ++k) { float y = 0; for (int i : l.from) y = std::max(y, m.pulse[i][std::min(7, 4 + (k >> 1))]); (*l.wave)[k] = y * 0.8f; }
-    const bool two = !m.line.empty() && m.line.back().bank; const double per = static_cast<double>(m.line.size()) / (two ? 2 : 1); m.smear(900, m.swept / s.cycle());
+    const int banks = m.line.empty() ? 1 : m.line.back().bank + 1; const double per = static_cast<double>(m.line.size()) / banks; m.smear(900, m.swept / s.cycle());
     for (auto& l : m.line) {
         if (l.it) { const double base = l.q.part == Part::Cat ? 0.66 : 0.55 - l.j / std::max(1.0, per) * 0.55; l.it->hot0 = H * std::max(0.0, base); l.it->hot1 = H * std::max(0.0, base - 0.06); }
-        const int o = (l.bank * 12 + l.j) * 4; for (int k = 0; k < 8; ++k) (*l.wave)[k] = st.pipe && l.j < 12 ? st.pipe[o + (k >> 1)] * 3.4f : static_cast<float>((*l.wave)[k] * (1 - m.fresh) + m.fresh * follow(m, l, k, st, two));
+        const int o = (l.bank * 12 + l.j) * 4; for (int k = 0; k < 8; ++k) (*l.wave)[k] = st.pipe && l.bank < 2 && l.j < 12 ? st.pipe[o + (k >> 1)] * 3.4f : static_cast<float>((*l.wave)[k] * (1 - m.fresh) + m.fresh * follow(m, l, k, st, banks));
     }
     for (auto& t : m.tips) {
         t.life = std::max(0.0, t.life - dt * 9); const double p = t.life; t.it->hide = p <= 0; if (p <= 0) continue;
