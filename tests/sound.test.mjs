@@ -74,6 +74,10 @@ test('every supercharger whines at the pitch of its own rotors', () => {
   for (const id in orders) { const [on, off] = [{}, { whistle: 0 }].map((tune) => { const c = climb(id, tune, 0.6), a = c.snap()[S.rpm], y = c.hear(N / RATE), rpm = (a + c.snap()[S.rpm]) / 2; return near(y, orders[id] * rpm / 60); }); got[id] = Number((on - off).toFixed(1)); }
   console.log(`# the note of the rotors above the engine without them, dB: ${JSON.stringify(got)}`); for (const id in got) assert.ok(got[id] > 6, `${id}: ${got[id]} dB`);
 });
+test('a smaller pulley makes the Mini whine higher', () => {
+  const { tune, parts } = engines.find((e) => e.id === 'mini-r53').kits[0], order = 2.06 * 6 * (2 / 1.7) ** 0.8, [on, off] = [tune, { ...tune, whistle: 0 }].map((t) => { const c = climb('mini-r53', t, 0.6), a = c.snap()[S.rpm], y = c.hear(N / RATE); return near(y, order * (a + c.snap()[S.rpm]) / 120); });
+  assert.ok(parts.muffler === 1 && on - off > 6, `${(on - off).toFixed(1)} dB`);
+});
 test('the Mini and the Hellcat do not whine alike', () => {
   const colour = (id, order) => { const c = climb(id, {}, 0.6), a = c.snap()[S.rpm], y = c.hear(N / RATE), f = order * (a + c.snap()[S.rpm]) / 120, one = near(y, f); return [2, 3, 4, 1.5].map((k) => near(y, f * k) - one); }, mini = colour('mini-r53', 2.06 * 6), cat = colour('hellcat', 2.36 * 5);
   console.log(`# overtones 2, 3, 4 and the note at 1.5 against the note itself, dB: Mini ${mini.map((v) => v.toFixed(0))}, Hellcat ${cat.map((v) => v.toFixed(0))}`); assert.ok(mini[3] > -14 && mini[3] < -2, `the Mini's note between the two, ${mini[3].toFixed(0)} dB`); assert.ok(mini[0] - mini[2] > cat[0] - cat[2] + 6, 'the screws are strong in the high overtones, the Roots in the low ones');
@@ -88,5 +92,14 @@ test('a turbo spools up and runs on after you lift, and its note climbs and fall
     for (const share of [0.6, 0.9]) { low.until((s) => s[S.rpm] > low.e.redline * share, 12); turns.push(low.snap()[S.wheel]); } low.set(GAS, 0); low.hear(0.5); turns.push(low.snap()[S.wheel]);
     assert.ok(turns[1] > turns[0] * 1.02 && turns[2] < turns[1] * 0.97 && turns[2] > turns[1] * 0.6, `${id}: ${turns.map((v) => v.toFixed(0))} turns a second at 60 % and 90 % of the redline, and half a second after the lift`);
     assert.ok(idle < 0.2 && full > 0.95 && half[S.spool] > 0.6 && half[S.spool] < full && later > 0.25 && later < half[S.spool], `${id}: ${[idle, full, half[S.spool], later].map((v) => v.toFixed(2))}`); assert.ok(half[S.boost] < 0.4 * c.e.tune.boost, `${id}: the boost is gone while the wheel still turns`);
+  }
+});
+// The part of the sound between 8 and 16 kHz in 85 ms, dB.
+const top = (y) => { const z = new Float32Array(N); z.set(y.subarray(0, 4096)); const p = spectrum(z.map((v, i) => (i < 4096 ? v * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / 4096)) / Math.max(wave[i], 1e-3) : 0)), 0); let t = 0; for (let i = Math.floor(8000 / hz); i < 16000 / hz; i++) t += p[i]; return 10 * Math.log10(t + 1e-20); };
+test('a blow-off valve bursts open, holds and shuts', () => {
+  for (const id of ['golf-gti', 'supra-mk4', 'nissan-gtr', 'vw-cc']) {
+    const kit = id === 'vw-cc' ? engines.find((e) => e.id === id).kits[1].tune : {}, c = start(id, { flywheel: 8, ...kit }); c.set(GAS, 1); c.until((s) => s[S.rpm] > c.e.redline * 0.75, 12); const before = Math.max(...[0, 1, 2].map(() => top(c.hear(4096 / RATE)))); c.set(GAS, 0);
+    const y = c.hear(1), at = (t) => top(y.subarray(Math.round(t * RATE))) - before, burst = Math.max(at(0.02), at(0.05), at(0.08)), held = at(0.2), gone = at(0.8);
+    console.log(`# blow-off of ${id}, 8 to 16 kHz against flat out, dB: ${burst.toFixed(0)}, ${held.toFixed(0)} after 0.2 s, ${gone.toFixed(0)} after 0.8 s`); assert.ok(burst > 6 && held > burst - 9 && gone < burst - 12, `${id}: ${[burst, held, gone].map((v) => v.toFixed(1))}`);
   }
 });

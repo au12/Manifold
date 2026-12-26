@@ -4,11 +4,12 @@
 
 ### Added
 
-- **Mini Cooper S R53, the supercharged one of 2006.** Its small Roots blower turns twice as fast as the crank and screams near the redline. Its pitch and the second voice above it match a real one. It has its own gearing, weight and exhaust, and the blower hangs low on the front of the engine, where it does in the car.
+- **Mini Cooper S R53, the supercharged one of 2006.** Its small Roots blower turns twice as fast as the crank and screams near the redline. Its pitch and the second voice above it match the Minis in the 2003 film The Italian Job. Under Build there is a spec named after the film, with a smaller pulley, more boost and a sport exhaust. It is our idea of those cars, because nobody has published what was done to them. It has its own gearing, weight and exhaust, and the blower hangs low on the front of the engine, where it does in the car.
 
 ### Changed
 
 - **Turbos spool up like small jet engines.** The whistle now comes from the wheel itself: its size, its speed and its blades. It climbs with the boost inside a rush of air, rises further as more gas comes through, and runs on after you lift. The Supra and the F40 make you wait for it, as big turbos do. The factory airbox keeps most of it in: fit a cold air intake or put the microphone in the engine bay to hear all of it. Flutter is louder, and comes at every lift. Big wheels at high boost rasp, because their tips go faster than sound.
+- **Blow-off valves you can hear.** Lift under boost, and the air bursts out with a sharp hiss, holds for as long as there is pressure behind it and sinks as it runs out. It was measured on a tuned GTI with a K04 turbo. A factory valve leads the air back into the intake and is quieter. The K04 kits, the Supra and any car with a cold air intake or another valve fitted let it straight out.
 - **Every supercharger has its own whine.** The Hellcat's twin screws, the Mini's small Roots, the gasser's big one with its toothed belt and the Spitfire's gear-driven wheel each turn at their own ratio, with their own rotors. The note follows the crank exactly.
 - **Lift, and the whine drops away.** The engine pulls a vacuum behind the shut throttle. On the Mini that vacuum opens a valve around the supercharger, and on the Hellcat the computer opens it. The whine comes back when you press the gas. The gasser has no such valve.
 - **A smaller pulley spins the supercharger faster in the picture too,** and the turbo in the picture turns as fast as the one you hear.
