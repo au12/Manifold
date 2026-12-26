@@ -47,7 +47,7 @@ void mf_tilt(mf*, double x, double y);
 void mf_tick(mf*, double dt);                                                 /* moves the picture on; the renderer draws what it left */
 
 int  mf_state(mf*, double at, float* out, int room);                          /* once a frame. at: the screen's own time in seconds, by which the instruments move */
-int  mf_ink(mf*, int what, int engine, double w, double h, const float** orders);     /* valid until this thread asks again */
+int  mf_ink(mf*, int what, double w, double h, const float** orders);     /* valid until this thread asks again */
 const char* mf_text(mf*, int what, double value);                             /* likewise */
 
 void mf_dyno(mf*);                                                            /* measures the build against stock in the background */

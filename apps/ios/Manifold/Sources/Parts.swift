@@ -16,12 +16,12 @@ struct Pen {
                 g.fill(Path(ellipseIn: CGRect(x: at.x - r, y: at.y - r, width: r * 2, height: r * 2)), with: .radialGradient(Gradient(stops: stops), center: at, startRadius: 0, endRadius: r)); i += 5 + n * 5
             default: return } }
     }
-    static func ink<T: BinaryInteger, U: BinaryInteger>(_ g: GraphicsContext, _ size: CGSize, _ app: OpaquePointer, _ what: T, _ engine: U) { var v: UnsafePointer<Float>?; let n = mf_ink(app, Int32(what), Int32(engine), size.width, size.height, &v); if let v, n > 0 { play(g, UnsafeBufferPointer(start: v, count: Int(n))) } }
+    static func ink<T: BinaryInteger>(_ g: GraphicsContext, _ size: CGSize, _ app: OpaquePointer, _ what: T) { var v: UnsafePointer<Float>?; let n = mf_ink(app, Int32(what), size.width, size.height, &v); if let v, n > 0 { play(g, UnsafeBufferPointer(start: v, count: Int(n))) } }
 }
 /// An instrument that moves with the engine: drawn again every time the machine's beat counts up.
 struct Instrument: View { let m: Machine, what: Int
     init<T: BinaryInteger>(_ m: Machine, _ what: T) { self.m = m; self.what = Int(what) }
-    var body: some View { let beat = m.beat; Canvas { g, s in _ = beat; Pen.ink(g, s, m.core, what, -1) }.accessibilityHidden(true) }
+    var body: some View { let beat = m.beat; Canvas { g, s in _ = beat; Pen.ink(g, s, m.core, what) }.accessibilityHidden(true) }
 }
 /// The picture that stands for an engine: its own model, drawn once by tools/portraits.mjs when the app is built.
 struct Portrait: View { let id: String

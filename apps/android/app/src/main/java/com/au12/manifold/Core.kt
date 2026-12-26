@@ -20,7 +20,7 @@ object Core {
     external fun pinch(k: Double)
     external fun tilt(x: Double, y: Double)
     external fun state(at: Double, out: FloatArray)
-    external fun ink(what: Int, engine: Int, w: Double, h: Double): FloatArray
+    external fun ink(what: Int, w: Double, h: Double): FloatArray
     external fun text(what: Int, v: Double): String
     external fun dyno()
     external fun record(path: String): Boolean

@@ -92,7 +92,7 @@ private const val STARRED = "*"
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 14.dp)) {
             Kits(m, if (tab == 0) c.presets else c.maps, tab == 1)
             if (tab == 1) { Text("Power, against stock (dashed)", Modifier.padding(14.dp, 14.dp, 14.dp, 6.dp), style = T.small); val runs by remember { derivedStateOf { m.beat; m[S.DYNO] } }; val pen = rememberPen()
-                androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(130.dp).padding(horizontal = 14.dp)) { runs; with(pen) { play(Core.ink(Core.DYNO_SHEET, -1, (size.width / density).toDouble(), (size.height / density).toDouble())) } } }
+                androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(130.dp).padding(horizontal = 14.dp)) { runs; with(pen) { play(Core.ink(Core.DYNO_SHEET, (size.width / density).toDouble(), (size.height / density).toDouble())) } } }
             (if (tab == 0) c.exhaust else c.tune).filter { it.shown(m.build) }.forEach { s -> SectionRows(m, s) }
         }
         Row(Modifier.background(C.iron).padding(12.dp, 8.dp).windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)), Arrangement.spacedBy(8.dp)) {

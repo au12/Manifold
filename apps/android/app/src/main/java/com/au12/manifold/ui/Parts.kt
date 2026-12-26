@@ -97,7 +97,7 @@ private fun face(c: android.content.Context, id: Int) = runCatching { ResourcesC
 /** An instrument that moves with the engine: drawn again every time [Machine.beat] counts up. */
 @Composable fun Instrument(m: Machine, what: Int, modifier: Modifier) {
     val pen = rememberPen()
-    Canvas(modifier) { m.beat; with(pen) { play(Core.ink(what, -1, (size.width / density).toDouble(), (size.height / density).toDouble())) } }
+    Canvas(modifier) { m.beat; with(pen) { play(Core.ink(what, (size.width / density).toDouble(), (size.height / density).toDouble())) } }
 }
 /** The picture that stands for an engine: its own model, drawn once by tools/portraits.mjs when the app is built. */
 @Composable fun Portrait(c: Car, modifier: Modifier = Modifier) {

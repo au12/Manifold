@@ -37,7 +37,7 @@ struct BuildPanel: View { let m: Machine; @State private var tab = 0
             ScrollView { VStack(alignment: .leading, spacing: 0) {
                 let kits = tab == 0 ? c.presets : c.maps, chosen = kits.firstIndex { $0.fits(m.build) }
                 ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { ForEach(Array(kits.enumerated()), id: \.offset) { i, k in if tab == 0 { Chip(text: k.name, on: i == chosen) { m.fit(k) } } else { Choice(name: k.name, text: k.text, on: i == chosen) { m.fit(k) } } } }.fixedSize(horizontal: false, vertical: true).padding(.horizontal, 14).padding(.vertical, 6) }
-                if tab == 1 { Text("Power, against stock (dashed)").small().padding(EdgeInsets(top: 12, leading: 14, bottom: 6, trailing: 14)); let runs = m.dynoRuns; Canvas { g, s in _ = runs; Pen.ink(g, s, m.core, MF_DYNO_SHEET, -1) }.id(runs).frame(height: 130).padding(.horizontal, 14) }
+                if tab == 1 { Text("Power, against stock (dashed)").small().padding(EdgeInsets(top: 12, leading: 14, bottom: 6, trailing: 14)); let runs = m.dynoRuns; Canvas { g, s in _ = runs; Pen.ink(g, s, m.core, MF_DYNO_SHEET) }.id(runs).frame(height: 130).padding(.horizontal, 14) }
                 ForEach(Array((tab == 0 ? c.exhaust : c.tune).filter { $0.shown(m.build) }.enumerated()), id: \.element.title) { _, s in SectionRows(m: m, s: s) }
             }.padding(.bottom, 14) }
             HStack(spacing: 8) { if m.on { RevBar(text: "Hold to rev") { m.press(0, $0) } } else { Plain(text: "Start the engine", height: 56) { m.ignition() } }; if changed { HoldButton(text: m.stock ? "Stock" : "Hold for stock") { m.compare($0) }.frame(width: 132) } }.padding(.horizontal, 12).padding(.vertical, 8)
