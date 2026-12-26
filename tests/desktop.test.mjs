@@ -6,7 +6,7 @@ const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), m
 
 test('every item in the Mac menu is known to the page', () => {
   const asked = [...mac.matchAll(/pick\("(\w+)"\)/g)].map((m) => m[1]), from = app.indexOf('\n  menu(what'); assert.ok(asked.length >= 8); assert.ok(from > 0, 'app.js has no menu(what)');
-  const knows = app.slice(from, app.indexOf('\n  },', from)); for (const w of asked) assert.match(knows, new RegExp(`\\b${w}\\b`), w);
+  const knows = app.slice(from, app.indexOf('\n  },', from)); for (const w of asked) assert.match(knows, new RegExp(`\\b${w}: \\(\\) =>`), w);
 });
 test('the Mac and Windows apps start with the same checks', () => {
   const checks = (f) => { const s = read(f), a = s.indexOf('for (let i = 0; i < 200'), b = s.indexOf('} catch', a); assert.ok(a > 0 && b > a, f); return s.slice(a, b); };

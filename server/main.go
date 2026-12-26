@@ -120,7 +120,7 @@ func handler(files map[string]*file) http.Handler {
 	})
 }
 
-// serve answers until stop is done, then lets the downloads that are under way finish. Docker waits ten seconds before it kills.
+// serve answers until stop is done, then gives the downloads that are under way five seconds to finish. Docker waits ten before it kills.
 func serve(stop context.Context, l net.Listener, h http.Handler) error {
 	s := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 120 * time.Second, MaxHeaderBytes: 16 << 10}
 	quiet := make(chan struct{})

@@ -41,7 +41,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         window.title = "Manifold"
         window.appearance = NSAppearance(named: .darkAqua)
         window.backgroundColor = NSColor(red: 0.059, green: 0.075, blue: 0.082, alpha: 1)
-        window.contentMinSize = NSSize(width: 860, height: 560)
+        window.contentMinSize = NSSize(width: 860, height: 420)        // as on Windows. A window opened lower than this would come back taller than the screen the next time
         window.collectionBehavior = .fullScreenPrimary
         window.isReleasedWhenClosed = false
         window.contentView = web

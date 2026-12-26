@@ -3,7 +3,7 @@
 | Folder | What is in it |
 |---|---|
 | `core/` | The simulation, header-only C++17: `dsp`, `exhaust`, `engine`, `garage` (the engines), `studio` (microphones), `driver` (the demo). `show.hpp` is the walk from combustion to sound: what it draws, what it says and how slowly the engine runs for it, the same for every app. `host.hpp` holds the numbers every app and the simulation agree on, and `bridge.cpp` is the WebAssembly interface. |
-| `web/public/` | The app: plain JavaScript modules, no framework. `worklet.js` runs the simulation. `model.js` builds the engine from its numbers, with `valves.js` for the valve gear, `pipes.js` for the exhaust, `intake.js` for the way in and `gas.js` for what burns in the cylinders, `cushion.js` for the end of the fart engine's pipe, `stage.js` moves it and `gl.js` renders. `deck.js` is the cockpit: pedals, lever, tools and instruments, whose charts are in `panels.js`. `garage.js` holds what can be changed on an engine, `paint.js` draws the rev counter, `tour.js` shows the walk in `core/show.hpp`, and `rhythm.js` decides which pictures to draw so that they come evenly. |
+| `web/public/` | The app: plain JavaScript modules, no framework. `worklet.js` runs the simulation. `model.js` builds the engine from its numbers, with `valves.js` for the valve gear, `pipes.js` for the exhaust, `intake.js` for the way in and `gas.js` for what burns in the cylinders, `cushion.js` for the end of the fart engine's pipe, `stage.js` moves it and `gl.js` renders. `deck.js` is the cockpit: pedals, lever, tools and instruments, whose charts are in `panels.js`. `garage.js` holds what can be changed on an engine, `paint.js` draws the rev counter, `tour.js` shows the walk in `core/show.hpp`, `boot.js` says so when the app cannot load, and `rhythm.js` decides which pictures to draw so that they come evenly. |
 | `server/` | A small Go server for the built files. |
 | `apps/mac`, `apps/windows` | Windows around the same app. |
 | `apps/phone` | What both phone apps share, in C++: the engine's drawing, the camera, the instruments, the quiz, and `manifold.h`, the one interface to all of it. |
@@ -26,7 +26,7 @@ Then open http://localhost:18436.
 ## Test
 
 ```sh
-npm test                      # simulation, driving, sound, links, quiz, the phones' drawing, parts that collide
+npm test                      # simulation, driving, sound, links, quiz, the phones' drawing, parts that collide, the desktop apps' start test and menu
 npx playwright install chromium && npm run test:ui
 cd server && go test ./...
 cd apps/mac && swift test     # also on Linux
@@ -34,7 +34,7 @@ cd apps/mac && swift test     # also on Linux
 
 `tests/drive.test.mjs` drives the cars and compares them with the real ones: 0 to 100 km/h, how fast they rev in neutral, how often they pop when you lift. `tests/sound.test.mjs` listens to a slow run through the revs, for notes that stand still while the revs climb and for how loud idle, flat out and lifting off are next to each other. Both sit in the car through `tests/car.mjs`.
 
-`npm run test:ui` drives the real app in Chrome: every engine, every key, button and setting, the quiz, 14 window sizes where nothing may overlap, a phone, offline, and plain http. It also measures whether the engine in the picture turns as fast as the simulation's. `node tests/ui.mjs http://localhost:18436 true to speed` runs only the steps with those words in their name, against a server you started. With `1/2` and `2/2` instead of words, two of them share the steps and finish in half the time. `npm run shots` retakes the web app's screenshots, and `npm run icons` redraws every icon from `icon.svg`.
+`npm run test:ui` drives the real app in Chrome: every engine, every key, button and setting, the quiz, 24 window sizes where nothing may overlap, a phone, two fingers, offline, a server that fails, plain http, and the desktop apps' start test. It also measures whether the engine in the picture turns as fast as the simulation's. `node tests/ui.mjs http://localhost:18436 true to speed` runs only the steps with those words in their name, against a server you started. With `1/2` and `2/2` instead of words, two of them share the steps and finish in half the time. `npm run shots` retakes the web app's screenshots, and `npm run icons` redraws every icon from `icon.svg`.
 
 The pictures in the engine list are drawn by `tools/portraits.mjs` while the app is built, from the same model that runs on the screen. `tests/ui.mjs` steps through all the engines at 13 sizes and fails if an arrow moves by a pixel.
 
