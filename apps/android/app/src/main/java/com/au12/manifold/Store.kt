@@ -12,12 +12,18 @@ class Store(private val p: SharedPreferences) {
     var traction by flag("traction", true)
     var haptics by flag("haptics", true)
     var tilt by flag("tilt", true)
-    var calm by flag("calm", false)
+    /** The phone asks for less motion. That decides until you do. */
+    var still = false
+    var calm by Kept({ p.getBoolean("calm", still) }, { v -> p.edit { putBoolean("calm", v) } })
     var slowed by flag("slowed", false)
     var lefty by flag("lefty", false)
     /** Whether the walk through the simulation has opened by itself. */
     var toured by flag("toured", false)
     var detail by whole("detail", 0)
+    /** The last crash you were told about: the first line of it. */
+    var crashSeen: String?
+        get() = p.getString("crashSeen", null)
+        set(v) = p.edit { putString("crashSeen", v) }
     var debugUntil: Long
         get() = p.getLong("debugUntil", 0)
         set(v) = p.edit { putLong("debugUntil", v) }

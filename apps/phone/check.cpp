@@ -6,7 +6,11 @@
 //   check quiz 2026-01-31    the five questions of that day
 //   check app                starts, revs, records, measures and plays the quiz through manifold.h, faster than real time
 //   check shot --out x.ppm   draws one picture with OpenGL ES off screen (needs EGL; compiled with -DMANIFOLD_GL)
+#include <csignal>
 #include <cstring>
+#ifndef _WIN32
+#include <sys/resource.h>
+#endif
 #include "app.hpp"
 #include "rhythm.hpp"
 #ifdef MANIFOLD_GL
@@ -152,6 +156,11 @@ static int app() {
     mf_ignition(a); run(5); OK(s[MF_ON] == 1 && std::fabs(s[MF_RPM] - 800) < 160, "idles at %g", s[MF_RPM]); OK(std::string(mf_text(a, MF_HINT, 0)).find("Hold the gas") == 0, "%s", mf_text(a, MF_HINT, 0));
     OK(mf_record(a, "/tmp/manifold-check.wav"), "record"); mf_pedals(a, 1, 0); run(2); OK(s[MF_RPM] > 5500, "revs to %g", s[MF_RPM]); OK(s[MF_BOOST] > 0.05, "boost %g", s[MF_BOOST]); std::this_thread::sleep_for(std::chrono::milliseconds(150)); const double secs = mf_record_stop(a); OK(std::fabs(secs - 2) < 0.05, "%g s", secs);
     { FILE* f = std::fopen("/tmp/manifold-check.wav", "rb"); char h[44]; OK(f && std::fread(h, 1, 44, f) == 44 && !std::memcmp(h, "RIFF", 4) && !std::memcmp(h + 8, "WAVEfmt ", 8) && !std::memcmp(h + 36, "data", 4), "header"); if (f) { std::fseek(f, 0, SEEK_END); OK(std::ftell(f) == 44 + std::lround(secs * 48000) * 4, "size"); std::fclose(f); std::remove("/tmp/manifold-check.wav"); } }
+#ifndef _WIN32
+    // A phone with room for a second and a half: that much is kept, and the file says so.
+    { rlimit was; getrlimit(RLIMIT_FSIZE, &was); rlimit little = was; little.rlim_cur = 300000; const auto old = std::signal(SIGXFSZ, SIG_IGN); setrlimit(RLIMIT_FSIZE, &little); OK(mf_record(a, "/tmp/manifold-check.wav"), "record"); for (int k = 0; k < 6; ++k) { run(0.5); std::this_thread::sleep_for(std::chrono::milliseconds(100)); }
+      const double kept = mf_record_stop(a); setrlimit(RLIMIT_FSIZE, &was); std::signal(SIGXFSZ, old); OK(std::fabs(kept - (300000 - 44) / 192000.0) < 0.001, "%g s kept", kept); uint32_t h[11]{}; FILE* f = std::fopen("/tmp/manifold-check.wav", "rb"); OK(f && std::fread(h, 4, 11, f) == 11 && h[10] + 44 == 300000, "the header claims %u", h[10]); if (f) std::fclose(f); std::remove("/tmp/manifold-check.wav"); }
+#endif
     for (int k = MF_ORDER; k <= MF_DYNO_SHEET; ++k) { const float* v; const int n = mf_ink(a, k, 300, 90, &v); OK(n > 0, "drawing %d", k); for (int i = 0; i < n;) { OK(std::isfinite(v[i]), "number"); const int op = static_cast<int>(v[i]); OK(op >= 1 && op <= 7, "order %d in %d", op, k); if (op < 1 || op > 7) break; i += op < 3 ? 7 + 2 * static_cast<int>(v[i + 6]) : op == 3 ? 9 : op == 4 ? 10 + static_cast<int>(v[i + 9]) : op < 7 ? 8 : 5 + 5 * static_cast<int>(v[i + 4]); OK(i <= n, "length of %d", k); } }
     mf_pedals(a, 0, 0); run(2); mf_set(a, MF_LEVER, 1); mf_pedals(a, 1, 0); run(6); OK(s[MF_GEAR] >= 2 && s[MF_SPEED] > 60, "automatic: gear %g at %g", s[MF_GEAR], s[MF_SPEED]); mf_set(a, MF_LEVER, 0); mf_pedals(a, 0, 1); run(8); OK(s[MF_GEAR] == 0 && s[MF_SPEED] < 3, "neutral: gear %g at %g", s[MF_GEAR], s[MF_SPEED]);
     mf_pedals(a, 0, 0); mf_set(a, MF_LEVER, 2); run(1); OK(s[MF_GEAR] == 1, "manual starts in first: %g", s[MF_GEAR]); mf_set(a, MF_LEVER, 0); run(1);
@@ -174,6 +183,9 @@ static int app() {
     int q[MQ_STATE]; mf_quiz_begin(a, 1, "2026-01-31"); run(2); mf_quiz(a, q); OK(q[MQ_PHASE] == quiz::Ask && q[MQ_SIZE] == 10, "asks"); OK(a->stage.reveal < 0.01, "keeps the engine hidden"); mf_quiz_answer(a, q[MQ_ANSWER]); run(1); mf_quiz(a, q); OK(q[MQ_PHASE] == quiz::Told && q[MQ_POINTS] > 100 && a->stage.reveal > 0.9, "tells: %d points", q[MQ_POINTS]);
     for (int k = 0; k < 9; ++k) { mf_quiz_next(a); mf_quiz_hint(a); OK(std::strlen(mf_text(a, MF_QUIZ_HINT, 0)) > 10, "hint"); mf_quiz(a, q); mf_quiz_answer(a, k % 2 ? q[MQ_ANSWER] : (q[MQ_OPTION] == q[MQ_ANSWER] ? q[MQ_OPTION + 1] : q[MQ_OPTION])); } mf_quiz_next(a); mf_quiz(a, q); OK(q[MQ_PHASE] == quiz::Over && q[MQ_RIGHT] == 5, "ends with %d right", q[MQ_RIGHT]); mf_quiz_end(a, cc, b); run(1); OK(s[MF_ON] == 1, "and gives the car back");
     for (int e = 0; e < mf_count(); ++e) { mf_stock(a, e, b); mf_choose(a, e, b, 2); mf_pedals(a, 1, 0); run(0.5); OK(s[MF_RPM] > 0, "%s", garage()[e].id.c_str()); } OK(peak > 0.2 && peak <= 1, "peak %g", peak);
+    // A damaged build: what the simulation can't run with is stock again, and the rest is left alone.
+    mf_stock(a, cc, b); for (int k = P_MANIFOLD; k <= P_WATER; ++k) for (double v : {-1.0, 99.0, 0.0, double(NAN), double(INFINITY)}) { double x[MF_BUILD]; std::copy(b, b + MF_BUILD, x); x[k] = v; mf_choose(a, cc, x, 2); mf_pedals(a, 1, 0); run(0.1); OK(std::isfinite(s[MF_RPM]) && std::isfinite(s[MF_HP]) && std::isfinite(peak), "number %d as %g", k, v); OK(a->build[k] == b[k] || a->build[k] == v, "number %d as %g became %g", k, v, a->build[k]); }
+    { double x[MF_BUILD]; std::copy(b, b + MF_BUILD, x); x[P_METAL] = 3; x[P_FLYWHEEL] = 0; x[P_REDLINE] = 0; x[P_POPLOUD] = 2.6; mf_choose(a, cc, x, 2); OK(a->build[P_METAL] == b[P_METAL] && a->build[P_FLYWHEEL] == b[P_FLYWHEEL] && a->build[P_REDLINE] == b[P_REDLINE] && a->build[P_POPLOUD] == 2.6, "metal %g, flywheel %g, redline %g, pops %g", a->build[P_METAL], a->build[P_FLYWHEEL], a->build[P_REDLINE], a->build[P_POPLOUD]); } mf_pedals(a, 0, 0);
     // The walk through the simulation: every page draws, the engine that is heard turns slowly for it, and driving goes on afterwards as before.
     const int inline6 = id("bmw-435i"), rotary = id("mazda-787b"); for (int e : {rotary, inline6}) { mf_stock(a, e, b); mf_choose(a, e, b, 2); mf_pedals(a, 0, 0); run(1); }
     for (int page = 0; page < MF_PAGES; ++page) {
