@@ -1477,13 +1477,18 @@ private:
                     jetLp += (0.45 + 0.40 * p) * (n - jetLp);
                     puff = (jetHp.hp(jetLp) * (0.55 + 0.45 * first) + 0.8 * plume.run(n, 2200 + 4400 * p, 0.35)) * p * std::pow(bovGust, 0.6) * (parts.intake || spec.vents || spec.bov != stock.bov ? 3.2 : 0.6);      // a factory valve lets the air back into the intake, so less of it gets out
                 } else {
-                    // Compressor surge, "stu-tu-tu": the air chops back through the wheel, and each time the blades sing a short note, lower as the shaft slows down.
-                    const double t = vented();
-                    bovPhase += (22 - 5 * t) * DT; bovPhase -= std::floor(bovPhase);
-                    const double chop = std::exp(-bovPhase * 5.5) * (1 - std::exp(-bovPhase * 30)), fade = bovAmp * std::exp(-t * 1.2) * (1 - 0.6 * std::exp(-t * 14)) * std::min(1.0, bovT / 0.15);
-                    // More boost chops harder. An open filter is close by, a factory airbox swallows most of it.
-                    const double bark = (nz * 1.1 + surge.run(n, 2.2 * spinning() * topSpin, 0.18) * 1.5) * 2.5 * std::pow(bovGust, 0.4) * chop * fade;
-                    y += bark; puff = bark * (parts.intake || spec.vents ? 5.0 : 1.4);
+                    // Compressor surge, "stu-tu-tu". Nothing lets the air out, so it falls back through the wheel, a gulp at a time: the pipes
+                    // empty a little, the wheel catches, they fill, and it happens again, ten times a second and slower as the shaft runs down.
+                    // A gulp is mostly body: a rush of air that sinks as it slows, and the intake pipe that booms with it. The blades only add an edge.
+                    const double t = vented(), rate = 11 - 3 * std::min(1.0, t);
+                    bovPhase += rate * DT; bovPhase -= std::floor(bovPhase);
+                    const double gulp = std::exp(-bovPhase * 3.6) * (1 - std::exp(-bovPhase * 22)) * (1 - smooth01((bovPhase - 0.7) / 0.3)), fade = bovAmp * std::exp(-t * 1.1) * (1 - 0.3 * std::exp(-t * 14)) * std::min(1.0, bovT / 0.15);
+                    dull += 0.12 * (n - dull);
+                    const double rush = belly.run(dull, (1150 - 600 * bovPhase) * (0.7 + 0.3 * std::exp(-1.5 * t)), 0.8), boom = pipe.run(dull, 230 - 60 * bovPhase, 0.35);
+                    const double edge = nz * 0.10 + surge.run(n, 1.1 * spinning() * topSpin, 0.25) * 0.3;
+                    // More boost gulps harder. An open filter is close by, a factory airbox swallows most of it.
+                    const double bark = (rush * 13 + boom * 26 + edge) * 1.6 * std::pow(bovGust, 0.4) * gulp * fade;
+                    y += bark; puff = bark * (parts.intake || spec.vents ? 9.0 : 1.7);
                 }
             }
         } else if (spec.rotors.type == Rotors::Wheel) {
@@ -1530,7 +1535,7 @@ private:
         const double rim = std::sqrt(2 * 1005 * 298 * 0.5 * (std::pow(1 + std::max(0.15, spec.boostBar), 0.2857) - 1) / (0.72 * 0.65));
         tipMach = rim / 346; topSpin = rim / (PI * wheelDia());
     }
-    Turn sing, saw, song; Sweep hiss, surge, plume; double jetLp = 0; OnePole jetHp; Pipe snout;
+    Turn sing, saw, song; Sweep hiss, surge, plume, belly, pipe; double jetLp = 0, dull = 0; OnePole jetHp; Pipe snout;
     double gust = 0, drift = 0, topSpin = 2000, tipMach = 1;
     double propSound() {
         if (muteExtras) return 0;
