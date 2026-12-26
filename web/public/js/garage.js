@@ -1,5 +1,5 @@
 // Exhaust and engine: what can be changed on a car, and the panel where you change it.
-import { STOCK, RANGE, stockBuild } from './state.js';
+import { STOCK, RANGE, saveBuild, stockBuild } from './state.js';
 import { PARTS, TUNE, S, numbers } from './audio.js';
 import { PART } from './model.js';
 import { Sheet, Strip } from './panels.js';
@@ -81,6 +81,8 @@ const KEYS = { ...Object.fromEntries(Object.entries(PARTS).map(([k, id]) => [id,
 const pct = (v) => (v < 0.005 ? 'Off' : `${Math.round(v * 100)}%`), rpm = (v) => `${fmt(Math.round(v / 10) * 10)} rpm`, times = (v) => `${v.toFixed(2)}x`, bar = (v) => `${v.toFixed(2)} bar, ${(v * 14.5).toFixed(0)} psi`, wide = (v) => (Math.abs(v - 1) < 0.01 ? 'Factory' : `${v > 1 ? '+' : '\u2212'}${Math.abs(Math.round((v - 1) * 100))}%`);
 const SAYS = { popSharp: (v) => (v < 0.75 ? 'Thud' : v < 1.35 ? 'Natural' : 'Crack'), popWindow: (v) => `${v.toFixed(1)} s`, popFrom: (v, T) => rpm(v * T.redline), launch: (v, T) => rpm(T.idle + v * (T.redline - T.idle)), boost: bar, spool: (v) => (v < 0.55 ? 'Small, quick' : v < 1.1 ? 'Medium' : 'Big, laggy'), redline: rpm, idle: rpm, lope: (v) => (v < 0.02 ? 'Factory' : v < 0.4 ? 'Hot' : v < 0.75 ? 'Race' : 'Barely idles'), flywheel: times, finalDrive: times, pipe: wide, tip: wide };
 
+const MEASURING = () => [el('b', {}, 'Measuring'), el('small', {}, 'A dyno run, in the background')];
+
 export class Garage {
   constructor(app) { this.app = app; this.box = $('#drawer'); this.tab = 'exhaust'; this.id = 0; }
   get open() { return !this.box.hidden; }
@@ -101,7 +103,7 @@ export class Garage {
   draw() {
     const a = this.app, e = a.engine, b = a.build, ex = this.tab === 'exhaust', top = $('.body', this.box)?.scrollTop, focus = document.activeElement?.closest?.('#drawer [data-id]')?.dataset.id; this.list = ex ? exhaustRows(e) : tuneRows(e); this.was = this.shape(this.list); this.sync = [];
     const tabs = segs([['exhaust', 'Exhaust'], ['tune', 'Engine']], this.tab, (k) => { this.tab = k; this.picked = null; a.view(k === 'exhaust' ? 'exhaust' : 'engine'); this.draw(); $('.body', this.box).scrollTop = 0; }, 'What to change');
-    this.box.className = this.tab; const undo = el('button', { class: 'tile', id: 'b-stock', 'aria-label': 'Back to stock', title: 'Back to stock', html: icon.reset, onclick: () => this.reset() }), says = this.words ||= el('p', { class: 'measured' }, el('b', {}, 'Measuring'), el('small', {}, 'A dyno run, in the background')); this.sync.push(() => { undo.hidden = !a.changes; compare.hidden = !a.changes; });
+    this.box.className = this.tab; const undo = el('button', { class: 'tile', id: 'b-stock', 'aria-label': 'Back to stock', title: 'Back to stock', html: icon.reset, onclick: () => this.reset() }), says = this.words ||= el('p', { class: 'measured' }, ...MEASURING()); this.sync.push(() => { undo.hidden = !a.changes; compare.hidden = !a.changes; });
     const compare = held(el('button', { class: 'plain' }, 'Hold for stock'), (on) => { a.compare(on); compare.textContent = on ? 'Stock' : 'Hold for stock'; });
     this.sheet ||= new Sheet(el('canvas', { class: 'power' })); this.strip ||= new Strip(el('canvas', { class: 'pipes' }), null); this.strip.set(a.stage.sections, []); this.rev ||= revBar('Hold to rev', (v) => a.press('gas', v), 'W'); this.go ||= el('button', { class: 'plain', onclick: () => a.ignition() }, 'Start the engine');
     const kits = ex ? this.presets() : this.maps(), rows = this.list.filter((s) => this.shown(s)).map((s) => el('section', { 'data-id': s.rows[0]?.id }, el('h3', {}, s.title), ...s.rows.filter((r) => this.shown(r)).map((r) => this.row(r, s))));
@@ -122,12 +124,17 @@ export class Garage {
     n = slider({ label: r.label, hint: r.hint, min: r.min, max: r.max, step: r.step, value: this.value(r.id), base: stock, show: (v) => (SAYS[k] || pct)(v, a.build.tune), on: (v) => (set === 'parts' ? this.later(() => put(v)) : put(v)) }); this.sync.push(() => n.sync(this.value(r.id))); return n;
   }
   later(f) { clearTimeout(this.t); this.t = setTimeout(f, 60); }         // every new pipe size is a new set of pipes: not for each pixel the mouse moves
-  reset() { const a = this.app, was = a.build; a.build = stockBuild(a.engine); this.picked = null; this.changed('all'); this.draw(); toast('Back to stock', ['Undo', () => { a.build = was; this.changed('all'); this.draw(); }]); }
+  reset() {
+    const a = this.app, e = a.engine, was = a.build; a.build = stockBuild(e); this.picked = null; this.changed('all'); this.draw();
+    toast('Back to stock', ['Undo', () => { if (a.engine !== e || a.quiz.on) return saveBuild(e, was); a.build = was; this.changed('all'); this.draw(); }]);          // a build belongs to its engine, whichever is on the screen by now
+  }
   toggleFoot() { if (!this.go) return; const on = this.app.on; this.go.hidden = !document.body.classList.contains('bare') || on; this.rev.hidden = !document.body.classList.contains('bare') || !on; }
   frame(dt, s) { if (!this.open) return; const a = this.app; this.sheet.draw(dt); if (s && this.tab === 'exhaust') this.strip.draw(a.engine, s, a.stage, a.pace, this.picked ? Object.values(PART).filter((p) => this.picked >> p & 1) : null); if (this.saw !== a.on) { this.saw = a.on; this.toggleFoot(); } if (s) this.rev.show(Math.max(a.ped.gas, s[S.pedal])); }
 
   // Measures the build against stock on the background dyno.
   measure() {
+    // Another engine: what was measured on the last one, and a slider still settling, are not about this one.
+    if (this.of !== this.app.engine) { this.of = this.app.engine; this.id++; clearTimeout(this.t); this.sheet.clear(); this.words.replaceChildren(...MEASURING()); }
     clearTimeout(this.m); this.m = setTimeout(() => {
       const a = this.app, e = a.engine, b = a.build; if (!this.open) return;
       if (!this.w) { this.w = new Worker(new URL('./dyno.js', import.meta.url)); this.w.postMessage({ wasm: a.wasm }); this.w.onmessage = (m) => { if (m.data.id === this.id) this.plot(m.data); }; this.w.onerror = () => { this.words.replaceChildren(el('b', {}, 'No dyno'), el('small', {}, 'It could not start in this browser.')); }; }
@@ -135,7 +142,7 @@ export class Garage {
     }, 160);
   }
   plot({ stock, now }) {
-    const e = this.app.engine, hp = (r) => r.map(([n, t]) => [n, Math.max(0, t) * n / 7127 * e.scale]), A = hp(stock), B = hp(now), best = (d) => d.reduce((a, q) => (q[1] > a[1] ? q : a)), a = best(A), b = best(B), db = now.reduce((t, q) => t + q[2], 0) / now.length - stock.reduce((t, q) => t + q[2], 0) / stock.length, gain = Math.abs(b[1] / a[1] - 1) < 0.006 ? 0 : Math.round(b[1]) - Math.round(a[1]); this.sheet.show(A, B);
+    const e = this.app.engine; if (e !== this.of) return; const hp = (r) => r.map(([n, t]) => [n, Math.max(0, t) * n / 7127 * e.scale]), A = hp(stock), B = hp(now), best = (d) => d.reduce((a, q) => (q[1] > a[1] ? q : a)), a = best(A), b = best(B), db = now.reduce((t, q) => t + q[2], 0) / now.length - stock.reduce((t, q) => t + q[2], 0) / stock.length, gain = Math.abs(b[1] / a[1] - 1) < 0.006 ? 0 : Math.round(b[1]) - Math.round(a[1]); this.sheet.show(A, B);
     this.words.replaceChildren(el('b', {}, `${fmt(b[1])} hp`), el('span', {}, ` at ${fmt(Math.round(b[0] / 10) * 10)} rpm${gain ? `, ${Math.abs(gain)} ${gain > 0 ? 'more' : 'less'} than stock` : ''}`), el('small', {}, !this.app.changes ? 'As it left the factory' : Math.abs(db) < 0.7 ? 'About as loud as stock' : `${Math.abs(db).toFixed(0)} dB ${db > 0 ? 'louder' : 'quieter'} than stock${db > 5 ? `: ${(2 ** (db / 10)).toFixed(1)} times as loud to the ear` : ''}`));
   }
 }

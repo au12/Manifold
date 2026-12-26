@@ -154,7 +154,8 @@ enum Panel { case none, build, listen, slow }
     func today() -> String { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f.string(from: Date()) }
     private func heard() { var q = [Int32](repeating: 0, count: Int(MQ_STATE)); mf_quiz(core, &q); quiz = q }
     func openQuiz() { if panel != .none { open(panel) }; if pace != 1 { setPace(1) }; page = .quiz; buzz.click() }
-    func quizBegin(_ mode: Int) { awake = true; quizMode_ = mode; best = false; mf_quiz_begin(core, Int32(mode), today()); heard(); buzz.thump() }
+    /// Two fingers can press Close and a round in one go: once the quiz is closed, none starts.
+    func quizBegin(_ mode: Int) { guard page == .quiz else { return }; awake = true; quizMode_ = mode; best = false; mf_quiz_begin(core, Int32(mode), today()); heard(); buzz.thump() }
     func quizAnswer(_ e: Int) { mf_quiz_answer(core, Int32(e)); heard(); if ear(MQ_PICKED) == ear(MQ_ANSWER) { buzz.yes() } else { buzz.no() } }
     func quizHint() { mf_quiz_hint(core); heard(); buzz.click() }
     func quizReplay() { mf_quiz_replay(core); buzz.click() }
@@ -172,7 +173,7 @@ enum Panel { case none, build, listen, slow }
     static let live = Int(MF_PAGES) - 1
     func openTour() { if panel != .none { open(panel) }; if pace != 1 { setPace(1) }; if stock { compare(false) }; if recording { _ = record() }; tour = 0; page = .tour; mf_show(core, 0); canUnmuffle = mf_show_muffler(core, -1) == 1; unmuffled = false; Trace.log("tour", "opened") }
     /// Whoever goes past the first page has heard the engine, and finds it running afterwards.
-    func turn(to: Int) { guard (0...Machine.live).contains(to) else { return }; if tour == Machine.live { lift() }; unmuffled = false; tour = to; if to > 0 { awake = true }; mf_show(core, Int32(to)); buzz.click() }
+    func turn(to: Int) { guard page == .tour, (0...Machine.live).contains(to) else { return }; if tour == Machine.live { lift() }; unmuffled = false; tour = to; if to > 0 { awake = true }; mf_show(core, Int32(to)); buzz.click() }
     /// On the last page: the muffler off, and back on.
     private(set) var canUnmuffle = false
     private(set) var unmuffled = false

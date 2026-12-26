@@ -146,6 +146,7 @@ export class Strip {
 const round2 = (v) => { const s = 10 ** Math.max(0, Math.floor(Math.log10(v)) - 1); return Math.floor(v / s) * s; };      // where its axis starts: 1,600 for 1,632
 export class Sheet {
   constructor(c) { this.b = new Board(c); this.now = null; }
+  clear() { this.now = this.to = null; this.b.open(); }
   show(stock, now) { const top = Math.max(...stock.map((q) => q[1]), ...now.map((q) => q[1])) * 1.12; this.to = { stock, now, top }; this.from = this.now?.now.length === now.length ? this.now : { stock, now: stock.length === now.length ? stock : now, top }; this.t = 0; }
   draw(dt) {
     const b = this.b, dirty = b.fresh; if (!this.to || (this.t >= 1 && !dirty)) return; const x = b.open(); if (!x) return; this.t = Math.min(1, this.t + dt * 2.6); const u = 1 - (1 - this.t) ** 3, blend = (A, B) => B.map((q, i) => [mix(A[i]?.[0] ?? q[0], q[0], u), mix(A[i]?.[1] ?? q[1], q[1], u)]);

@@ -45,6 +45,15 @@ test('pops can be turned off, and up', () => {
   const pops = (crackle) => { const x = fresh(), i = at('golf-gti'); x.fo_select(i, ...engines[i].levels); x.fo_set(PARTS.cat, 2); x.fo_fit(); x.fo_set(TUNE.crackle, crackle); x.fo_set(TUNE.popWindow, 5); x.fo_retune(); x.fo_start(1); run(x, 1); let n = 0; for (let k = 0; k < 4; k++) { x.fo_set(0, 1); run(x, 1.2); const a = snap(x)[S.events]; x.fo_set(0, 0); run(x, 0.8); const s = snap(x); for (let q = 0; q < Math.min(32, s[S.events] - a); q++) if (s[S.event + q * 3 + 2] % 2) n++; } return n; };
   const none = pops(0), many = pops(1.4); assert.ok(many > none * 3 + 5, `${none} then ${many}`);
 });
+test('the K04 is offered on the first-generation EA888 and on nothing else', async () => {
+  const { TUNES, exhaustRows, presetsFor, tuneRows } = await js('garage.js'), K04 = /\bK0?4\b/i;
+  for (const e of engines) {
+    const maps = TUNES(e).map(([name, text]) => `${name}: ${text}`).filter((t) => K04.test(t)).length, said = K04.test(JSON.stringify([e, presetsFor(e), exhaustRows(e), tuneRows(e)]));
+    if (/EA888/.test(e.code) && e.code !== 'EA888 Gen 1') assert.equal(e.kits.length, 0, `${e.id} has a kit, whatever it is called`);
+    assert.equal(maps, e.code === 'EA888 Gen 1' ? 2 : 0, `${e.id}, ${e.code}: ${maps} K04 maps`); assert.equal(said, e.code === 'EA888 Gen 1', `${e.id}, ${e.code}`);
+  }
+  assert.ok(engines.some((e) => e.code === 'EA888 Gen 1') && engines.some((e) => e.code === 'EA888 Gen 3'), 'both generations are in the list');
+});
 test('the CC with its K04 kits makes the power its owner measured', () => {
   const i = at('vw-cc'), e = engines[i], [k04, extreme] = e.kits;
   const set = (x, tune, parts = {}) => { x.fo_select(i, ...e.levels); for (const k in parts) { assert.ok(k in PARTS, k); x.fo_set(PARTS[k], parts[k]); } x.fo_fit(); for (const k in tune) { assert.ok(k in TUNE && k in e.tune, k); x.fo_set(TUNE[k], tune[k]); } x.fo_retune(); };

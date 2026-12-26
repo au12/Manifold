@@ -138,6 +138,9 @@ test('and give the web\'s colours, wherever the light falls', async () => {
   const { SHADERS } = await import('../web/public/js/gl.js'), rows = await compareShaders(SHADERS, readFileSync(join(root, 'apps/ios/Manifold/Sources/Shaders.h'), 'utf8'), join(root, 'build/phone'), cxx);
   for (const { name, lit, worst } of rows) { assert.ok(lit > 10000, `${name}: only ${lit} points are lit`); assert.ok(worst < 1e-4, `${name} is off by up to ${worst}`); }
 });
+test('the phones offer the K04 on the first-generation EA888 and on nothing else', () => {
+  for (const p of phone) assert.deepEqual([p.maps.filter((m) => /\bK0?4\b/i.test(m.name)).length, /\bK0?4\b/i.test(JSON.stringify(p))], p.code === 'EA888 Gen 1' ? [2, true] : [0, false], `${p.id}, ${p.code}`);
+});
 test('the garage lists fit every engine', () => {
   assert.equal(phone.length, engines.length);
   phone.forEach((p, i) => {
