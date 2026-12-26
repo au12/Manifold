@@ -23,7 +23,7 @@ template <class T> std::vector<T> shuffle(std::vector<T> a, const Dice& r) { for
 
 inline std::string layoutName(const EngineSpec& e) {
     const int c = static_cast<int>(e.cyl.size()), n = e.kind == Kind::Rotary ? c / 3 : c; static const char* rotor[] = {"", "Single", "Twin", "Three", "Four"}; const std::string k = std::to_string(n);
-    return e.kind == Kind::Rotary ? std::string(rotor[std::min(4, n)]) + "-rotor" : e.layout == Layout::Radial ? "Radial " + k : n == 1 ? "Single" : e.layout == Layout::Inline ? "Inline " + k : e.layout == Layout::Flat ? "Flat " + k : e.bankAngle < 30 ? "VR" + k : "V" + k;
+    return e.kind == Kind::Rotary ? std::string(rotor[std::min(4, n)]) + "-rotor" : e.layout == Layout::Radial ? "Radial " + k : n == 1 ? "Single" : e.layout == Layout::Inline ? "Inline " + k : e.layout == Layout::Flat ? "Flat " + k : e.narrow > 0 ? "W" + k : e.bankAngle < 30 ? "VR" + k : "V" + k;
 }
 // How alike two engines sound, roughly: same layout, same breathing, same kind of revs.
 inline double alike(const EngineSpec& a, const EngineSpec& b) {

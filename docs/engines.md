@@ -1,6 +1,6 @@
 # The engines
 
-Sixty-two, in the order the app lists them. This page is written from `core/garage.hpp` by `npm run build -- --docs`.
+Seventy-four, in the order the app lists them. This page is written from `core/garage.hpp` by `npm run build -- --docs`.
 
 ## Sixes
 
@@ -15,7 +15,7 @@ Sixty-two, in the order the app lists them. This page is written from `core/gara
 | Nissan GT-R (R35) | VR38DETT | 2007-2024 | 565 hp | 7,100 | Two turbos close to the block and a dual-clutch box. More machine than music: whoosh, gear whine and a flat, hard bark. |
 | Volkswagen Golf VR6 (Mk3) | 2.8 VR6 | 1992-1997 | 172 hp | 6,500 | Six cylinders staggered 15 degrees apart under one head. Every port is a different length, which gives the hollow, growling moan. |
 
-## Fives and fours
+## Threes to fives
 
 | Engine | Code | Years | Rated | Redline | Why it sounds like that |
 |---|---|---|---|---|---|
@@ -30,6 +30,7 @@ Sixty-two, in the order the app lists them. This page is written from `core/gara
 | Toyota Sprinter Trueno (AE86) | 4A-GE on throttle bodies | 1983-1987 | 160 hp | 8,000 | Open trumpets on each port: more intake than exhaust, and a cam that stumbles at idle. |
 | Mazda MX-5 (NA) | B6-ZE | 1989-1993 | 115 hp | 7,200 | Mazda tuned the exhaust to sound like an old British roadster. A tubular header helps. |
 | Volkswagen Golf 1.9 TDI (Mk4) | 1.9 PD | 1999-2004 | 130 hp | 4,700 | No spark: fuel sprayed in at enormous pressure lights all at once, and that first bang is the clatter. |
+| Toyota GR Yaris | G16E-GTS | 2024-today | 276 hp | 7,000 | Three cylinders fire every 240 degrees, a slower beat than any four's, and that is the growl. The turbo sits right on the head and swaps the bark for a whoosh. |
 
 ## Racing
 
@@ -38,6 +39,10 @@ Sixty-two, in the order the app lists them. This page is written from `core/gara
 | Formula 1 car (2014-2025) | 1.6 V6 Turbo Hybrid | 2014-2025 | 850 hp | 12,500 | Three crankpins for six cylinders, so pulses land 90 and 150 degrees apart. The turbine swallows most of the scream. |
 | NASCAR Cup Series stock car | 358 pushrod V8 | 1990s-today | 750 hp | 9,000 | Two valves, pushrods and 9,000 rpm. Both banks share one X-pipe, which irons the burble into a tearing drone. |
 | Formula 1 car (2004) | 3.0 V10 | 1996-2005 | 900 hp | 18,500 | 1,540 power strokes a second. Pressure waves in the short, open pipes pile up into shocks, and that tears the sound. |
+| Porsche 917 K (Le Mans 1971) | Type 912 4.9 | 1969-1971 | 592 hp | 8,700 | Twelve air-cooled cylinders lie six a side, and each six breathes out through one short open pipe. Together they fire six times a turn: a howl with a hard edge. |
+| Bugatti Type 35B | 2.3 straight-eight | 1927-1930 | 138 hp | 5,500 | Eight small cylinders in a row, a crank on ball and roller bearings, a blower on gears and one straight pipe to the tail. People say it sounds like tearing calico. |
+| BRM Type 15 V16 | 1.5 V16 supercharged | 1950-1955 | 585 hp | 12,000 | Sixteen cylinders of 93 cc, a stub for each, and a two-stage blower on gears. Its pressure grows with the square of the revs: a fifth of the power at 6,000, three quarters at 9,000. |
+| Top Fuel dragster | 500 Hemi on nitro | today | 11000 hp | 8,400 | Nitromethane brings its own oxygen, so each cylinder burns many times the fuel a petrol engine could. It is still burning as the valve opens: that is the crack, and the flame. |
 
 ## V8
 
@@ -54,7 +59,7 @@ Sixty-two, in the order the app lists them. This page is written from `core/gara
 | Ferrari 458 Italia | F136 FB 4.5 | 2009-2015 | 562 hp | 9,000 | Left, right, left, right: each bank is an even four-cylinder, and the two add up to one smooth scream at eight pulses a cycle. |
 | Ferrari F40 | F120A 2.9 | 1987-1992 | 471 hp | 7,800 | A small flat-plane V8 behind two IHI turbos, with almost no silencing. Long lag, then everything at once, wastegates chattering. |
 
-## V10 and V12
+## V10 and up
 
 | Engine | Code | Years | Rated | Redline | Why it sounds like that |
 |---|---|---|---|---|---|
@@ -65,6 +70,7 @@ Sixty-two, in the order the app lists them. This page is written from `core/gara
 | Lamborghini Aventador | L539 6.5 | 2011-2022 | 691 hp | 8,500 | Six pulses a turn, loud and barely muffled, with a brutal single-clutch shift and flames on the way down. |
 | Ferrari 812 Superfast | F140 GA 6.5 | 2017-2024 | 789 hp | 8,900 | Overlapping, perfectly even pulses. The only thing left to hear is one rising note, with silk around it. |
 | McLaren F1 | BMW S70/2 6.1 | 1992-1998 | 618 hp | 7,500 | The air intake runs over the driver's head, so the induction is the loudest thing in the car. Switch the mic to Cabin. |
+| Bugatti Chiron | 8.0 W16 | 2016-2022 | 1479 hp | 6,700 | Two narrow banks of eight, each with a pair of turbos. Sixteen pulses every two turns blur into one deep hum, and you hear as much air going in as gas coming out. |
 
 ## Boxers
 
@@ -95,6 +101,9 @@ Sixty-two, in the order the app lists them. This page is written from `core/gara
 | Triumph Street Triple | 765 triple | 2017-today | 121 hp | 12,600 | Fires every 240 degrees: 1.5 pulses per turn, between a twin's thump and a four's scream. |
 | KTM 450 SX-F | 450 single | 2013-today | 60 hp | 11,200 | One big piston, one bang every two turns. You can count them at idle; at 11,000 they blur into a bark. |
 | KTM 200 EXC two-stroke | 200 two-stroke | 1998-2016 | 40 hp | 9,200 | Fires every turn. The fat pipe is a tuned echo that pushes fresh mixture back in, but only near one speed: that is the powerband. |
+| Honda RC166 (Grand Prix 250) | 250 cc six | 1966-1967 | 60 hp | 18,500 | Six cylinders the size of egg cups, four valves in each, and an open megaphone for every one. At 18,000 rpm it fires 900 times a second. |
+| Kawasaki Ninja H2 | 998 supercharged | 2015-2018 | 197 hp | 14,000 | Gears spin a wheel as wide as your palm nine times faster than the crank. Shut the throttle, and a valve lets the packed air out of the airbox in quick puffs: the chirp. |
+| Kawasaki H1 Mach III | 500 two-stroke triple | 1969-1975 | 60 hp | 8,800 | A two-stroke fires on every turn, so three cylinders beat like a six. Each has an exhaust of its own, tuned to one speed: below 5,500 it burbles, and then it goes. |
 
 ## Heavy and odd
 
@@ -107,4 +116,7 @@ Sixty-two, in the order the app lists them. This page is written from `core/gara
 | Professional chainsaw | 70 cc two-stroke | any forest | 5.6 hp | 13,000 | A two-stroke with a box instead of a tuned pipe. No gears, no road: just revs and a chain to drag round. The brake pedal is the wood. |
 | Supermarine Spitfire | Rolls-Royce Merlin | 1936-1948 | 1470 hp | 3,000 | Twelve cylinders, twelve stubby pipes, no silencer. The propeller turns at half speed and chops everything. |
 | Wright R-1820 Cyclone | R-1820 radial | 1931-1950s | 1000 hp | 2,400 | Nine cylinders in a star around one crankpin, firing every second one: 1-3-5-7-9-2-4-6-8. The pipes differ in length, so it chuffs. |
+| Fiat S76, the Beast of Turin | 28.4 four | 1910-1911 | 290 hp | 1,900 | Each cylinder holds seven litres and ends in a short open pipe. At idle you can count the blasts, and whatever hasn't burnt by then burns outside. |
+| Detroit Diesel 8V-71 truck | 8V-71N two-stroke diesel | 1957-1995 | 318 hp | 2,250 | A two-stroke fires on every turn, so at 2,100 rpm it sounds like 4,200. A blower on gears pushes air in at the foot of each cylinder and screams along. |
+| Fairbanks-Morse Type T farm engine | 2 hp upright | 1909 | 2 hp | 420 | Its governor props the exhaust valve open once it runs fast enough, so it coasts and puffs. Slow down, and it fires once. The gas sets the speed, the brake is the work. |
 | The Fart Engine | 100 cc, natural gas | after lunch | 1 hp | 8,000 | One loose valve and a pressure problem. Press the gas to let it out, hold the brake to hold it in. Physically accurate, sadly. |

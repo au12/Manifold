@@ -391,7 +391,7 @@ static std::vector<EngineSpec> makeEngines() {
         s.inLevel = 0.42; s.mechLevel = 0.30; s.gearWhine = 0.5; car(s, 830, 0.78, 0.35, 0.65); topSpeeds(s, {76, 106, 147, 197}); s.squeal = 0.4; s.block = {{700, 1600, 3200}}; s.pedalTime = 0.2;
     });
     add("brm-v16", "Racing", "BRM V16", "BRM Type 15 V16", "1.5 V16 supercharged", "1950-1955", "1.5 V16, 12,000 rpm",
-        "Sixteen cylinders of 93 cc, a stub for each, and a two-stage blower on gears. Its pressure grows with the square of the revs, so little happens until 8,000, and then everything.", [](EngineSpec& s) {
+        "Sixteen cylinders of 93 cc, a stub for each, and a two-stage blower on gears. Its pressure grows with the square of the revs: a fifth of the power at 6,000, three quarters at 9,000.", [](EngineSpec& s) {
         s.hp = 585;
         vee(s, 135, Numbering::Split); fires(s, {1, 10, 6, 13, 2, 16, 5, 11, 8, 15, 3, 12, 7, 9, 4, 14}, {0.14});
         for (size_t i = 0; i < s.cyl.size(); ++i) s.cyl[i].bank = s.order[i] - 1;
@@ -729,7 +729,7 @@ static std::vector<EngineSpec> makeEngines() {
         }) for (EngineSpec& s : list) if (s.id == r.id) { s.line.col = r.col; s.line.front = r.front; s.line.mid = r.mid; s.line.rear = r.rear; s.line.tails = r.tails; }
     // What the drawing needs besides: how many valves, what works them, and which engines are cooled by air.
     const auto each = [&](std::initializer_list<const char*> ids, auto set) { for (const char* id : ids) for (EngineSpec& s : list) if (s.id == id) set(s); };
-    each({"golf-tdi", "golf-vr6", "corvette-c6", "hellcat", "mustang-69", "gasser-55", "nascar", "dodge-viper", "porsche-993", "vw-beetle", "john-deere-b", "model-t", "wright-cyclone", "porsche-917", "brm-v16", "top-fuel", "hit-and-miss"}, [](EngineSpec& s) { s.valves = 2; });
+    each({"golf-tdi", "golf-vr6", "corvette-c6", "hellcat", "mustang-69", "gasser-55", "nascar", "dodge-viper", "porsche-993", "vw-beetle", "john-deere-b", "model-t", "wright-cyclone", "porsche-917", "brm-v16", "top-fuel", "hit-and-miss", "bugatti-35b"}, [](EngineSpec& s) { s.valves = 2; });      // the Bugatti has a second one for the intake, all of them under one camshaft
     each({"corvette-c6", "hellcat", "mustang-69", "gasser-55", "nascar", "dodge-viper", "vw-beetle", "harley", "cummins", "john-deere-b", "wright-cyclone", "top-fuel", "detroit-8v71", "hit-and-miss"}, [](EngineSpec& s) { s.train = Valvetrain::Pushrods; });
     each({"model-t"}, [](EngineSpec& s) { s.train = Valvetrain::SideValves; });
     each({"porsche-993", "vw-beetle", "harley", "chainsaw", "wright-cyclone", "porsche-917", "honda-rc166", "kawasaki-h1"}, [](EngineSpec& s) { s.finned = true; });

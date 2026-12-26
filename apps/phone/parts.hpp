@@ -21,7 +21,7 @@ constexpr V3 STEEL{0.46, 0.49, 0.50}, ALLOY{0.62, 0.64, 0.63}, DARK{0.20, 0.22, 
 struct Look {
     struct Cyl { int num, side, slot; double fire; int bank; double header; };
     std::string id; Kind kind; Layout layout; Blown blown; Valvetrain train; bool diesel, bov, flap, propeller, bike, finned, rear, fixed, uniflow, hitMiss, geared, wheel, raised; int cross, turbos;
-    double bankAngle, narrow, wheels, litres, headerDia, bore, stroke, rod, evo, evc, ivo, ivc, camRpm, idle, redline, propGear, drive; int blades, gears, valves;
+    double bankAngle, narrow, wheels, litres, headerDia, bore, stroke, rod, compression, evo, evc, ivo, ivc, camRpm, idle, redline, propGear, drive; int blades, gears, valves;
     std::vector<Cyl> cyl;
     double cycle() const { return kind == Kind::TwoStroke ? 360 : kind == Kind::Rotary ? 1080 : 720; }
     int rotors() const { return static_cast<int>(cyl.size()) / 3; }
@@ -31,7 +31,7 @@ struct Look {
         e.id = s.id; e.kind = s.kind; e.layout = s.layout; e.blown = s.blown; e.train = s.train; e.diesel = s.diesel; e.bov = s.bov != Valve::None; e.flap = s.flap; e.propeller = s.propeller; e.bike = s.family == "Bikes"; e.finned = s.finned; e.rear = s.rearEngine; e.fixed = s.line.fixed; e.cross = s.line.cross;
         e.uniflow = s.uniflow; e.hitMiss = s.hitMiss; e.geared = s.geared; e.wheel = s.blown == Blown::Roots && s.rotors.type == Rotors::Wheel; e.raised = s.raised; e.turbos = s.turbos; e.narrow = s.narrow; e.wheels = s.wheels;
         e.bankAngle = s.bankAngle; e.litres = s.litres; e.headerDia = s.headerDia; const double shown = rot ? s.litres * 1e-3 / (n / 3.0) : s.litres * 1e-3 / n;
-        e.bore = std::cbrt(4 * shown * s.boreStroke / PI); e.stroke = e.bore / s.boreStroke; e.rod = e.stroke * s.rodRatio;
+        e.bore = std::cbrt(4 * shown * s.boreStroke / PI); e.stroke = e.bore / s.boreStroke; e.rod = e.stroke * s.rodRatio; e.compression = s.compression;
         e.evo = s.evo; e.evc = s.evc; e.ivo = s.ivo; e.ivc = s.ivc; e.camRpm = s.camRpm; e.idle = s.idle; e.redline = s.redline; e.propGear = s.propGear; e.drive = s.rotors.ratio; e.blades = s.propBlades; e.gears = s.propeller ? 0 : s.gears; e.valves = s.valves;
         for (int k = 0; k < n; ++k) { const int num = s.order[k]; e.cyl.push_back({num, rot ? 0 : sideOf(s, num, n), rot ? num - 1 : slotOf(s, num, n), s.cyl[k].fireDeg, s.cyl[k].bank, s.cyl[k].headerLen}); }
         return e;

@@ -2,7 +2,7 @@
 import { el, icon, portrait, sheet } from './ui.js';
 import { built, stars } from './state.js';
 
-const layoutName = (e) => { const n = e.kind === 'rotary' ? e.cyl.length / 3 : e.cyl.length; return e.kind === 'rotary' ? `${['', 'Single', 'Twin', 'Three', 'Four'][n]}-rotor` : e.layout === 'radial' ? `Radial ${n}` : n === 1 ? 'Single' : e.layout === 'inline' ? `Inline ${n}` : e.layout === 'flat' ? `Flat ${n}` : e.bankAngle < 30 ? `VR${n}` : `V${n}`; };
+const layoutName = (e) => { const n = e.kind === 'rotary' ? e.cyl.length / 3 : e.cyl.length; return e.kind === 'rotary' ? `${['', 'Single', 'Twin', 'Three', 'Four'][n]}-rotor` : e.layout === 'radial' ? `Radial ${n}` : n === 1 ? 'Single' : e.layout === 'inline' ? `Inline ${n}` : e.layout === 'flat' ? `Flat ${n}` : e.narrow ? `W${n}` : e.bankAngle < 30 ? `VR${n}` : `V${n}`; };
 export { layoutName };
 export const words = (e) => `${e.name} ${e.short} ${e.code} ${e.blurb} ${e.family} ${layoutName(e)} ${layoutName(e).replace(' ', '').replace('Inline', 'i').replace('Flat', 'f')} ${e.blown === 'none' ? 'na naturally aspirated' : e.blown === 'turbo' ? 'turbo' : 'supercharged blower'} ${e.diesel ? 'diesel' : ''} ${e.kind}`.toLowerCase();
 

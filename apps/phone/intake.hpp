@@ -8,7 +8,7 @@ namespace draw {
 
 class Intake {
 public:
-    Intake(Body& body, const Parts& p) : m(body), B(body.B), open(p.intake), r(B * (open ? 0.180 : 0.155)), length(body.s.diesel || body.s.hitMiss ? 0 : B * 0.36), size(B * (!body.place.empty() && body.place.size() < 3 ? 0.8 : 1)) {}
+    Intake(Body& body, const Parts& p) : m(body), B(body.B), open(p.intake || body.s.raised), r(B * (open ? 0.180 : 0.155)), length(body.s.diesel || body.s.hitMiss ? 0 : B * 0.36), size(B * (!body.place.empty() && body.place.size() < 3 ? 0.8 : 1)) {}
 
     void fit() {
         m.plate = {}; m.boost = nullptr; m.breath.clear(); if (!m.mouth.there) return;
@@ -50,7 +50,7 @@ private:
         for (double b : bores) g.put(Geo().lathe({{0, -t}, {in * 0.95, -t}, {in * 0.95, -t}, {in * 0.95, t}, {in * 0.95, t}, {0, t}}, 24), frame({b, 0, 0}, X, Y, Z));
         g.rod({-end, 0, 0}, {end, 0, 0}, B * 0.022, 10); m.plate = {put("plate", g, facing(at, d, x), Style().color(BRASS).rough(0.3)), at, d, x};
     }
-    // A supercharger breathes openly through a scoop on top of it, with three bores side by side.
+    // A supercharger breathes openly through a scoop on top of it, with three bores side by side. A dragster's never does anything else.
     void scoop(V3 p) {
         const double in = B * 0.17, w = B * 0.62, f = -B * 0.70, h = B * 0.46, l = B * 0.34; const std::vector<double> bores{-B * 0.40, 0, B * 0.40}; Geo g; g.box(0, B * 0.05, 0, B * 1.5, B * 0.10, B * 0.62);
         g.extrude({{f, B * 0.10}, {B * 0.95, B * 0.10}, {B, B * 0.24}, {B * 0.25, B * 0.72}, {f, B * 0.76}}, -w, w);

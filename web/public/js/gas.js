@@ -16,11 +16,12 @@ export const can = () => { const k = 1 / Math.cos(Math.PI / 24); return new Geo(
 // The charge has momentum. What streams in past the valve, pulled along by the piston, sets all of it rolling over like a wave. It rolls on while the
 // piston stands still at the bottom, and faster the flatter it is squeezed, until friction has used that up; and then the fire stirs it. For every degree
 // from the top where it fires, up to the end of the next cycle: how far it has rolled, how far it has streamed in, and how far out.
+// An old engine squeezes its charge less flat than the drawing does (slack). A blower drives the air in harder than a crankcase.
 const FLOW = 1200;
 function momentum(m, depth, open, close, evo, evc) {
   const by = 720 / m.cycle, roll = new Float32Array(FLOW), into = new Float32Array(FLOW), out = new Float32Array(FLOW), fall = (a) => (depth((a + 1) / by) - depth((a - 1) / by)) * by / 2; let v = 0, spin = 0, mass = 0.12, r = 0, s = 0;
   for (let a = Math.ceil(open); a < FLOW; a++) {
-    const H = depth(a / by), on = a < close; v += ((!on ? 0 : m.cycle === 360 ? 0.085 * Math.sin(Math.PI * (a - open) / (close - open)) : 6 * Math.max(0, fall(a))) - v) / (on ? 18 : 5) / by; if (on) { mass += v / by; spin += 0.16 * v * v / by; }
+    const H = depth(a / by), on = a < close; v += ((!on ? 0 : m.cycle === 360 ? (m.spec.uniflow ? 0.13 : 0.085) * Math.sin(Math.PI * (a - open) / (close - open)) : 6 * Math.max(0, fall(a))) - v) / (on ? 18 : 5) / by; if (on) { mass += v / by; spin += 0.16 * v * v / by; }
     const w = 3 * spin / (mass * H); spin -= spin * w * 0.10 / (H * H) / by; into[a] = s += v * 0.27 / by; roll[a] = r += (w + (a > 700 ? 0.012 * Math.exp(-Math.max(0, a - 720) / 300) : 0)) / by;
   }
   v = s = 0; for (let a = Math.ceil(evo); a < 720; a++) { const on = a < evc; v += ((on ? 6 * Math.max(0, -fall(a)) + 0.12 * Math.exp((evo - a) / 25) : 0) - v) / (on ? 12 : 5) / by; out[a] = s += v * 0.27 / by; }
@@ -30,7 +31,7 @@ const flown = (t, a) => { const k = Math.min(FLOW - 2, Math.floor(a)); return mi
 
 export function fitGas(m) {
   const { B, A, D, R, LL, tight, place, spec: s } = m, two = m.cycle === 360, r = m.gasR = B * 0.485, side = s.train === 2, four = s.valves !== 2, mesh = m.mesh(can()), ball = m.ball();
-  const depth = (a) => (R + LL - R * Math.cos(a * RAD) - Math.sqrt(LL * LL - (R * Math.sin(a * RAD)) ** 2) + B * (ROOF + 0.04)) / r, wall = (a) => -(depth(a) + depth(180)) / 2; m.opens = two ? s.ivo * 2 : Math.min(s.ivo, 352); m.shuts = s.uniflow ? s.ivc * 2 : two ? 720 - m.opens : s.ivc; m.swirls = s.uniflow || !two && (s.diesel || !four); m.flow = momentum(m, depth, m.opens, m.shuts, two ? s.evo * 2 : s.evo, s.uniflow ? s.evc * 2 : two ? 720 - s.evo * 2 : s.evc);
+  const depth = (a) => (R + LL - R * Math.cos(a * RAD) - Math.sqrt(LL * LL - (R * Math.sin(a * RAD)) ** 2) + B * (ROOF + 0.04)) / r, wall = (a) => -(depth(a) + depth(180)) / 2, slack = Math.max(0, 2 * R / (s.compression - 1) - B * (ROOF + 0.04)) / r; m.opens = two ? s.ivo * 2 : Math.min(s.ivo, 352); m.shuts = s.uniflow ? s.ivc * 2 : two ? 720 - m.opens : s.ivc; m.swirls = s.uniflow || !two && (s.diesel || !four); m.flow = momentum(m, (a) => depth(a) + slack, m.opens, m.shuts, two ? s.evo * 2 : s.evo, s.uniflow ? s.evc * 2 : two ? 720 - s.evo * 2 : s.evc);
   for (const c of place) {
     const at = (p) => { const d = sub(p, c.o); return [dot(d, A) / r, (dot(d, c.u) - D - B * ROOF) / r, dot(d, c.ex) / r]; }, q = m.gas[c.i], out = mul(c.u, 0.36), g = (q.space = item(m, mesh, frame(c.o, A, c.u, c.ex), SPACE, { cyl: c.i, out })).g, list = m.valves.filter((v) => v.c === c);
     q.now = new Float32Array(GASES); q.lamp = q.plug.lamp = new Float32Array(12); q.under = new Float32Array(12); for (const v of list) v.it.lamp = q.lamp; for (const p of m.pistons) if (p.c === c) p.piston.lamp = q.under; q.seed = c.i * 0.83; q.fire = 0; q.ports = []; g.set(at(q.tip), 20);

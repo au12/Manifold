@@ -6,7 +6,7 @@ import { ALLOY, BRASS, COLD, DARK, STEEL, X, Y, Z, across, blow, facing, plume, 
 
 export function fitIntake(m, parts) {
   const { B, spec: s, mouth, cold } = m; m.plate = m.boost = null; m.breath = []; if (!mouth) return;
-  const { p, d, turn } = mouth, front = cold.length > 0 && d[0] < 0, open = parts.intake === 1, r = B * (open ? 0.180 : 0.155), long = s.diesel || s.hitMiss ? 0 : B * 0.36, P = mad(p, d, long), out = front ? [-0.55, 0, 0] : mad(mouth.out, d, 0.35);
+  const { p, d, turn } = mouth, front = cold.length > 0 && d[0] < 0, open = parts.intake === 1 || s.raised > 0, r = B * (open ? 0.180 : 0.155), long = s.diesel || s.hitMiss ? 0 : B * 0.36, P = mad(p, d, long), out = front ? [-0.55, 0, 0] : mad(mouth.out, d, 0.35);
   const put = (name, g, at, o) => { const it = m.add(name, m.mesh(g), at, { out, air: true, ...o }); m.exhaustItems.push(it); return it; }, here = frame([0, 0, 0], X, Y, Z), size = B * (m.place.length && m.place.length < 3 ? 0.8 : 1);
   const filter = (at, d, x, o) => put(open ? 'filter' : 'airbox', open ? cone(size, r) : box(size), facing(at, d, x), { color: open ? STEEL : DARK, rough: open ? 0.9 : 0.75, ...o });
   if (s.blown === 'roots' && open && d[1] === 1) return scoop(m, p, put);
@@ -40,7 +40,7 @@ function plate(m, put, at, d, x, r, bores) {
   for (const b of bores) g.put(new Geo().lathe([[0, -t], [r * 0.95, -t], [r * 0.95, -t], [r * 0.95, t], [r * 0.95, t], [0, t]], 24), frame([b, 0, 0], X, Y, Z));
   rod(g, [-end, 0, 0], [end, 0, 0], B * 0.022, 10); m.plate = { it: put('plate', g, facing(at, d, x), { color: BRASS, rough: 0.3 }), at, d, x };
 }
-// A supercharger breathes openly through a scoop on top of it, with three bores side by side.
+// A supercharger breathes openly through a scoop on top of it, with three bores side by side. A dragster's never does anything else.
 function scoop(m, p, put) {
   const { B } = m, r = B * 0.17, w = B * 0.62, f = -B * 0.70, h = B * 0.46, long = B * 0.34, bores = [-B * 0.40, 0, B * 0.40], g = new Geo().box(0, B * 0.05, 0, B * 1.5, B * 0.10, B * 0.62);
   g.extrude([[f, B * 0.10], [B * 0.95, B * 0.10], [B, B * 0.24], [B * 0.25, B * 0.72], [f, B * 0.76]], -w, w);

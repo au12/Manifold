@@ -20,11 +20,12 @@ inline Geo ball() { return Geo().lathe({{0, -1}, {0.55, -0.8}, {0.95, -0.3}, {1,
 // The charge has momentum. What streams in past the valve, pulled along by the piston, sets all of it rolling over like a wave. It rolls on while the
 // piston stands still at the bottom, and faster the flatter it is squeezed, until friction has used that up; and then the fire stirs it. For every degree
 // from the top where it fires, up to the end of the next cycle: how far it has rolled, how far it has streamed in, and how far out.
+// An old engine squeezes its charge less flat than the drawing does (slack). A blower drives the air in harder than a crankcase.
 constexpr int FLOW = 1200;
 template <class F> Body::Flow momentum(const Body& m, const F& depth, double open, double close, double evo, double evc) {
     const double by = 720 / m.s.cycle(); Body::Flow f; for (auto* t : {&f.roll, &f.into, &f.out}) t->resize(FLOW); const auto fall = [&](double a) { return (depth((a + 1) / by) - depth((a - 1) / by)) * by / 2; }; double v = 0, spin = 0, mass = 0.12, r = 0, s = 0;
     for (int a = static_cast<int>(std::ceil(open)); a < FLOW; ++a) {
-        const double H = depth(a / by); const bool on = a < close; v += ((!on ? 0 : m.s.cycle() == 360 ? 0.085 * std::sin(PI * (a - open) / (close - open)) : 6 * std::max(0.0, fall(a))) - v) / (on ? 18 : 5) / by; if (on) { mass += v / by; spin += 0.16 * v * v / by; }
+        const double H = depth(a / by); const bool on = a < close; v += ((!on ? 0 : m.s.cycle() == 360 ? (m.s.uniflow ? 0.13 : 0.085) * std::sin(PI * (a - open) / (close - open)) : 6 * std::max(0.0, fall(a))) - v) / (on ? 18 : 5) / by; if (on) { mass += v / by; spin += 0.16 * v * v / by; }
         const double w = 3 * spin / (mass * H); spin -= spin * w * 0.10 / (H * H) / by; f.into[a] = static_cast<float>(s += v * 0.27 / by); f.roll[a] = static_cast<float>(r += (w + (a > 700 ? 0.012 * std::exp(-std::max(0, a - 720) / 300.0) : 0)) / by);
     }
     v = s = 0; for (int a = static_cast<int>(std::ceil(evo)); a < 720; ++a) { const bool on = a < evc; v += ((on ? 6 * std::max(0.0, -fall(a)) + 0.12 * std::exp((evo - a) / 25) : 0) - v) / (on ? 12 : 5) / by; f.out[a] = static_cast<float>(s += v * 0.27 / by); }
@@ -34,7 +35,7 @@ inline double flown(const std::vector<float>& t, double a) { const int k = std::
 
 inline void fitGas(Body& m) {
     const Look& s = m.s; const double B = m.B, D = m.D, R = m.R, LL = m.LL, r = m.gasR = B * 0.485; const V3 A = m.A; const bool side = s.train == Valvetrain::SideValves, four = s.valves != 2, two = s.cycle() == 360; const auto mesh = can().mesh(), round = ball().mesh();
-    const auto depth = [&](double a) { return (R + LL - R * std::cos(a * RAD) - std::sqrt(LL * LL - std::pow(R * std::sin(a * RAD), 2)) + B * (ROOF + 0.04)) / r; }; const auto wall = [&](double a) { return -(depth(a) + depth(180)) / 2; }; m.opens = two ? s.ivo * 2 : std::min(s.ivo, 352.0); m.shuts = s.uniflow ? s.ivc * 2 : two ? 720 - m.opens : s.ivc; m.swirls = s.uniflow || (!two && (s.diesel || !four)); m.flow = momentum(m, depth, m.opens, m.shuts, two ? s.evo * 2 : s.evo, s.uniflow ? s.evc * 2 : two ? 720 - s.evo * 2 : s.evc);
+    const auto depth = [&](double a) { return (R + LL - R * std::cos(a * RAD) - std::sqrt(LL * LL - std::pow(R * std::sin(a * RAD), 2)) + B * (ROOF + 0.04)) / r; }; const auto wall = [&](double a) { return -(depth(a) + depth(180)) / 2; }; m.opens = two ? s.ivo * 2 : std::min(s.ivo, 352.0); m.shuts = s.uniflow ? s.ivc * 2 : two ? 720 - m.opens : s.ivc; m.swirls = s.uniflow || (!two && (s.diesel || !four)); const double slack = std::max(0.0, 2 * R / (s.compression - 1) - B * (ROOF + 0.04)) / r; m.flow = momentum(m, [&](double a) { return depth(a) + slack; }, m.opens, m.shuts, two ? s.evo * 2 : s.evo, s.uniflow ? s.evc * 2 : two ? 720 - s.evo * 2 : s.evc);
     for (auto& c : m.place) {
         const auto at = [&](V3 p) { const V3 d = p - c.o; return V3{dot(d, A) / r, (dot(d, c.u) - D - B * ROOF) / r, dot(d, c.ex) / r}; }; const V3 out = c.u * 0.36; Body::Charge& q = m.gas[c.i]; Item* g = q.space = gasItem(m, mesh, frame(c.o, A, c.u, c.ex), SPACE, out);
         q.seed = c.i * 0.83; const V3 tip = at(q.tip); put(g, 20, {tip.x, tip.y, tip.z});

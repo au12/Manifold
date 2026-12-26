@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Added
+
+- **Twelve new engines, 74 in all.** Each sounds and looks different from anything that was in the list:
+  - **Bugatti Chiron.** A W16 with four turbos: two banks of eight, each made of two narrow rows.
+  - **BRM V16** of 1950. Sixteen cylinders of 93 cc, a stub for each, and 12,000 rpm. Its supercharger wakes up with the revs: a fifth of the power at 6,000, three quarters at 9,000.
+  - **Porsche 917,** the air-cooled flat-twelve that won Le Mans in 1971.
+  - **Bugatti Type 35B,** a supercharged straight-eight of 1927.
+  - **Top Fuel dragster.** 11,000 hp of nitromethane, eight pipes that point up and back, and one gear.
+  - **Fiat S76,** the Beast of Turin. Four cylinders of seven litres each, slow enough to count the blasts.
+  - **Toyota GR Yaris,** the first three-cylinder car here.
+  - **Honda RC166.** A racing 250 of 1966 with six cylinders and six open megaphones, up to 18,500 rpm.
+  - **Kawasaki Ninja H2.** Its supercharger turns nine times as fast as the crank and chirps when you lift.
+  - **Kawasaki H1,** the two-stroke triple of 1969 with three expansion chambers.
+  - **Detroit Diesel 8V-71.** A two-stroke truck diesel: at 2,100 rpm it sounds like 4,200, and its blower screams along.
+  - **A hit-and-miss farm engine** of 1909 with two big flywheels. It fires only when it has slowed down, and coasts and puffs in between. The gas sets its speed, and the brake is the work it has to do.
+- **New in the simulation for them:** a governor that holds the exhaust valve open instead of closing a throttle, a two-stroke with a blower and valves in its head, and a supercharger whose pressure grows with the square of the revs.
+- **New in the drawing:** W engines, four turbos, superchargers on gears that mesh as they turn, a motorcycle's pipes side by side, flywheels with spokes, and a governor you can watch at work in slow motion.
+
 ### Fixed
 
 - **Android: the static is dealt with at its likely cause.** A phone moves work between slow and fast cores. When a big engine sat on a slow one for a moment, its sound wasn't ready in time, and each time was a crack: more of them the more cylinders. The sound is now worked out ahead of time by a thread of its own, which keeps 30 ms ready, asks Android for a core that is fast enough, and keeps up to 160 ms when a phone needs it. Should it still run out, the sound fades out and in instead of cracking. Pedals answer about 30 ms later than before, and the picture and the vibration keep in step with the sound.
@@ -11,6 +29,8 @@
 
 - **Big engines sound like engines on a phone's own speaker.** It can't play the low notes, which are nearly all of a V8 at low revs, and what was left was mostly roughness and hiss. The Android and iPhone apps now play the overtones of those notes instead, and your ear fills in the rest. Headphones, other speakers and recordings are untouched. Settings, Sound, Fuller phone speaker switches it off.
 - **The simulation takes about a tenth less work** and gives exactly the same sound.
+- **Two groups in the engine list have new names,** because of what joined them: Threes to fives, and V10 and up.
+- **Cleaner pictures on the engine cards.** Cylinders and camshafts no longer show through walls and covers.
 
 ## v2.5.0 — 2026-12-25
 

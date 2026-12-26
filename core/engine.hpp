@@ -166,8 +166,8 @@ public:
     void retune(const Tune& t) {
         // The flywheel has to carry the pistons over the next compression, and too light a crank, or too wild a cam, doesn't do that any slower.
         // As it left the factory a car's holds more than four times what it takes, and can spare half of it. A motorcycle's can spare a quarter,
-        // and a Rotary that breathes its own exhaust nothing: several of its burns in a row can fail.
-        const double w = stock.idle * 2 * PI / 60, held = stock.inertia * w * w / 2, spare = held > 4 * hump ? 0.5 : stock.kind == Kind::Rotary ? 0 : 0.25;
+        // and one that breathes its own exhaust nothing, a Rotary or a two-stroke with several cylinders: many of its burns in a row can fail.
+        const double w = stock.idle * 2 * PI / 60, held = stock.inertia * w * w / 2, spare = stock.kind == Kind::TwoStroke && !stock.uniflow && cyls.size() > 1 ? 0 : held > 4 * hump ? 0.5 : stock.kind == Kind::Rotary ? 0 : 0.25;
         spec.idle = std::max(t.idle, stock.idle * std::sqrt((1 - spare + 0.5 * t.lope) / std::max(0.1, t.flywheel)));
         spec.redline = t.redline; spec.boostBar = stock.blown == Blown::None ? 0 : t.boost;
         spec.spool = std::max(0.15, t.spool); turbine = spec.spool / std::max(0.15, stock.spool); spec.whistle = t.whistle; spec.crackle = t.crackle; spec.popLoud = t.popLoud;
@@ -454,7 +454,7 @@ private:
     // First guess at the air an idle needs. A Rotary with its ports in the rim breathes its own exhaust, and needs more.
     double idleTrim = spec.diesel ? 0.15 : spec.kind == Kind::Rotary ? std::max(0.015, 0.0007 * (spec.evc - spec.ivo)) : 0.015;
     double pedal = 0, thr = 0, thrLP = 0, idleAir = 0, idleSpark = 1, rateLP = 0, lastRpm = 0, turning = 0, brake = 0;
-    double gasTarget = 0, brakeTarget = 0, clutchTarget = 0, clutchPedal = 0, want = 0, alpha = 0, lastOmega = 0;
+    double gasTarget = 0, brakeTarget = 0, clutchTarget = 0, clutchPedal = 0, want = 0, alpha = 0, surge = 0, lastOmega = 0;
     double shaft = 0, laden = 0, shut = 1, suck = PATM;      // how fast the turbo turns, 1 at full boost; how much air it has to move on top, 1 at full power; how far the bypass is shut; pressure behind the throttle
     double pPlenum = PATM, boost = 0, turbo = 0, exFlow = 0, exFlowRef = 1, throttleFlow = 0;
     bool   plain = spec.flap || spec.plain;
@@ -878,8 +878,11 @@ private:
         const double lim = launchHold ? spec.idle + spec.launch * (red - spec.idle) : red;
         // One cylinder after the other takes time, and so does closing the throttle: when the revs come up fast it starts a little early.
         const double early = (spec.softLimit ? 0.055 : hard ? 0 : 0.02) * std::max(0.0, alpha) * 60 / (2 * PI);
-        if (limiting) { limitHold -= DT; if (limitHold <= 0 && r < lim * 0.978) limiting = false; }
-        else if (r + early > lim && !holdRpm && !spec.hitMiss) { limiting = true; limitHold = 0.012; }
+        // A spark is gone at once, but what burns already pushes on for half a turn. On nitro that is hundreds of revs with no car to pull, and anywhere else too few to count.
+        surge = std::max(alpha, gear > 0 ? surge - surge * DT * 20 : surge);
+        const double more = surge * 286 / lim, alight = hard && more > 0.03 * lim ? std::min(more, 0.1 * lim) : 0;
+        if (limiting) { limitHold -= DT; if (limitHold <= 0 && r < lim * 0.978 - alight) limiting = false; }
+        else if (r + early > lim - alight && !holdRpm && !spec.hitMiss) { limiting = true; limitHold = 0.012; }
         limitCut = hard ? limiting : limiting ? clampd(std::max(limitCut + DT / 0.05, (r / lim - 1) / 0.02), 0, 1) : std::max(0.0, limitCut - DT / 0.05);
 
         // Overrun: most injected engines stop fuelling when you lift off, and ease it back in near idle.

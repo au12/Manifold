@@ -34,7 +34,7 @@ export function presetsFor(e) {
 }
 export const sameParts = (a, b) => Object.keys(EXHAUST).every((k) => a[k] === b[k]);
 
-export const TUNES = (e) => (e.flap ? [['Stock', 'As nature mapped it.', {}], ...e.kits.map((k) => [k.name, k.text, k.tune, k.parts])] : [
+export const TUNES = (e) => (e.flap ? [['Stock', 'As nature mapped it.', {}], ...e.kits.map((k) => [k.name, k.text, k.tune, k.parts])] : e.hitMiss ? [['Stock', 'As the maker set it.', {}], ['Race', 'Bigger cam, light flywheels and a faster governor.', { lope: 0.45, flywheel: 0.6, redline: e.tune.redline * 1.2 }]] : [
   ['Stock', 'As the maker mapped it.', {}],
   ['Street', e.blown === 'none' ? 'A few more revs and a little life on the overrun.' : 'More boost and a little life on the overrun.', { crackle: Math.max(e.tune.crackle, 0.3), popWindow: Math.max(e.tune.popWindow, 1.2), boost: e.tune.boost * 1.15, redline: e.tune.redline * 1.02 }],
   ['Pops and bangs', 'Fuel left on after you lift, lit as late as possible.', { crackle: 1, popLoud: 1.3, popWindow: 3, popFrom: 0.2, brap: Math.max(e.tune.brap, 0.8) }],
