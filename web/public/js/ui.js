@@ -80,10 +80,12 @@ export function segs(list, value, on, label) {
   const all = list.map(([v, name, title]) => el('button', { role: 'radio', title, onclick: () => { set(v); on(v); }, onkeydown: (e) => roam(e, all) }, name)); box.append(...all);
   box.set = set; set(value); return box;
 }
+// When this finger is lifted, wherever that is: what it held may have been drawn anew or be gone by then, because another finger can press something meanwhile.
+const lifted = (id, f) => { const up = (e) => { if (e.pointerId !== id) return; removeEventListener('pointerup', up); removeEventListener('pointercancel', up); f(); }; addEventListener('pointerup', up); addEventListener('pointercancel', up); };
 // Something you hold down: with a finger, the mouse, or the space bar.
 export function held(b, on) {
   let id = null; const let0 = () => { if (id === null) return; id = null; b.classList.remove('held'); on(false); }, go = (k) => { id = k; b.classList.add('held'); on(true); };
-  b.addEventListener('pointerdown', (e) => { if (e.button > 0 || id !== null) return; e.preventDefault(); b.setPointerCapture(e.pointerId); b.focus({ preventScroll: true }); go(e.pointerId); }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, (e) => { if (e.pointerId === id) let0(); });
+  b.addEventListener('pointerdown', (e) => { if (e.button > 0 || id !== null) return; e.preventDefault(); b.setPointerCapture(e.pointerId); b.focus({ preventScroll: true }); go(e.pointerId); lifted(e.pointerId, () => { if (e.pointerId === id) let0(); }); });
   b.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat && id === null) go('key'); } }); b.addEventListener('keyup', () => { if (id === 'key') let0(); }); b.addEventListener('blur', let0); b.addEventListener('contextmenu', (e) => e.preventDefault()); return b;
 }
 // A pedal lying on its side, for the places without the real one. Further right is harder.
@@ -91,7 +93,7 @@ export function revBar(text, on, key) {
   const c = el('canvas'), b = el('button', { class: 'revbar', 'aria-label': text }, c, el('span', {}, text, key && el('kbd', {}, key))), board = new Board(c); let id = null, v = 0, shown = -1;
   const draw = () => { const x = board.fresh || v !== shown ? board.open() : null; if (!x) return; shown = v; const { w, h } = board, n = Math.max(8, Math.floor(w / 13)), step = w / n; for (let i = 0; i < n; i++) for (let r = 0; r < 3; r++) { const lit = (i + 0.5) / n < v; x.fillStyle = lit ? heatCss(0.3 + 0.65 * i / n, 1) : 'rgba(15,19,21,.6)'; x.beginPath(); x.arc((i + 0.5) * step + (r === 1 ? step * 0.25 : -step * 0.25), h * (0.25 + r * 0.25), 3, 0, 7); x.fill(); } };
   const set = (q) => { v = q; b.classList.toggle('held', q > 0); on(q); draw(); }, at = (e) => { const r = b.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width * 1.12, 0.12, 1); };
-  b.addEventListener('pointerdown', (e) => { if (e.button > 0) return; e.preventDefault(); id = e.pointerId; b.setPointerCapture(id); set(at(e)); }); b.addEventListener('pointermove', (e) => { if (e.pointerId === id) set(at(e)); }); const up = (e) => { if (e.pointerId === id) { id = null; set(0); } }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('contextmenu', (e) => e.preventDefault());
+  b.addEventListener('pointerdown', (e) => { if (e.button > 0) return; e.preventDefault(); id = e.pointerId; b.setPointerCapture(id); set(at(e)); lifted(id, () => { if (e.pointerId === id) { id = null; set(0); } }); }); b.addEventListener('pointermove', (e) => { if (e.pointerId === id) set(at(e)); }); b.addEventListener('contextmenu', (e) => e.preventDefault());
   b.addEventListener('keydown', (e) => { if (e.key === ' ') { e.preventDefault(); if (!e.repeat) set(1); } }); b.addEventListener('keyup', (e) => { if (e.key === ' ') set(0); }); b.addEventListener('blur', () => { if (v && id === null) set(0); }); new ResizeObserver(() => requestAnimationFrame(draw)).observe(b); b.show = (q) => { v = q; b.classList.toggle('held', q > 0); draw(); }; return b;
 }
 
