@@ -12,7 +12,7 @@ export class Tour {
   get able() { return !!this.app.core; }
 
   open(first = 0) {
-    const a = this.app, x = a.core; if (this.on || !x) return; a.setDemo(false); a.garage.hide(); a.deck.shut(); $('#sheet').close?.();
+    const a = this.app, x = a.core; if (this.on || !x) return; a.setDemo(false); a.garage.hide(); a.deck.shut(); this.asked = $('#sheet').open; $('#sheet').close?.();
     this.on = true; this.page = -1; this.index = -1; this.fed = null; this.flipped = false; const shows = (page) => x.fo_show_shows(a.index, page);
     this.says = (page, what) => { const m = new Uint8Array(x.memory.buffer), p = x.fo_show_say(shows(page), page, what); return UTF8.decode(m.subarray(p, m.indexOf(0, p))); };
     this.canvas = el('canvas', { 'aria-hidden': 'true' }); this.pen = this.canvas.getContext('2d'); let from = null; this.canvas.onpointerdown = (e) => { from = e.clientX; }; this.canvas.onpointerup = (e) => { const d = e.clientX - (from ?? e.clientX); from = null; if (Math.abs(d) > 48) this.go(this.page - Math.sign(d)); };
@@ -60,8 +60,8 @@ export class Tour {
     if (c === 'ArrowRight' || c === 'Enter' || gas) { if (this.page < PAGES - 1) this.go(this.page + 1); else if (c === 'Enter') this.close(); } else if (c === 'ArrowLeft') this.go(this.page - 1); else if (c === 'Escape') this.close();
   }
   close() {
-    if (!this.on) return; const a = this.app, d = a.sound; this.on = false; toured.set(); this.app.core.fo_show_close(); this.box.hidden = true; this.box.replaceChildren(); for (const n of this.others()) n.inert = false;
-    if (a.started) { for (const k of ['hold', 'watch', 'alone']) d.set(k, 0); d.sent = {}; a.applySettings(); a.play('warm'); } a.layout(); if (!a.started) $('#go')?.focus({ preventScroll: true });
+    if (!this.on) return; const a = this.app, d = a.sound, key = this.asked && this.box.contains(document.activeElement); this.on = false; toured.set(); this.app.core.fo_show_close(); this.box.hidden = true; this.box.replaceChildren(); for (const n of this.others()) n.inert = false;
+    if (a.started) { for (const k of ['hold', 'watch', 'alone']) d.set(k, 0); d.sent = {}; a.applySettings(); a.play('warm'); } a.layout(); if (!a.started) $('#go')?.focus({ preventScroll: true }); else if (key) $('#b-settings').focus({ preventScroll: true });
   }
 }
 

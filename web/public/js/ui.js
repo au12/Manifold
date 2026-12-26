@@ -58,17 +58,24 @@ export class Board {
 // ---- controls ---------------------------------------------------------------------------------------------------------
 export function slider({ label, hint, min, max, step, value, base, show, on, done }) {
   const out = el('output'), i = el('input', { type: 'range', min, max, step: step || (max - min) / 200, 'aria-label': label });
-  const draw = (to) => { value = i.value = to; i.style.setProperty('--v', `${(to - min) / (max - min) * 100}%`); out.textContent = show(to); out.classList.toggle('changed', base !== undefined && Math.abs(to - base) > (max - min) / 190); };      // the number in use, not the step next to it that the browser puts the knob on
-  draw(value); i.addEventListener('input', () => { draw(base !== undefined && Math.abs(+i.value - base) < (max - min) * 0.018 ? base : +i.value); on(value); }); if (done) i.addEventListener('change', () => done(value)); if (base !== undefined) i.addEventListener('dblclick', () => { draw(base); on(base); });   // it holds for a moment at the factory's value, so you can always find the way back
+  const draw = (to) => { value = i.value = to; i.style.setProperty('--v', `${(to - min) / (max - min) * 100}%`); out.textContent = show(to); i.setAttribute('aria-valuetext', out.textContent); out.classList.toggle('changed', base !== undefined && Math.abs(to - base) > (max - min) / 190); };      // the number in use, not the step next to it that the browser puts the knob on
+  let drag = false; i.addEventListener('pointerdown', () => { drag = true; }); i.addEventListener('keydown', () => { drag = false; });
+  draw(value); i.addEventListener('input', () => { draw(drag && base !== undefined && Math.abs(+i.value - base) < (max - min) * 0.018 ? base : +i.value); on(value); }); if (done) i.addEventListener('change', () => done(value)); if (base !== undefined) i.addEventListener('dblclick', () => { draw(base); on(base); });   // dragged, it holds for a moment at the factory's value, so you can always find the way back. The arrow keys would never get away from there
   const box = el('div', { class: 'slide' }, el('label', {}, label), out, i, hint && el('small', {}, hint)); if (base !== undefined) i.style.setProperty('--base', String((base - min) / (max - min))); box.sync = (v) => draw(document.activeElement !== i || Math.abs(value - v) > (max - min) / 100 ? v : value); return box;
 }
 export function toggle({ label, hint, value, on }) { const b = el('button', { class: 'switch', role: 'switch', 'aria-checked': String(!!value), onclick: () => { const v = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', String(v)); on(v); } }, el('b', {}, label), hint && el('small', {}, hint), el('i')); return b; }
-export function choice({ options, value, on, label }) { const box = el('div', { class: 'pick', role: 'radiogroup', 'aria-label': label }); for (const o of options) box.append(el('button', { role: 'radio', 'aria-checked': String(o.value === value), disabled: o.off, onclick: () => { for (const b of box.children) b.setAttribute('aria-checked', 'false'); box.children[options.indexOf(o)].setAttribute('aria-checked', 'true'); on(o.value); } }, el('b', {}, o.name), o.text && el('span', {}, o.text))); return box; }
+// Radio buttons, as cards or as words: one stop for the Tab key, and the arrows go from one to the next. They don't reach the page, where they are the gas and the gears.
+const mark = (all, k) => all.forEach((b, i) => { b.setAttribute('aria-checked', String(i === k)); b.tabIndex = i === Math.max(0, k) ? 0 : -1; });
+const roam = (e, all) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); e.stopPropagation(); const b = all[(all.indexOf(e.currentTarget) + d + all.length) % all.length]; b.focus(); b.click(); };
+export function choice({ options, value, on, label }) {
+  const all = options.map((o) => el('button', { role: 'radio', onclick: () => { box.set(o.value); on(o.value); }, onkeydown: (e) => roam(e, all) }, el('b', {}, o.name), o.text && el('span', {}, o.text))), box = el('div', { class: 'pick', role: 'radiogroup', 'aria-label': label }, ...all);
+  box.set = (v) => mark(all, options.findIndex((o) => o.value === v)); box.set(value); return box;
+}
 // A few words side by side, one of them chosen. The light slides to the one you pick.
 export function segs(list, value, on, label) {
   const box = el('div', { class: 'seg', role: 'radiogroup', 'aria-label': label || '' }, el('i', { class: 'light' }));
-  const set = (v) => { const k = list.findIndex(([q]) => q === v); box.style.setProperty('--n', list.length); box.style.setProperty('--k', Math.max(0, k)); box.classList.toggle('unlit', k < 0); [...box.children].slice(1).forEach((b, i) => { b.setAttribute('aria-checked', String(i === k)); b.tabIndex = i === Math.max(0, k) ? 0 : -1; }); };
-  list.forEach(([v, name, title], i) => box.append(el('button', { role: 'radio', title, onclick: () => { set(v); on(v); }, onkeydown: (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); const b = box.children[1 + (i + d + list.length) % list.length]; b.focus(); b.click(); } } }, name)));
+  const set = (v) => { const k = list.findIndex(([q]) => q === v); box.style.setProperty('--n', list.length); box.style.setProperty('--k', Math.max(0, k)); box.classList.toggle('unlit', k < 0); mark(all, k); };
+  const all = list.map(([v, name, title]) => el('button', { role: 'radio', title, onclick: () => { set(v); on(v); }, onkeydown: (e) => roam(e, all) }, name)); box.append(...all);
   box.set = set; set(value); return box;
 }
 // Something you hold down: with a finger, the mouse, or the space bar.
@@ -86,7 +93,7 @@ export function revBar(text, on, key) {
   b.addEventListener('keydown', (e) => { if (e.key === ' ') { e.preventDefault(); if (!e.repeat) set(1); } }); b.addEventListener('keyup', (e) => { if (e.key === ' ') set(0); }); b.addEventListener('blur', () => { if (v && id === null) set(0); }); new ResizeObserver(() => requestAnimationFrame(draw)).observe(b); b.show = (q) => { v = q; b.classList.toggle('held', q > 0); draw(); }; return b;
 }
 
-export function sheet(title, body, kind, foot) { const d = $('#sheet'); if ($('#toast', d)) document.body.append($('#toast')); d.className = kind || ''; d.replaceChildren(el('div', { class: 'head' }, ...[title].flat().map((t) => (typeof t === 'string' ? el('h2', {}, t) : t)), el('button', { class: 'tile', 'aria-label': 'Close', html: icon.close, onclick: () => d.close() })), el('div', { class: 'body' }, body), ...(foot ? [foot] : [])); if (!d.open) d.showModal(); return d; }
+export function sheet(title, body, kind, foot) { const d = $('#sheet'), key = d.open && d.contains(document.activeElement); if ($('#toast', d)) document.body.append($('#toast')); d.className = kind || ''; d.replaceChildren(el('div', { class: 'head' }, ...[title].flat().map((t) => (typeof t === 'string' ? el('h2', { tabIndex: -1 }, t) : t)), el('button', { class: 'tile', 'aria-label': 'Close', html: icon.close, onclick: () => d.close() })), el('div', { class: 'body' }, body), ...(foot ? [foot] : [])); if (!d.open) d.showModal(); else if (key) $('.head h2', d)?.focus({ preventScroll: true }); return d; }
 export async function saveFile(blob, name) {
   const mac = window.webkit?.messageHandlers?.save;
   if (mac) { const b = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); mac.postMessage({ name, data: btoa(s) }); return; }

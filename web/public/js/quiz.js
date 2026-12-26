@@ -26,12 +26,13 @@ const facts = (e) => [layoutName(e), e.litres && `${e.litres.toFixed(1)} L`, e.h
 
 export class Quiz {
   constructor(app) { this.app = app; this.box = $('#quiz'); this.on = false; this.phase = 'menu'; }
-  open() { this.on = true; document.body.classList.add('quiz'); this.box.hidden = false; this.app.stage.secret = true; this.menu(); }
-  close() { this.on = false; this.phase = 'menu'; document.body.classList.remove('quiz'); this.box.hidden = true; const st = this.app.stage; st.secret = false; st.revealTo = 1; this.app.quizOver(); }
+  open() { this.on = true; this.from = document.activeElement; document.body.classList.add('quiz'); this.box.hidden = false; this.app.stage.secret = true; this.menu(); }
+  close() { this.on = false; this.phase = 'menu'; document.body.classList.remove('quiz'); this.box.hidden = true; const st = this.app.stage; st.secret = false; st.revealTo = 1; this.app.quizOver(); if (this.from !== document.body) this.from.focus({ preventScroll: true }); }
   // Where the engine stands once it is no secret any more: above the card that names it.
   room(W, H) { const c = place($('.told', this.box)), top = place($('.qtop', this.box))?.bottom || 60; if (c && H < 520 && W > H) return { x: 0, y: top, w: c.left - 8, h: H - top - 10 }; return c && c.top > top + 90 ? { x: 0, y: top, w: W, h: c.top - top - 8 } : { x: 0, y: top, w: W, h: Math.max(140, H * 0.4) }; }
-  put(phase, ...kids) { this.phase = phase; this.box.className = phase; this.box.replaceChildren(...kids); this.app.stage.revealTo = phase === 'told' ? 1 : 0; this.app.stage.secret = phase !== 'told'; this.app.applySettings(); }
-  top(title, back, ...end) { return el('div', { class: 'qtop' }, el('button', { class: 'tile', 'aria-label': this.phase === 'menu' ? 'Back to the engine' : 'Leave this round', title: 'Back (Esc)', html: this.phase === 'menu' ? icon.close : icon.left, onclick: back }), el('h2', {}, title), ...end); }
+  // Whoever works it by key is taken to what is new, and a screen reader says it.
+  put(phase, ...kids) { const key = document.activeElement !== document.body; this.phase = phase; this.box.className = phase; this.box.replaceChildren(...kids); this.app.stage.revealTo = phase === 'told' ? 1 : 0; this.app.stage.secret = phase !== 'told'; this.app.applySettings(); if (key) ($('.ask, .big', this.box) || $('h2', this.box)).focus({ preventScroll: true }); }
+  top(title, back, ...end) { return el('div', { class: 'qtop' }, el('button', { class: 'tile', 'aria-label': this.phase === 'menu' ? 'Back to the engine' : 'Leave this round', title: 'Back (Esc)', html: this.phase === 'menu' ? icon.close : icon.left, onclick: back }), el('h2', { tabIndex: -1 }, title), ...end); }
 
   menu() {
     this.phase = 'menu'; const d = daily.get(), done = d && d.day === today();
@@ -46,7 +47,7 @@ export class Quiz {
     this.i++; if (this.i >= this.round.length || (this.mode === 'endless' && this.marks.at(-1) === 'n')) return this.result({ day: today(), right: this.marks.filter((m) => m !== 'n').length, score: this.score, marks: this.marks, of: this.marks.length });
     const q = this.q = this.round[this.i]; this.hinted = 0; this.phase = 'ask'; this.t0 = performance.now(); this.print = new Fingerprint(el('canvas', { id: 'finger' }));
     this.buttons = q.options.map((e, k) => el('button', { onclick: () => this.answer(e) }, el('kbd', {}, String(k + 1)), el('b', {}, e.name)));
-    this.rev = revBar('Hold to rev', (v) => this.app.quizRev(v), 'W'); this.hintText = el('p', { class: 'ask' }, 'Which engine is this?');
+    this.rev = revBar('Hold to rev', (v) => this.app.quizRev(v), 'W'); this.hintText = el('p', { class: 'ask', tabIndex: -1 }, 'Which engine is this?');
     this.put('ask', this.head(), el('div', { class: 'print' }, this.print.b.c), el('div', { class: 'card' }, this.hintText, el('div', { class: 'opts' }, ...this.buttons), el('div', { class: 'qtools' }, this.rev, el('button', { class: 'plain', title: 'From cold, once more', onclick: () => this.app.mystery(q.answer) }, 'Play it again'), this.hintB = el('button', { class: 'plain', title: 'For half the points', onclick: () => this.hint() }, 'Hint'))));
     this.app.mystery(q.answer); this.app.layout();
   }
@@ -62,7 +63,7 @@ export class Quiz {
     const of = d.of || d.marks.length, mode = seen ? 'daily' : this.mode; let record = false; if (!seen) { if (mode === 'daily') daily.set(d); else record = quizBest.set(mode, d.score); }
     const say = d.right === of ? 'Every single one.' : d.right / of >= 0.7 ? 'You have good ears.' : d.right / of >= 0.4 ? 'Not bad at all.' : 'They get easier the more you listen.', name = { daily: `Manifold, ${d.day}`, easy: 'Manifold, easy ten', hard: 'Manifold, hard ten', endless: 'Manifold, endless' }[mode];
     const text = `${name}: ${d.right} of ${of}, ${d.score} points\n${d.marks.map((m) => ({ y: '🟩', h: '🟨', n: '🟥' }[m])).join('')}`, copy = async () => { try { await navigator.clipboard.writeText(text); toast('Result copied'); } catch { toast('This browser does not allow copying here'); } }; this.phase = 'end';
-    this.put('end', this.top(MODES[mode][1], () => this.menu()), el('div', { class: 'card' }, el('h2', { class: 'big' }, `${d.right} of ${of}`), el('p', { class: record ? 'yes' : 'pts' }, `${d.score.toLocaleString('en-US')} points${record ? ', your best yet' : ''}`), el('p', {}, say), el('div', { class: 'marks', 'aria-hidden': 'true' }, ...d.marks.map((m) => el('i', { class: m }))), el('div', { class: 'stack' }, el('button', { class: 'main', onclick: copy }, 'Copy result'), el('button', { class: 'plain', onclick: () => (mode === 'daily' ? this.menu() : this.begin(mode)) }, mode === 'daily' ? 'Play another round' : 'Play again'), el('button', { class: 'plain', onclick: () => this.app.tab('drive') }, 'Back to the engine'))));
+    this.put('end', this.top(MODES[mode][1], () => this.menu()), el('div', { class: 'card' }, el('h2', { class: 'big', tabIndex: -1 }, `${d.right} of ${of}`), el('p', { class: record ? 'yes' : 'pts' }, `${d.score.toLocaleString('en-US')} points${record ? ', your best yet' : ''}`), el('p', {}, say), el('div', { class: 'marks', 'aria-hidden': 'true' }, ...d.marks.map((m) => el('i', { class: m }))), el('div', { class: 'stack' }, el('button', { class: 'main', onclick: copy }, 'Copy result'), el('button', { class: 'plain', onclick: () => (mode === 'daily' ? this.menu() : this.begin(mode)) }, mode === 'daily' ? 'Play another round' : 'Play again'), el('button', { class: 'plain', onclick: () => this.app.tab('drive') }, 'Back to the engine'))));
   }
   frame(dt, s) { if (!s) return; if (this.phase === 'ask') this.print.draw(this.app.sound, this.q.answer, s[S.rpm], dt); }
   // Every key of the page comes here while the quiz is open.

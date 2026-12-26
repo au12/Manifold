@@ -96,7 +96,7 @@ export class Garage {
     const a = this.app, was = this.open; this.tab = tab || (part ? 'exhaust' : this.tab); this.box.hidden = false; document.body.classList.add('garage'); a.deck.shut(); a.view(this.tab === 'exhaust' ? 'exhaust' : 'engine'); this.draw(); a.layout(); a.deck.tell(); this.picked = null;
     if (part) requestAnimationFrame(() => { const n = $(`[data-id="${PARTS[part]}"]`, this.box); n?.scrollIntoView({ block: 'start', behavior: was ? 'smooth' : 'auto' }); });
   }
-  hide() { if (!this.open) return; this.box.hidden = true; document.body.classList.remove('garage'); const a = this.app; a.compare(false); a.press('gas', 0); a.view('engine'); a.layout(); a.deck.tell(); }
+  hide() { if (!this.open) return; const key = this.box.contains(document.activeElement); this.box.hidden = true; document.body.classList.remove('garage'); const a = this.app; a.compare(false); a.press('gas', 0); a.view('engine'); a.layout(); a.deck.tell(); if (key) $('#b-garage').focus({ preventScroll: true }); }
   value(id) { const [set, k] = KEYS[id]; return Number(this.app.build[set][k]); }
   shown(o) { return !o.hide?.some(([id, vs]) => vs.includes(this.value(id))); }
   // What of the panel can be seen with this build. When that changes it is laid out again.
@@ -107,24 +107,26 @@ export class Garage {
   }
 
   draw() {
-    const a = this.app, e = a.engine, b = a.build, ex = this.tab === 'exhaust', top = $('.body', this.box)?.scrollTop, focus = document.activeElement?.closest?.('#drawer [data-id]')?.dataset.id; this.list = ex ? exhaustRows(e) : tuneRows(e); this.was = this.shape(this.list); this.sync = [];
-    const tabs = segs([['exhaust', 'Exhaust'], ['tune', 'Engine']], this.tab, (k) => { this.tab = k; this.picked = null; a.view(k === 'exhaust' ? 'exhaust' : 'engine'); this.draw(); $('.body', this.box).scrollTop = 0; }, 'What to change');
+    const a = this.app, e = a.engine, b = a.build, ex = this.tab === 'exhaust', top = $('.body', this.box)?.scrollTop, at = document.activeElement, focus = this.box.contains(at) && (at.closest('[data-id]')?.dataset.id || 'tabs'); this.list = ex ? exhaustRows(e) : tuneRows(e); this.was = this.shape(this.list); this.sync = [];
+    const tabs = segs([['exhaust', 'Exhaust'], ['tune', 'Engine']], this.tab, (k) => { this.tab = k; this.picked = null; a.view(k === 'exhaust' ? 'exhaust' : 'engine'); this.draw(); $('.body', this.box).scrollTop = 0; }, 'What to change'); tabs.dataset.id = 'tabs';
     this.box.className = this.tab; const undo = el('button', { class: 'tile', id: 'b-stock', 'aria-label': 'Back to stock', title: 'Back to stock', html: icon.reset, onclick: () => this.reset() }), says = this.words ||= el('p', { class: 'measured' }, ...MEASURING()); this.sync.push(() => { undo.hidden = !a.changes; compare.hidden = !a.changes; });
     const compare = held(el('button', { class: 'plain' }, 'Hold for stock'), (on) => { a.compare(on); compare.textContent = on ? 'Stock' : 'Hold for stock'; });
     this.sheet ||= new Sheet(el('canvas', { class: 'power' })); this.strip ||= new Strip(el('canvas', { class: 'pipes' }), null); this.strip.set(a.stage.sections, []); this.rev ||= revBar('Hold to rev', (v) => a.press('gas', v), 'W'); this.go ||= el('button', { class: 'plain', onclick: () => a.ignition() }, 'Start the engine');
-    const kits = ex ? this.presets() : this.maps(), rows = this.list.filter((s) => this.shown(s)).map((s) => el('section', { 'data-id': s.rows[0]?.id }, el('h3', {}, s.title), ...s.rows.filter((r) => this.shown(r)).map((r) => this.row(r, s))));
+    const kits = ex ? this.presets() : this.maps(), rows = this.list.filter((s) => this.shown(s)).map((s) => el('section', { 'data-id': s.rows[0]?.id }, el('h3', {}, s.title), ...s.rows.filter((r) => this.shown(r)).map((r) => { const n = this.row(r, s); n.dataset.id = r.id; return n; })));
     this.box.replaceChildren(el('div', { class: 'head' }, tabs, undo, el('button', { class: 'tile', 'aria-label': 'Copy a link to this build', title: 'Copy a link to this build', html: icon.link, onclick: () => a.share() }), el('button', { class: 'tile', 'aria-label': 'Close', title: 'Close (Esc)', html: icon.close, onclick: () => this.hide() })), says,
       el('div', { class: 'body' }, el('div', { class: 'against' }, this.sheet.b.c), ex && this.strip.b.c, kits, ...rows), el('div', { class: 'foot' }, this.go, this.rev, compare));
-    this.toggleFoot(); if (top) $('.body', this.box).scrollTop = top; if (focus) $(`[data-id="${focus}"] button[aria-checked=true], [data-id="${focus}"] button`, this.box)?.focus({ preventScroll: true }); for (const f of this.sync) f(); this.measure();
+    this.toggleFoot(); if (top) $('.body', this.box).scrollTop = top; for (const f of this.sync) f(); if (focus) this.focus(focus); this.measure();
   }
-  presets() { const a = this.app, P0 = a.build.parts, list = presetsFor(a.engine); if (!list.length) return null; const box = el('div', { class: 'chips' }, ...list.map((p) => el('button', { class: 'chip', onclick: () => { Object.assign(P0, p.parts); this.picked = null; this.changed('parts'); this.draw(); } }, p.name))); this.sync.push(() => list.forEach((p, i) => box.children[i].setAttribute('aria-pressed', String(sameParts(p.parts, a.build.parts))))); return box; }
+  // Everything here is new after a change that shows or hides a row. Whoever works it by key stays on the same control.
+  focus(id) { const n = $(`[data-id="${id}"]:not(section)`, this.box) || $('[data-id=tabs]', this.box); (n.matches('button') ? n : $('[aria-checked=true], [aria-pressed=true]', n) || $('button, input', n)).focus({ preventScroll: true }); }
+  presets() { const a = this.app, P0 = a.build.parts, list = presetsFor(a.engine); if (!list.length) return null; const box = el('div', { class: 'chips', 'data-id': 'kits' }, ...list.map((p) => el('button', { class: 'chip', onclick: () => { Object.assign(P0, p.parts); this.picked = null; this.changed('parts'); this.draw(); } }, p.name))); this.sync.push(() => list.forEach((p, i) => box.children[i].setAttribute('aria-pressed', String(sameParts(p.parts, a.build.parts))))); return box; }
   maps() {
     const a = this.app, e = a.engine, b = a.build, list = TUNES(e), fits = ([, , o, p = {}]) => Object.keys(e.tune).every((k) => Math.abs(b.tune[k] - (o[k] ?? e.tune[k])) < 1e-6) && Object.keys(p).every((k) => b.parts[k] === p[k]), box = choice({ label: 'Maps', value: list.findIndex(fits), options: list.map(([name, text], i) => ({ value: i, name, text })), on: (i) => { const [, , o, p] = list[i], whole = Object.keys(p || {}).length > 0; Object.assign(b.tune, e.tune, o); if (whole) Object.assign(b.parts, STOCK, p); this.changed(whole ? 'all' : 'tune'); this.draw(); } });
-    this.sync.push(() => list.forEach((m, i) => box.children[i].setAttribute('aria-checked', String(fits(m))))); return box;
+    box.dataset.id = 'maps'; this.sync.push(() => box.set(list.findIndex(fits))); return box;
   }
   row(r, s) {
     const a = this.app, [set, k] = KEYS[r.id], stock = set === 'parts' ? STOCK[k] : Number(a.engine.tune[k]), put = (v) => this.change(r.id, v, s.point); let n;
-    if (r.kind === 'pick') { n = choice({ label: r.label, value: this.value(r.id), options: r.options.map((o) => ({ value: o.v, name: o.name, text: o.text })), on: put }); this.sync.push(() => r.options.forEach((o, i) => n.children[i].setAttribute('aria-checked', String(o.v === this.value(r.id))))); return n; }
+    if (r.kind === 'pick') { n = choice({ label: r.label, value: this.value(r.id), options: r.options.map((o) => ({ value: o.v, name: o.name, text: o.text })), on: put }); this.sync.push(() => n.set(this.value(r.id))); return n; }
     if (r.kind === 'seg') { const g = segs(r.options.map((o) => [o.v, o.name]), this.value(r.id), put, r.label); this.sync.push(() => g.set(this.value(r.id))); return el('div', { class: 'line2' }, r.label !== s.title && el('b', {}, r.label), g, r.hint && el('small', {}, r.hint)); }
     if (r.kind === 'flip') { n = toggle({ label: r.label, hint: r.hint, value: this.value(r.id) > 0, on: (v) => put(v ? r.on : 0) }); this.sync.push(() => n.setAttribute('aria-checked', String(this.value(r.id) > 0))); return n; }
     n = slider({ label: r.label, hint: r.hint, min: r.min, max: r.max, step: r.step, value: this.value(r.id), base: stock, show: (v) => ((a.engine.flap && LUNCH[k]) || SAYS[k] || pct)(v, a.build.tune), on: (v) => (set === 'parts' ? this.later(() => put(v)) : put(v)) }); this.sync.push(() => n.sync(this.value(r.id))); return n;
