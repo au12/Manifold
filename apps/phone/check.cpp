@@ -242,6 +242,12 @@ static int sound() {
         std::vector<float> big(2 * 6000); a.start(192); loud = 0; for (int k = 0; k < 40; ++k) { std::this_thread::sleep_for(std::chrono::milliseconds(3)); a.read(big.data(), 6000); for (const float y : big) loud = std::max(loud, std::fabs(y)); } OK(loud > 0.45, "a phone that asks for more at once than is kept gets it: %.2f", loud);
     }
 #endif
+    for (const int gear : {0, 1}) {   // One number that isn't one: in the engine, and so in every filter behind it.
+        Host h; const double* l = LEVELS[0]; h.select(0, l[0], l[1], l[2], l[3]); h.set(P_VOLUME, 0.6); h.set(P_MIC, 1); h.set(P_MUFFLER, 1); h.fit(); h.retune(); h.engine->warmStart(); if (gear) h.shift(1);
+        double loud = 0; const auto hear = [&](int n) { loud = 0; for (int k = 0; k < n; ++k) { const float* a = h.render(480); for (int i = 0; i < 960; ++i) { if (!std::isfinite(a[i])) loud = NAN; loud = std::max(loud, static_cast<double>(std::fabs(a[i]))); } } };
+        hear(150); const double before = loud; h.engine->spec.exLevel = NAN; hear(1); hear(150); OK(loud > 0.3 * before && loud < 3 * before, "it sounds again after a broken number: %.3f, before %.3f", loud, before);
+        OK(h.engine->telemetry().running && h.engine->telemetry().gear == gear && h.studio.mic == 1 && h.engine->fitted().muffler == 1, "as it was: gear %d", h.engine->telemetry().gear);
+    }
     const auto wave = [](std::vector<std::pair<double, double>> notes) { std::vector<float> a(48000); for (size_t i = 0; i < a.size() / 2; ++i) { double y = 0; for (auto [hz, much] : notes) y += much * std::sin(2 * PI * hz * static_cast<double>(i) / 48000); a[2 * i] = a[2 * i + 1] = static_cast<float>(y); } return a; };
     const auto heard = [](std::vector<float> a, bool on) { Voice v; std::vector<float> first = a; v.run(first.data(), static_cast<int>(first.size() / 2), on); v.run(a.data(), static_cast<int>(a.size() / 2), on); return a; };
     for (const double much : {0.02, 0.3}) {

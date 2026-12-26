@@ -5,7 +5,8 @@
 ### Fixed
 
 - **Android: the static is dealt with at its likely cause.** A phone moves work between slow and fast cores. When a big engine sat on a slow one for a moment, its sound wasn't ready in time, and each time was a crack: more of them the more cylinders. The sound is now worked out ahead of time by a thread of its own, which keeps 30 ms ready, asks Android for a core that is fast enough, and keeps up to 160 ms when a phone needs it. Should it still run out, the sound fades out and in instead of cracking. Pedals answer about 30 ms later than before, and the picture and the vibration keep in step with the sound.
-- **In the browser on a phone or tablet,** over https, 80 ms of sound are kept ready, for the same reason.
+- **In the browser on a phone or tablet,** over https, 80 ms of sound are kept ready, for the same reason. A browser that insists on 44.1 kHz no longer plays everything 8% too low.
+- **The sound comes back by itself** within a second or two when Android has refused the loudspeaker for a moment, instead of after 15, and after a short gap should the simulation ever produce an invalid number, which used to silence it for good.
 
 ### Changed
 
