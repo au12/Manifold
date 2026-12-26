@@ -55,6 +55,21 @@ class Sim {
   }
 }
 
+// For a browser that insists on another rate than the simulation's 48 kHz: reads between its samples, on a curve through the four around each place. Without it everything would sound lower.
+class Rate {
+  constructor(from, to, make) { this.step = from / to; this.make = make; this.a = new Float32Array(0); this.at = 1; }
+  read(n) {
+    const last = Math.floor(this.at + (n - 1) * this.step) + 3;
+    while (this.a.length / 2 < last) { const x = this.make(128), b = new Float32Array(this.a.length + x.length); b.set(this.a); b.set(x, this.a.length); this.a = b; }
+    const o = new Float32Array(n * 2), a = this.a;
+    for (let i = 0; i < n; i++) {
+      const p = this.at + i * this.step, k = Math.floor(p), f = p - k;
+      for (let c = 0; c < 2; c++) { const y = (j) => a[(k + j) * 2 + c], u = y(-1), v = y(0), w = y(1), z = y(2); o[2 * i + c] = v + 0.5 * f * (w - u + f * (2 * u - 5 * v + 4 * w - z + f * (3 * (v - w) + z - u))); }
+    }
+    this.at += n * this.step; const gone = Math.floor(this.at) - 1; this.a = a.slice(gone * 2); this.at -= gone; return o;
+  }
+}
+
 if (typeof registerProcessor === 'function') {
   registerProcessor('manifold', class extends AudioWorkletProcessor {
     constructor(o) {
@@ -62,6 +77,7 @@ if (typeof registerProcessor === 'function') {
       try { this.sim = new Sim(o.processorOptions.wasm, (m, t) => this.port.postMessage(m, t)); this.port.postMessage({ ready: true }); }
       catch (e) { this.port.postMessage({ error: String(e && e.message || e) }); }
       this.port.onmessage = (e) => { if (e.data.stop) this.stop = true; else if (this.sim) this.sim.on(e.data); };
+      if (sampleRate !== 48000 && this.sim) this.rate = new Rate(48000, sampleRate, (n) => this.sim.render(n));
       this.n = 0; this.spent = 0; this.clock = typeof performance !== 'undefined' ? () => performance.now() : () => Date.now();
       this.span = 0; this.t0 = 0; this.load = 0;
     }
@@ -69,7 +85,7 @@ if (typeof registerProcessor === 'function') {
       if (this.stop) return false;
       const L = outs[0][0], R = outs[0][1] || L, n = L.length;
       if (this.sim && this.sim.ready) {
-        const a = this.clock(), x = this.sim.render(n);
+        const a = this.clock(), x = this.rate ? this.rate.read(n) : this.sim.render(n);
         for (let i = 0; i < n; i++) { L[i] = x[2 * i]; R[i] = x[2 * i + 1]; }
         this.spent += this.clock() - a; this.span += n;
         // Averaged over a second, because some browsers only give this clock whole milliseconds.

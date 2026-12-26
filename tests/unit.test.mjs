@@ -139,3 +139,10 @@ test('quiz rounds are fair', async () => {
 test('the report leaves out addresses and names', async () => {
   const { scrub } = await js('debug.js'); const s = scrub('http://10.0.10.4:18436/js/app.js by me@example.com in /Users/sam/x and C:\\Users\\sam\\y at 192.168.1.9'); for (const bad of ['10.0.10.4', 'example.com', 'sam', '192.168']) assert.ok(!s.includes(bad), s);
 });
+
+test('a browser that insists on 44.1 kHz hears the same pitch', () => {
+  const Rate = new Function('onmessage', `${readFileSync(new URL('../web/public/js/worklet.js', import.meta.url), 'utf8')}; return Rate;`)(); let k = 0;
+  const r = new Rate(48000, 44100, (n) => { const a = new Float32Array(n * 2); for (let i = 0; i < n; i++, k++) { a[2 * i] = Math.sin(k * 2 * Math.PI * 1000 / 48000); a[2 * i + 1] = -a[2 * i]; } return a; });
+  let worst = 0; for (let b = 0, i = 0; b < 400; b++) { const x = r.read(128); for (let j = 0; j < 128; j++, i++) { const y = Math.sin((i * 48000 / 44100 + 1) * 2 * Math.PI * 1000 / 48000); worst = Math.max(worst, Math.abs(x[2 * j] - y), Math.abs(x[2 * j + 1] + y)); } }
+  assert.ok(worst < 0.001, `off by ${worst}`); assert.ok(r.a.length < 1024, 'and nothing piles up');
+});

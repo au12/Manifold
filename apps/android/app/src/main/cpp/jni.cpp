@@ -51,11 +51,11 @@ private:
     bool open() { return false; } void close() {}
 #endif
     void keep() {
-        using Clock = std::chrono::steady_clock; std::vector<float> nowhere(960); silent = !open(); uint32_t was = made; int still = 0;
+        using Clock = std::chrono::steady_clock; std::vector<float> nowhere(960); silent = !open(); uint32_t was = made; int still = 0, wait = 50;      // in silence: how many hundredths of a second until it asks for the loudspeaker again, longer each time
         while (on) {
             if (broken) { close(); broken = false; ++reopened; if (!nap(120)) break; silent = !open(); was = made; still = 0; }
-            else if (!silent) { if (!nap(250)) break; if (broken) continue; const uint32_t n = made; still = n == was ? still + 1 : 0; was = n; if (still >= 6) { close(); silent = true; } }
-            else { ahead.start(480); auto due = Clock::now(); for (int k = 0; k < 1500 && on; ++k) { ahead.read(nowhere.data(), 480); made += 480; due = std::max(due + std::chrono::milliseconds(10), Clock::now()); std::this_thread::sleep_until(due); } ahead.stop(); if (on && open()) { silent = false; was = made; still = 0; ++reopened; } }
+            else if (!silent) { if (!nap(250)) break; if (broken) continue; const uint32_t n = made; still = n == was ? still + 1 : 0; if (!still) wait = 50; was = n; if (still >= 6) { close(); silent = true; } }
+            else { ahead.start(480); auto due = Clock::now(); for (int k = 0; k < wait && on; ++k) { ahead.read(nowhere.data(), 480); made += 480; due = std::max(due + std::chrono::milliseconds(10), Clock::now()); std::this_thread::sleep_until(due); } ahead.stop(); wait = std::min(wait * 2, 1500); if (on && open()) { silent = false; was = made; still = 0; ++reopened; } }
         }
         close(); silent = false;
     }
