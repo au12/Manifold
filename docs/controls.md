@@ -30,6 +30,7 @@ The browser, Windows and Mac have the same screen, and the [phone apps](phones.m
 | `G` | Automatic or manual | `F` | ESC on or off |
 | | | `Esc` | Close |
 
+- **In Build,** once Tab has taken you to a card or a slider, the arrows choose and move it, and leave the car alone.
 - **Launch control:** in first gear, hold the brake and the gas, then let go of the brake.
 - **Gamepad:** right trigger gas, left trigger brake, bumpers shift, X clutch, A start, B ESC, Y slow motion.
 - **How the sound is made:** right and left turn the page, hold `W` to rev on the pages with a gas button, `Esc` leaves.
