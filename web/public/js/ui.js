@@ -30,14 +30,16 @@ export const icon = {
   spool: P('<circle cx="12" cy="12" r="8.700"/><path d="M12 12c0-3.500 1.500-5.500 4-6.500M12 12c3.500 0 5.500 1.500 6.500 4M12 12c0 3.500-1.500 5.500-4 6.500M12 12c-3.500 0-5.500-1.500-6.500-4"/>'),
   save: P('<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>'), key: P('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/>'), help: P('<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.700.300-1 .900-1 1.700M12 16.800h.01"/>'), info: P('<circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.500h.01"/>'), list: P('<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>'), phone: P('<rect x="7" y="2.500" width="10" height="19" rx="2.500"/><path d="M11 18.500h2"/>'), warn: P('<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.500h.01"/>'), code: P('<path d="m8 7-5 5 5 5M16 7l5 5-5 5"/>'),
 };
+// A row opens with the chosen one in its middle. After that it stays where you left it, and moves only when another is chosen that isn't wholly in view, and no further than it must.
+export function bring(row, b, opens, edge = 16) { if (!b) return; const left = b.offsetLeft - (b.offsetParent === row.offsetParent ? row.offsetLeft : 0), right = left + b.offsetWidth - row.clientWidth; row.scrollLeft = opens ? (left + right) / 2 : clamp(row.scrollLeft, right + edge, left - edge); }
 // A row that may be longer than its place. It fades out where there is more, a mouse wheel moves it along, and so does an arrow at that end.
 export function rail(row) {
   const box = el('div', { class: 'rail' }), go = (d) => row.scrollBy({ left: d * row.clientWidth * 0.75, behavior: 'smooth' }), arrow = (k, d) => el('button', { class: `nudge ${k}`, tabIndex: -1, 'aria-hidden': 'true', html: icon[k], onclick: () => go(d) });
   const tell = () => { const past = row.scrollLeft, rest = row.scrollWidth - row.clientWidth - past; flag(box, 'data-more', (past > 4 ? 'left ' : '') + (rest > 4 ? 'right' : '')); };
   row.replaceWith(box); box.append(row, arrow('left', -1), arrow('right', 1)); row.addEventListener('scroll', tell, { passive: true }); new ResizeObserver(tell).observe(row);
   row.addEventListener('wheel', (e) => { if (row.scrollWidth <= row.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; e.preventDefault(); row.scrollLeft += e.deltaY; }, { passive: false });
-  // Fill it again, with the one that is chosen in view.
-  return (...kids) => { row.replaceChildren(...kids); const on = row.querySelector('[aria-pressed=true]'); if (on) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2; tell(); };
+  // Fill it again: the same words stay where they are.
+  let said; return (...kids) => { const words = kids.map((k) => k.textContent).join(), at = row.scrollLeft, opens = words !== said; said = words; row.replaceChildren(...kids); row.scrollLeft = opens ? 0 : at; bring(row, row.querySelector('[aria-pressed=true]'), opens, 46); tell(); };
 }
 
 // A few words that go away by themselves, with one thing to press if there is one: ['Undo', what it does].
