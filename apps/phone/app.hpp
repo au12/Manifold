@@ -54,14 +54,14 @@ private:
 class Tape {
 public:
     ~Tape() { stop(); }
-    bool start(const char* path) { stop(); f = std::fopen(path, "wb"); if (!f) return false; head(0); in = out = 0; frames = 0; on = true; writer = std::thread([this] { while (on) { flush(); std::this_thread::sleep_for(std::chrono::milliseconds(60)); } flush(); }); return true; }
+    bool start(const char* path) { stop(); f = std::fopen(path, "wb"); if (!f) return false; std::setvbuf(f, nullptr, _IONBF, 0); if (!head(0)) { std::fclose(f); f = nullptr; return false; } in = out = 0; frames = 0; full = false; on = true; writer = std::thread([this] { while (on) { flush(); std::this_thread::sleep_for(std::chrono::milliseconds(60)); } flush(); }); return true; }
     double stop() { if (!f) return 0; on = false; writer.join(); std::fseek(f, 0, SEEK_SET); head(frames); std::fclose(f); f = nullptr; return frames / 48000.0; }
     void put(const float* a, int n) { if (!on) return; const uint32_t w = in; if (w + n * 2 - out > ROOM) return; for (int i = 0; i < n * 2; ++i) ring[(w + i) % ROOM] = static_cast<int16_t>(std::max(-1.0f, std::min(1.0f, a[i])) * 32767); in = w + n * 2; }
     double seconds() const { return on ? frames / 48000.0 : 0; }
 private:
-    static constexpr uint32_t ROOM = 1u << 18; std::vector<int16_t> ring = std::vector<int16_t>(ROOM); std::atomic<uint32_t> in{0}, out{0}, frames{0}; std::atomic<bool> on{false}; std::thread writer; FILE* f = nullptr;
-    void flush() { while (out != in) { const uint32_t a = out % ROOM, n = std::min(in - out, ROOM - a); std::fwrite(&ring[a], 2, n, f); out += n; frames += n / 2; } }
-    void head(uint32_t n) { const uint32_t h[11] = {0x46464952, 36 + n * 4, 0x45564157, 0x20746d66, 16, 0x00020001, 48000, 192000, 0x00100004, 0x61746164, n * 4}; std::fwrite(h, 4, 11, f); }
+    static constexpr uint32_t ROOM = 1u << 18; std::vector<int16_t> ring = std::vector<int16_t>(ROOM); std::atomic<uint32_t> in{0}, out{0}, frames{0}; std::atomic<bool> on{false}; bool full = false; std::thread writer; FILE* f = nullptr;
+    void flush() { while (out != in) { const uint32_t a = out % ROOM, n = std::min(in - out, ROOM - a); if (!full) { const uint32_t wrote = static_cast<uint32_t>(std::fwrite(&ring[a], 2, n, f)); frames += wrote / 2; full = wrote < n; } out += n; } }      // on a full phone what fits is kept, and the clock stops
+    bool head(uint32_t n) { const uint32_t h[11] = {0x46464952, 36 + n * 4, 0x45564157, 0x20746d66, 16, 0x00020001, 48000, 192000, 0x00100004, 0x61746164, n * 4}; return std::fwrite(h, 4, 11, f) == 11; }
 };
 
 struct mf {
@@ -77,6 +77,7 @@ struct mf {
         ++gen; Order o; o.what = Order::Choose; o.engine = engine; o.start = start; o.build = b; o.gen = gen; send(o);
         const Fitted f = fitted(b); pipes = f.pipes; stage.load3d(e, pipes, partsOf(b), f.crossAfter); tuned(b); revved = heldIn = false; { draw::Instruments t; t.now = tools.now; t.turned = tools.turned; tools = std::move(t); } seen = -1; stage.fuel = stage.late = 0; have = false; driver();
     }
+    int chosen() const { return engine; }
     void rebuild(const Build& b) {
         const bool parts = !std::equal(b.begin(), b.begin() + P_IDLE, shown.begin()); Order o; o.what = Order::Fit; o.build = b; send(o);
         if (parts) { const Fitted f = fitted(b); pipes = f.pipes; stage.fit(pipes, partsOf(b), f.crossAfter, false); } tuned(b);
