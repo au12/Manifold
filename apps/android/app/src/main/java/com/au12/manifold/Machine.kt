@@ -124,7 +124,8 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
     fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     var best by mutableStateOf(false); private set
     fun openQuiz() { if (panel != Panel.NONE) open(panel); if (pace != 1.0) pace(1.0); page = Page.QUIZ; buzz.click() }
-    fun quizBegin(mode: Int) { awake = true; mode.also { quizMode = it }; best = false; Core.quizBegin(mode, today()); quiz = Core.quiz(); buzz.thump() }
+    /** Two fingers can press Close and a round in one go: once the quiz is closed, none starts. */
+    fun quizBegin(mode: Int) { if (page != Page.QUIZ) return; awake = true; mode.also { quizMode = it }; best = false; Core.quizBegin(mode, today()); quiz = Core.quiz(); buzz.thump() }
     var quizMode = 0; private set
     fun quizAnswer(e: Int) { Core.quizAnswer(e); quiz = Core.quiz(); if (ear(Q.PICKED) == ear(Q.ANSWER)) buzz.yes() else buzz.no() }
     fun quizHint() { Core.quizHint(); quiz = Core.quiz(); buzz.click() }
@@ -143,7 +144,7 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
     var tour by mutableIntStateOf(0); private set
     fun openTour() { if (panel != Panel.NONE) open(panel); if (pace != 1.0) pace(1.0); if (stock) compare(false); if (recording) record(); tour = 0; page = Page.TOUR; Core.show(0); Trace.log("tour") { "opened" } }
     /** Whoever goes past the first page has heard the engine, and finds it running afterwards. */
-    fun tour(to: Int) { if (to !in 0..LIVE) return; if (tour == LIVE) pedals(0.0, 0.0); tour = to; if (to > 0) awake = true; Core.show(to); buzz.click() }
+    fun tour(to: Int) { if (page != Page.TOUR || to !in 0..LIVE) return; if (tour == LIVE) pedals(0.0, 0.0); tour = to; if (to > 0) awake = true; Core.show(to); buzz.click() }
     fun leaveTour() { pedals(0.0, 0.0); store.toured = true; Core.show(if (awake) -2 else -1); page = Page.DRIVE; pops = -1; buzz.click() }
 
     // ---- settings -------------------------------------------------------------------------------------------------------

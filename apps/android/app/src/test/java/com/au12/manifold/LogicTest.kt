@@ -41,7 +41,7 @@ class LogicTest {
         m.reset(); assertTrue(m.store.builds().isEmpty()); m.choose(m.garage["ferrari-458"] ?: m.garage.cars[3], 0); assertEquals(0, m.car.changes(m.build))
     }
     @Test fun `a round of the quiz can be played to the end`() {
-        m.quizBegin(0); assertEquals(1, m.asked); repeat(5) { m.quizAnswer(m.ear(Q.ANSWER)); assertEquals(2, m.asked); m.quizNext() }
+        m.quizBegin(0); assertEquals("no round behind another screen", 0, m.asked); m.openQuiz(); m.quizBegin(0); assertEquals(1, m.asked); repeat(5) { m.quizAnswer(m.ear(Q.ANSWER)); assertEquals(2, m.asked); m.quizNext() }
         assertEquals(3, m.asked); assertEquals(5, m.ear(Q.RIGHT)); assertEquals("yyyyy", m.store.daily!!.second); assertTrue(Core.text(Core.QUIZ_SHARE, 0.0).contains("\uD83D\uDFE9")); m.quizLeave(true); assertEquals(0, m.asked)
     }
     @Test fun `a recording is a real file`() { m.choose(m.garage.cars[0], 2); assertEquals(null, m.record()); run(1.0); val f = m.record()!!; assertTrue("${f.length()}", f.length() > 48000 * 4 * 0.8); assertEquals("RIFF", String(f.readBytes().copyOf(4))) }

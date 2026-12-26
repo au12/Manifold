@@ -83,6 +83,11 @@ await step('build: the K04 stays on the CC, also when another engine is chosen b
   await p.click('#b-stock'); await pick('golf-gti'); const was = await get(p, () => JSON.stringify(window.manifold.build)); assert.equal(await maps(), 0); await p.click('#toast >> text=Undo'); assert.equal(await get(p, () => JSON.stringify(window.manifold.build)), was); assert.equal(await maps(), 0);
   await pick('vw-cc'); assert.equal(await boost(), extreme); assert.equal(await p.locator('#drawer [role=radio]:has-text("K04 Extreme")').getAttribute('aria-checked'), 'true'); await c.close();
 });
+await step('build: every engine back to stock in Settings, with Build open', async () => {
+  const [p, c] = await plain(); await idle(p); const boost = () => get(p, () => window.manifold.build.tune.boost), on = (t) => p.locator(`#drawer [role=radio]:has-text("${t}")`).getAttribute('aria-checked'); await get(p, () => window.manifold.choose('vw-cc')); const stock = await boost();
+  await p.click('#b-garage'); await p.click('#drawer .seg >> nth=0 >> text=Engine'); await p.click('#drawer [role=radio]:has-text("K04 Extreme")'); await p.click('#b-settings'); await p.click('#sheet >> text=Your builds'); await p.click('text=Put every engine back to stock'); await p.click('#sheet .main.red'); await get(p, () => document.querySelector('#sheet').close());
+  assert.equal(await boost(), stock); assert.equal(await on('K04 Extreme'), 'false'); await p.click('#drawer [role=radio]:has-text("K04 Extreme")'); assert.equal(await on('K04 Extreme'), 'true'); assert.ok(await boost() > stock); await c.close();
+});
 await step('every engine draws, sounds and refits', async () => {
   const [p, c] = await open(); await idle(p); const ids = await get(p, () => window.manifold.engines.map((e) => e.id));
   for (const id of ids) { await get(p, (i) => window.manifold.choose(i), id); await until(p, () => window.manifold.snap && window.manifold.sections && window.manifold.snap[0] > 100); await get(p, () => { const a = window.manifold, b = [...a.deck.n.presets.children].at(-1); b?.click(); a.view('apart'); }); await p.waitForTimeout(120); } await c.close();
