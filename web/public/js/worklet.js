@@ -1,6 +1,6 @@
 // Runs the simulation. The same file works as an audio worklet (normal) and as a plain worker
 // (on http:// addresses, where browsers switch worklets off). Parameter numbers match core/bridge.cpp.
-const SNAP = 1324, INSIDE = 2152, WATCH = 17;
+const SNAP = 1324, INSIDE = 2168, WATCH = 17;
 
 class Sim {
   constructor(bytes, post) {

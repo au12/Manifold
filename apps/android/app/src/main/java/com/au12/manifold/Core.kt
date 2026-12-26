@@ -27,7 +27,8 @@ object Core {
     external fun recordStop(): Double
     /** The walk through the simulation: opens it, turns the page, or leaves it, with -1 for an engine that is off and -2 for one that runs. */
     external fun show(page: Int)
-    external fun showMuffler(off: Int): Int
+    external fun showSwitch(on: Int): Int
+    external fun showPedal(page: Int): Int
     external fun quizBegin(mode: Int, today: String)
     external fun quizAnswer(engine: Int)
     external fun quizHint()
@@ -54,7 +55,7 @@ object Core {
     const val ORDER = 0; const val PRESSURE = 1; const val SPECTRUM = 2; const val FINGERPRINT = 3; const val STRIP = 4; const val DYNO_SHEET = 5; const val SHOW = 6
 
     /** Words for [text]. */
-    const val HINT = 0; const val NOTE = 1; const val DYNO_POWER = 2; const val DYNO_LOUD = 3; const val QUIZ_HINT = 4; const val QUIZ_VERDICT = 5; const val QUIZ_SHARE = 6; const val QUIZ_MARKS = 7; const val SHOW_ENGINE = 8; const val SHOW_HEAD = 9; const val SHOW_TEXT = 10; const val SHOW_SMALL = 11; const val SHOW_BUTTON = 12; const val SHOW_OTHER = 13; const val SHOW_OFF = 14; const val SHOW_ON = 15; const val VALUE = 1000
+    const val HINT = 0; const val NOTE = 1; const val DYNO_POWER = 2; const val DYNO_LOUD = 3; const val QUIZ_HINT = 4; const val QUIZ_VERDICT = 5; const val QUIZ_SHARE = 6; const val QUIZ_MARKS = 7; const val SHOW_ENGINE = 8; const val SHOW_HEAD = 9; const val SHOW_TEXT = 10; const val SHOW_SMALL = 11; const val SHOW_BUTTON = 12; const val SHOW_OTHER = 13; const val SHOW_OFF = 14; const val SHOW_ON = 15; const val SHOW_LEAVE = 16; const val VALUE = 1000
 
     const val BUILD = 60
 }

@@ -1,6 +1,6 @@
 # How it makes sound
 
-**See it in the app:** press How the sound is made, on the start screen or in Settings. You hear the engine first, then follow one cylinder through its four strokes, up to 500 times slower than real, and ride the pressure pulse down the exhaust until it is sound. On the last page you can take the muffler off while it runs. All of it is drawn from the simulation, and the wave on the screen is the one that goes to your speakers.
+**See it in the app:** press How the sound is made, on the start screen or in Settings. You hear the engine first, then follow one cylinder through its four strokes, up to 500 times slower than real, and ride the pressure pulse down the exhaust until it is sound. Then you can take the muffler off while it runs. Six more pages, also in Settings under Turbos and superchargers, follow the air through a turbo and a supercharger, and let you hear either of them by itself. All of it is drawn from the simulation, and the wave on the screen is the one that goes to your speakers.
 
 ![The tour: the flame spreading from the spark plug, with the pressure in the cylinder](screenshots/desktop-tour.jpg)
 
@@ -26,7 +26,7 @@ So the burble of an American V8 is not an effect. Its firing order gives each ba
 | Pops on the overrun | Unburnt fuel lights in the hot pipe, or a charge is lit so late that it finishes there |
 | Brap between gears | A full charge lit 60 to 90 degrees late during a dual-clutch shift |
 | Flutter | Air chopping back through the compressor when the throttle shuts |
-| Turbo whistle | The blades of the compressor wheel cutting the air. The wheel has weight, so it spools up, and runs on after you lift |
+| Turbo whistle | The compressor wheel, never perfectly even, pushing the air once a turn, and its blades cutting it. The wheel has weight, so it spools up, and runs on after you lift |
 | Turbo rasp | Blade tips going faster than sound, on a big wheel at high boost |
 | Supercharger whine | Pockets of air let out by the rotors, a set number for each turn of the crank. Each engine has its own ratio and rotors |
 | Whine that drops away when you lift | A valve lets the air go around the supercharger. Vacuum behind the throttle opens it, or the computer does |

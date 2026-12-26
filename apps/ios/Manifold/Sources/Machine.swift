@@ -80,7 +80,7 @@ enum Panel { case none, build, listen, slow }
         if toast != nil, frames > toastAt + 140 { toast = nil }
         // Under the garage and the settings the engine isn't drawn, once they have faded in. That saves the battery.
         under = page == .garage || page == .settings || page == .tour ? under + 1 : 0; if (under > 20) != covered { covered.toggle(); mf_set(core, Int32(MF_COVERED), covered ? 1 : 0) }
-        if feel || tour == Machine.live { buzz.feel(self) }
+        if feel || mf_show_pedal(Int32(tour)) == 1 { buzz.feel(self) }
     }
     @ObservationIgnored private var under = 0
     @ObservationIgnored private var covered = false
@@ -169,15 +169,15 @@ enum Panel { case none, build, listen, slow }
 
     // MARK: the walk through the simulation, core/show.hpp
     private(set) var tour = 0
-    /// The last page, where the gas is yours.
-    static let live = Int(MF_PAGES) - 1
-    func openTour() { if panel != .none { open(panel) }; if pace != 1 { setPace(1) }; if stock { compare(false) }; if recording { _ = record() }; tour = 0; page = .tour; mf_show(core, 0); canUnmuffle = mf_show_muffler(core, -1) == 1; unmuffled = false; Trace.log("tour", "opened") }
+    /// How many pages, the one you can leave from, and the first about turbos and superchargers.
+    static let pages = Int(MF_PAGES), live = Int(MF_LIVE), boost = Int(MF_FORCED)
+    func openTour(_ first: Int = 0) { if panel != .none { open(panel) }; if pace != 1 { setPace(1) }; if stock { compare(false) }; if recording { _ = record() }; tour = first; if first > 0 { awake = true }; page = .tour; mf_show(core, Int32(first)); canFlip = mf_show_switch(core, -1) == 1; flipped = false; Trace.log("tour", "opened") }
     /// Whoever goes past the first page has heard the engine, and finds it running afterwards.
-    func turn(to: Int) { guard page == .tour, (0...Machine.live).contains(to) else { return }; if tour == Machine.live { lift() }; unmuffled = false; tour = to; if to > 0 { awake = true }; mf_show(core, Int32(to)); buzz.click() }
-    /// On the last page: the muffler off, and back on.
-    private(set) var canUnmuffle = false
-    private(set) var unmuffled = false
-    func muffler(off: Bool) { _ = mf_show_muffler(core, off ? 1 : 0); unmuffled = off; buzz.click() }
+    func turn(to: Int) { guard page == .tour, (0..<Machine.pages).contains(to) else { return }; lift(); flipped = false; tour = to; if to > 0 { awake = true }; mf_show(core, Int32(to)); canFlip = mf_show_switch(core, -1) == 1; buzz.click() }
+    /// The switch of the open page: the muffler off, the turbo with or without the engine, the blow-off valve gone. And back.
+    private(set) var canFlip = false
+    private(set) var flipped = false
+    func flip(_ on: Bool) { _ = mf_show_switch(core, on ? 1 : 0); flipped = on; buzz.click() }
     func leaveTour() { lift(); store.toured = true; mf_show(core, awake ? -2 : -1); page = .drive; pops = -1; buzz.click() }
 
     // MARK: settings

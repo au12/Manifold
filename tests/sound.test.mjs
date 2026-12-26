@@ -55,7 +55,7 @@ test('at idle a V8 rumbles and a family car ticks', () => {
 const step = (y) => { let m = 0; for (let i = 1; i < y.length; i++) m = Math.max(m, Math.abs(y[i] - y[i - 1])); return m; };      // the largest jump from one sample to the next
 test('another microphone, slow motion or volume does not click', () => {
   const c = start('golf-gti'), got = {}; c.set(GAS, 0.5); c.hear(1); const calm = step(c.hear(0.5));
-  for (const [what, k, values] of [['microphone', MIC, [1, 2, 0, 2, 1, 0]], ['slow motion', PACE, [0.1, 1, 0.1, 1]], ['volume', VOLUME, [0.3, 0.8]]]) { got[what] = 0; for (const v of values) { c.hear(0.137); c.set(k, v); got[what] = Math.max(got[what], step(c.hear(0.05))); } }
+  for (const [what, k, values] of [['microphone', MIC, [1, 2, 0, 2, 1, 0]], ['slow motion', PACE, [0.1, 1, 0.1, 1]], ['volume', VOLUME, [0.3, 0.8]], ['only the turbo', 18, [1, 0, 1, 0]]]) { got[what] = 0; for (const v of values) { c.hear(0.137); c.set(k, v); got[what] = Math.max(got[what], step(c.hear(0.05))); } }
   console.log(`# largest step in the wave: ${calm.toFixed(3)} untouched, ${Object.entries(got).map(([k, v]) => `${k} ${v.toFixed(3)}`).join(', ')}`);
   for (const k in got) assert.ok(got[k] < Math.max(0.16, 3 * calm), `${k}: ${got[k].toFixed(3)} against ${calm.toFixed(3)}`);
 });

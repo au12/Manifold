@@ -37,13 +37,21 @@ static float insides[Host::INSIDE];
 static Show& show() { static Show s; return s; }
 EXPORT(fo_inside) float* fo_inside() { host().inside(insides); return insides; }
 EXPORT(fo_show_follows) int fo_show_follows(int engine) { return Show::follows(engine); }
-EXPORT(fo_show_open) void fo_show_open(int engine, double ex, double in, double mech, double power) { const double l[4] = {ex, in, mech, power}; show().open(engine, l); }
+EXPORT(fo_show_shows) int fo_show_shows(int engine, int page) { return Show::shows(engine, page); }                             // the engine a page is about
+EXPORT(fo_show_open) void fo_show_open(int engine, double ex, double in, double mech, double power, int page) { const double l[4] = {ex, in, mech, power}; show().open(engine, l, page); }
 EXPORT(fo_show_close) void fo_show_close() { show().close(); }
 EXPORT(fo_show_news) float* fo_show_news() { return insides; }                       // fill it, then feed
 EXPORT(fo_show_feed) void fo_show_feed() { show().feed(insides); }
-// Returns how many numbers the orders take, how slow and at how many rpm the engine that is heard should run, and where the orders are, and whether it is to be silent.
-EXPORT(fo_show_draw) const double* fo_show_draw(int page, double dt, double w, double h) { static double r[5]; Show& s = show(); s.draw(page, dt, w, h); r[0] = static_cast<double>(s.v.size()); r[1] = s.wantPace(); r[2] = s.wantHold(); r[4] = s.silent(); r[3] = static_cast<double>(reinterpret_cast<uintptr_t>(s.v.data())); return r; }
-EXPORT(fo_show_muffled) int fo_show_muffled(int engine) { return Show::muffled(engine); }
+// The gas pedal, and whether the page's switch is on.
+EXPORT(fo_show_press) void fo_show_press(double gas, int on) { show().press(gas, on != 0); }
+// Returns how many numbers the orders take, how slow and at how many rpm the engine that is heard should run, where the orders are, whether it is to be silent, and how far to open its throttle.
+EXPORT(fo_show_draw) const double* fo_show_draw(int page, double dt, double w, double h) { static double r[6]; Show& s = show(); s.draw(page, dt, w, h); r[0] = static_cast<double>(s.v.size()); r[1] = s.wantPace(); r[2] = s.wantHold(); r[4] = s.silent(); r[5] = s.wantThrottle(); r[3] = static_cast<double>(reinterpret_cast<uintptr_t>(s.v.data())); return r; }
+// What a page's switch changes (Show::Switch), and with it on or off: is only the boost heard, and which blow-off valve is fitted. fo_show_mic: where that page listens. fo_show_pedal: has it a gas pedal?
+EXPORT(fo_show_switch) int fo_show_switch(int engine, int page) { return Show::switches(engine, page); }
+EXPORT(fo_show_alone) int fo_show_alone(int page, int on) { return Show::alone(page, on != 0); }
+EXPORT(fo_show_valve) int fo_show_valve(int engine, int on) { return static_cast<int>(Show::valve(engine, on != 0)); }
+EXPORT(fo_show_mic) int fo_show_mic(int page) { return Show::mic(page); }
+EXPORT(fo_show_pedal) int fo_show_pedal(int page) { return Show::pedal(page); }
 EXPORT(fo_show_say) const char* fo_show_say(int engine, int page, int what) { text = Show::say(engine, page, what); return text.c_str(); }
 
 // The engine list as JSON, read once by tools/build-web.mjs.

@@ -19,7 +19,7 @@ enum { MF_RPM, MF_GEAR, MF_SPEED, MF_FLAGS, MF_HP, MF_NM, MF_BOOST, MF_MAP, MF_E
 /* drawings for mf_ink */
 enum { MF_ORDER, MF_PRESSURE, MF_SPECTRUM, MF_FINGERPRINT, MF_STRIP, MF_DYNO_SHEET, MF_SHOW };                 /* MF_SHOW: the page of the walk through the simulation that is open. It moves on by itself, and needs a picture every frame */
 /* words for mf_text */
-enum { MF_HINT, MF_NOTE, MF_DYNO_POWER, MF_DYNO_LOUD, MF_QUIZ_HINT, MF_QUIZ_VERDICT, MF_QUIZ_SHARE, MF_QUIZ_MARKS, MF_SHOW_ENGINE, MF_SHOW_HEAD, MF_SHOW_TEXT, MF_SHOW_SMALL, MF_SHOW_BUTTON, MF_SHOW_OTHER, MF_SHOW_OFF, MF_SHOW_ON, MF_VALUE = 1000 };  /* MF_VALUE + a build number: that setting, as people say it. MF_SHOW_HEAD and on: of the page given as the value */
+enum { MF_HINT, MF_NOTE, MF_DYNO_POWER, MF_DYNO_LOUD, MF_QUIZ_HINT, MF_QUIZ_VERDICT, MF_QUIZ_SHARE, MF_QUIZ_MARKS, MF_SHOW_ENGINE, MF_SHOW_HEAD, MF_SHOW_TEXT, MF_SHOW_SMALL, MF_SHOW_BUTTON, MF_SHOW_OTHER, MF_SHOW_OFF, MF_SHOW_ON, MF_SHOW_LEAVE, MF_VALUE = 1000 };  /* MF_VALUE + a build number: that setting, as people say it. MF_SHOW_HEAD and on: of the page given as the value */
 /* what mf_quiz fills in */
 enum { MQ_PHASE, MQ_AT, MQ_SIZE, MQ_SCORE, MQ_POINTS, MQ_HINTED, MQ_ANSWER, MQ_PICKED, MQ_RIGHT, MQ_LAST, MQ_OPTION, MQ_STATE = MQ_OPTION + 6 };
 
@@ -63,9 +63,10 @@ void mf_quiz_rev(mf*, int down);
 void mf_quiz_end(mf*, int engine, const double* build);                       /* back to driving this one */
 void mf_quiz(mf*, int* out);
 
-enum { MF_PAGES = 9 };
+enum { MF_PAGES = 15, MF_LIVE = 8, MF_FORCED = 9 };                            /* the page you can leave from, because what follows is about turbos and superchargers, and the first of those */
 void mf_show(mf*, int page);                                                  /* the walk through the simulation, core/show.hpp: opens it, turns the page, or leaves it for the car as it was: with -1 not running, with -2 running */
-int  mf_show_muffler(mf*, int off);                                            /* on its last page: takes the muffler off (1) or puts it back (0). -1 changes nothing. Returns 1 if there is one to take off */
+int  mf_show_switch(mf*, int on);                                             /* the switch of the open page: the muffler off, the turbo with the engine, no blow-off valve (1), or as it was (0). -1 changes nothing. Returns 1 if there is something to change */
+int  mf_show_pedal(int page);                                                 /* 1 if that page has a gas pedal */
 
 #ifdef __cplusplus
 }

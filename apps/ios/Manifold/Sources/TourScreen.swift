@@ -18,18 +18,19 @@ struct TourScreen: View { let m: Machine
 }
 /// Every page's words lie on one place, so nothing moves when one follows the other.
 private struct TourWords: View { let m: Machine, flat: Bool
-    var body: some View { ZStack(alignment: .topLeading) { ForEach(0...Machine.live, id: \.self) { i in let now = i == m.tour, live = i == Machine.live, small = m.text(MF_SHOW_SMALL, Double(i))
+    var body: some View { ZStack(alignment: .topLeading) { ForEach(0..<Machine.pages, id: \.self) { i in let now = i == m.tour, pedal = mf_show_pedal(Int32(i)) == 1, has = !m.text(MF_SHOW_OFF, Double(i)).isEmpty, small = m.text(MF_SHOW_SMALL, Double(i))
         VStack(alignment: .leading, spacing: 0) {
-            Text(small.isEmpty ? m.text(MF_SHOW_ENGINE) : small).small().lineLimit(1).padding(.trailing, 48)
+            Text(small.isEmpty ? m.text(MF_SHOW_ENGINE, Double(i)) : small).small().lineLimit(1).padding(.trailing, 48)
             Text(m.text(MF_SHOW_HEAD, Double(i))).modifier(Face(name: "Barlow-SemiBold", size: flat ? 21 : 26, color: C.chalk, fixed: false)).padding(.trailing, i == 0 && !flat ? 44 : 0).padding(.bottom, 4).accessibilityAddTraits(.isHeader)
-            Text(m.text(live && !m.canUnmuffle ? MF_SHOW_OTHER : MF_SHOW_TEXT, Double(i))).modifier(Face(name: "Barlow-Regular", size: flat ? 13.5 : 15, color: C.soft, fixed: false))
-            if live { HStack(spacing: 8) { HoldButton(text: "Hold the gas") { m.press(0, $0 ? 1 : 0) }; if m.canUnmuffle { Plain(text: m.text(m.unmuffled ? MF_SHOW_ON : MF_SHOW_OFF, Double(i)), height: 56) { m.muffler(off: !m.unmuffled) }.fixedSize() } }.frame(maxWidth: 380, alignment: .leading).padding(.top, flat ? 4 : 10) }
+            Text(m.text(i == Machine.live && now && !m.canFlip ? MF_SHOW_OTHER : MF_SHOW_TEXT, Double(i))).modifier(Face(name: "Barlow-Regular", size: flat ? 13.5 : 15, color: C.soft, fixed: false))
+            if pedal || has { HStack(spacing: 8) { if pedal { HoldButton(text: "Hold the gas") { m.press(0, $0 ? 1 : 0) } }; if has && (m.canFlip || !now) { Plain(text: m.text(m.flipped ? MF_SHOW_ON : MF_SHOW_OFF, Double(i)), height: 56) { m.flip(!m.flipped) }.fixedSize() } }.frame(maxWidth: 380, alignment: .leading).padding(.top, flat ? 4 : 10) }
         }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).opacity(now ? 1 : 0).allowsHitTesting(now).accessibilityHidden(!now)
     } } }
 }
 private struct TourButtons: View { let m: Machine, dots: Bool
     var body: some View { let at = m.tour
         HStack { Plain(text: at == 0 ? "Skip" : "Back") { if at == 0 { m.leaveTour() } else { m.turn(to: at - 1) } }.fixedSize(); Spacer(minLength: 6)
-            if dots { HStack(spacing: 7) { ForEach(0...Machine.live, id: \.self) { i in Circle().fill(i == at ? C.chalk : C.line2).frame(width: 7, height: 7) } }.accessibilityHidden(true); Spacer(minLength: 6) }
-            Plain(text: m.text(MF_SHOW_BUTTON, Double(at)), on: true) { if at == Machine.live { m.leaveTour() } else { m.turn(to: at + 1) } }.fixedSize() } }
+            if at == Machine.live && dots { Plain(text: m.text(MF_SHOW_LEAVE, Double(at))) { m.leaveTour() }.fixedSize(); Spacer(minLength: 6) }
+            else if dots { HStack(spacing: 7) { ForEach(at < Machine.live ? 0..<Machine.boost : Machine.boost..<Machine.pages, id: \.self) { i in Circle().fill(i == at ? C.chalk : C.line2).frame(width: 7, height: 7) } }.accessibilityHidden(true); Spacer(minLength: 6) }
+            Plain(text: m.text(MF_SHOW_BUTTON, Double(at)), on: true) { if at == Machine.pages - 1 { m.leaveTour() } else { m.turn(to: at + 1) } }.fixedSize() } }
 }
