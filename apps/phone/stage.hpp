@@ -313,6 +313,13 @@ private:
 
     // Sparks from the tips, and heat creeping in from the edges of the screen when the engine is near its limit.
     void drawOver(double dt, double rpm, int flags) {
+        // Zoomed in, the engine runs on behind the words and the instruments. There it fades into the floor, or they couldn't be read on it.
+        // They stand on the screen, whose middle is the picture's.
+        const double dark = 0.84 * reveal * smooth((0.9 - turnBy.zoom) / 0.4);
+        if (dark > 0.01) {
+            const Rect a = area.w > 1 ? area : Rect{0, 0, across, down}; const Ink c = rgb(15, 19, 21, dark), z = c.fade(0); const double top = a.y + (H - down) / 2, y = top + a.h; const auto strip = [&](double from, double to, Ink p, Ink q) { over.quad({0, from}, {W, from}, {W, to}, {0, to}, p, p, q, q); };
+            strip(0, std::max(0.0, top - 44), c, c); strip(std::max(0.0, top - 44), top + 36, c, z); strip(y - 52, std::min(H, y + 40), z, c); strip(std::min(H, y + 40), H, c, c);
+        }
         for (auto& q : sparks) { q.life -= dt * 1.5; q.v = q.v * std::exp(-dt * 1.7); q.v.y -= 2.6 * dt; q.p = q.p + q.v * dt; if (q.p.y < now[LOW]) { q.p.y = now[LOW]; q.v.y *= -0.35; } }
         sparks.erase(std::remove_if(sparks.begin(), sparks.end(), [](const Spark& q) { return q.life <= 0; }), sparks.end());
         for (auto& q : sparks) { const Seen a = project(cam.vp, q.p), b = project(cam.vp, mad(q.p, q.v, -0.022)); if (a.w < 0.3 || b.w < 0.3) continue; const auto at = [&](const Seen& e) { return P2{(e.x * 0.5 + 0.5) * W, (0.5 - e.y * 0.5) * H}; }; const double k = clamp(q.life * 2.2); over.line(at(b), at(a), 1.9, ink(heatOf(q.heat * k), 0), ink(heatOf(q.heat * (0.55 + 0.45 * k)), k * reveal)); }

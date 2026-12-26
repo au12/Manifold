@@ -104,6 +104,9 @@ static void turning() {
         double least = 1e9, most = 0, step = 0; Seat now = second; for (int k = 0; k < 180; ++k) { const Seat n = seat(t, 1 / 60.0); step = std::max(step, std::max(std::fabs(n.w - now.w) / now.w, std::hypot(n.x - now.x, n.y - now.y) / 400)); now = n; least = std::min(least, n.w); most = std::max(most, n.w); if (iphone && k == 40) { const Seat before = seat(t); t.canvas(to.w, to.h); OK(same(before, seat(t), true), "%s: the engine stays where it is when the picture is cut to the screen", name); } }
         OK(same(goal, now, true) && least > std::min(was.w, goal.w) * 0.95 && most < std::max(was.w, goal.w) * 1.05 && step < 0.09, "%s, %d: from %g to %g points wide, on the way %g to %g, at most %g at once; it ends at %g,%g and should at %g,%g", name, how, was.w, goal.w, least, most, step, now.x, now.y, goal.x, goal.y);
     }
+    // Zoomed in, the engine fades out behind the instruments. They stand on the screen, so many points from its middle, whatever the size of the picture.
+    const auto dark = [](const draw::Stage& t, double y) { const auto& v = t.over.v; const double at = -2 * y / t.H; for (size_t k = 0; k + 5 < v.size(); k += 6) if (at < v[k].y && at >= v[k + 2].y) return draw::mix(v[k].a, v[k + 2].a, (v[k].y - at) / (v[k].y - v[k + 2].y)); return 0.0; };
+    for (const Way& w : {one, other}) { draw::Stage fits, wide; for (draw::Stage* t : {&fits, &wide}) { fresh(*t, w); t->pinch(30); if (t == &wide) t->canvas(900, 900); seat(*t); } for (double y = -w.h / 2 + 1; y < w.h / 2; y += 6) OK(std::fabs(dark(fits, y) - dark(wide, y)) < 2, "%g by %g, %g points from the middle: %g, and %g on a larger picture", w.w, w.h, y, dark(fits, y), dark(wide, y)); }
 }
 
 // The camera while a phone is turned and turned back, for tests/phone.test.mjs: the web's has to go the same way.
@@ -124,7 +127,8 @@ static int stand() {
             std::printf("{\"id\":\"%s\",\"view\":%d,\"screen\":[%g,%g,%g,%g,%g,%g],\"redline\":%g,\"cross\":%d,\"pipes\":[", g.id.c_str(), v, q[0], q[1], q[2], q[3], q[4], q[5], t.redline, e.system().crossAfter); const char* c = "";
             for (auto& p : e.system().pipes) { std::printf("%s{\"len\":%.9g,\"dia\":%.9g,\"part\":%d}", c, p.len, p.dia, static_cast<int>(p.part)); c = ","; }
             std::printf("],\"stand\":["); c = ""; for (double x : t.stand()) { std::printf("%s%.9g", c, x); c = ","; }
-            t.drag(-300, 40); t.pinch(30); t.frame(0.016, nullptr, 1, 0); std::printf("],\"near\":[%.9g,%.9g,%.9g,%.9g,%.9g,%.9g]}\n", t.cam.eye.x, t.cam.eye.y, t.cam.eye.z, t.cam.back.x, t.cam.back.y, t.cam.back.z);      // turned, and as close as it goes
+            t.drag(-300, 40); t.pinch(30); t.frame(0.016, nullptr, 1, 0); std::printf("],\"near\":[%.9g,%.9g,%.9g,%.9g,%.9g,%.9g],\"over\":[", t.cam.eye.x, t.cam.eye.y, t.cam.eye.z, t.cam.back.x, t.cam.back.y, t.cam.back.z);      // turned, and as close as it goes; then what lies over the engine
+            c = ""; for (const auto& k : t.over.v) { std::printf("%s[%.7g,%.7g,%d,%d,%d,%d]", c, k.x, k.y, k.r, k.g, k.b, k.a); c = ","; } std::puts("]}");
         }
     }
     return 0;
@@ -173,17 +177,21 @@ static int app() {
     // The walk through the simulation: every page draws, the engine that is heard turns slowly for it, and driving goes on afterwards as before.
     const int inline6 = id("bmw-435i"), rotary = id("mazda-787b"); for (int e : {rotary, inline6}) { mf_stock(a, e, b); mf_choose(a, e, b, 2); mf_pedals(a, 0, 0); run(1); }
     for (int page = 0; page < MF_PAGES; ++page) {
-        mf_show(a, page); for (int what = MF_SHOW_HEAD; what <= MF_SHOW_SUM; ++what) OK((std::strlen(mf_text(a, what, page)) > 5) == (page > 0 || what < MF_SHOW_SUM), "words %d of page %d", what - MF_SHOW_HEAD, page);
+        mf_show(a, page); for (int what = MF_SHOW_HEAD; what <= MF_SHOW_BUTTON; ++what) OK((std::strlen(mf_text(a, what, page)) > 3) == (page > 0 || what != MF_SHOW_SMALL), "words %d of page %d", what - MF_SHOW_HEAD, page);
         for (int k = 0; k < 90; ++k) {                                                              // in real time, because the pages run by the clock
             run(1 / 60.0); const float* v; const int n = mf_ink(a, MF_SHOW, 0, 360, 420, &v); std::this_thread::sleep_for(std::chrono::milliseconds(16)); OK(n > 200, "page %d draws %d numbers", page, n);
             for (int i = 0; i < n;) { const int op = static_cast<int>(v[i]); OK(op >= 1 && op <= 6, "order %d on page %d", op, page); if (op < 1 || op > 6) break; const int len = op < 3 ? 7 + 2 * static_cast<int>(v[i + 6]) : op == 3 ? 9 : op == 4 ? 10 + static_cast<int>(v[i + 9]) : 8; OK(i + len <= n, "length on page %d", page); for (int q = i; q < std::min(n, i + len); ++q) OK(std::isfinite(v[q]), "number on page %d", page); i += len; }
         }
-        if (page > 0 && page < 6) { OK(std::fabs(s[MF_RPM] - 1500) < 5, "held at %g on page %d", s[MF_RPM], page); OK(s[MF_THROTTLE] > 0.9 && s[MF_MAP] > 0.8, "breathes freely on page %d: %g, %g bar", page, s[MF_THROTTLE], s[MF_MAP]); }
-        if (page == 6) OK(s[MF_RPM] > 100 && s[MF_RPM] < 400, "slow enough to count: %g", s[MF_RPM]);
+        if (page > 1 && page < 7) { OK(std::fabs(s[MF_RPM] - 1500) < 5, "held at %g on page %d", s[MF_RPM], page); OK(s[MF_THROTTLE] > 0.9 && s[MF_MAP] > 0.8, "breathes freely on page %d: %g, %g bar", page, s[MF_THROTTLE], s[MF_MAP]); }
+        if (page == 1) OK(s[MF_ON] == 1 && s[MF_RPM] > 400 && s[MF_RPM] < 1300 && s[MF_THROTTLE] < 0.2, "started, it idles: %g", s[MF_RPM]);
+        if (page == 7) OK(std::fabs(s[MF_RPM] - 1500) < 5, "only the clock changes: %g", s[MF_RPM]);
     }
-    mf_pedals(a, 1, 0); for (int k = 0; k < 90; ++k) { const float* v; run(1 / 60.0); mf_ink(a, MF_SHOW, 0, 360, 420, &v); } OK(s[MF_RPM] > 3500, "the gas is yours on the last page: %g", s[MF_RPM]); mf_pedals(a, 0, 0);
-    mf_show(a, 1); for (int k = 0; k < 120; ++k) { const float* v; run(1 / 60.0); mf_ink(a, MF_SHOW, 0, 360, 420, &v); std::this_thread::sleep_for(std::chrono::milliseconds(12)); } OK(s[MF_THROTTLE] > 0.9 && s[MF_MAP] > 0.8, "going back opens the throttle first: %g, %g bar", s[MF_THROTTLE], s[MF_MAP]);
-    mf_show(a, -2); run(1.5); OK(s[MF_ON] == 1 && s[MF_RPM] > 400 && s[MF_RPM] < 1500, "and idles again: %g", s[MF_RPM]); mf_pedals(a, 1, 0); run(1.5); OK(s[MF_RPM] > 4500, "and revs: %g", s[MF_RPM]); mf_pedals(a, 0, 0); mf_show(a, 1); for (int k = 0; k < 90; ++k) { const float* v; run(1 / 60.0); mf_ink(a, MF_SHOW, 0, 360, 420, &v); std::this_thread::sleep_for(std::chrono::milliseconds(16)); } OK(s[MF_THROTTLE] > 0.9 && s[MF_MAP] > 0.8, "opened again, it breathes as the first time: %g, %g bar", s[MF_THROTTLE], s[MF_MAP]); mf_show(a, -2); run(0.5);
+    mf_pedals(a, 1, 0); for (int k = 0; k < 90; ++k) { const float* v; run(1 / 60.0); mf_ink(a, MF_SHOW, 0, 360, 420, &v); } OK(s[MF_RPM] > 3500, "the gas is yours on the last page: %g", s[MF_RPM]);
+    // Its pipe loses the box while it runs, and gets it back.
+    const auto box = [&] { static const std::string word = "muffler"; const float* v; int n = 0; for (int k = 0; k < 20; ++k) { run(1 / 60.0); n = mf_ink(a, MF_SHOW, 0, 420, 420, &v); std::this_thread::sleep_for(std::chrono::milliseconds(12)); } return std::search(v, v + n, word.begin(), word.end(), [](float x, char c) { return x == static_cast<float>(c); }) != v + n; };
+    OK(mf_show_muffler(a, -1) == 1 && box(), "this car has a muffler to take off"); OK(mf_show_muffler(a, 1) == 1 && !box() && s[MF_RPM] > 3500, "off, and it runs on: %g", s[MF_RPM]); OK(mf_show_muffler(a, 0) == 1 && box(), "and on again"); mf_pedals(a, 0, 0);
+    mf_show(a, 2); for (int k = 0; k < 120; ++k) { const float* v; run(1 / 60.0); mf_ink(a, MF_SHOW, 0, 360, 420, &v); std::this_thread::sleep_for(std::chrono::milliseconds(12)); } OK(s[MF_THROTTLE] > 0.9 && s[MF_MAP] > 0.8, "going back opens the throttle first: %g, %g bar", s[MF_THROTTLE], s[MF_MAP]);
+    mf_show(a, -2); run(1.5); OK(s[MF_ON] == 1 && s[MF_RPM] > 400 && s[MF_RPM] < 1500, "and idles again: %g", s[MF_RPM]); mf_pedals(a, 1, 0); run(1.5); OK(s[MF_RPM] > 4500, "and revs: %g", s[MF_RPM]); mf_pedals(a, 0, 0); mf_show(a, 2); for (int k = 0; k < 90; ++k) { const float* v; run(1 / 60.0); mf_ink(a, MF_SHOW, 0, 360, 420, &v); std::this_thread::sleep_for(std::chrono::milliseconds(16)); } OK(s[MF_THROTTLE] > 0.9 && s[MF_MAP] > 0.8, "opened again, it breathes as the first time: %g, %g bar", s[MF_THROTTLE], s[MF_MAP]); mf_show(a, -2); run(0.5);
     mf_show(a, 0); run(0.5); mf_show(a, -1); run(0.5); OK(s[MF_ON] == 0 && s[MF_RPM] < 1, "skipped, it stays off");
     // The audio thread and the screen at the same time, while everything is being changed.
     std::atomic<bool> go{true}; std::thread play([&] { std::vector<float> o(512); while (go) mf_audio(a, o.data(), 256); }); std::thread see([&] { while (go) { const float* v; mf_ink(a, MF_SPECTRUM, -1, 300, 90, &v); mf_ink(a, MF_ORDER, -1, 300, 90, &v); mf_state(a, now += 0.001, s, MF_STATE); std::this_thread::sleep_for(std::chrono::milliseconds(1)); } });

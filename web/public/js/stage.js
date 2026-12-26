@@ -223,7 +223,10 @@ export class Stage {
 
   // Sparks from the tips, and heat creeping in from the edges of the screen when the engine is near its limit.
   drawOver(cam, dt, flags) {
-    const { W, H, over: x, sparks: s, now } = this; let n = 0;
+    const { W, H, over: x, sparks: s, now, area: a } = this; let n = 0;
+    // Zoomed in, the engine runs on behind the words and the instruments. There it fades into the floor, or they couldn't be read on it.
+    const dark = x.flat ? 0 : 0.84 * this.reveal * smooth((0.9 - this.turn.zoom) / 0.4);
+    if (dark > 0.01) { const c = rgba(15, 19, 21, dark), y = a.y + a.h, y0 = Math.max(0, a.y - 44), y1 = Math.min(H, y + 40); x.quad(0, 0, W, 0, W, y0, 0, y0, c, c, c, c); x.quad(0, y0, W, y0, W, a.y + 36, 0, a.y + 36, c, c, 0, 0); x.quad(0, y - 52, W, y - 52, W, y1, 0, y1, 0, 0, c, c); x.quad(0, y1, W, y1, W, H, 0, H, c, c, c, c); }
     for (const q of s) {
       q.life -= dt * 1.5; if (q.life <= 0) continue; s[n++] = q; const k = Math.exp(-dt * 1.7); q.u *= k; q.v = q.v * k - 2.6 * dt; q.w *= k; q.x += q.u * dt; q.y += q.v * dt; q.z += q.w * dt; if (q.y < now.low) { q.y = now.low; q.v *= -0.35; }
       project(cam.vp, q.x, q.y, q.z); if (pw < 0.3) continue; const ax = (px * 0.5 + 0.5) * W, ay = (0.5 - py * 0.5) * H; project(cam.vp, q.x - q.u * 0.022, q.y - q.v * 0.022, q.z - q.w * 0.022); if (pw < 0.3) continue; const l = clamp(q.life * 2.2); x.line((px * 0.5 + 0.5) * W, (0.5 - py * 0.5) * H, ax, ay, 1.9, 0, tint(heatOf(q.heat * (0.55 + 0.45 * l)), l * this.reveal));

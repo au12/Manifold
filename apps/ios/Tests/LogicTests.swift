@@ -21,7 +21,7 @@ import XCTest
     func testTheWalkThroughTheSimulation() throws {
         let m = try machine(); m.openTour(); run(m, 1); XCTAssertEqual(m.page, .tour); m.leaveTour(); run(m, 0.5); XCTAssertTrue(m.store.toured); XCTAssertFalse(m.on, "skipped, it stays off")
         m.openTour(); for i in 1...Machine.live { m.turn(to: i); var v: UnsafePointer<Float>?; for _ in 0..<20 { run(m, 0.05); XCTAssertGreaterThan(mf_ink(m.core, Int32(MF_SHOW), 0, 360, 420, &v), 200) }; XCTAssertFalse(m.text(MF_SHOW_HEAD, Double(i)).isEmpty) }
-        m.press(0, 1); run(m, 1.5); XCTAssertGreaterThan(m.rpm, 3500); m.leaveTour(); run(m, 1.5); XCTAssertTrue(m.on); XCTAssertLessThan(m.rpm, 2000); XCTAssertEqual(m.page, .drive)
+        m.press(0, 1); run(m, 1.5); XCTAssertGreaterThan(m.rpm, 3500); XCTAssertTrue(m.canUnmuffle); m.muffler(off: true); run(m, 0.5); XCTAssertTrue(m.unmuffled); XCTAssertGreaterThan(m.rpm, 3500); m.leaveTour(); run(m, 1.5); XCTAssertTrue(m.on); XCTAssertLessThan(m.rpm, 2000); XCTAssertEqual(m.page, .drive)
     }
     /// It is on from the start, and the light on its button shows when it steps in.
     func testEscKeepsTheTyresFromSpinning() throws {
@@ -59,7 +59,7 @@ import XCTest
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first), nowhere: ([Any]) -> Void = { _ in }, two = UIGraphicsImageRendererFormat(); two.scale = 2
         for size in [CGSize(width: 375, height: 667), CGSize(width: 402, height: 874), CGSize(width: 874, height: 402), CGSize(width: 820, height: 1180)] { let m = try machine(); for name in ["start", "drive", "manual", "listen", "slow", "build", "garage", "quiz", "settings", "tour", "fire", "live"] {
             m.page = name == "garage" ? .garage : name == "quiz" ? .quiz : name == "settings" ? .settings : ["tour", "fire", "live"].contains(name) ? .tour : .drive; var best = Double.infinity
-            if name == "drive" { m.ignition(); run(m, 2); m.press(0, 0.7); run(m, 1) } else if name == "manual" { m.setLever(2); run(m, 1) } else if name == "listen" || name == "slow" { m.open(name == "slow" ? .slow : .listen); run(m, 0.5) } else if name == "build" { m.lift(); m.open(.build); run(m, 0.5) } else if name == "garage" { m.open(.build) } else if name == "tour" { m.openTour(); run(m, 1) } else if name == "fire" { m.turn(to: 3); run(m, 1) } else if name == "live" { m.turn(to: Machine.live); run(m, 1) }
+            if name == "drive" { m.ignition(); run(m, 2); m.press(0, 0.7); run(m, 1) } else if name == "manual" { m.setLever(2); run(m, 1) } else if name == "listen" || name == "slow" { m.open(name == "slow" ? .slow : .listen); run(m, 0.5) } else if name == "build" { m.lift(); m.open(.build); run(m, 0.5) } else if name == "garage" { m.open(.build) } else if name == "tour" { m.openTour(); run(m, 1) } else if name == "fire" { m.turn(to: 4); run(m, 2) } else if name == "live" { m.turn(to: Machine.live); run(m, 1) }
             for _ in 0..<3 where best >= 15 {
                 let w = UIWindow(windowScene: scene), from = Date(); w.frame = CGRect(origin: .zero, size: size)
                 switch m.page { case .drive: w.rootViewController = UIHostingController(rootView: DriveScreen(m: m, stage: Stage(), share: nowhere)); case .garage: w.rootViewController = UIHostingController(rootView: GarageScreen(m: m)); case .quiz: w.rootViewController = UIHostingController(rootView: QuizScreen(m: m, stage: Stage(), share: nowhere)); case .settings: w.rootViewController = UIHostingController(rootView: SettingsScreen(m: m, share: nowhere)); case .tour: w.rootViewController = UIHostingController(rootView: TourScreen(m: m)) }
@@ -101,7 +101,7 @@ import XCTest
         XCTAssertEqual(metal.contentsGravity, .center); XCTAssertEqual(lay(402, 874), CGSize(width: 402, height: 874)); XCTAssertEqual(lay(874, 402), CGSize(width: 874, height: 874)); XCTAssertEqual(lay(874, 402), CGSize(width: 874, height: 874))
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 1)); XCTAssertEqual(lay(874, 402), CGSize(width: 874, height: 402)); v.end(); v.removeFromSuperview(); RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5)); withExtendedLifetime(m) {}        // its thread has let go of the simulation by then
     }
-    /// The engine as Metal draws it: whole, its exhaust, and taken apart. The shaders are a translation by hand and the phone
+    /// The engine as Metal draws it: whole, its exhaust, taken apart, and a flame close up. The shaders are a translation by hand and the phone
     /// itself compiles them, so nothing else says whether they work. With SCREENS set to a folder the pictures are kept there.
     func testTheEngineIsDrawn() throws {
         let m = try machine(); guard let p = MFPicture(app: m.core) else { throw XCTSkip("This Mac has no Metal.") }
@@ -118,6 +118,13 @@ import XCTest
             if let to = ProcessInfo.processInfo.environment["SCREENS"] { try picture(px, w, h).write(to: URL(fileURLWithPath: to).appendingPathComponent("metal-\(name).png")) }
             XCTAssertGreaterThan(some * 100, all * 20, "\(name): the engine is missing"); XCTAssertGreaterThan(hot * 100, all, "\(name): nothing glows")
         }
+        // In slow motion, close up: the thin blue front of a flame, which is in no picture at full speed.
+        m.press(0, 0); m.look(0); run(m, 3); m.setPace(0.005); mf_drag(m.core, -150, 0); mf_pinch(m.core, 9); run(m, 2); var n = 0
+        while !(6...14).contains(Double(m[MF_DEG]).truncatingRemainder(dividingBy: 180)), n < 400 { run(m, 0.05); n += 1 }
+        XCTAssertLessThan(n, 400, "a cylinder fires, 200 times slower"); p.draw(in: sheet, at: CACurrentMediaTime(), for: 1 / 60); p.finish(); let px = try pixels(try XCTUnwrap(sheet.last, "fire").texture); var blue = 0
+        for i in stride(from: 0, to: px.count, by: 4) { let b = Int(px[i]), g = Int(px[i + 1]), r = Int(px[i + 2]); if b > 150, g * 100 < b * 62, r * 100 < b * 50 { blue += 1 } }
+        print("SCREEN metal fire: \(blue) pixels of blue flame"); if let to = ProcessInfo.processInfo.environment["SCREENS"] { try picture(px, w, h).write(to: URL(fileURLWithPath: to).appendingPathComponent("metal-fire.png")) }
+        XCTAssertGreaterThan(blue, w * h / 500, "the flame has no blue front")
     }
     private func pixels(_ t: MTLTexture) throws -> [UInt8] {
         let row = t.width * 4, to = try XCTUnwrap(t.device.makeBuffer(length: row * t.height)), q = try XCTUnwrap(t.device.makeCommandQueue()), b = try XCTUnwrap(q.makeCommandBuffer()), e = try XCTUnwrap(b.makeBlitCommandEncoder())

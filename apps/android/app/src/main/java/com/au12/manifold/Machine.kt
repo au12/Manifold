@@ -141,9 +141,13 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
 
     // ---- the walk through the simulation, core/show.hpp ----------------------------------------------------------------
     var tour by mutableIntStateOf(0); private set
-    fun openTour() { if (panel != Panel.NONE) open(panel); if (pace != 1.0) pace(1.0); if (stock) compare(false); if (recording) record(); tour = 0; page = Page.TOUR; Core.show(0); Trace.log("tour") { "opened" } }
+    fun openTour() { if (panel != Panel.NONE) open(panel); if (pace != 1.0) pace(1.0); if (stock) compare(false); if (recording) record(); tour = 0; page = Page.TOUR; Core.show(0); canUnmuffle = Core.showMuffler(-1) == 1; unmuffled = false; Trace.log("tour") { "opened" } }
     /** Whoever goes past the first page has heard the engine, and finds it running afterwards. */
-    fun tour(to: Int) { if (to !in 0..LIVE) return; if (tour == LIVE) pedals(0.0, 0.0); tour = to; if (to > 0) awake = true; Core.show(to); buzz.click() }
+    fun tour(to: Int) { if (to !in 0..LIVE) return; if (tour == LIVE) pedals(0.0, 0.0); unmuffled = false; tour = to; if (to > 0) awake = true; Core.show(to); buzz.click() }
+    /** On the last page: the muffler off, and back on. */
+    var canUnmuffle by mutableStateOf(false); private set
+    var unmuffled by mutableStateOf(false); private set
+    fun muffler(off: Boolean) { Core.showMuffler(if (off) 1 else 0); unmuffled = off; buzz.click() }
     fun leaveTour() { pedals(0.0, 0.0); store.toured = true; Core.show(if (awake) -2 else -1); page = Page.DRIVE; pops = -1; buzz.click() }
 
     // ---- settings -------------------------------------------------------------------------------------------------------
@@ -157,8 +161,8 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
 
     companion object {
         /** The last page of the walk, where the gas is yours. */
-        const val LIVE = 7
+        const val LIVE = 8
         val MICS = listOf("Outside" to "Behind the car, where the exhaust is.", "Engine bay" to "Hood up: valves, gears, belts and the intake.", "Cabin" to "From the driver's seat, through glass and carpet.", "Roadside" to "Beside the road. The car goes past by itself, and the pitch falls as it does.")
-        val DETENTS = listOf(1.0, 0.5, 0.1, 0.02, 0.005)
+        val DETENTS = listOf(1.0, 0.5, 0.1, 0.02, 0.005, 0.001)
     }
 }

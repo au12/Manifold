@@ -1,37 +1,40 @@
-// "From air to sound": the walk through the simulation. core/show.hpp draws it and has the words, the same for every app;
+// "How the sound is made": the walk through the simulation. core/show.hpp draws it and has the words, the same for every app;
 // here it gets its place on the page, its buttons, and the engine that is heard. It opens by itself on the first visit.
 import { $, el, icon, held } from './ui.js';
 import { settings, toured } from './state.js';
 import { trace } from './debug.js';
 
-const PAGES = 8, LIVE = 7, UTF8 = new TextDecoder();
+const PAGES = 9, LIVE = 8, UTF8 = new TextDecoder();
 
 export class Tour {
-  constructor(app) { this.app = app; this.on = false; this.page = 0; this.gas = 0; this.box = $('#tour'); }
+  constructor(app) { this.app = app; this.on = false; this.page = 0; this.gas = 0; this.off = false; this.box = $('#tour'); }
   get able() { return !!this.app.core; }
 
   open() {
     const a = this.app, x = a.core; if (this.on || !x) return; a.setDemo(false); a.garage.hide(); a.deck.shut(); $('#sheet').close?.();
     this.on = true; this.index = x.fo_show_follows(a.index); this.engine = a.engines[this.index]; x.fo_show_open(this.index, ...this.engine.levels); this.fed = null;
     const say = (page, what) => { const m = new Uint8Array(x.memory.buffer), p = x.fo_show_say(this.index, page, what); return UTF8.decode(m.subarray(p, m.indexOf(0, p))); };
+    this.build = a.engine === this.engine ? a.build : { parts: {}, tune: {} }; const parts = this.build.parts, can = !!x.fo_show_muffled(this.index) && Number(parts.muffler || 0) !== 3 && Number(parts.exit || 0) !== 2; this.says = say;
     this.canvas = el('canvas', { 'aria-hidden': 'true' }); this.pen = this.canvas.getContext('2d'); let from = null; this.canvas.onpointerdown = (e) => { from = e.clientX; }; this.canvas.onpointerup = (e) => { const d = e.clientX - (from ?? e.clientX); from = null; if (Math.abs(d) > 48) this.go(this.page - Math.sign(d)); };
     // Every step's words lie on one place, so nothing moves when one follows the other.
-    this.steps = Array.from({ length: PAGES }, (_, i) => el('article', {}, el('small', {}, i ? `Step ${i} of ${PAGES - 1}` : a.engine === this.engine ? this.engine.name : `Shown on the ${this.engine.name}`), el('h2', { tabIndex: -1 }, say(i, 0)), el('p', {}, say(i, 1)), i > 0 && el('p', { class: 'sum' }, say(i, 2)), i === LIVE && (this.pedal = el('button', { class: 'plain' }, 'Hold the gas'))));
+    this.steps = Array.from({ length: PAGES }, (_, i) => el('article', {}, el('small', {}, say(i, 2) || (a.engine === this.engine ? this.engine.name : `Shown on the ${this.engine.name}`)), el('h2', { tabIndex: -1 }, say(i, 0)), el('p', {}, say(i, i === LIVE && !can ? 4 : 1)), i === LIVE && el('div', { class: 'try' }, this.pedal = el('button', { class: 'plain' }, 'Hold the gas'), can && (this.muff = el('button', { class: 'plain', onclick: () => this.muffler(!this.off) }, say(LIVE, 5))))));
     held(this.pedal, (v) => { this.gas = v ? 1 : 0; });
     this.back = el('button', { class: 'plain', onclick: () => (this.page ? this.go(this.page - 1) : this.close()) }); this.next = el('button', { class: 'main', onclick: () => (this.page < LIVE ? this.go(this.page + 1) : this.close()) });
-    this.dots = el('div', { class: 'dots', role: 'group', 'aria-label': 'Steps' }, ...this.steps.map((_, i) => el('button', { 'aria-label': i ? `Step ${i}` : 'Beginning', onclick: () => this.go(i) })));
+    this.dots = el('div', { class: 'dots', role: 'group', 'aria-label': 'Steps' }, ...this.steps.map((_, i) => el('button', { 'aria-label': i ? say(i, 0) : 'Beginning', onclick: () => this.go(i) })));
     this.box.replaceChildren(this.canvas, el('div', { class: 'steps' }, ...this.steps), el('nav', {}, this.back, this.dots, this.next), el('button', { class: 'tile', 'aria-label': 'Close', title: 'Close (Esc)', html: icon.close, onclick: () => this.close() }));
-    this.box.hidden = false; for (const n of this.others()) n.inert = true; this.go(0); this.size(); if (a.started) this.play(); trace('app', 'tour', this.engine.id);
+    this.box.hidden = false; for (const n of this.others()) n.inert = true; this.go(0); this.size(); if (a.started) this.play('warm'); trace('app', 'tour', this.engine.id);
   }
   others() { return [...$('#app').children].filter((n) => n !== this.box); }
   go(i) {
-    if (!this.on || i < 0 || i >= PAGES) return; const a = this.app; this.page = i; this.gas = 0;
+    if (!this.on || i < 0 || i >= PAGES) return; const a = this.app, starts = i === 1 && this.page === 0; this.page = i; this.gas = 0; this.muffler(false);
     this.steps.forEach((s, k) => { s.inert = k !== i; s.classList.toggle('now', k === i); }); [...this.dots.children].forEach((d, k) => (k === i ? d.setAttribute('aria-current', 'step') : d.removeAttribute('aria-current')));
-    this.back.textContent = i ? 'Back' : 'Skip'; this.next.textContent = i === 0 ? 'Follow the air' : i === LIVE ? 'Start driving' : 'Next'; $('h2', this.steps[i]).focus({ preventScroll: true });
-    if (i && !a.started) a.begin(true).then(() => this.play());       // browsers allow sound from here on, because something was pressed
+    this.back.textContent = i ? 'Back' : 'Skip'; this.next.textContent = this.says(i, 3); $('h2', this.steps[i]).focus({ preventScroll: true });
+    if (i && !a.started) a.begin(true).then(() => this.play(starts ? 'cold' : 'warm')); else if (starts) this.play('cold');       // browsers allow sound from here on, because something was pressed
   }
   // The engine that is heard joins in, and from then on it is the one that is drawn.
-  play() { const a = this.app, d = a.sound; if (!this.on || !a.started) return; d.sent = {}; a.applySettings(); d.set('volume', 0); d.set('mic', 0); d.set('tunnel', 0); d.set('driver', 0); d.set('automatic', 0); d.set('watch', 1); d.select(this.index, this.engine, a.engine === this.engine ? a.build : { parts: {}, tune: {} }, 'warm'); this.steer(); }
+  play(start) { const a = this.app, d = a.sound; if (!this.on || !a.started) return; d.sent = {}; a.applySettings(); d.set('volume', 0); d.set('mic', 0); d.set('tunnel', 0); d.set('driver', 0); d.set('automatic', 0); d.set('watch', 1); d.select(this.index, this.engine, this.build, start); this.off = false; this.steer(start === 'cold' ? [0, 1, 0, 0, 0] : undefined); }
+  // Takes the muffler off the engine that is heard, or puts back the one it had.
+  muffler(off) { if (this.off === off || !this.app.started) return; this.off = off; this.app.sound.parts({ muffler: off ? 3 : this.build.parts.muffler || 0 }); this.muff.textContent = this.says(LIVE, off ? 6 : 5); }
   hear(inside) { if (this.on) this.fed = this.told = inside; }
   steer(o) { const d = this.app.sound, hold = o ? o[2] : 0; if (o) { d.set('pace', o[1]); d.set('hold', hold); d.set('volume', o[4] ? 0 : settings.volume); } d.set('throttle', hold > 0 || (this.page === LIVE && this.gas) ? 1 : 0); }
 
