@@ -159,8 +159,13 @@ const app = {
   },
 
   // ---- offline -------------------------------------------------------------------------------------------------
-  async offline() { if (this.shell || !('serviceWorker' in navigator) || !window.isSecureContext) return; try { const had = !!navigator.serviceWorker.controller, r = await navigator.serviceWorker.register('sw.js'); r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && had) { this.update = w; toast('A new version is ready', ['Restart', () => this.reload()]); } }); }); if (r.waiting && had) this.update = r.waiting; navigator.storage?.persist?.(); } catch (e) { trace('error', 'offline copy', String(e.message)); } },
-  reload() { navigator.serviceWorker.addEventListener('controllerchange', () => location.reload()); this.update?.postMessage('now'); },
+  async offline() {
+    if (this.shell || !('serviceWorker' in navigator) || !window.isSecureContext) return; const sw = navigator.serviceWorker, say = (w) => { this.update = w; toast('A new version is ready', ['Restart', () => this.reload()]); }; let kept = !!sw.controller;
+    // Another version has taken over: here, or because another tab was restarted. What is still to be loaded comes from it, so this page has to follow. The very first time it only means that the app is now kept on the device.
+    sw.addEventListener('controllerchange', () => { if (!kept) kept = true; else if (this.leaving || !this.started) location.reload(); else say(sw.controller); });
+    try { const r = await sw.register('sw.js'); r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && sw.controller) say(w); }); }); if (r.waiting && kept) this.update = r.waiting; navigator.storage?.persist?.(); } catch (e) { trace('error', 'offline copy', String(e.message)); }
+  },
+  reload() { this.leaving = true; if (this.update?.state === 'installed') this.update.postMessage('now'); else location.reload(); },
 };
 window.manifold = app;
 app.boot().catch((e) => { trace('error', 'start', String(e.stack || e)); document.body.classList.add('loading'); window.failed?.(); $('#go').focus({ preventScroll: true }); });       // see boot.js
