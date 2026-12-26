@@ -47,7 +47,7 @@ await step('the tour: opens on the first visit, turns the heard engine slowly, a
     // Boost: the next engine joins in, the switch lets you hear the turbo with or without the rest, the valve comes off, and the gas is yours where there is a pedal.
     if (i === 9) { await until(p, () => window.manifold.sound.sent.pace < 0.005 && window.manifold.snap[6] > 0.4); assert.equal(await sent('mic'), 1); assert.equal(await p.locator('#tour .dots button:visible').count(), 6); }
     if (i === 10) { assert.equal(await sent('alone'), 1); await p.click('#tour .now >> text=Add the engine'); assert.equal(await sent('alone'), 0); await until(p, () => window.manifold.snap[6] > 0.4); await p.keyboard.down('w'); await p.waitForTimeout(200); await p.keyboard.up('w'); await until(p, () => window.manifold.sound.sent.throttle === 0 && window.manifold.snap[6] < 0.2 && Math.abs(window.manifold.snap[0] - 2600) < 5); }
-    if (i === 11) { await p.click('#tour .now >> text=Remove valve'); assert.ok(await p.locator('#tour .now >> text=Put it back').isVisible()); }
+    if (i === 11) { await p.click('#tour .now >> text=Let it flutter'); assert.ok(await p.locator('#tour .now >> text=Clean blow-off').isVisible()); }
     if (i === 12) { assert.equal(await get(p, () => window.manifold.tour.engine.id), 'mini-r53'); assert.equal(await sent('alone'), 0); await until(p, () => Math.abs(window.manifold.snap[0] - 3000) < 5 && window.manifold.sound.sent.pace < 0.005); }
     if (i === 14) await until(p, () => window.manifold.sound.sent.throttle === 0 && Math.abs(window.manifold.snap[0] - 4000) < 5);
     await p.keyboard.press(i % 2 && i < 14 ? 'ArrowRight' : 'Enter');
