@@ -75,7 +75,7 @@ struct mf {
     void choose(int i, const Build& b, int start) {
         engine = std::max(0, std::min(static_cast<int>(garage().size()) - 1, i)); build = b; const EngineSpec& e = garage()[engine];
         ++gen; Order o; o.what = Order::Choose; o.engine = engine; o.start = start; o.build = b; o.gen = gen; send(o);
-        const Fitted f = fitted(b); pipes = f.pipes; stage.load3d(e, pipes, partsOf(b), f.crossAfter); tuned(b); revved = false; { draw::Instruments t; t.now = tools.now; t.turned = tools.turned; tools = std::move(t); } seen = -1; stage.fuel = stage.late = 0; have = false; driver();
+        const Fitted f = fitted(b); pipes = f.pipes; stage.load3d(e, pipes, partsOf(b), f.crossAfter); tuned(b); revved = heldIn = false; { draw::Instruments t; t.now = tools.now; t.turned = tools.turned; tools = std::move(t); } seen = -1; stage.fuel = stage.late = 0; have = false; driver();
     }
     void rebuild(const Build& b) {
         const bool parts = !std::equal(b.begin(), b.begin() + P_IDLE, shown.begin()); Order o; o.what = Order::Fit; o.build = b; send(o);
@@ -116,7 +116,7 @@ struct mf {
         const float* s = have ? last.v.data() : nullptr; const double age = std::min(0.1, std::chrono::duration<double>(Clock::now() - last.at).count());
         if (fresh) heard(s);
         if (gas > 0.02 || brake > 0.02) takeOver();
-        if (s) { const int f = static_cast<int>(s[S::flags]); running = f & draw::flag::running; gear = static_cast<int>(s[S::gear]); if (s[S::throttle] > 0.5) revved = true; }
+        if (s) { const int f = static_cast<int>(s[S::flags]); running = f & draw::flag::running; gear = static_cast<int>(s[S::gear]); if (s[S::throttle] > 0.5) revved = true; if (s[S::brake] > 0.3 && !demo) heldIn = true; }
         stage.frame(dt, s, quizzing() ? 1 : pace, age); ticked = Clock::now();
     }
     // The instruments are drawn by another thread than the engine, at frames of its own. They run by their own screen's clock and keep up with the engine's angle, so neither makes the other stutter.
@@ -212,7 +212,7 @@ private:
     // shared
     std::mutex post, news; std::vector<Order> orders; Mail mail; std::array<float, Host::INSIDE> inner{}; bool innerNew = false; std::array<std::atomic<float>, RING> ring{}; std::atomic<uint32_t> at{0}; std::atomic<float> level{0};
     // everyone else's
-    Clock::time_point ticked; int engine = 0, gen = 0, lever = 0, mic = 0, gear = 0, pops = 0, tooFast = 0, seen = -1; unsigned point = 0; double pace = 1, volume = 0.8, peak = 0; bool demo = false, mph = false, tunnel = false, running = false, revved = false, qrev = false, have = false; Mail last; std::vector<PipeSpec> pipes;
+    Clock::time_point ticked; int engine = 0, gen = 0, lever = 0, mic = 0, gear = 0, pops = 0, tooFast = 0, seen = -1; unsigned point = 0; double pace = 1, volume = 0.8, peak = 0; bool demo = false, mph = false, tunnel = false, running = false, revved = false, heldIn = false, qrev = false, have = false; Mail last; std::vector<PipeSpec> pipes;
     Show show; int walking = -1; bool led = false, bare = false; Clock::time_point walkAt; std::array<float, Host::INSIDE> feeding{};
 
     void send(const Order& o) { std::lock_guard<std::mutex> l(post); orders.push_back(o); }
@@ -247,17 +247,22 @@ private:
         namespace S = draw::snap; if (!have) return ""; const float* s = last.v.data(); const int f = static_cast<int>(s[S::flags]); const EngineSpec& e = garage()[engine];
         if (mic == 3) { const double d = s[S::distance], c = (s[S::doppler] - 1) * 100; return std::string(s[S::carX] < 0 ? "Coming" : "Going") + ": " + (mph ? commas(d * 3.281) + " ft" : commas(d) + " m") + " away, pitch " + (c >= 0 ? "+" : "\xE2\x88\x92") + fixed(std::fabs(c), 1) + "%"; }
         if (!running) return f & draw::flag::cranking ? "Turning it over" : s[S::rpm] > 20 ? "Running down" : "";
+        if (e.flap && s[S::brake] > 0.3) return s[S::bag] < 0.65 ? "Holding it in" : s[S::bag] < 0.9 ? "Still holding it in" : demo ? "This was a mistake." : "This was a mistake. Let go of the brake";
         if (f & draw::flag::launch) return "Launch control. Let go of the brake";
         if (std::fabs(s[S::slip]) > 0.3 && s[S::kmh] > 1) return s[S::slip] > 0 ? "Wheelspin" : "Wheels locking";
         if (f & draw::flag::traction) return "ESC is easing the throttle";
-        if (pace < 0.999) return stage.far() ? "Pinch to zoom in on the fire" : "The glow in the pipes is the pressure in them";
+        if (pace < 0.999) return stage.far() ? e.flap ? "Pinch to zoom in on the cushion" : "Pinch to zoom in on the fire" : "The glow in the pipes is the pressure in them";
         if (!revved && !demo) return "Hold the gas. Higher up is harder";
+        if (e.flap && !heldIn && !demo) return "Now hold the brake for a while";
         if (f & draw::flag::cam2 && e.camRpm > 0) return "High-lift cam";
         if (stage.strobe > 1.6 && stage.view != draw::View::Exhaust) return "Drawn " + (stage.strobe < 10 ? fixed(stage.strobe, 1) : commas(stage.strobe)) + " times slower so you can follow it";
         return "";
     }
     std::string say(int k, double v) const {
         const auto pct = [&] { return v < 0.005 ? std::string("Off") : commas(v * 100) + "%"; }; const auto rpm = [](double r) { return commas(std::round(r / 10) * 10) + " rpm"; };
+        if (garage()[engine].flap) switch (k) {                              // the fart engine's own words
+            case P_POPLOUD: return v < 0.6 ? "Salad" : v < 1.3 ? "Sandwich" : v < 2 ? "Beans" : "Buffet"; case P_POPSHARP: return v < 0.45 ? "Relaxed" : v < 1.15 ? "Normal" : "Clenched"; case P_BRAP: return v < 0.2 ? "Dry" : v < 0.6 ? "Damp" : "Regrettable"; default: break;
+        }
         switch (k) {
             case P_PIPE: case P_TIP: return std::fabs(v - 1) < 0.004 ? "Factory" : (v > 1 ? "+" : "") + commas((v - 1) * 100) + "%";
             case P_IDLE: case P_REDLINE: return rpm(v); case P_BOOST: return fixed(v, 2) + " bar, " + commas(v * 14.5) + " psi"; case P_SPOOL: return v < 0.55 ? "Small, quick" : v < 1.1 ? "Medium" : "Big, laggy";

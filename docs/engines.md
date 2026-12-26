@@ -106,4 +106,4 @@ Sixty-one, in the order the app lists them. This page is written from `core/gara
 | Professional chainsaw | 70 cc two-stroke | any forest | 5.6 hp | 13,000 | A two-stroke with a box instead of a tuned pipe. No gears, no road: just revs and a chain to drag round. The brake pedal is the wood. |
 | Supermarine Spitfire | Rolls-Royce Merlin | 1936-1948 | 1470 hp | 3,000 | Twelve cylinders, twelve stubby pipes, no silencer. The propeller turns at half speed and chops everything. |
 | Wright R-1820 Cyclone | R-1820 radial | 1931-1950s | 1000 hp | 2,400 | Nine cylinders in a star around one crankpin, firing every second one: 1-3-5-7-9-2-4-6-8. The pipes differ in length, so it chuffs. |
-| The Fart Engine | 100 cc, natural gas | after lunch | 1 hp | 8,000 | Gas pressure pushes a flap open, the pressure drops, it slaps shut, and again. Nothing sets the pitch but tension. Physically accurate, sadly. |
+| The Fart Engine | 100 cc, natural gas | after lunch | 1 hp | 8,000 | One loose valve and a pressure problem. Press the gas to let it out, hold the brake to hold it in. Physically accurate, sadly. |

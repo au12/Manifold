@@ -6,7 +6,7 @@ const root = new URL('../', import.meta.url), js = (f) => import(new URL(`web/pu
 const mod = new WebAssembly.Module(readFileSync(new URL('dist/engine.wasm', root))), need = {}; for (const i of WebAssembly.Module.imports(mod)) (need[i.module] ||= {})[i.name] = () => 52;
 export const engines = JSON.parse(readFileSync(new URL('dist/engines.json', root)));
 export const { FLAG, S, TUNE } = await js('audio.js'), { TUNES } = await js('garage.js');
-export const GAS = 0, VOLUME = 3, MIC = 4, PACE = 5, AUTOMATIC = 7, ESC = 8, RATE = 48000;
+export const GAS = 0, BRAKE = 1, VOLUME = 3, MIC = 4, PACE = 5, AUTOMATIC = 7, ESC = 8, RATE = 48000;
 const BLOCK = 128;
 
 // An engine that has been running for two seconds, and what to do with it.
@@ -14,7 +14,7 @@ export function start(id, tune = {}) {
   const i = engines.findIndex((e) => e.id === id), e = engines[i], x = new WebAssembly.Instance(mod, need).exports; x._initialize?.();
   x.fo_select(i, ...e.levels); for (const k in tune) x.fo_set(TUNE[k], tune[k]); x.fo_retune(); x.fo_start(1);
   const car = {
-    e, x, peak: 0, set: (k, v) => x.fo_set(k, v), snap: () => new Float32Array(x.memory.buffer, x.fo_snapshot(), 645).slice(),
+    e, x, peak: 0, set: (k, v) => x.fo_set(k, v), snap: () => new Float32Array(x.memory.buffer, x.fo_snapshot(), 700).slice(),
     // Lets time pass and returns the sound, both ears as one.
     hear(secs) {
       const y = new Float32Array(Math.ceil(secs * RATE / BLOCK) * BLOCK);

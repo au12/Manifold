@@ -18,7 +18,7 @@ const HOLDS = pairs({ block: 'case liner piston rod crank camshaft pushrod valve
 // the parts of one cylinder
 const CYLINDER = pairs({ piston: 'rod', liner: 'piston rod valve', fins: 'liner piston rod valve', flange: 'header stub', housing: 'chamber rotor', chamber: 'rotor' });
 // one bolted or welded to the next, on the same bank or between the two
-const JOINED = pairs({ crank: 'flywheel pulley prop impeller', plenum: 'runner trunk throttle charge', blower: 'throttle scoop', throttle: 'hose charge', hose: 'filter airbox compressor', charge: 'compressor blowoff', header: 'log merge ring collector pipe', turbine: 'log merge join', join: 'merge collector muffler', ring: 'pipe' });
+const JOINED = pairs({ crank: 'flywheel pulley prop impeller', plenum: 'runner trunk throttle charge', blower: 'throttle scoop', throttle: 'hose charge', hose: 'filter airbox compressor', charge: 'compressor blowoff', header: 'log merge ring collector pipe', turbine: 'log merge join', join: 'merge collector muffler', ring: 'pipe', bag: 'pipe neck', neck: 'lip' });
 const SECTION = new Set(['pipe', 'collector', 'cat', 'resonator', 'muffler', 'tip', 'chamberpipe']);
 function belong(a, b) {
   const p = `${a.name} ${b.name}`, bank = a.bank === undefined || b.bank === undefined || a.bank === b.bank, one = SECTION.has(a.name), two = SECTION.has(b.name);
@@ -35,7 +35,7 @@ const { S, PARTS } = await js('audio.js'), { EngineModel } = await js('model.js'
 function choices(e) {
   const banks = new Set(e.cyl.map((c) => c.bank)).size, headers = e.layout !== 'radial' && banks < 3 && e.cyl.length > 1, long = headers && e.blown === 'none', o = { stock: {} };
   if (headers) o['equal headers'] = { manifold: 1 }; if (long) o['long headers'] = { manifold: 2 };
-  if (e.exhaust.fixed) { if (e.exhaust.muffler) { o.race = { muffler: 2, manifold: headers ? 1 : 0, tip: 1.6 }; o['no muffler'] = { muffler: 3, intake: 1 }; } else o['open filter'] = { intake: 1 }; return o; }
+  if (e.exhaust.fixed) { if (e.exhaust.muffler) { o.race = { muffler: 2, manifold: headers ? 1 : 0, tip: 1.6 }; o['no muffler'] = { muffler: 3, intake: 1 }; } else o['open filter'] = { intake: 1 }; if (e.flap) { o['wide neck'] = { tip: 1.6 }; o['narrow neck'] = { tip: 0.6 }; } return o; }
   Object.assign(o, { open: { exit: 2 }, race: { manifold: long ? 2 : headers ? 1 : 0, cat: 2, mid: 1, muffler: 2, pipe: 1.4, tip: 1.6, intake: 1 }, side: { exit: 1, cat: 1, muffler: 1 }, straight: { cat: 2, mid: 1, muffler: 3, tip: 1.6, intake: 1 } });
   if (banks === 2) Object.assign(o, { 'X-pipe': { mid: 2 }, 'H-pipe': { mid: 3, manifold: 1 } }); if (long) o['open long headers'] = { manifold: 2, exit: 2 }; return o;
 }
@@ -46,7 +46,7 @@ function build(i, choice) {
   const s = new Float32Array(sim.memory.buffer, sim.fo_snapshot(), S.intake), pipes = Array.from({ length: s[S.sections] }, (_, k) => { const [len, dia, part, valved] = s.subarray(S.section + k * 4); return { len, dia, part, valved }; });
   const m = new EngineModel(mesher, engines[i]); m.crossAt = s[S.cross]; m.exhaust(pipes, parts); for (const it of m.items) it.fresh = 0; return m;
 }
-const stand = (m, deg, explode = 0) => m.update({ deg, explode, heat: 0, load: 0, fuel: 0, late: 0, spool: 0, rock: 0 }, 0.016);
+const stand = (m, deg, explode = 0, gas = null) => m.update({ deg, explode, gas, heat: 0, load: 0, fuel: 0, late: 0, spool: 0, rock: 0 }, 0.016);
 
 // ---- one engine, with one exhaust or all of them ---------------------------------------------------------------------------
 const MOVES = new Set(['piston', 'rod', 'valve', 'crank', 'camshaft', 'rotor', 'prop', 'spring', 'lobe', 'pushrod', 'rocker', 'impeller', 'snout']), CASTINGS = new Set(['liner', 'head', 'cover', 'block', 'case', 'fins']);
@@ -78,6 +78,8 @@ function look(i, list = Object.entries(choices(engines[i])), spoil = null) {
         }
       }
     }
+    // the fart engine's cushion, empty and with its lips wide open
+    if (m.cushion) { const s = new Float32Array(1324); s.fill(1, S.lips, S.lips + 33); stand(m, 7, 0, s); check(gas, null, 'its cushion empty'); check(gas, rest, 'its cushion empty'); }
     // taken apart, flames and air still come out of a pipe
     stand(m, 7, 1); for (const t of [...m.tips, ...m.breath]) {
       let near = Infinity; for (const it of m.exhaustItems) if (it.layer === 'solid') { const { p } = it.mesh.g, M = it.m; for (let k = 0; k < p.length; k += 3) near = Math.min(near, Math.hypot(...[0, 1, 2].map((r) => M[r] * p[k] + M[4 + r] * p[k + 1] + M[8 + r] * p[k + 2] + M[12 + r] - t.it.m[12 + r]))); }

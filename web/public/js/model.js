@@ -8,6 +8,7 @@ import { ALLOY, COLD, DARK, IRON, PART, STEEL, X, Y, Z, fitPipes, moveLine, rod,
 import { fitIntake, moveIntake } from './intake.js';
 import { can, fitChambers, fitGas, moveChambers, moveGas, readGas, shineGas } from './gas.js';
 import { fitValves, moveValves } from './valves.js';
+import { flapLips } from './cushion.js';
 export { PART };
 
 const angle = (a) => Math.abs(((a + 540) % 360 + 360) % 360 - 180);                    // between two directions, 0..180
@@ -292,7 +293,7 @@ export class EngineModel {
   exhaust(sections, parts) {
     const had = new Map(this.exhaustItems.map((it) => [it.key, it.fresh])), count = {}, last = (it) => Math.max(0, it.out[0]);
     for (const it of this.exhaustItems) { it.mesh.free(); this.meshes.splice(this.meshes.indexOf(it.mesh), 1); }
-    this.items = this.items.filter((i) => !this.exhaustItems.includes(i)); this.exhaustItems = []; this.tips = []; this.wheels = []; this.cold = []; this.line = []; this.low = this.engineLow;
+    this.items = this.items.filter((i) => !this.exhaustItems.includes(i)); this.exhaustItems = []; this.tips = []; this.wheels = []; this.cold = []; this.line = []; this.cushion = null; this.low = this.engineLow;
     fitPipes(this, sections, parts); fitIntake(this, parts);
     // Only what was not there before drops in: the front ones first, each from its own side. A slider stretches parts, it doesn't make new ones.
     for (const it of this.exhaustItems) { const n = count[it.name] = (count[it.name] ?? -1) + 1, [x, y, z] = it.out; it.key = `${it.name} ${n} ${madeFor(it.name, n, parts)}`; it.fresh = had.get(it.key) || 0; it.from ||= norm(Math.hypot(y, z) > 0.02 ? [0, y, z] : [x, y, z]); }
@@ -315,7 +316,7 @@ export class EngineModel {
   pose(k) {
     const { st, S } = this, back = this.went * (1 - this.at[k]), deg = st.deg - back, run = this.run - back * RAD;
     for (const t of this.turning) { const m = t.it.home, a = run * t.rate, c = Math.cos(a), q = Math.sin(a); m[4] = S[0] * q; m[5] = c; m[6] = S[2] * q; m[8] = S[0] * c; m[9] = -q; m[10] = S[2] * c; m[12] = t.at[0]; m[13] = t.at[1]; m[14] = t.at[2]; }
-    if (this.spec.kind === 'rotary') this.turnRotors(st, deg); else { this.movePistons(st, deg); moveValves(this, deg); } turnWheels(this, 1 - this.at[k]);
+    if (this.spec.kind === 'rotary') this.turnRotors(st, deg); else { this.movePistons(st, deg); moveValves(this, deg); } turnWheels(this, 1 - this.at[k]); flapLips(this, st, 1 - this.at[k]);
     for (const it of this.items) if (it.quick) this.stand(it, st);
   }
   // Take it apart from the outside in, drop new parts in the same way, rock it on its mounts.
@@ -376,6 +377,6 @@ export class EngineModel {
   pop(bank, size) { const n = this.tips.length; for (const t of this.tips) if (t.bank === bank || n === 1 || (n === 2 && Math.random() < 0.5)) { t.life = 1; t.size = Math.max(0.12, size) * 0.42; } }
 }
 // Which choice in Build a part of the exhaust or the intake was made for. Of the pipes, the first belongs to the catalyst, then come the middle and the tail.
-const CHOICE = { cat: 'cat', resonator: 'mid', crossover: 'mid', muffler: 'muffler', can: 'muffler', chamberpipe: 'muffler', tip: 'exit', flame: 'exit', filter: 'intake', airbox: 'intake', hose: 'intake', scoop: 'intake' }, ALWAYS = new Set(['turbine', 'core', 'compressor', 'wheel', 'throttle', 'plate', 'charge', 'blowoff', 'breath']);
+const CHOICE = { cat: 'cat', resonator: 'mid', crossover: 'mid', muffler: 'muffler', can: 'muffler', chamberpipe: 'muffler', tip: 'exit', flame: 'exit', bag: 'exit', neck: 'exit', lip: 'exit', puff: 'exit', filter: 'intake', airbox: 'intake', hose: 'intake', scoop: 'intake' }, ALWAYS = new Set(['turbine', 'core', 'compressor', 'wheel', 'throttle', 'plate', 'charge', 'blowoff', 'breath']);
 function madeFor(name, n, p) { return ALWAYS.has(name) ? '' : CHOICE[name] === 'intake' ? p.intake : `${p.metal} ${name === 'pipe' ? [p.cat, p.mid * 10 + p.exit, p.exit][n % 3] : p[CHOICE[name] || 'manifold']}`; }
 const NOW = [1], ONE = new Float32Array(8), TWO = new Float32Array(8), HOT = new Float32Array(8), COOL = new Float32Array(8);

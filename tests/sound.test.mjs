@@ -1,7 +1,7 @@
 // Does it sound like an engine? Measured on a slow run through the revs, foot down: a heavy flywheel makes neutral slow enough.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GAS, MIC, PACE, RATE, S, TUNE, VOLUME, start } from './car.mjs';
+import { BRAKE, GAS, MIC, PACE, RATE, S, TUNE, TUNES, VOLUME, engines, start } from './car.mjs';
 
 const N = 16384, wave = Float64Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N));
 function spectrum(y, at) {
@@ -63,4 +63,21 @@ test('a throttle that shuts under boost does not crack', () => {
     const c = start(id); c.set(GAS, 1); c.hear(0.4); const calm = step(c.hear(0.3)), limiter = step(c.hear(1)); c.set(GAS, 0); const lift = step(c.hear(0.6));
     assert.ok(Math.max(limiter, lift) < Math.max(0.16, 3 * calm), `${id}: ${limiter.toFixed(3)} at the limiter and ${lift.toFixed(3)} after the lift against ${calm.toFixed(3)}`);
   }
+});
+// The fart engine: every map its own, the brake holds it in, and what was held in comes out.
+// Slaps of the lips in a second, from where they were 32 times in every 64th of one.
+const slaps = (c, secs) => { let n = 0, was = false; const times = Math.round(secs * 62.5); for (let k = 0; k < times; k++) { c.hear(0.016); for (const v of c.snap().subarray(S.lips + 1, S.lips + 33)) { const open = v > 0.02; if (open && !was) n++; was = open; } } return n / secs; };
+test('the fart engine has a kind for every occasion', () => {
+  const e = engines.find((q) => q.flap), rate = {}, level = {}; for (const [name, , tune] of TUNES(e)) { const c = start(e.id, tune); c.set(GAS, 1); c.hear(0.3); rate[name] = slaps(c, 1.5); level[name] = loud(c.hear(0.5)); }
+  console.log(`# slaps a second: ${Object.entries(rate).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(', ')}`);
+  // Adam chose slow, ragged flaps, 20 to 80 a second, and didn't like squeaks. Another luck each time, so with some room.
+  for (const k in rate) { assert.ok(rate[k] > 12 && rate[k] < 130, `${k} flaps ${rate[k].toFixed(0)} times a second`); assert.ok(level[k] > level.Stock - 9, `${k}: ${JSON.stringify(level)}`); }
+  assert.ok(rate['Loose seal'] < 0.6 * rate.Stock && rate['It was the chair'] < 0.6 * rate.Stock, JSON.stringify(rate));
+  const c = start(e.id); c.set(GAS, 0.1); c.hear(0.5); assert.ok(slaps(c, 2) > 8, 'a little gas is enough');
+});
+test('the brake holds it in, and then it has to go', () => {
+  const id = engines.find((q) => q.flap).id, c = start(id), long = (held) => { c.hear(4); c.set(BRAKE, 1); c.hear(held); const full = c.snap()[S.bag]; c.set(BRAKE, 0); let t = 0, last = 0; while (t < 5) { t += 0.1; if (slaps(c, 0.1) > 15) last = t; else if (t - last > 0.35) break; } return { full, last }; };
+  const a = long(0.5), b = long(5); assert.ok(b.full > a.full + 0.1 && b.last > a.last + 0.7, JSON.stringify([a, b]));
+  c.hear(4); c.set(GAS, 1); c.set(BRAKE, 1); c.hear(0.4); assert.ok(slaps(c, 0.3) < 5, 'nothing gets out at once');
+  c.set(BRAKE, 0); c.set(GAS, 0); let quiet = 0, heard = 0; c.hear(5); for (let k = 0; k < 120; k++) { if (slaps(c, 0.128) > 0) heard++; else quiet++; } assert.ok(heard > 2 && quiet > heard, `at idle it is heard ${heard} times of ${heard + quiet}`);
 });

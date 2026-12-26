@@ -1,6 +1,7 @@
 // The exhaust: where the pipes run on each kind of engine, the turbo, and the sections the simulation works with laid end to end.
 // A pipe leaves its port, clears the engine and its flywheel, and never crosses another; tests/clearance.test.mjs checks them all.
 import { Geo, Way } from './gl.js';
+import { fitCushion, moveCushion } from './cushion.js';
 import { add, sub, mul, mad, dot, cross, norm, len, mix, mix3, clamp, frame, heatInto } from './math.js';
 
 export const STEEL = [0.46, 0.49, 0.50], ALLOY = [0.62, 0.64, 0.63], DARK = [0.20, 0.22, 0.235], IRON = [0.30, 0.31, 0.32], BRASS = [0.66, 0.56, 0.38], COLD = [0.30, 0.37, 0.41], TITAN = [0.50, 0.49, 0.53], RUST = [0.40, 0.33, 0.29];
@@ -235,6 +236,7 @@ class Pipes {
     });
   }
   tip(a, b, prev, r, bank, j, q, way = null, s0 = 0, s1 = 0) {
+    if (this.m.spec.flap) { const { bag, far, t } = fitCushion(this.m, a, r, bank, this.behind(j, 1)); this.m.tips.push(this.flame(far, X, t, bank, bag)); return bag; }
     const { m } = this, w = way || new Way([a, b], 1), from = way ? s0 : 0, to = way ? s1 : w.length, it = this.put('tip', new Geo().along(w, from, to, [[prev * 0.95, 0], [r, 0.25], [r * 1.02, 1], [r * 1.02, 1], [r * 0.86, 1], [r * 0.86, 1], [r * 0.80, 0.3], [r * 0.80, 0.3], [0, 0.3]], 26), { color: this.metal, wave: null, hot: [0, 0], out: this.behind(j, a[2] < -1e-6 ? -1 : 1), rough: 0.15, bank, j });
     m.tips.push(this.flame(b, w.at(to).d, r, bank, it)); if (q) m.line.push({ q, a, b, r, it, wave: new Float32Array(8), bank, j }); return it;
   }
@@ -257,6 +259,7 @@ export function blow(t, l, w) { const h = t.it.home; for (let k = 0; k < 3; k++)
 
 // ---- motion: heat and pressure in the pipes, the turbo's wheel, flames ------------------------------------------------
 export function moveLine(m, st, dt) {
+  moveCushion(m, st);
   m.whirl = Math.max(0, st.spool - m.spool); m.spool = st.spool;
   const H = st.heat, { line } = m;
   for (const it of m.exhaustItems) {

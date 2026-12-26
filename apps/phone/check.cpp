@@ -22,6 +22,7 @@ static int failed = 0;
 static std::vector<float> madeUp(double crank, double cyc) {
     std::vector<float> s(Host::SNAP); const auto u = [](int k) { const double x = k * 0.6180339887; return x - std::floor(x); }; const auto gas = [&](int at, int k) { const double v[6] = {0.2 + 6 * u(k), 300 + 2200 * u(k + 1), u(k + 2), u(k + 3), 1.2 * u(k + 4) - 0.1, 1.5 * u(k + 5) - 0.1}; for (int j = 0; j < 6; ++j) s[at + j] = static_cast<float>(v[j]); };
     s[draw::snap::rpm] = 900; s[draw::snap::cycle] = static_cast<float>(cyc); s[draw::snap::crank] = static_cast<float>(crank); s[draw::snap::spark] = 700; for (int k = 0; k < 96; ++k) { s[draw::snap::header + k] = static_cast<float>(u(k * 3) - 0.3); s[draw::snap::pipe + k] = static_cast<float>(u(k * 5) - 0.4); }
+    for (int k = 0; k < 34; ++k) s[draw::snap::bag + k] = static_cast<float>(u(k * 7 + 2));
     for (int i = 0; i < 12; ++i) { gas(draw::snap::gas + i * 7, i * 11); s[draw::snap::gas + i * 7 + 6] = static_cast<float>(i % 3 ? 2.4 * u(i) : -1); } for (int p = 0; p < 90; ++p) gas(draw::snap::notes + p * 6, p * 13 + 5);
     return s;
 }

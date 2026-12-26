@@ -29,6 +29,7 @@ public:
     void select(int i, double ex, double in, double mech, double power) {
         engine = std::make_unique<Engine>(garage()[i], ex <= 0);
         if (ex > 0) engine->setLevels(ex, in, mech, power);
+        engine->shuffle(chosen++);
         parts = Parts(); tune = Tune::of(garage()[i]); driver.reset(); level = 0; refit = false; throttle = brake = clutch = 0; engine->watched = watch;
     }
     int  shift(int dir) { const auto r = engine->userShift(dir); if (r == Engine::Shift::TooFast) tooFast = true; return static_cast<int>(r); }
@@ -105,6 +106,7 @@ public:
         }
         for (int i = 0; i < nc; ++i) for (int k = 0; k < 4; ++k) put(596 + i * 4 + k, e.intakeWave(i, (k + 0.5) / 4) * 1e-5);
         put(644, e.ventNow()); put(645, e.sparkNow());
+        put(646, e.bagNow()); put(647, e.lipsNow()); for (int k = 0; k < 32; ++k) put(648 + k, e.lipsAt(k));      // the fart engine's cushion
         for (int i = 0; i < nc; ++i) { const auto g = e.cylGas(i); for (int k = 0; k < Engine::GAS; ++k) put(700 + i * 7 + k, g[k]); put(706 + i * 7, e.cylSpark(i)); }
         for (int k = 0; k < Engine::NOTES; ++k) for (int j = 0; j < Engine::GAS; ++j) snap[784 + k * Engine::GAS + j] = e.notes[k][j];
     }
@@ -135,6 +137,7 @@ private:
     double throttle = 0, brake = 0, clutch = 0, level = 0;
     double held = 0; bool watch = false, refit = false; float heard[Engine::SCOPE]{}, sent[HIST][2]{}, low = 9, high = -9; int part = 0; unsigned played = 0;
     bool automatic = false, traction = true, tooFast = false;
+    uint32_t chosen = 0;
     int  mode = 0;                                     // 0 the person drives, 1 the demo, 2 passes the roadside mic
     float audio[BLOCK * 2];
 

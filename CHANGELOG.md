@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- **The Fart Engine has been taken seriously.** Its exhaust now ends in a whoopee cushion, which fills, sags and flaps with the simulation, best seen in slow motion. The gas lets one out, and no two are alike. The brake holds it in, and the longer you hold, the worse it gets. Left alone, it lets one slip now and then. Under Build it has a menu of its own: six maps, from Beans to Chili night, and sliders for lunch, tension and moisture. The demo gives a short recital.
+
 ### Changed
 
 - **A new engine list.** Every engine has its own picture, drawn from the model you see running: a V8 looks like a V8, a rotary like a rotary, with its own turbos, carburettors and exhaust, and the paint the real one is known for. The cards have more room, each group says how many it holds, and the list opens at the engine you have.

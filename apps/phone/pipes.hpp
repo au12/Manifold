@@ -2,7 +2,7 @@
 // The exhaust: where the pipes run on each kind of engine, the turbo, and the sections the simulation works with laid end to end.
 // A pipe leaves its port, clears the engine and its flywheel, and never crosses another. This is web/public/js/pipes.js in C++.
 #pragma once
-#include "parts.hpp"
+#include "cushion.hpp"
 
 namespace draw {
 
@@ -269,6 +269,7 @@ private:
         }
     }
     Item* tip(const Way& w, double from, double to, V3 a, V3 b, double prev, double in, int bank, int j, const PipeSpec* q) {
+        if (m.s.flap) { const Outlet o = fitCushion(m, a, in, behind(j, 1)); flame(o.far, X, o.t, bank, o.bag); return o.bag; }
         Item* it = put("tip", Geo().along(w, from, to, {{prev * 0.95, 0}, {in, 0.25}, {in * 1.02, 1}, {in * 1.02, 1}, {in * 0.86, 1}, {in * 0.86, 1}, {in * 0.80, 0.3}, {in * 0.80, 0.3}, {0, 0.3}}, 26), Style().color(metal).heats().out(behind(j, a.z < -1e-6 ? -1 : 1)).rough(0.15));
         flame(b, w.at(to).d, in, bank, it); if (q) m.line.push_back({*q, a, b, in, it, wave(), bank, j}); return it;
     }
@@ -296,7 +297,7 @@ inline void turnWheels(Body& m, double back) {
 }
 inline void moveLine(Body& m, const Pose& st, double dt) {
     m.whirl = std::max(0.0, st.spool - m.spool); m.spool = st.spool;
-    const Look& s = m.s; const double H = st.heat;
+    const Look& s = m.s; const double H = st.heat; moveCushion(m, st);
     for (auto& it : m.exhaustItems) {
         if (it->header >= 0) { it->hot0 = H * 0.78; it->hot1 = H * 0.62; } else if (it->turbine) it->hot0 = it->hot1 = H * 0.70; else if (it->log) it->hot0 = it->hot1 = H * 0.72; else if (it->heats) it->hot0 = it->hot1 = H * 0.35;
         if (it->fresh > 0) it->fresh = std::max(0.0, it->fresh - dt * 2.2);

@@ -12,7 +12,7 @@ namespace draw {
 
 // Named places in a snapshot, see Host::snapshot().
 namespace snap { enum { rpm, throttle, pedal, brake, clutch, map, boost, kmh, kw, nm, slip, g, gear, flags, valve, egt, crank, cycle, seconds, carX, distance, doppler, cyls, headers, banks, sections, cross, events, load, heat, spool, redline,
-                       cyl = 32, header = 80, section = 176, pipe = 224, pv = 320, event = 500, intake = 596, vent = 644, spark, gas = 700, notes = 784 }; }
+                       cyl = 32, header = 80, section = 176, pipe = 224, pv = 320, event = 500, intake = 596, vent = 644, spark, bag, lips, gas = 700, notes = 784 }; }
 
 constexpr V3 STEEL{0.46, 0.49, 0.50}, ALLOY{0.62, 0.64, 0.63}, DARK{0.20, 0.22, 0.235}, IRON{0.30, 0.31, 0.32}, BRASS{0.66, 0.56, 0.38}, COLD{0.30, 0.37, 0.41}, TITAN{0.50, 0.49, 0.53}, RUST{0.40, 0.33, 0.29};
 
@@ -72,6 +72,7 @@ struct Body {
     struct Mouth { V3 p, d, turn, out; double reach = 0; bool there = false; };                  // where the plenum breathes in, which way, and where the pipe bends to
     struct Cold { V3 mouth, out, d; bool room; };                                                // a compressor: its mouth, its outlet and which way that points. room: for a filter
     struct Plate { Item* it = nullptr; V3 at, d, x; };
+    struct Cushion { Item *bag = nullptr, *neck = nullptr, *lips[2] = {nullptr, nullptr}; V3 a; double R = 1, k = 1, hinge = 0, L = 0, back = 0; Tip puff{}; };       // the fart engine's, see cushion.hpp
     struct Gear { const Place* c; int e; Item *it, *sp; V3 seat, up; double x; V3 top; double mid, k; const std::vector<float>* lift = nullptr; double camX = 0; V3 way{}; Item *push = nullptr, *rock = nullptr; V3 pushAt{}, rockU{}, rockG{}; double arm = 1; };
 
     // What a cylinder or a chamber holds: tip is the end of its plug. lit: the parts its fire shines on, and under the one it burns against. now: its gas, a: where it is in its cycle of 720 degrees, swept: how far it came in this moment of the picture, start: where the spark is.
@@ -82,7 +83,7 @@ struct Body {
     // under: how far the crankcase reaches down. face: how far out the exhaust side of the head is. half: of the angle between the banks. xEnd: where the
     // flywheel sits, and nose the pulley at the other end. length: half the block's. back: the flywheel's end, away from you. cam: where one in the block turns.
     double under = 0, face = 0, half = 0, lean = 0, length = 0, xEnd = 0, nose = 0, drum = 0, drumX = 0; int back = 1; bool across = false, two = false, vr = false, flat = false, vee = false, radial = false; V3 S = Z, A = X, cam;
-    std::vector<Place> place; std::vector<Port> port; std::vector<Turning> turning; std::vector<Wheel> wheels; std::vector<Cold> cold; Mouth mouth; Plate plate; Wave* boost = nullptr; std::vector<Tip> breath; std::vector<Log> logs; std::vector<std::unique_ptr<Wave>> waves;
+    std::vector<Place> place; std::vector<Port> port; std::vector<Turning> turning; std::vector<Wheel> wheels; std::vector<Cold> cold; Mouth mouth; Plate plate; Cushion cushion; Wave* boost = nullptr; std::vector<Tip> breath; std::vector<Log> logs; std::vector<std::unique_ptr<Wave>> waves;
     // gasR: the radius of the space it fills. whole: how many of the 720 degrees of a cycle the picture shows, awake: how clearly the gas shows, own: whether it is each cylinder's own
     // opens and shuts: when its way in does, swirls: whether the charge goes round the bore instead of rolling over. flow: how far it has, and how far it has streamed in and out (momentum in gas.hpp)
     struct Flow { std::vector<float> roll, into, out; };
