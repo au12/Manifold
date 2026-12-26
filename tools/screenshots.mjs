@@ -17,7 +17,7 @@ async function shot(name, { w = 1440, h = 900, phone = false, id, act, wait = 35
   if (only && !name.includes(only)) return;
   const c = await browser.newContext({ viewport: { width: w, height: h }, isMobile: phone, hasTouch: phone, deviceScaleFactor: scale || (phone ? 2 : 1), serviceWorkers: workers });
   await c.addInitScript(() => { localStorage.setItem('fo.settings', JSON.stringify({ detail: 'high', units: 'mph' })); localStorage.setItem('fo.toured', 'true'); });
-  const p = await c.newPage(); p.setDefaultTimeout(60000); await p.goto(base); await p.waitForSelector('#go:enabled'); if (id) await p.evaluate((i) => window.manifold.choose(i), id); await p.click('#go'); await p.waitForFunction(() => window.manifold.on); await nap(900); await act?.(p); await nap(wait); if (until) await p.waitForFunction(until, null, { polling: 5 }); await p.evaluate(still);
+  const p = await c.newPage(); p.setDefaultTimeout(60000); await p.goto(base); await p.waitForSelector('body:not(.loading) #go:enabled'); if (id) await p.evaluate((i) => window.manifold.choose(i), id); await p.click('#go'); await p.waitForFunction(() => window.manifold.on); await nap(900); await act?.(p); await nap(wait); if (until) await p.waitForFunction(until, null, { polling: 5 }); await p.evaluate(still);
   await p.screenshot({ path: path || `${out}${name}.jpg`, type: 'jpeg', quality: 86 }); console.log(name); await c.close();
 }
 const gas = (v) => (p) => p.evaluate((g) => { const a = window.manifold; a.ped.gas = g; a.revved = true; }, v), js = (f) => (p) => p.evaluate(f), press = (...s) => async (p) => { for (const q of s) await p.click(q); await p.mouse.move(p.viewportSize().width / 2, 8); };
