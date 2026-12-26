@@ -86,11 +86,11 @@ struct mf {
     }
     void set(int what, double v) {
         const int i = static_cast<int>(v);
-        switch (what) {
+        switch (what) {      // the volume: coming back to the app sets it again, and the walk and the end of a quiz keep an engine quiet
             case MF_DEMO: { const bool was = demo; demo = v > 0.5; if (demo && !running) order(Order::Start); driver(); if (was && !demo) engage(); break; }
             case MF_LEVER: if (i == lever && !byItself()) break; lever = i; takeOver(true); param(P_AUTOMATIC, lever == 1); if (!lever) order(Order::Neutral); if (lever == 2 && !gear) order(Order::Shift, 1); break;
             case MF_MPH: mph = v > 0.5; break; case MF_CALM: stage.calm = v > 0.5; break; case MF_DETAIL: stage.fixed = i; break; case MF_POINT: point = static_cast<unsigned>(i); break; case MF_COVERED: stage.covered = v > 0.5; break; case MF_SLOWED: stage.lamp = v > 0.5; break; case MF_SMALL: small = v > 0.5; break;
-            case MF_MIC: mic = i; param(P_MIC, quizzing() ? 0 : i); driver(); break; case MF_PACE: pace = v; param(P_PACE, v); break; case MF_VOLUME: volume = v; param(P_VOLUME, v); break; case MF_TUNNEL: tunnel = v > 0.5; param(P_TUNNEL, v); break;
+            case MF_MIC: mic = i; param(P_MIC, quizzing() ? 0 : i); driver(); break; case MF_PACE: pace = v; param(P_PACE, v); break; case MF_VOLUME: volume = v; if (walking < 0 && game.phase != quiz::Over) param(P_VOLUME, v); break; case MF_TUNNEL: tunnel = v > 0.5; param(P_TUNNEL, v); break;
             default: param(what, v);
         }
     }

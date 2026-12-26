@@ -75,7 +75,7 @@ class LifeTest {
             open(); run(); unplug(); assertTrue(m.paused)
             for (y in 20 until 850 step 24) for (x in 20 until 390 step 24) if (y !in 380..520) touch(x.toFloat(), y.toFloat()); wait(200)
             assertEquals(Page.DRIVE, m.page); assertEquals(0, m.view); assertEquals(Panel.NONE, m.panel); assertFalse(m.recording); assertTrue(m.on); assertFalse(playing)
-            hold(KeyEvent.KEYCODE_W); Core.pump(9600); m.frame(); assertEquals(0f, m[S.PEDAL]); letGo(KeyEvent.KEYCODE_W)
+            hold(KeyEvent.KEYCODE_W); Core.pump(9600); wait(300); assertEquals(0f, m[S.PEDAL]); letGo(KeyEvent.KEYCODE_W)
             goOn(); m.page = Page.SETTINGS; wait(300); unplug(); a.onBackPressedDispatcher.onBackPressed(); wait(100); assertEquals("Back leaves the app", Page.SETTINGS, m.page)
         }
         story("your music plays on until the engine runs") {

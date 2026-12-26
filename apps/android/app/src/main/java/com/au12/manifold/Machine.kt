@@ -135,15 +135,15 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
     var best by mutableStateOf(false); private set
     fun openQuiz() { if (panel != Panel.NONE) open(panel); if (pace != 1.0) pace(1.0); page = Page.QUIZ; buzz.click() }
     /** Two fingers can press Close and a round in one go: once the quiz is closed, none starts. */
-    fun quizBegin(mode: Int) { if (page != Page.QUIZ) return; awake = true; mode.also { quizMode = it }; best = false; Core.quizBegin(mode, today()); quiz = Core.quiz(); buzz.thump() }
-    var quizMode = 0; private set
+    fun quizBegin(mode: Int) { if (page != Page.QUIZ) return; awake = true; mode.also { quizMode = it }; best = false; day = today(); Core.quizBegin(mode, day); quiz = Core.quiz(); buzz.thump() }
+    var quizMode = 0; private set; private var day = ""      // whose five they are, also when midnight comes before the last answer
     fun quizAnswer(e: Int) { Core.quizAnswer(e); quiz = Core.quiz(); if (ear(Q.PICKED) == ear(Q.ANSWER)) buzz.yes() else buzz.no() }
     fun quizHint() { Core.quizHint(); quiz = Core.quiz(); buzz.click() }
     fun quizReplay() { Core.quizReplay(); buzz.click() }
     fun quizRev(down: Boolean) { Core.quizRev(down); if (down) buzz.click() }
     fun quizNext() {
         Core.quizNext(); quiz = Core.quiz(); buzz.click(); if (asked != 3) return
-        best = store.score(quizMode, if (quizMode == 3) ear(Q.RIGHT) else ear(Q.SCORE)); if (quizMode == 0) store.daily = today() to Core.text(Core.QUIZ_MARKS, 0.0)
+        best = store.score(quizMode, if (quizMode == 3) ear(Q.RIGHT) else ear(Q.SCORE)); if (quizMode == 0) store.daily = day to Core.text(Core.QUIZ_MARKS, 0.0)
         Trace.log("quiz") { "finished, ${ear(Q.RIGHT)} of ${ear(Q.SIZE)}" }
     }
     /** Back to the quiz's first page, or out of it. */

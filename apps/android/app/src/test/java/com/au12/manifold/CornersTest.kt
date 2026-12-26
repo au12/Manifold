@@ -93,6 +93,7 @@ class CornersTest : Screens() {
         tap("Done"); tap("Exhaust and engine"); go(); whole("opened again", rule.onNode(hasText("Straight pipe") and isSelected()), 40f); shot("small-chosen"); val left = worded("Straight pipe").getBoundsInRoot().left; worded("Straight pipe").performClick(); go(); assertEquals("a tap on one in view moves nothing", left, worded("Straight pipe").getBoundsInRoot().left)
         val had = change(); assertTrue(had > 1); tap("Back to stock"); go(1.0); assertEquals(0, change()); assertTrue(m.store.builds().isEmpty()); whole("stock", rule.onNode(hasText("Stock") and isSelected()), 40f); shot("small-undo"); tap("Bring your build back"); go(1.0); assertEquals(had, change()); assertEquals("kept as well", had, m.car.changes(m.store.build(m.car)))
         tap("Back to stock"); tap("Done"); tap("Exhaust and engine"); rule.onNodeWithContentDescription("Bring your build back").assertDoesNotExist()
+        val open = worded("Nothing after the collector", substring = true); rule.mainClock.autoAdvance = true; worded("Material").performScrollTo(); open.performScrollTo(); rule.mainClock.autoAdvance = false; go(); val at = { open.fetchSemanticsNode().positionInRoot.x }; val stood = at(); open.performClick(); step(); assertEquals("nor when it takes the rows above it away", stood, at()); go(); assertEquals(stood, at())
     }
 
     // ---- what a screen reader is told ---------------------------------------------------------------------------------------
