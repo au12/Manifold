@@ -67,7 +67,8 @@ jobs:
             if grep -qE "TEST EXECUTE (SUCCEEDED|FAILED)" test.log; then break; fi
             echo "::warning::The simulator never finished the tests (try $try)."; tail -n 25 test.log; xcrun simctl shutdown all || true
           done
-          grep -q "TEST EXECUTE SUCCEEDED" test.log
+          # If the app itself stopped, no test says so. The Mac wrote down where.
+          grep -q "TEST EXECUTE SUCCEEDED" test.log || { grep -nE -A8 "Fatal error|Terminating app|Restarting after|Precondition" test.log | cut -c1-600 | head -60; sleep 20; python3 tools/print-crash.py; exit 1; }
       - name: Pictures of the engine and every screen, small, in the log
         if: always()
         continue-on-error: true        # a release never waits for a picture

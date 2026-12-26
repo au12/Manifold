@@ -15,7 +15,7 @@ struct GarageScreen: View { let m: Machine; @State private var text = ""; @State
             if found.isEmpty { VStack(spacing: 6) { Text(none ? "No favourites yet" : "No engine matches").head(); Text(none ? "Tap the star on an engine to keep it here." : "Try a maker, a layout such as V8, or a code such as 2JZ.").words().multilineTextAlignment(.center) }.padding(.horizontal, 30).padding(.top, 60); Spacer() }
             else { ScrollViewReader { at in ScrollView { LazyVGrid(columns: [GridItem(.adaptive(minimum: 148), spacing: 10)], alignment: .leading, spacing: 10) { ForEach(m.garage.families, id: \.self) { f in let own = found.filter { $0.family == f }; if !own.isEmpty { SwiftUI.Section { ForEach(own) { c in CarCard(m: m, c: c, built: built.contains(c.id)).id(c.id) } } header: { HStack(alignment: .firstTextBaseline, spacing: 8) { Text(f).strong(); Text("\(own.count)").small() }.padding(.top, 16) } } } }.padding(.horizontal, 14).padding(.bottom, 20) }
                 .scrollDismissesKeyboard(.immediately).onAppear { at.scrollTo(m.car.id, anchor: .center) }
-                .task { try? await Task.sleep(nanoseconds: 40_000_000); at.scrollTo(m.car.id, anchor: .center) } } }      // the first call can come before the list has its size, and then nothing moves
+                .task { try? await Task.sleep(nanoseconds: 40_000_000); if !Task.isCancelled { at.scrollTo(m.car.id, anchor: .center) } } } }      // the first call can come before the list has its size, and then nothing moves
         }.background(C.floor.ignoresSafeArea()).onAppear { built = m.store.builds() } }
 }
 private struct CarCard: View { let m: Machine, c: Car, built: Bool
@@ -51,7 +51,7 @@ private struct Shelf<Inside: View>: View { let chosen: Int?; @ViewBuilder let in
     var body: some View { ScrollViewReader { at in
         ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { inside }.fixedSize(horizontal: false, vertical: true).padding(.horizontal, 14) }
             .onAppear { if let chosen { at.scrollTo(chosen, anchor: .center) } }
-            .task { try? await Task.sleep(nanoseconds: 40_000_000); if let chosen { at.scrollTo(chosen, anchor: .center) } }      // the first call can come before the row has its size, and then nothing moves
+            .task { try? await Task.sleep(nanoseconds: 40_000_000); if !Task.isCancelled, let chosen { at.scrollTo(chosen, anchor: .center) } }      // the first call can come before the row has its size, and then nothing moves
             .onChange(of: chosen) { _, now in if let now { withAnimation(.easeOut(duration: 0.2)) { at.scrollTo(now) } } }
     } }
 }
