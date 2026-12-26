@@ -193,9 +193,12 @@ private struct ListenPanel: View { let m: Machine, brief: Bool
 }
 private struct SlowPanel: View { let m: Machine, brief: Bool
     var body: some View { let least = Machine.detents.last!; Card { VStack(alignment: .leading, spacing: 2) {
-        HStack { Text(m.pace >= 1 ? "Real time" : m.pace > 0.45 ? "Half speed" : "\(commas(1 / m.pace)) times slower").strong(); Spacer(); if m.pace < 1 { Button { m.setPace(1) } label: { Text("Back to real time").small(C.chalk).padding(6) }.buttonStyle(Quiet()) } }
+        HStack { Text(m.pace >= 1 ? "Real time" : m.pace > 0.45 ? "Half speed" : "\(commas(1 / m.pace)) times slower").strong(); Spacer(); if m.pace < 1 { Button { m.setPace(1) } label: { Text("Back to real time").small(C.chalk).padding(.horizontal, 6).padding(.vertical, 12) }.buttonStyle(Quiet()).padding(.vertical, -6) } }      // easy to hit, and the line stays as low as it was
         Slide(value: log(m.pace) / log(least), name: "How fast time goes") { m.setPace(pow(least, $0)) }
-        GeometryReader { g in ForEach(Machine.detents, id: \.self) { d in Button { m.setPace(d) } label: { Text(d == 1 ? "Real" : speedName(d)).label(abs(m.pace - d) < 1e-6 ? C.chalk : C.quiet) }.buttonStyle(Quiet()).position(x: 11 + log(d) / log(least) * (g.size.width - 22), y: 9) } }.frame(height: 18)
+        GeometryReader { g in ForEach(Machine.detents, id: \.self) { d in speed(d).position(x: 11 + log(d) / log(least) * (g.size.width - 22), y: 13) } }.frame(height: 26)
         if !brief { Text("Nothing is faked: the sound, flames and pressure are the same simulation, stretched.").small().padding(.top, 4) }
     }.padding(.horizontal, 14).padding(.vertical, 10) }.frame(maxWidth: 520) }
+    /// A thumb gets more than the letters: up to where the next one begins, and a little over the row.
+    private func speed(_ d: Double) -> some View { let on = abs(m.pace - d) < 1e-6
+        return Button { m.setPace(d) } label: { Text(d == 1 ? "Real" : speedName(d)).label(on ? C.chalk : C.quiet).frame(width: d > 0.4 ? 32 : 44, height: 36).contentShape(Rectangle()) }.buttonStyle(Quiet()).accessibilityAddTraits(on ? .isSelected : []) }
 }

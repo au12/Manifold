@@ -14,7 +14,7 @@ struct TourScreen: View { let m: Machine
         }.padding(.horizontal, side).padding(.vertical, flat ? 8 : 14)
     }.background(C.floor.ignoresSafeArea()) }
     private var picture: some View { Instrument(m, MF_SHOW).frame(maxWidth: .infinity, maxHeight: .infinity).clipped().contentShape(Rectangle()).gesture(DragGesture(minimumDistance: 20).onEnded { d in if abs(d.translation.width) > 48 { m.turn(to: m.tour + (d.translation.width < 0 ? 1 : -1)) } }) }
-    private var close: some View { IconPress(icon: "xmark", name: "Close") { m.leaveTour() }.scaleEffect(0.84, anchor: .topTrailing) }
+    private var close: some View { IconPress(icon: "xmark", name: "Close", side: 44) { m.leaveTour() } }
 }
 /// Every page's words lie on one place, so nothing moves when one follows the other.
 private struct TourWords: View { let m: Machine, flat: Bool

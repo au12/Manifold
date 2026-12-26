@@ -49,8 +49,8 @@ struct Quiet: ButtonStyle { func makeBody(configuration c: Configuration) -> som
 struct Plain: View { let text: String; var on = false, icon: String? = nil, height: CGFloat = 48; let go: () -> Void
     var body: some View { Button(action: go) { HStack(spacing: 8) { if let icon { Image(systemName: icon).font(.system(size: 17, weight: .medium)) }; Text(text).lineLimit(1).minimumScaleFactor(0.8) }.strong(on ? C.floor : C.chalk).padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: height) }.buttonStyle(PressStyle(on: on)) }
 }
-struct IconPress: View { let icon: String, name: String; var on = false; let go: () -> Void
-    var body: some View { Button(action: go) { Image(systemName: icon).font(.system(size: 19, weight: .medium)).foregroundStyle(on ? C.floor : C.chalk).frame(width: 48, height: 48) }.buttonStyle(PressStyle(on: on)).accessibilityLabel(name) }
+struct IconPress: View { let icon: String, name: String; var on = false, side: CGFloat = 48; let go: () -> Void
+    var body: some View { Button(action: go) { Image(systemName: icon).font(.system(size: 19, weight: .medium)).foregroundStyle(on ? C.floor : C.chalk).frame(width: side, height: side) }.buttonStyle(PressStyle(on: on)).accessibilityLabel(name) }
 }
 /// A few words side by side, one of them chosen.
 struct Segments<V: Hashable>: View { let options: [(V, String)], chosen: V; var height: CGFloat = 44; let pick: (V) -> Void
