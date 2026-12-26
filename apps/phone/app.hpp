@@ -183,7 +183,7 @@ struct mf {
     Build walkBuild() const { const int q = walkEngine(); return q == engine ? build : stockBuild(garage()[q]); }
     void joins(int start) { ++gen; Order o; o.what = Order::Choose; o.engine = walkEngine(); o.start = start; o.build = walkBuild(); o.gen = gen; send(o); }
     void ear() { param(P_MIC, Show::mic(walking)); param(P_ALONE, Show::alone(walking, flipped)); }
-    // The switch of the open page: the muffler comes off, the rest of the engine falls silent, or the blow-off valve goes (1). And back (0). Says whether there is something to change.
+    // The switch of the open page: the muffler comes off, the rest of the engine falls silent, or the blow-off valve flutters (1). And back (0). Says whether there is something to change.
     int flip(int to) {
         if (walking < 0) return 0;
         Build b = walkBuild(); const Parts p = partsOf(b); const Show::Switch what = Show::switches(walkEngine(), walking); if (what == Show::None || (what == Show::NoMuffler && (p.muffler == 3 || p.exit == 2))) return 0;

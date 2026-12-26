@@ -7,7 +7,9 @@
 
 enum class Kind  { FourStroke, TwoStroke, Rotary };
 enum class Blown { None, Turbo, Roots };
-enum class Valve { None, BlowOff, Flutter, Hunting };   // Hunting: a blow-off that ripples slightly as it closes
+// How a turbo lets go when you lift. A valve whose spring barely holds the pressure opens and shuts again and again as it lets go: that is the
+// flutter. In a light one it closes only part of the way; in a full one nearly all the way, with more air behind each puff, and for longer.
+enum class Valve { None, BlowOff, Flutter, Light };
 enum class Layout { Inline, V, Flat, Radial, Rotary };
 enum class Valvetrain { Overhead, Pushrods, SideValves };   // cams over the valves; one in the block, with pushrods; one in the block, under the valves
 enum class Numbering { Along, Split, Alternate, Corners };   // front to back; one bank then the other; side to side; a V4 from corner to corner
@@ -180,12 +182,13 @@ public:
     double spoolNow() const { return spec.blown == Blown::Turbo ? shaft : 0; }
     double wheelNow() const { return spec.blown == Blown::Turbo ? spinning() * topSpin : 0; }                // turns a second of the turbo
     double pulleyNow() const { return spec.blown == Blown::Roots ? pulley() : 1; }                             // how much faster than stock the supercharger is driven
-    // How far the blow-off valve is open, 0..1: as much as you hear of it. A turbo that flutters has none.
+    // How far the blow-off valve is open, 0..1: as much as you hear of it.
     double ventNow() const {
-        if (bovT <= 0 || spec.bov == Valve::Flutter) return 0;
-        const double t = vented(), full = 0.22 * std::sqrt(bovGust);                 // it flies open, holds while there is pressure behind it, and then lets the rest out slowly while the spring shuts it
-        const double hunts = spec.bov == Valve::Hunting ? 1 - (0.45 + 0.30 * smooth01(t / 0.35)) * (0.5 - 0.5 * std::cos(2 * PI * bovPhase)) : 1;
-        return bovAmp * hunts * std::exp(-1.0 * t - 3.2 * std::max(0.0, t - full)) * (1 - std::exp(-t * 300)) * std::min(1.0, bovT / 0.15);
+        if (bovT <= 0) return 0;
+        const bool deep = spec.bov == Valve::Flutter;
+        const double t = vented(), full = (deep ? 0.30 : 0.22) * std::sqrt(bovGust);                 // it flies open, holds while there is pressure behind it, and then lets the rest out slowly while the spring shuts it
+        const double hunts = deep || spec.bov == Valve::Light ? 1 - ((deep ? 0.65 : 0.45) + (deep ? 0.22 : 0.30) * smooth01(t / 0.35)) * (0.5 - 0.5 * std::cos(2 * PI * bovPhase)) : 1;
+        return bovAmp * hunts * std::exp(-1.0 * t - (deep ? 2.3 : 3.2) * std::max(0.0, t - full)) * (1 - std::exp(-t * 300)) * std::min(1.0, bovT / 0.15);
     }
     // The cushion of the fart engine: how full it is, 0..1, how far its lips are open, and the same 32 times over the last 1/64 of a second, oldest first.
     // Close to bursting it trembles with every stroke.
@@ -258,14 +261,13 @@ public:
     void headerWaves(int i, double u, double& out, double& back) const { headers[cyls[i].header].pipe.both(u, out, back); }
     void pipeWaves(int i, int k, double u, double& out, double& back) const { banks[cyls[i].s.bank].pipes[k].both(u, out, back); }
     double soundSpeed() const { return std::sqrt(GAM * RGAS * 850) * gasSpeed; }      // in the pipes, now
-    // What pushes the air in. spin: how fast the turbo turns, 1 at full boost. turns: of its wheel, or of the rotors, a second, and phase where in its turn it is. vent and chop:
-    // how far the blow-off valve is open, and how hard the air chops back where there is none. shut: the supercharger's bypass. behind: the pressure behind the throttle, bar. loud: how loud all of it is.
-    struct Forced { double spin, turns, phase, flow, vent, chop, shut, behind, loud, ratio; };
+    // What pushes the air in. spin: how fast the turbo turns, 1 at full boost. turns: of its wheel, or of the rotors, a second, and phase where in its turn it is. vent:
+    // how far the blow-off valve is open. shut: the supercharger's bypass. behind: the pressure behind the throttle, bar. loud: how loud all of it is.
+    struct Forced { double spin, turns, phase, flow, vent, shut, behind, loud, ratio; };
     Forced forced() const {
-        if (spec.blown == Blown::None) return {0, 0, 0, 0, 0, 0, 1, pPlenum * 1e-5, 0, 1};
+        if (spec.blown == Blown::None) return {0, 0, 0, 0, 0, 1, pPlenum * 1e-5, 0, 1};
         const bool wheel = spec.blown == Blown::Turbo; const double ratio = spec.rotors.ratio * pulley();
-        return {wheel ? spinning() : 0, wheel ? spinning() * topSpin : omega / (2 * PI) * ratio, wheel ? phTurbo[0] : phBlower, clampd(exFlow / rushRef, 0, 1.2), ventNow(),
-                bovT > 0 && spec.bov == Valve::Flutter ? bovAmp * std::exp(-(0.95 - bovT) * 1.6) : 0, wheel ? 1 : shut, (wheel ? pPlenum : suck) * 1e-5, std::sqrt(singing), wheel ? 1 : ratio};
+        return {wheel ? spinning() : 0, wheel ? spinning() * topSpin : omega / (2 * PI) * ratio, wheel ? phTurbo[0] : phBlower, clampd(exFlow / rushRef, 0, 1.2), ventNow(), wheel ? 1 : shut, (wheel ? pPlenum : suck) * 1e-5, std::sqrt(singing), wheel ? 1 : ratio};
     }
     bool alone = false;                              // hear only that
     // An oscilloscope that runs by the crank instead of the clock: what one cycle looks like at the valve of cylinder 1, at the end of its header and at the tailpipe.
@@ -473,7 +475,7 @@ private:
     double allow = 1, trim = 1, perBar = 0, mapLP = PATM, inLP = PATM, airLP = 0, fuelLP = 0, meet = 0, calmT = 0, rubs = 0;           // see stability()
     double bovGust = 1, bovPhase = 0, bovT = 0, bovAmp = 0, lastThr = 0, vent = 0;
     double phTurbo[2] = {0, 0.4}, solo = 0, singing = 0, motor = 0, phBlower = 0, phGear = 0, phStart = 0, phProp = 0;
-    OnePole bovLp, bovHp, propLp, propHp, roadLp, windLp, windHp, scrubLp;
+    OnePole propLp, propHp, roadLp, windLp, windHp, scrubLp;
     Biquad sq1, sq2, tread;
     double sqEnv = 0, clunk = 0;
     double wob = 0;
@@ -550,7 +552,7 @@ private:
         if (spec.pumpInjector) { head.bandpass(690, 1.1, SR); needle.bandpass(2150, 1.4, SR); }
         wobble.set(12); housing.bandpass(1000, 1.0, SR); tickLp.set(5500); knockHp.set(700); mechLp.set(9000); ringLp1.set(1000); ringLp2.set(1000);
         kOpen = lpCoef(25); kClose = lpCoef(spec.shiftTime < 0.1 ? 18 : 11);
-        bovLp.set(5200); bovHp.set(900); jetHp.set(1200); propLp.set(700); propHp.set(60);
+        jetHp.set(1200); propLp.set(700); propHp.set(60);
         roadLp.set(260); tread.bandpass(800, 0.7, SR); windLp.set(900); windHp.set(250); scrubLp.set(2600);
         sway.set(2.5); soft.set(2600); wet.set(3500); cheeks.bandpass(250, 1.1, SR);
         sq1.bandpass(815, 14, SR); sq2.bandpass(1240, 11, SR);
@@ -905,14 +907,14 @@ private:
                 bovGust = clampd(boost / (std::max(0.2, stock.boostBar) * 1e5), 1, 4);
                 bovT = bovLong(); bovPhase = 0;
                 bovAmp = clampd(boost / (spec.boostBar * 1e5), 0, 1);
-                if (spec.bov != Valve::Flutter) vent = 0.2 * turbo;
+                vent = 0.2 * turbo;
             }
             lastThr += (thrLP - lastThr) * DT * 9;
-            if (spec.bov == Valve::Flutter ? thr > 0.3 : thrLP > 0.3 && thrLP > lastThr) bovAmp -= bovAmp * DT / 0.04;      // the throttle is open again, the air has somewhere to go
+            if (thrLP > 0.3 && thrLP > lastThr) bovAmp -= bovAmp * DT / 0.04;      // the throttle is open again, the air has somewhere to go
             // The shaft gains speed with the boost, but nothing brakes it when you lift: it runs on for seconds. A compressor whose air
             // chops back and forth is braked harder. What is still turning when you step on the gas again fills the pipes at once.
             if (thr > 0.3 && turbo < std::min(gate, shaft)) turbo += (std::min(gate, shaft) - turbo) * DT / 0.15;
-            shaft = std::max(turbo, shaft - shaft * std::max(shaft, 0.25) * DT / (bovT > 0 && spec.bov == Valve::Flutter ? 1.1 : 2.4 * wheelDia() / 0.051));
+            shaft = std::max(turbo, shaft - shaft * std::max(shaft, 0.25) * DT / (2.4 * wheelDia() / 0.051));
             // The same boost takes a faster wheel the more air there is to move. It has weight, so that comes quickly under power and goes slowly after it.
             const double full = std::min(1.2, exFlow / rushRef); laden += (full - laden) * DT / (full > laden ? 0.15 : 2.5);
         } else if (spec.blown == Blown::Roots) {
@@ -1534,7 +1536,7 @@ private:
     }
 
     // ---- turbo, blow-off valve, supercharger, propeller ----------------------------------------
-    double bovLong() const { return spec.bov == Valve::Flutter ? 1.2 : 1.25 * std::sqrt(bovGust); }
+    double bovLong() const { return (spec.bov == Valve::Flutter ? 1.6 : 1.25) * std::sqrt(bovGust); }
     double vented() const { return bovLong() - bovT; }                // seconds since the blow-off valve opened
     double blowerSound() {
         if (muteExtras || spec.blown == Blown::None) return 0;
@@ -1546,28 +1548,15 @@ private:
             y = whistle(spinning(), topSpin, clampd(exFlow / rushRef, 0, 1.2), push);
             if (bovT > 0) {
                 bovT -= DT; if (bovT <= 0) puff = 0;
-                const double n = rng.bi(); double nz = bovLp.lp(n); nz = bovHp.hp(nz);
-                if (spec.bov != Valve::Flutter) {
-                    if (spec.bov == Valve::Hunting) { bovPhase += (17 - 4 * vented()) * DT; bovPhase -= std::floor(bovPhase); }      // spring and pressure near balance: the valve hunts, about 15 times a second
-                    // Air under pressure tears out through a gap a few millimetres wide: noise from a thousand hertz to the end of hearing, hardest in
-                    // the first moment. As the pressure falls it gets duller and its pitch sinks. It goes straight into the open, not through the airbox.
-                    const double p = ventNow(), first = std::exp(-vented() * 16);
-                    jetLp += (0.45 + 0.40 * p) * (n - jetLp);
-                    puff = (jetHp.hp(jetLp) * (0.55 + 0.45 * first) + 0.8 * plume.run(n, 2200 + 4400 * p, 0.35)) * p * std::pow(bovGust, 0.6) * (parts.intake || spec.vents || spec.bov != stock.bov ? 3.2 : 0.6);      // a factory valve lets the air back into the intake, so less of it gets out
-                } else {
-                    // Compressor surge, "stu-tu-tu". Nothing lets the air out, so it falls back through the wheel, a gulp at a time: the pipes
-                    // empty a little, the wheel catches, they fill, and it happens again, ten times a second and slower as the shaft runs down.
-                    // A gulp is mostly body: a rush of air that sinks as it slows, and the intake pipe that booms with it. The blades only add an edge.
-                    const double t = vented(), rate = 11 - 3 * std::min(1.0, t);
-                    bovPhase += rate * DT; bovPhase -= std::floor(bovPhase);
-                    const double gulp = std::exp(-bovPhase * 3.6) * (1 - std::exp(-bovPhase * 22)) * (1 - smooth01((bovPhase - 0.7) / 0.3)), fade = bovAmp * std::exp(-t * 1.1) * (1 - 0.3 * std::exp(-t * 14)) * std::min(1.0, bovT / 0.15);
-                    dull += 0.12 * (n - dull);
-                    const double rush = belly.run(dull, (1150 - 600 * bovPhase) * (0.7 + 0.3 * std::exp(-1.5 * t)), 0.8), boom = pipe.run(dull, 230 - 60 * bovPhase, 0.35);
-                    const double edge = nz * 0.10 + surge.run(n, 1.1 * spinning() * topSpin, 0.25) * 0.3;
-                    // More boost gulps harder. An open filter is close by, a factory airbox swallows most of it.
-                    const double bark = (rush * 13 + boom * 26 + edge) * 1.6 * std::pow(bovGust, 0.4) * gulp * fade;
-                    y += bark; puff = bark * (parts.intake || spec.vents ? 9.0 : 1.7);
-                }
+                const double n = rng.bi();
+                if (spec.bov == Valve::Flutter || spec.bov == Valve::Light) { bovPhase += (17 - 4 * vented()) * DT; bovPhase -= std::floor(bovPhase); }      // spring and pressure near balance: the valve hunts, about 15 times a second
+                // Air under pressure tears out through a gap a few millimetres wide: noise from a thousand hertz to the end of hearing, hardest in
+                // the first moment. As the pressure falls it gets duller and its pitch sinks. It goes straight into the open, not through the airbox.
+                const double p = ventNow(), first = std::exp(-vented() * 16);
+                jetLp += (0.45 + 0.40 * p) * (n - jetLp);
+                // A factory blow-off lets the air back into the intake, so less of it gets out.
+                const double heard = parts.intake || spec.vents || spec.bov != stock.bov ? 3.2 : 0.6;
+                puff = (jetHp.hp(jetLp) * (0.55 + 0.45 * first) + 0.8 * plume.run(n, 2200 + 4400 * p, 0.35)) * p * std::pow(bovGust, 0.6) * heard * (spec.bov == Valve::Flutter ? 1.4 : 1);
             }
         } else if (spec.rotors.type == Rotors::Wheel) {
             const double r = rpm() / stock.redline;
@@ -1613,7 +1602,7 @@ private:
         const double rim = std::sqrt(2 * 1005 * 298 * 0.5 * (std::pow(1 + std::max(0.15, spec.boostBar), 0.2857) - 1) / (0.72 * 0.65));
         tipMach = rim / 346; topSpin = rim / (PI * wheelDia());
     }
-    Turn sing, saw, song; Sweep hiss, surge, plume, belly, pipe; double jetLp = 0, dull = 0; OnePole jetHp; Pipe snout;
+    Turn sing, saw, song; Sweep hiss, plume; double jetLp = 0; OnePole jetHp; Pipe snout;
     double gust = 0, drift = 0, topSpin = 2000, tipMach = 1;
     double propSound() {
         if (muteExtras) return 0;

@@ -120,10 +120,10 @@ test('a blow-off valve bursts open, lingers and shuts', () => {
     console.log(`# blow-off of ${id}, 8 to 16 kHz against flat out, dB: ${burst.toFixed(0)}, ${held.toFixed(0)} after 0.2 s, ${linger.toFixed(0)} after 0.45 s, ${gone.toFixed(0)} after 1.1 s`); assert.ok(burst > 6 && held > burst - 9 && linger > burst - 16 && gone < burst - 12, `${id}: ${[burst, held, linger, gone].map((v) => v.toFixed(1))}`);
   }
 });
-test('full flutter is deeper than light flutter', () => {
-  // The level control rides along, so only the balance between low and high counts.
-  const kit = engines.find((e) => e.id === 'vw-cc').kits[1].tune, sum = (y, from, to) => { let t = 0; for (const at of [2400, 2400 + N]) { const p = spectrum(y, at); for (let i = Math.floor(from / hz); i < to / hz; i++) t += p[i]; } return 10 * Math.log10(t); };
-  const [none, light, full] = [0, 3, 2].map((bov) => { const c = start('vw-cc', { flywheel: 8, ...kit, bov }); c.set(GAS, 1); c.until((s) => s[S.rpm] > c.e.redline * 0.75, 12); c.set(GAS, 0); const y = c.hear(1); return [sum(y, 150, 1500), sum(y, 4000, 16000)]; });
-  const deep = ([low, high]) => low - high; console.log(`# 150 to 1500 Hz against 4 to 16 kHz, dB: ${deep(light).toFixed(0)} with light flutter, ${deep(full).toFixed(0)} with full, ${deep(none).toFixed(0)} with no valve`);
-  assert.ok(deep(full) > deep(light) + 10 && full[1] > none[1]);
+test('full flutter has the pitch of light flutter, hits harder and lingers', () => {
+  const kit = engines.find((e) => e.id === 'vw-cc').kits[1].tune, [light, full] = [3, 2].map((bov) => { const c = start('vw-cc', { flywheel: 8, ...kit, bov }); c.set(GAS, 1); c.until((s) => s[S.rpm] > c.e.redline * 0.75, 12); c.set(GAS, 0);
+    const y = c.hear(1), p = spectrum(y, 3000), loud = (from) => { const q = spectrum(y, from * RATE); let t = 0; for (let i = Math.floor(3000 / hz); i < 16000 / hz; i++) t += q[i]; return 10 * Math.log10(t); };
+    let a = 0, b = 0; for (let i = Math.floor(3000 / hz); i < 16000 / hz; i++) { a += p[i] * i * hz; b += p[i]; } return { pitch: a / b, early: loud(0.05), late: loud(0.45) }; });
+  console.log(`# light and full flutter, 3 to 16 kHz: ${JSON.stringify([light, full], (k, v) => (typeof v === 'number' ? +v.toFixed(1) : v))}`); const more = (k) => full[k] - light[k];
+  assert.ok(Math.abs(full.pitch / light.pitch - 1) < 0.1 && more('early') > 1 && more('early') < 5 && more('late') > more('early'));
 });
