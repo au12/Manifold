@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Android: the static is dealt with at its likely cause.** A phone moves work between slow and fast cores. When a big engine sat on a slow one for a moment, its sound wasn't ready in time, and each time was a crack: more of them the more cylinders. The sound is now worked out ahead of time by a thread of its own, which keeps 30 ms ready, asks Android for a core that is fast enough, and keeps up to 160 ms when a phone needs it. Should it still run out, the sound fades out and in instead of cracking. Pedals answer about 30 ms later than before, and the picture and the vibration keep in step with the sound.
+- **In the browser on a phone or tablet,** over https, 80 ms of sound are kept ready, for the same reason.
+
+### Changed
+
+- **Big engines sound like engines on a phone's own speaker.** It can't play the low notes, which are nearly all of a V8 at low revs, and what was left was mostly roughness and hiss. The Android and iPhone apps now play the overtones of those notes instead, and your ear fills in the rest. Headphones, other speakers and recordings are untouched. Settings, Sound, Fuller phone speaker switches it off.
+- **The simulation takes about a tenth less work** and gives exactly the same sound.
+
 ## v2.5.0 — 2026-12-25
 
 Turbos and superchargers sound like the real ones now, a supercharged Mini joins, every engine has its own picture, and the look at how the sound is made is told anew. Version 2.4.1 was skipped: what was meant for it is in here.

@@ -726,8 +726,9 @@ private:
     }
     // Opening of a valve (smooth cam) or port (quick, square-ish) at an angle, 0..1.
     double opening(double ph, double open, double close) const {
+        if (ph <= open || ph >= close) return 0;                           // most of the time, and a division is dear
         const double u = (ph - open) / (close - open);
-        if (u <= 0 || u >= 1) return 0;
+        if (u >= 1) return 0;
         return spec.kind == Kind::FourStroke ? valveArea(u) : std::sqrt(std::sin(PI * u));
     }
 
@@ -1465,9 +1466,9 @@ private:
     void valveTicks(Cylinder& c, double a) {
         const double prev = c.lastPh < 0 ? c.lastPh + 720 : c.lastPh;
         if (spec.kind != Kind::FourStroke) return;
-        const double r = rpm() / spec.redline, loud = spec.diesel || spec.plain ? (0.25 + r) * (0.25 + r) : 0.21 + 0.1 * r * r;
-        if (prev < spec.ivc && a >= spec.ivc) tick += loud * (0.7 + 0.5 * rng.uni());
-        if (prev < spec.evc && a >= spec.evc && prev > 90) tick += loud * (0.5 + 0.5 * rng.uni());
+        const auto loud = [&] { const double r = rpm() / spec.redline; return spec.diesel || spec.plain ? (0.25 + r) * (0.25 + r) : 0.21 + 0.1 * r * r; };
+        if (prev < spec.ivc && a >= spec.ivc) tick += loud() * (0.7 + 0.5 * rng.uni());
+        if (prev < spec.evc && a >= spec.evc && prev > 90) tick += loud() * (0.5 + 0.5 * rng.uni());
         if (spec.direct && fuelCut < 0.5 && ((prev < 430 && a >= 430) || (rpm() < 2.5 * spec.idle && prev < 640 && a >= 640))) squirt += 0.8 + 0.4 * rng.uni();     // twice a cycle when slow
     }
     void stepMechanical(double knock, double& mech) {
