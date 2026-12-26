@@ -10,7 +10,7 @@
 namespace {
 struct Eye { float vp[16], eye[4], sun[4]; };
 struct Piece { float model[16], color[4], hot[4], how[4], wave[8], g[32]; };
-struct Turn { float px[2], ink, share, flash, pad; };
+struct Instant { float px[2], ink, share, flash, pad; };
 struct Last { float px[2], ink, ghost, reveal, pad; };
 struct Loaded { std::weak_ptr<draw::Mesh> of; id<MTLBuffer> points, order; NSUInteger n; };
 void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2] = float(v.z); to[3] = 0; }
@@ -111,7 +111,7 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
             const int right = r[0] + r[2], bottom = spot.ih - r[1];
             e = [self pass:b to:@[kC, kN, kE] depth:kD keep:NO by:0 width:right height:bottom]; only(e, r); [e setDepthStencilState:copies]; quad(e, deep, {tD}); solids(e, s.quick[k]); [e endEncoding];
             e = [self pass:b to:@[kE] depth:nil keep:YES by:0 width:right height:bottom]; only(e, r); gas(e, s.quick[k], kD);
-            e = [self pass:b to:@[mC, mE, mI] depth:nil keep:k || fresh < 1 by:0 width:right height:bottom]; only(e, c); [e setBlendColorRed:0 green:0 blue:0 alpha:k ? 1 : 1 - fresh]; const Turn t{{px[0], px[1]}, 0.85f, fresh / float(s.moments), float(s.flash), 0}; [e setFragmentBytes:&t length:sizeof t atIndex:0]; quad(e, adds, {kC, kN, kE, kD, sD}); [e endEncoding];
+            e = [self pass:b to:@[mC, mE, mI] depth:nil keep:k || fresh < 1 by:0 width:right height:bottom]; only(e, c); [e setBlendColorRed:0 green:0 blue:0 alpha:k ? 1 : 1 - fresh]; const Instant t{{px[0], px[1]}, 0.85f, fresh / float(s.moments), float(s.flash), 0}; [e setFragmentBytes:&t length:sizeof t atIndex:0]; quad(e, adds, {kC, kN, kE, kD, sD}); [e endEncoding];
         }
         e = [self pass:b to:@[tE] depth:nil keep:YES by:0]; quad(e, merge, {mC, mE}); [e endEncoding];
     } else summed = {};

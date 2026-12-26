@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -133,6 +133,12 @@ test('the iPhone\'s shaders have the web\'s numbers', async () => {
   const { SHADERS } = await import('../web/public/js/gl.js'), msl = readFileSync(join(root, 'apps/ios/Manifold/Sources/Shaders.h'), 'utf8'), numbers = (t) => (t.replace(/#version.*/, '').match(/(?<![\w.])(?:\d*\.\d+|\d+\.(?!\d))/g) || []).map(Number);
   const part = (name) => { const at = msl.indexOf(`//${name}\n`); assert.ok(at > 0, name); const body = msl.slice(at + name.length + 3); return numbers(body.slice(0, body.search(/\n\/\/[A-Z]+\n/))); };
   for (const name of ['FS', 'SHELL', 'GLOW', 'GAS', 'BLUR', 'MERGE']) assert.deepEqual(part(name), numbers(SHADERS[name]), name); for (const name of ['MOMENT', 'FINAL']) assert.deepEqual([...part('LINES'), ...part(name)], numbers(SHADERS[name]), name);        // these two begin with how a line is found
+});
+// Only a Mac compiles that file, and the engine's code is included in it: a name that both have stops the build there.
+test('the iPhone\'s picture has no name the engine\'s code has too', async () => {
+    const names = (text) => [...text.matchAll(/^(?:struct|class|enum(?: class)?) (\w+)[^;\n]*\{/gm)].map((m) => m[1]), files = ['core', 'apps/phone'].flatMap((d) => readdirSync(join(root, d)).filter((f) => f.endsWith('.hpp')).map((f) => join(d, f)));
+    const theirs = new Set(files.flatMap((f) => names(readFileSync(join(root, f), 'utf8')))), own = names(readFileSync(join(root, 'apps/ios/Manifold/Sources/Picture.mm'), 'utf8'));
+    assert.ok(own.length > 3 && theirs.has('Engine')); assert.deepEqual(own.filter((n) => theirs.has(n)), []);
 });
 test('and give the web\'s colours, wherever the light falls', async () => {
   const { SHADERS } = await import('../web/public/js/gl.js'), rows = await compareShaders(SHADERS, readFileSync(join(root, 'apps/ios/Manifold/Sources/Shaders.h'), 'utf8'), join(root, 'build/phone'), cxx);
