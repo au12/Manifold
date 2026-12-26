@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased, for 2.5.0
+## Unreleased
 
 ### Added
 
 - **Mini Cooper S R53, the supercharged one of 2006.** Its small Roots blower turns twice as fast as the crank and screams near the redline. It has its own gearing, weight and exhaust, and the blower hangs low on the front of the engine, where it does in the car.
+- **The Fart Engine has been taken seriously.** Its exhaust now ends in a whoopee cushion, which fills, sags and flaps with the simulation, best seen in slow motion. The gas lets one out, and no two are alike. The brake holds it in, and the longer you hold, the worse it gets. Left alone, it lets one slip now and then. Under Build it has a menu of its own: six maps, from Beans to Chili night, and sliders for lunch, tension and moisture. The demo gives a short recital.
 
 ### Changed
 
@@ -12,27 +13,22 @@
 - **Every supercharger has its own whine.** The Hellcat's twin screws, the Mini's small Roots, the gasser's big one with its toothed belt and the Spitfire's gear-driven wheel each turn at their own ratio, with their own rotors. The note follows the crank exactly.
 - **Lift, and the whine drops away.** The engine pulls a vacuum behind the shut throttle. On the Mini that vacuum opens a valve around the supercharger, and on the Hellcat the computer opens it. The whine comes back when you press the gas. The gasser has no such valve.
 - **A smaller pulley spins the supercharger faster in the picture too,** and the turbo in the picture turns as fast as the one you hear.
-
-## Unreleased
-
-### Added
-
-- **The Fart Engine has been taken seriously.** Its exhaust now ends in a whoopee cushion, which fills, sags and flaps with the simulation, best seen in slow motion. The gas lets one out, and no two are alike. The brake holds it in, and the longer you hold, the worse it gets. Left alone, it lets one slip now and then. Under Build it has a menu of its own: six maps, from Beans to Chili night, and sliders for lunch, tension and moisture. The demo gives a short recital.
-
-### Changed
-
-- **A new engine list.** Every engine has its own picture, drawn from the model you see running: a V8 looks like a V8, a rotary like a rotary, with its own turbos, carburettors and exhaust, and the paint the real one is known for. The cards have more room, each group says how many it holds, and the list opens at the engine you have.
-- **The arrows for the next and previous engine stay put.** They used to move with the length of the engine's name. Now you can keep pressing in one spot.
+- **How the sound is made, told anew.** You start the engine and hear it first, then slow it down and follow one cylinder through intake, compression, combustion and exhaust. The flame grows from the plug as a thin blue sheet with curling golden flames behind it, as far as the simulation has burnt the charge. The last pages follow the pressure pulse through the exhaust, then speed the clock up from slow motion to real time until the single pulses are a note. You see the very wave that goes to your speakers, and each page has one sum with the engine's own numbers.
+- **Take the muffler off while it runs,** on the last page of that walk, and hear and see what the pipe does. There is no sound file to swap, only a pipe in the simulation.
 - **The air in the cylinders never stands still.** It streams in past the valve, winds up into a spiral and keeps turning while the piston turns around at the bottom. As the piston squeezes it flat, it spins faster.
 - **Spark and fire are clearer, most of all in slow motion.** The spark comes first and lights up the plug, the valves and the piston. The flame starts as a crisp, folded sheet of blue, and golden tongues with dark gaps between them follow. What is left streams to the exhaust valve in streaks, and its pattern no longer jumps when that valve opens.
 - **Zoom in on the fire.** Zooming in now goes to the cylinders that face you, and up to three times closer, so you can watch the air curl and the flame spread. Until now it went to the middle of everything, and the cylinders slid off the screen. Slow motion reminds you of it. The engine fades out behind the instruments meanwhile, so you can still read them.
 - **Slow goes down to 1,000 times.** Until now it stopped at 200. A spark lasts two seconds there, and you can follow its arcs.
-- **How the sound is made, told anew.** You start the engine and hear it first, then slow it down and follow one cylinder through intake, compression, combustion and exhaust. The flame grows from the plug as a thin blue sheet with curling golden flames behind it, as far as the simulation has burnt the charge. The last pages follow the pressure pulse through the exhaust, then speed the clock up from slow motion to real time until the single pulses are a note. You see the very wave that goes to your speakers, and each page has one sum with the engine's own numbers.
-- **Take the muffler off while it runs,** on the last page of that walk, and hear and see what the pipe does. There is no sound file to swap, only a pipe in the simulation.
+- **A new engine list.** Every engine has its own picture, drawn from the model you see running: a V8 looks like a V8, a rotary like a rotary, with its own turbos, carburettors and exhaust, and the paint the real one is known for. The cards have more room, each group says how many it holds, and the list opens at the engine you have.
+- **The arrows for the next and previous engine stay put.** They used to move with the length of the engine's name. Now you can keep pressing in one spot.
+- **The K04 kits are for the Volkswagen CC only,** the car with the first EA888. That is the engine they were built for.
 
 ### Fixed
 
 - **Turning a phone.** The engine keeps its size and glides to its new place. It used to drop to half its size and swell again, or jump out over the edge when the phone was turned upright. On iPhone it was also squashed while the screen turned.
+- **Undo stays with its engine.** Pressing Undo after switching to another engine could put one car's build on the next, a K04 on a Golf included. The dyno no longer shows the last engine's power for a moment either, and a pipe size you just changed stays where you changed it.
+- **Put every engine back to stock** also refreshes the Build panel when it is open.
+- **Guess the engine** on phones can't start a round just after you closed it.
 
 ## v2.4.0 — 2026-12-25
 
