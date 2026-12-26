@@ -30,9 +30,12 @@ struct Root: View { let m: Machine; @State private var parcel: Parcel?; @State p
         .sheet(item: $parcel) { Share(things: $0.things).presentationDetents([.medium, .large]) }
         .onChange(of: owed) { _, now in if now, let u = m.collect() { share([u]) } }
         .onChange(of: m.settings) { if m.store.tilt { lean.start(m) } else { lean.stop() } }
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true; if beat == nil { beat = Beat(m) }; lean.start(m) }
+        .onChange(of: lit, initial: true) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
+        .onAppear { if beat == nil { beat = Beat(m) }; lean.start(m) }
         .onChange(of: calm, initial: true) { _, less in m.setting { $0.still = less } }
     }
+    /// The screen stays on while there is something to see or hear.
+    private var lit: Bool { !m.paused && (m.on || m.recording || m.page == .tour) }
     /// You are back, and there is a recording that ended when you left.
     private var owed: Bool { m.kept != nil && m.page != .tour && !m.paused && phase == .active }
     private func share(_ things: [Any]) { parcel = Parcel(things: things) }
