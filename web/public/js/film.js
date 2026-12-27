@@ -81,10 +81,10 @@ export class Film {
     }
     g.far = Math.log(g.far * v[NEAR]); return g;
   }
-  // The corners of the boxes of some groups. Of two turbos only the one on your side counts.
+  // The corners of the boxes of some groups. Of two turbos only the one on your side counts, and of four the outer one there.
   boxes(m, fit, open) {
     const out = []; for (const it of m.items) {
-      if (!(BIT[it.part] & fit) || it.layer === 'glow' || it.layer === 'gas' || (it.bank ?? m.near) !== m.near) continue; const b = it.mesh.box, h = it.home, o = it.apart || ZERO; if (b[0] > b[3]) continue;
+      if (!(BIT[it.part] & fit) || it.layer === 'glow' || it.layer === 'gas' || (it.bank ?? m.near) !== m.near || it.inner) continue; const b = it.mesh.box, h = it.home, o = it.apart || ZERO; if (b[0] > b[3]) continue;
       for (let c = 0; c < 8; c++) { const x = b[c & 1 ? 3 : 0], y = b[c & 2 ? 4 : 1], z = b[c & 4 ? 5 : 2]; for (let k = 0; k < 3; k++) out.push(h[k] * x + h[4 + k] * y + h[8 + k] * z + h[12 + k] + o[k] * open); }
     } return out;
   }
@@ -117,7 +117,7 @@ export class Film {
     const m = st.model, B = m.B, keep = s[KEEP], one = s[AT] === CYLINDER, g = this.g0, aim = [g.x, g.y, g.z], b = this.back, slip = this.have.off || (this.want?.off && !this.want.engine.off && this.want.engine === this.have.engine) ? 1 : 0; this.slip.to(slip, 5.5, dt);
     GROUPS.forEach((k, i) => { const q = this.gone[i], to = keep < 0 || keep & (1 << i) ? 0 : 1; if (cut) q.set(to); else q.to(to, to ? 4.2 : 5, dt); });
     for (const it of m.items) {
-      const own = s[AT] > CYLINDER && !s[WAYS] ? it.bank !== undefined && it.bank !== m.near : one && (it.part === 'Manifold' ? it.cyl !== 0 : it.name === 'camshaft' && this.other(m, it)), q = this.gone[own ? 0 : GROUPS.indexOf(it.part)], f = q.x; let off = false; if (f < 0.0005) it.way = null;
+      const own = s[AT] > CYLINDER && !s[WAYS] ? (it.bank !== undefined && it.bank !== m.near) || it.inner : one && (it.part === 'Manifold' ? it.cyl !== 0 : it.name === 'camshaft' && this.other(m, it)), q = this.gone[own ? 0 : GROUPS.indexOf(it.part)], f = q.x; let off = false; if (f < 0.0005) it.way = null;
       else { if (!it.way) { const x = it.mesh.box, h = it.home, p = [0, 1, 2].map((k) => h[12 + k] + (h[k] * (x[0] + x[3]) + h[4 + k] * (x[1] + x[4]) + h[8 + k] * (x[2] + x[5])) / 2 - aim[k]), deep = dot(p, b); let side = mad(p, b, -deep), l = Math.hypot(...side); if (l < B * 0.1) { side = mad(it.out, b, -dot(it.out, b)); l = Math.hypot(...side); } const far = l < 0.01 ? 0 : 26 * B / l; it.way = mad([side[0] * far, side[1] * far, side[2] * far], b, deep > B ? 0 : -28 * B); } off = f * Math.hypot(...it.way) > AWAY * B; }
       const go = it.go ||= [0, 0, 0]; for (let k = 0; k < 3; k++) go[k] = it.way ? it.way[k] * f : 0; if (it.part === 'Muffler' && this.slip.x > 0.0005) { const d = this.pipe(m), l = this.slip.x * 9 * B; for (let k = 0; k < 3; k++) go[k] += d[k] * l; off ||= this.slip.x > 0.97; } if (it.off && !off) it.hide = false; it.off = off;
     }
@@ -135,7 +135,7 @@ export class Film {
     }
     const bits = v[WAYS], l = m.ways || {}, ways = [bits & 1 && l.air, bits & 4 ? l.loop : bits & 2 ? l.gas : bits & 1 && l.pair]; for (let q = 0; q < 2; q++) { const k = TAGS * 3 + q * (POINTS * 2 + 1), w = ways[q]; to[k + POINTS * 2] = 0; if (!w) continue; let ok = true; for (let j = 0; j < POINTS; j++) ok = on(w[j], k + j * 2) && ok; to[k + POINTS * 2] = ok ? clamp(1.4 - this.speed) * clamp(1 - this.c.open.x * 5) * this.shade * (this.via > 0 ? 0 : 1) * (q && bits & 4 ? this.flap : 1) : 0; }
   }
-  find(m, { names, e }) { for (const n of names) { const l = m.items.filter((it) => it.name === n && !it.off && (it.cyl ?? 0) === 0 && (e === undefined || it.e === e) && (it.bank ?? m.near) === m.near); if (l.length) return l; } return null; }
+  find(m, { names, e }) { for (const n of names) { const l = m.items.filter((it) => it.name === n && !it.off && (it.cyl ?? 0) === 0 && (e === undefined || it.e === e) && (it.bank ?? m.near) === m.near && !it.inner); if (l.length) return l; } return null; }
   // The line from the eye to the part, against the boxes of the parts that nobody can see through.
   behind(m, eye, p, list) {
     const into = list[0].name === 'wheel' && this.back[0] < -0.75;        // you can see a compressor's wheel through its mouth

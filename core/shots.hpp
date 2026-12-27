@@ -31,6 +31,7 @@ inline Shot shot(int page, double shown, double slid, bool switched, const Engin
     const auto only = [&](std::initializer_list<Of> keep, std::initializer_list<Of> fit) { v[Shot::KEEP] = mask(keep); v[Shot::FIT] = mask(fit); v[Shot::DIAL] = 0; };
     const auto cylinder = [&](double wide, double tall, double secs, double yaw = 0, double aside = 0) { look(Cylinder, yaw, 0.03, secs, 1); v[Shot::WIDE] = wide; v[Shot::TALL] = tall; v[Shot::ASIDE] = aside; v[Shot::KEEP] = mask({One, Train, Manifold}); v[Shot::DIAL] = 0; };
     const bool turbo = s.blown == Blown::Turbo;
+    double run = 0; for (const auto& c : s.cyl) run += c.headerLen / static_cast<double>(s.cyl.size()); const char* const pipes = turbo || (run < 4 * std::cbrt(4e-3 * s.liters / static_cast<double>(s.cyl.size()) * s.boreStroke / PI) && s.cyl.size() > 2) ? "Exhaust manifold" : "Exhaust header";      // a short casting, or a pipe of its own for each cylinder
     switch (page) {
         // It flies together out of its parts, close by, while the camera draws back.
         case 0: if (shown < 0.45) { look(Whole, -0.35, 0.10, 2.2, 0); v[Shot::NEAR] = 1.3; v[Shot::EXPLODE] = 1; } else { look(Whole, 0.62, 0.24, 2.4, 0); v[Shot::ORBIT] = 0.05; } break;
@@ -39,8 +40,8 @@ inline Shot shot(int page, double shown, double slid, bool switched, const Engin
         case 2: cylinder(3.5, 3.3, 2.0, -0.10, -0.15); o.name(0, IntakeValve, "Intake valve"); o.name(1, Piston, "Piston"); o.name(2, Rod, "Connecting rod"); break;
         case 3: cylinder(2.7, 2.7, 1.0); o.name(0, IntakeValve, "Intake valve"); o.name(1, ExhaustValve, "Exhaust valve"); o.name(2, Piston, "Piston"); o.name(3, Rod, "Connecting rod"); break;
         case 4: cylinder(2.7, 2.6, 1.0, 0.06); o.name(0, Plug, "Spark plug"); o.name(1, Piston, "Piston"); o.name(2, Rod, "Connecting rod"); break;
-        case 5: cylinder(3.6, 3.3, 1.3, 0.16, 0.35); o.name(0, ExhaustValve, "Exhaust valve"); o.name(1, Piston, "Piston"); o.name(2, Header, "Exhaust manifold"); break;
-        case 6: look(Pipes, 0.80, 0.24, 2.2, 2); o.name(0, Header, "Exhaust manifold"); o.name(1, Cat, "Catalytic converter"); o.name(2, Resonator, "Resonator"); o.name(3, Can, "Muffler"); break;
+        case 5: cylinder(3.6, 3.3, 1.3, 0.16, 0.35); o.name(0, ExhaustValve, "Exhaust valve"); o.name(1, Piston, "Piston"); o.name(2, Header, pipes); break;
+        case 6: look(Pipes, 0.80, 0.24, 2.2, 2); o.name(0, Header, pipes); o.name(1, Cat, "Catalytic converter"); o.name(2, Resonator, "Resonator"); o.name(3, Can, "Muffler"); break;
         case 7: look(Whole, 0.62, 0.22, 1.6, 2); break;                 // and still: nothing may move but the engine, while the clock runs faster
         case 8: look(Pipes, 1.02, 0.28, 1.5, 2); if (!switched) o.name(0, Can, "Muffler"); break;
         // The turbo by itself. Together you see its housings, and apart the wheels that were in them.

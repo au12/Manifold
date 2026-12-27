@@ -96,10 +96,10 @@ private:
         }
         g[GFAR] = std::log(g[GFAR] * v[Shot::NEAR]); return g;
     }
-    // The corners of the boxes of some groups. Of two turbos only the one on your side counts.
+    // The corners of the boxes of some groups. Of two turbos only the one on your side counts, and of four the outer one there.
     static std::vector<V3> boxes(const Model& m, int fit, double open) {
         std::vector<V3> out; each(m, [&](const Item& it) {
-            const auto& b = it.mesh->box; if (!(fit >> static_cast<int>(it.part) & 1) || it.layer == Layer::Glow || it.layer == Layer::Gas || (it.bank >= 0 && it.bank != m.near) || b[0] > b[3]) return;
+            const auto& b = it.mesh->box; if (!(fit >> static_cast<int>(it.part) & 1) || it.layer == Layer::Glow || it.layer == Layer::Gas || (it.bank >= 0 && it.bank != m.near) || it.inner || b[0] > b[3]) return;
             for (int k = 0; k < 8; ++k) out.push_back(put(it.home, {b[k & 1 ? 3 : 0], b[k & 2 ? 4 : 1], b[k & 4 ? 5 : 2]}) + it.apart * open);
         }); return out;
     }
@@ -111,7 +111,7 @@ private:
         const double B = m.B, slot = s.v[Shot::KEEP]; const int keep = static_cast<int>(slot); const bool one = s.v[Shot::AT] == shots::Cylinder, single = s.v[Shot::AT] > shots::Cylinder && s.v[Shot::WAYS] == 0; const V3 aim{g0[GX], g0[GY], g0[GZ]}, b = back; slip.to(bare ? 1 : 0, 5.5, dt);
         for (int i = 0; i < shots::GROUPS; ++i) { const double to = slot < 0 || keep >> i & 1 ? 0 : 1; if (cut) gone[i].set(to); else gone[i].to(to, to > 0 ? 4.2 : 5, dt); }
         each(m, [&](Item& it) {
-            const std::string_view name = it.name; const bool own = single ? it.bank >= 0 && it.bank != m.near : one && (it.part == Group::Manifold ? it.cyl != 0 : name == "camshaft" && std::fabs(dot(put(it.home, mid(it)) - m.place[0].o, m.place[0].ex)) > B * 1.3);      // of the cylinder only its own pipe, and not the camshaft of the other row
+            const std::string_view name = it.name; const bool own = single ? (it.bank >= 0 && it.bank != m.near) || it.inner : one && (it.part == Group::Manifold ? it.cyl != 0 : name == "camshaft" && std::fabs(dot(put(it.home, mid(it)) - m.place[0].o, m.place[0].ex)) > B * 1.3);      // of the cylinder only its own pipe, and not the camshaft of the other row
             const double f = gone[own ? 0 : static_cast<int>(it.part)].x; bool off = false; if (f < 0.0005) it.sent = false;
             else {
                 if (!it.sent) { const V3 p = put(it.home, mid(it)) - aim; const double deep = dot(p, b); V3 side = mad(p, b, -deep); double l = len(side); if (l < B * 0.1) { side = mad(it.out, b, -dot(it.out, b)); l = len(side); } it.way = mad(side * (l < 0.01 ? 0 : 26 * B / l), b, deep > B ? 0 : -28 * B); it.sent = true; }
@@ -128,7 +128,7 @@ private:
         using namespace shots; static const std::array<std::vector<const char*>, SPOTS> names{{{}, {}, {}, {"piston"}, {"rod"}, {"plug"}, {"crank"}, {"header", "log"}, {"cat"}, {"resonator"}, {"muffler", "can"}, {"compressor"}, {"wheel"}, {"core"}, {"turbine"}, {"hotwheel"}, {"shaft"}, {"actuator"}, {"diverter"}, {"throttle"}, {"plenum"}, {"charge"}, {"filter", "airbox"}, {"lobe"}, {"gear"}, {"snout"}, {"disc", "bypass"}, {"blower"}, {"belt"}}};
         if (at <= None || at >= SPOTS) return nullptr;
         if (at == IntakeValve || at == ExhaustValve) { for (const auto& v : m.valves) if (v.e == (at == ExhaustValve) && v.c->i == 0) return v.it->off ? nullptr : v.it; return nullptr; }
-        for (const char* n : names[at]) { const Item* o = nullptr; each(m, [&](const Item& it) { if (!o && std::string_view(it.name) == n && !it.off && it.cyl <= 0 && (it.bank < 0 || it.bank == m.near)) o = &it; }); if (o) return o; } return nullptr;
+        for (const char* n : names[at]) { const Item* o = nullptr; each(m, [&](const Item& it) { if (!o && std::string_view(it.name) == n && !it.off && it.cyl <= 0 && (it.bank < 0 || it.bank == m.near) && !it.inner) o = &it; }); if (o) return o; } return nullptr;
     }
     // The middle of a part where it is now. A belt has nothing there: it is named where it runs round the crankshaft's pulley. And a compressor has its wheel there, so it is named at its volute.
     static V3 middle(const Item& it) { V3 p = mid(it); const std::string_view n = it.name; if (n == "belt") { p.x = 0; p.y = it.mesh->box[1]; } else if (n == "compressor") p.y = mix(p.y, it.mesh->box[4], 0.75); return put(it.m, p); }
