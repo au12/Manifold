@@ -106,8 +106,8 @@ test('in the walk the camera flies the same way as on the web, the same parts le
     row.at.forEach((q, k) => {
       const where = `${row.id}, picture ${k}, page ${q.page}`, near = (a, b, most, what) => { const d = Math.abs(a - b) / Math.max(1, Math.abs(a)); worst = Math.max(worst, d); assert.ok(d < most, `${where}: ${what} is ${a} on the web, ${b} here`); };
       f.area = q.flat ? { x: 330, y: 60, w: 500, h: 270 } : { x: 12, y: 90, w: 366, h: 380 }; st.size(...(q.flat ? [844, 390] : [390, 844]), 2, f.area); f.shot.set(q.shot); f.have.off = !!q.bare; if (f.page !== q.page) { f.page = q.page; f.drawn = [0, 0, 1]; } if (q.drag) f.drag(-30, 10); f.calm = false; f.shade = Math.min(1, f.shade + q.dt * 4);
-      st.cam = f.aim(st, q.dt); m.update({ deg: 0, heat: 0, load: 0, fuel: 0, late: 0, spool: 0, vent: 0, blow: 0, rock: 0, explode: f.explode, open: f.opened, close: f.glass, flap: f.flap }, q.dt); f.note(to, f.shot);
-      st.cam.vp.forEach((v, i) => near(v, q.vp[i], 2e-3, `number ${i} of the camera`)); assert.equal(m.items.filter((it) => it.off).length, q.off, `${where}: parts out of sight`); near(m.items.reduce((t, { go: g }) => t + (g ? Math.abs(g[0]) + 2 * Math.abs(g[1]) + 3 * Math.abs(g[2]) : 0), 0), q.gone, 1e-3, 'how far the parts have gone');
+      f.cam = f.aim(st, q.dt); m.update({ deg: 0, heat: 0, load: 0, fuel: 0, late: 0, spool: 0, vent: 0, blow: 0, rock: 0, explode: f.explode, open: f.opened, close: f.glass, flap: f.flap }, q.dt); f.note(to, f.shot);
+      f.cam.vp.forEach((v, i) => near(v, q.vp[i], 2e-3, `number ${i} of the camera`)); assert.equal(m.items.filter((it) => it.off).length, q.off, `${where}: parts out of sight`); near(m.items.reduce((t, { go: g }) => t + (g ? Math.abs(g[0]) + 2 * Math.abs(g[1]) + 3 * Math.abs(g[2]) : 0), 0), q.gone, 1e-3, 'how far the parts have gone');
       to.forEach((v, i) => { const s = i < 12 ? i % 3 === 2 : (i - 12) % 49 === 48; if (i > 11 && !s && !to[i < 61 ? 60 : 109]) return; near(v, q.to[i], s ? 0.02 : 5e-3, `number ${i} of the places`); if (s && i < 12) names += v; }); n++;
     });
   }

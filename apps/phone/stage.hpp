@@ -98,7 +98,7 @@ public:
     double flash = 1, fresh = 1;                                                     // how much brighter than iron a flash is; how much of what turns is from this picture, 1 is all of it, less leaves a trace of the ones before
     enum { YAW, PITCH, AT_X, AT_Y, AT_Z, DIST, MID_X, MID_Y, LOW, RADIUS, FIRE, BORE, PLACES }; using Stand = std::array<double, PLACES>;      // where the camera stands, and the dial under what it looks at. FIRE: whether zooming in goes to it, BORE: how much of the space a cylinder takes from 1 away
     const Stand& stand() const { return want; }
-    struct Lent { bool on = false, still = false, steady = false, loose = false; double explode = 0, open = 0, glass = 0, dial = 1, flap = 0, angle = -1; } film;      // while the walk has it, see film.hpp. still: it doesn't rock on its mounts, steady: its fires don't flicker, loose: the picture turns by itself and slower than the engine, angle: where the crank is
+    struct Lent { bool on = false, still = false, steady = false, loose = false; double explode = 0, open = 0, glass = 0, dial = 1, flap = 0, angle = -1; Camera cam; } film;      // while the walk has it, see film.hpp. still: it doesn't rock on its mounts, steady: its fires don't flicker, loose: the picture turns by itself and slower than the engine, angle: where the crank is
     void resume(const Stand& s) { now = s; now[YAW] = std::remainder(now[YAW], TURN); now[PITCH] = clamp(now[PITCH], 0, 1.2); now[FIRE] = 0; lens = 1; aimed = true; }      // it goes on from there
     double line() const { return std::max(1.0, scale() * 0.62); }
     double scale() const { return std::min(density, 2.0) * quality; }
@@ -257,7 +257,7 @@ private:
     // Zooming in goes to the fire: to the middle of the cylinders, and of those most of all to the ones that face you.
     V3 fire(V3 b) const { V3 p{}; double sum = 0; for (V3 f : model->fires) { const double w = std::exp(2.5 * (f.x * b.x + f.y * b.y + f.z * b.z)); p = p + f * w; sum += w; } return p * (1 / sum); }
     void aim(double dt) {
-        if (film.on) return;                                                         // the walk has the camera: film.hpp
+        if (film.on) { cam = film.cam; return; }                                     // the walk has the camera: film.hpp
         const Rect a = area.w > 1 ? area : Rect{0, 0, across, down}; const std::array<double, 9> key{a.x, a.y, a.w, a.h, across, down, static_cast<double>(view), secret ? 1.0 : 0.0, redline};
         if (boxes.empty() || boxed != view) { collect(); wanted = {}; } if (key != wanted) { solve(a); wanted = key; }
         const double q = ease(dt, 4.2), far = mix(lens * now[DIST], want[DIST], q); if (aimed) for (int k = 0; k < PLACES; ++k) now[k] = mix(now[k], want[k], q); else now = want;

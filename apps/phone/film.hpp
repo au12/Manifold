@@ -59,17 +59,17 @@ public:
             speed = std::fabs(c[FAR].v) + std::fabs(c[YAW].v) + std::fabs(c[PITCH].v) + std::fabs(c[OPEN].v); part(m, s, cut, dt);
         }
         st.now = {c[YAW].x, c[PITCH].x, c[X0].x, c[Y0].x, c[Z0].x, std::exp(c[FAR].x), c[SX].x, c[SY].x, c[LOW].x, c[RADIUS].x, 0, 1}; st.lens = 1; st.aimed = true;
-        st.cam = rolled({c[X0].x, c[Y0].x, c[Z0].x}, c[YAW].x + c[TURN_YAW].x, clamp(c[PITCH].x + c[TURN_PITCH].x, -1.4, 1.45), std::exp(c[FAR].x + c[ZOOM].x), 2 * std::atan(TAN * st.H / st.down), st.W / st.H, c[SX].x * st.nearer.x * st.across / st.W, c[SY].x * st.nearer.y * st.down / st.H, c[ROLL].x);
+        st.film.cam = rolled({c[X0].x, c[Y0].x, c[Z0].x}, c[YAW].x + c[TURN_YAW].x, clamp(c[PITCH].x + c[TURN_PITCH].x, -1.4, 1.45), std::exp(c[FAR].x + c[ZOOM].x), 2 * std::atan(TAN * st.H / st.down), st.W / st.H, c[SX].x * st.nearer.x * st.across / st.W, c[SY].x * st.nearer.y * st.down / st.H, c[ROLL].x);
         auto& l = st.film; l.on = true; l.still = v[Shot::AT] > shots::Pipes; l.explode = clamp(c[EXPLODE].x); l.open = c[OPEN].x; l.glass = glass; l.dial = clamp(c[DIAL].x); l.flap = v[Shot::FLAP]; st.reveal = st.revealTo = shade;
     }
 
     // Where the named parts and the ways of the gas are on the sheet, whose corner is at x, y on the screen. A name goes when its part has left, is behind another, or is still on its way.
     void note(const Stage& st, double x, double y, float* to) const {
         const double* v = shot.v; const Model& m = *st.model; const Rect a = st.area; const bool still = via <= 0 && !blink && speed < 0.3 && shade > 0.9;
-        const auto on1 = [&](V3 p, float* at0) { const Seen s = project(st.cam.vp, p); at0[0] = static_cast<float>((s.x * 0.5 + 0.5) * st.W - (st.W - st.across) / 2 - x); at0[1] = static_cast<float>((0.5 - s.y * 0.5) * st.H - (st.H - st.down) / 2 - y); return s.w > 0.1; };
+        const auto on1 = [&](V3 p, float* at0) { const Seen s = project(st.film.cam.vp, p); at0[0] = static_cast<float>((s.x * 0.5 + 0.5) * st.W - (st.W - st.across) / 2 - x); at0[1] = static_cast<float>((0.5 - s.y * 0.5) * st.H - (st.H - st.down) / 2 - y); return s.w > 0.1; };
         for (int i = 0; i < Shot::TAGS; ++i, to += 3) {
             const Item* it = find(m, static_cast<shots::Spot>(static_cast<int>(v[Shot::TAG + i]))); if (!it) { to[0] = to[1] = to[2] = 0; continue; }
-            const V3 p = middle(*it); const bool front = on1(p, to); const double u = to[0] + x - a.x, w = to[1] + y - a.y; to[2] = still && front && u > 0 && w > 0 && u < a.w && w < a.h && !behind(m, st.cam.eye, p, *it) ? 1.0f : 0.0f;
+            const V3 p = middle(*it); const bool front = on1(p, to); const double u = to[0] + x - a.x, w = to[1] + y - a.y; to[2] = still && front && u > 0 && w > 0 && u < a.w && w < a.h && !behind(m, st.film.cam.eye, p, *it) ? 1.0f : 0.0f;
         }
         const int bits = static_cast<int>(v[Shot::WAYS]); const std::vector<V3> none, *ways[] = {bits & 1 ? &m.ways.air : &none, bits & 4 ? &m.ways.loop : bits & 2 ? &m.ways.gas : bits & 1 ? &m.ways.pair : &none};
         for (int q = 0; q < 2; ++q, to += POINTS * 2 + 1) { to[POINTS * 2] = 0; if (ways[q]->size() < POINTS) continue; bool ok = true; for (int j = 0; j < POINTS; ++j) ok = on1((*ways[q])[j], to + j * 2) && ok; to[POINTS * 2] = static_cast<float>(ok && via <= 0 ? clamp(1.4 - speed) * clamp(1 - c[OPEN].x * 5) * shade * (q && bits & 4 ? v[Shot::FLAP] : 1) : 0); }

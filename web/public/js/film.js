@@ -49,7 +49,7 @@ export class Film {
     if (this.page !== page) { this.page = page; this.since = 0; this.drawn = [0, 0, 1]; } this.since += dt;
     this.place(told); this.change(dt); const own = !!x.fo_show_quiet(), snapAt = own && x.fo_show_snapshot(), mine = this.have.engine === tour.engine && !this.swap && (own || a.whose === a.engines.indexOf(this.have.engine)), snap = !mine ? null : own ? new Float32Array(x.memory.buffer, snapAt, SNAP) : a.snap;
     this.loose = told[4] < told[0] * 0.5; this.angle = v[AFTER] >= 0 && !this.loose ? this.have.engine.cyl[0].fire + v[AFTER] : null; this.steady = snap && snap[S.rpm] * told[4] > 180; this.calm = !a.settings.shake || matchMedia('(prefers-reduced-motion: reduce)').matches; st.calm = this.calm; st.reveal = st.revealTo = this.shade;
-    if (a.rhythm.heavy) st.lighter(); st.cam = this.aim(st, dt); st.frame(dt, snap, told[4], own ? 0 : (performance.now() - a.snapAt) / 1000); this.note(new Float32Array(x.memory.buffer, places, TAGS * 3 + 2 * (POINTS * 2 + 1)), v);
+    if (a.rhythm.heavy) st.lighter(); this.cam = this.aim(st, dt); st.frame(dt, snap, told[4], own ? 0 : (performance.now() - a.snapAt) / 1000); this.note(new Float32Array(x.memory.buffer, places, TAGS * 3 + 2 * (POINTS * 2 + 1)), v);
   }
   // The free part of the sheet, on the page. Only when one of them has another size is it measured.
   place(told) {
@@ -127,7 +127,7 @@ export class Film {
   // ---- what is drawn over it ------------------------------------------------------------------------------------------------------
   // Where the named parts and the ways of the gas are on the sheet. A name goes when its part has left, is behind another, or is still on its way.
   note(to, v) {
-    const st = this.app.stage, m = st.model, { vp, eye } = st.cam, [X, Y] = this.sheet, a = st.area, still = this.via <= 0 && !this.blink && !this.swap && this.speed < 0.3 && this.shade > 0.9, on = (p, k) => { const w = vp[3] * p[0] + vp[7] * p[1] + vp[11] * p[2] + vp[15]; to[k] = ((vp[0] * p[0] + vp[4] * p[1] + vp[8] * p[2] + vp[12]) / w * 0.5 + 0.5) * st.W - X; to[k + 1] = (0.5 - (vp[1] * p[0] + vp[5] * p[1] + vp[9] * p[2] + vp[13]) / w * 0.5) * st.H - Y; return w > 0.1; };
+    const st = this.app.stage, m = st.model, { vp, eye } = this.cam, [X, Y] = this.sheet, a = st.area, still = this.via <= 0 && !this.blink && !this.swap && this.speed < 0.3 && this.shade > 0.9, on = (p, k) => { const w = vp[3] * p[0] + vp[7] * p[1] + vp[11] * p[2] + vp[15]; to[k] = ((vp[0] * p[0] + vp[4] * p[1] + vp[8] * p[2] + vp[12]) / w * 0.5 + 0.5) * st.W - X; to[k + 1] = (0.5 - (vp[1] * p[0] + vp[5] * p[1] + vp[9] * p[2] + vp[13]) / w * 0.5) * st.H - Y; return w > 0.1; };
     for (let i = 0; i < TAGS; i++) {
       const spot = SPOTS[v[TAG + i]], list = spot?.names[0] && this.find(m, spot); if (!list) { to.fill(0, i * 3, i * 3 + 3); continue; } const p = middle(list[0]);
       const seen = on(p, i * 3), x = to[i * 3] + X - a.x, y = to[i * 3 + 1] + Y - a.y; to[i * 3 + 2] = still && seen && x > 0 && y > 0 && x < a.w && y < a.h && !this.behind(m, eye, p, list) ? 1 : 0;

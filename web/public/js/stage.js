@@ -177,7 +177,7 @@ export class Stage {
     } return false;
   }
   aim(dt) {
-    if (this.film) return;                                                          // the walk has the camera: film.js
+    if (this.film) { this.cam = this.film.cam; return; }                             // the walk has the camera: film.js
     if (!this.boxes) this.collect(); if (!this.want) this.solve(); const w = this.want, n = this.now ||= { ...w, lens: 1 }, q = ease(dt, 4.2), t = this.turn, far = mix(n.lens * n.dist, w.dist, q); for (const k in w) n[k] = mix(n[k], w[k], q);
     n.lens = far / n.dist;                                                       // how much wider it sees than FOV. Eased this way, the engine only grows or only shrinks
     if (this.back) { const s = this.back; s.t = Math.min(1, s.t + dt * 1.6); const f = smooth(s.t); t.yaw = mix(s.yaw, 0, f); t.pitch = mix(s.pitch, 0, f); t.zoom = t.to = mix(s.zoom, 1, f); if (s.t >= 1) this.back = null; }

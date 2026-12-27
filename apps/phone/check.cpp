@@ -7,7 +7,7 @@
 //   check quiz 2026-01-31    the five questions of that day
 //   check app                starts, revs, records, measures and plays the quiz through manifold.h, faster than real time
 //   check sound              the reserve of sound the Android app keeps when the processor is late, and the voice for a phone's own loudspeaker
-//   check shot --out x.ppm   draws one picture with OpenGL ES off screen (needs EGL; compiled with -DMANIFOLD_GL)
+//   check shot --out x.ppm   draws one picture with OpenGL ES off screen (needs EGL; compiled with -DMANIFOLD_GL). With --walk 10 --from 9 --walked 1.5 that page of the walk, so long after the one before
 #include <csignal>
 #include <cstring>
 #ifndef _WIN32
@@ -145,7 +145,7 @@ static int film() {
                     const double dt = shown < 0.3 ? 0.016 : 0.05; f.shot = shots::shot(leg.page, shown, leg.slid, false, g); f.shot.v[draw::Shot::FLAP] = 0.4; f.bare = leg.bare; f.turn(leg.page, dt); if (leg.page == 6 && shown < 0.2) f.drag(-30, 10); f.settle(true, dt); f.aim(t, area, dt);
                     draw::Pose st; st.explode = t.film.explode; st.open = t.film.open; st.close = t.film.glass; st.flap = t.film.flap; t.model->update(st, dt); t.model->pose(0); std::array<float, Show::PLACES> to{}; f.note(t, 12, 8, to.data());
                     int off = 0; double gone = 0; for (const auto* l : {&t.model->items, &t.model->exhaustItems}) for (const auto& it : *l) { off += it->off; gone += std::fabs(it->go.x) + 2 * std::fabs(it->go.y) + 3 * std::fabs(it->go.z); }
-                    std::printf("%s{\"page\":%d,\"dt\":%g,\"flat\":%d,\"bare\":%d,\"drag\":%d,\"shot\":[", c, leg.page, dt, leg.flat, leg.bare, leg.page == 6 && shown < 0.2); c = ","; for (int k = 0; k < draw::Shot::N; ++k) std::printf("%s%.17g", k ? "," : "", f.shot.v[k]); std::printf("],\"vp\":["); for (int k = 0; k < 16; ++k) std::printf("%s%.9g", k ? "," : "", t.cam.vp[k]);
+                    std::printf("%s{\"page\":%d,\"dt\":%g,\"flat\":%d,\"bare\":%d,\"drag\":%d,\"shot\":[", c, leg.page, dt, leg.flat, leg.bare, leg.page == 6 && shown < 0.2); c = ","; for (int k = 0; k < draw::Shot::N; ++k) std::printf("%s%.17g", k ? "," : "", f.shot.v[k]); std::printf("],\"vp\":["); for (int k = 0; k < 16; ++k) std::printf("%s%.9g", k ? "," : "", t.film.cam.vp[k]);
                     std::printf("],\"off\":%d,\"gone\":%.9g,\"to\":[", off, gone); for (size_t k = 0; k < to.size(); ++k) std::printf("%s%.7g", k ? "," : "", to[k]); std::printf("]}");
                 }
             }
@@ -267,6 +267,10 @@ static int shot(int n, char** v) {
     mf_layout(a, W, H, D, num("ax", 0), num("ay", 100), num("aw", W), num("ah", 430)); mf_choose(a, e, b, static_cast<int>(num("start", 2))); mf_view(a, static_cast<int>(num("view", 0))); mf_set(a, MF_LEVER, num("lever", 0)); std::vector<float> s(1600);
     for (double q = 0; q < secs; q += 1 / 60.0) { mf_pedals(a, q > secs - num("push", 1.2) ? gas : 0, 0); mf_set(a, MF_PACE, q > secs - 0.4 ? num("pace", 1) : 1); mf_audio(a, s.data(), 800); mf_tick(a, 1 / 60.0); }
     if (o.count("pop")) { a->stage.pop(0, num("pop", 1)); a->stage.pop(1, num("pop", 1)); for (int q = 0; q < 3; ++q) mf_tick(a, 1 / 60.0); }
+    if (o.count("walk")) for (const int page : {static_cast<int>(num("from", num("walk", 0))), static_cast<int>(num("walk", 0))}) {      // the walk goes by the clock, so this takes as long as it does. from: the page before
+        mf_show(a, page); if (num("slide", -1) >= 0) mf_show_slide(a, num("slide", 0)); if (num("switch", 0) > 0) mf_show_switch(a, 1); const auto t0 = mf::Clock::now(); double at = 0; const double to = page == static_cast<int>(num("walk", 0)) ? num("walked", 3) : 2;
+        while (at < to) { const double was = at; at = std::chrono::duration<double>(mf::Clock::now() - t0).count(); const float* v; mf_audio(a, s.data(), std::min(800, static_cast<int>((at - was) * 48000))); mf_ink(a, MF_SHOW, num("aw", W), num("ah", 430), &v); mf_tick(a, at - was); std::this_thread::sleep_for(std::chrono::milliseconds(12)); }
+    }
     draw::Still still; still.take(a->stage); gl.frame(still, w, h, f); glFinish(); OK(glGetError() == GL_NO_ERROR, "OpenGL"); std::vector<uint8_t> px(static_cast<size_t>(w) * h * 4); glBindFramebuffer(GL_FRAMEBUFFER, f); glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); size_t bright = 0; for (size_t i = 0; i < px.size(); i += 4) bright += px[i] > 120; std::printf("%s: %zu bright pixels of %d\n", gl.name().c_str(), bright, w * h); OK(bright > 2000, "an empty picture");
     if (o.count("out")) { FILE* out = std::fopen(o["out"].c_str(), "wb"); std::fprintf(out, "P6 %d %d 255\n", w, h); for (int y = h - 1; y >= 0; --y) for (int x = 0; x < w; ++x) std::fwrite(&px[(static_cast<size_t>(y) * w + x) * 4], 1, 3, out); std::fclose(out); } mf_free(a); return failed;
 }
