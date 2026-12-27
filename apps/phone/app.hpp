@@ -121,7 +121,7 @@ struct mf {
         { std::lock_guard<std::mutex> l(news); const uint32_t k = due(seenMail); if (k != seenMail && box[k % box.size()].mail.gen == gen) { last = box[k % box.size()].mail; fresh = have = true; } seenMail = k; }
         const float* s = have ? last.v.data() : nullptr; const double age = std::min(0.1, std::chrono::duration<double>(Clock::now() - last.at).count());
         if (fresh) heard(s);
-        if (gas > 0.02 || brake > 0.02) takeOver();
+        if (walking < 0 && (gas > 0.02 || brake > 0.02)) takeOver();      // in the walk it is the page that steps on the gas, and it doesn't take the roadside away from you
         if (s) { const int f = static_cast<int>(s[S::flags]); running = f & draw::flag::running; gear = static_cast<int>(s[S::gear]); if (s[S::throttle] > 0.5) revved = true; if (s[S::brake] > 0.3 && !demo) heldIn = true; }
         stage.frame(dt, s, quizzing() ? 1 : pace, age); ticked = Clock::now();
     }
@@ -174,7 +174,7 @@ struct mf {
         const int was = walking; page = std::min(page, Show::PAGES - 1);
         if (page < 0) {
             if (was < 0) return;
-            walking = -1; flipped = false; show.close(); gas = 0; param(P_HOLD, 0); param(P_WATCH, 0); param(P_ALONE, 0); param(P_VOLUME, volume); param(P_PACE, pace); param(P_MIC, mic); param(P_TUNNEL, tunnel); if (lever == 2) lever = 0; param(P_AUTOMATIC, lever == 1); choose(engine, build, page < -1 ? 2 : 0); return;
+            walking = -1; flipped = false; show.close(); gas = 0; if (lever == 2) lever = 0; choose(engine, build, page < -1 ? 2 : 0); param(P_HOLD, 0); param(P_WATCH, 0); param(P_ALONE, 0); param(P_VOLUME, volume); param(P_PACE, pace); param(P_MIC, mic); param(P_TUNNEL, tunnel); param(P_AUTOMATIC, lever == 1); return;
         }
         if (page != was) { flip(0); foot = 0; }
         const bool opens = was < 0, starts = was == Show::Title && page == Show::Idle; const int q = Show::shows(engine, page), before = opens ? -1 : Show::shows(engine, was); walking = page;
@@ -183,11 +183,13 @@ struct mf {
         if (q != before) show.open(q, LEVELS[q], page);
         ear();
         if (starts || q != before) joins(starts ? 1 : 2);
+        else if ((was >= Show::Turbo) != (page >= Show::Turbo) && q == engine) { Order o; o.what = Order::Fit; o.build = walkBuild(); send(o); }
     }
     // The engine that is heard: started from cold (1) or running already (2).
     int walkEngine() const { return Show::shows(engine, std::max(0, walking.load())); }
-    Build walkBuild() const { const int q = walkEngine(); return q == engine ? build : stockBuild(garage()[q]); }
-    void joins(int start) { ++gen; Order o; o.what = Order::Choose; o.engine = walkEngine(); o.start = start; o.build = walkBuild(); o.gen = gen; send(o); }
+    // Your own build, and on the pages about boost your own parts with the factory's tune: what they say about the boost, the lag and the valve is about that.
+    Build walkBuild() const { const int q = walkEngine(); Build b = stockBuild(garage()[q]); if (q == engine) std::copy(build.begin(), walking >= Show::Turbo ? build.begin() + P_IDLE : build.end(), b.begin()); return b; }
+    void joins(int start) { ++gen; Order o; o.what = Order::Choose; o.engine = walkEngine(); o.start = start; o.build = walkBuild(); o.gen = gen; send(o); if (start == 2) { param(P_PACE, 1); param(P_VOLUME, 0); } }      // unheard until the first news of it
     void ear() { param(P_MIC, Show::mic(walking)); param(P_ALONE, Show::alone(walking, flipped)); }
     // The switch of the open page: the muffler comes off, the rest of the engine falls silent, or the blow-off valve flutters (1). And back (0). Says whether there is something to change.
     int flip(int to) {

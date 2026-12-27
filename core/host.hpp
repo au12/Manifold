@@ -28,13 +28,14 @@ public:
     Tune   tune;
 
     void select(int i, double ex, double in, double mech, double power) {
+        if (engine && level > 0.01) { studio.render(*engine, tail, TAIL, level, 0); left = broken(tail, TAIL) ? 0 : TAIL; }      // the engine that goes away fades out under the new one, instead of being cut off with a crack
         engine = std::make_unique<Engine>(garage()[i], ex <= 0);
         if (ex > 0) engine->setLevels(ex, in, mech, power);
         engine->shuffle(chosen++);
         parts = Parts(); tune = Tune::of(garage()[i]); driver.reset(); level = 0; refit = false; throttle = brake = clutch = 0; engine->watched = watch; engine->alone = solo; picked = i;
     }
     int  shift(int dir) { const auto r = engine->userShift(dir); if (r == Engine::Shift::TooFast) tooFast = true; return static_cast<int>(r); }
-    void fit() { if (watch && level > 0.1) { refit = true; return; } engine->fit(parts); level = std::min(level, 0.25); }      // in the walk through the sound it fades out for a moment first, because there you listen to nothing but the change
+    void fit() { if (same(parts, engine->fitted())) { refit = false; return; } if (watch && level > 0.1) { refit = true; return; } engine->fit(parts); level = std::min(level, 0.25); }      // in the walk through the sound it fades out for a moment first, because there you listen to nothing but the change
     void retune() { engine->retune(tune); }
 
     void set(int id, double v) {
@@ -70,9 +71,11 @@ public:
         else if (mode == 2) passes();
         else { engine->setThrottle(throttle); engine->setBrake(brake); engine->setClutch(clutch); engine->setAutomatic(automatic); }
         if (held > 0) engine->hold(held);
+        engine->haste = 1 / clampd(studio.pace, 0.001, 1.0);
         const double from = engine->inside(0).after, turn = engine->rpm() * 6 * studio.pace / RATE * (engine->cycleDeg() == 360 ? 2 : engine->cycleDeg() == 1080 ? 2.0 / 3 : 1);
         const double to = refit ? std::max(0.0, level - 0.12) : std::min(1.0, level + 0.03);
-        studio.render(*engine, audio, frames, level, to); level = to; if (broken(frames)) mend(); if (refit && level <= 0) { refit = false; engine->fit(parts); }
+        studio.render(*engine, audio, frames, level, to); level = to; if (broken(audio, frames)) mend(); if (refit && level <= 0) { refit = false; engine->fit(parts); }
+        for (int i = 0; i < frames && left > 0; ++i, --left) for (int c = 0; c < 2; ++c) audio[2 * i + c] = clampd(audio[2 * i + c] + tail[(TAIL - left) * 2 + c], -0.99, 0.99);
         if (watch) for (int i = 0; i < frames; ++i) {
             const float y = 0.5f * (audio[2 * i] + audio[2 * i + 1]); low = std::min(low, y); high = std::max(high, y);
             if (++part == 96) { const float by = static_cast<float>(1 / std::max(0.05, studio.volume.load())); sent[played % HIST][0] = low * by; sent[played % HIST][1] = high * by; ++played; part = 0; low = 9; high = -9; }      // whatever the volume
@@ -139,7 +142,7 @@ public:
 private:
     // One number that isn't a number would stay in every filter and pipe it meets, and the sound would be gone for good. Then the engine and
     // the microphones are built afresh, as they were set, and what you hear of it is a short gap.
-    bool broken(int frames) const { float all = 0; for (int i = 0; i < frames * 2; ++i) all += audio[i]; return !std::isfinite(all); }
+    static bool broken(const float* a, int frames) { float all = 0; for (int i = 0; i < frames * 2; ++i) all += a[i]; return !std::isfinite(all); }
     void mend() {
         const auto l = engine->levels(); const Telemetry t = engine->telemetry(); const int m = studio.mic; const double loud = studio.volume, slow = studio.pace; const bool far = studio.tunnel;
         engine = std::make_unique<Engine>(garage()[picked], false); engine->setLevels(l[0], l[1], l[2], l[3]); engine->fit(parts); engine->retune(tune); engine->watched = watch; engine->alone = solo;
@@ -154,6 +157,8 @@ private:
     uint32_t chosen = 0;
     int  mode = 0;                                     // 0 the person drives, 1 the demo, 2 passes the roadside mic
     float audio[BLOCK * 2];
+    static constexpr int TAIL = 240; float tail[TAIL * 2]{}; int left = 0;      // the last 5 ms of the engine before
+    static bool same(const Parts& a, const Parts& b) { return a.manifold == b.manifold && a.cat == b.cat && a.mid == b.mid && a.muffler == b.muffler && a.exit == b.exit && a.valve == b.valve && a.metal == b.metal && a.intake == b.intake && a.pipe == b.pipe && a.tip == b.tip; }
 
     // Laps past the roadside microphone: flat out until it is behind, then slow for the next pass.
     void passes() {

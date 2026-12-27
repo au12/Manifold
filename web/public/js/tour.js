@@ -12,7 +12,7 @@ export class Tour {
   get able() { return !!this.app.core; }
 
   open(first = 0) {
-    const a = this.app, x = a.core; if (this.on || !x) return; a.setDemo(false); a.garage.hide(); a.deck.shut(); this.asked = $('#sheet').open; $('#sheet').close?.();
+    const a = this.app, x = a.core; if (this.on || !x) return; if (a.recording) a.record(); a.setDemo(false); a.garage.hide(); a.deck.shut(); this.asked = $('#sheet').open; $('#sheet').close?.();
     this.on = true; this.page = -1; this.index = -1; this.fed = null; this.flipped = false; const shows = (page) => x.fo_show_shows(a.index, page);
     this.says = (page, what) => { const m = new Uint8Array(x.memory.buffer), p = x.fo_show_say(shows(page), page, what); return UTF8.decode(m.subarray(p, m.indexOf(0, p))); };
     this.canvas = el('canvas', { 'aria-hidden': 'true' }); this.pen = this.canvas.getContext('2d'); let from = null; this.canvas.onpointerdown = (e) => { from = e.clientX; }; this.canvas.onpointerup = (e) => { const d = e.clientX - (from ?? e.clientX); from = null; if (Math.abs(d) > 48) this.go(this.page - Math.sign(d)); };
@@ -31,14 +31,19 @@ export class Tour {
   can(i) { const x = this.app.core, a = this.app, what = x.fo_show_switch(x.fo_show_shows(a.index, i), i), parts = a.index === x.fo_show_shows(a.index, i) ? a.build.parts : {}; return !!what && !(what === MUFFLER && (Number(parts.muffler || 0) === 3 || Number(parts.exit || 0) === 2)); }
   others() { return [...$('#app').children].filter((n) => n !== this.box); }
   go(i) {
-    if (!this.on || i < 0 || i >= PAGES || i === this.page) return; const a = this.app, x = a.core, starts = i === 1 && this.page === 0, index = x.fo_show_shows(a.index, i); if (this.flipped) this.flip(false); this.page = i; this.gas = 0;
-    const other = index !== this.index; if (other) { this.index = index; this.engine = a.engines[index]; this.build = a.engine === this.engine ? a.build : { parts: {}, tune: {} }; this.fed = null; x.fo_show_open(index, ...this.engine.levels, i); }
+    if (!this.on || i < 0 || i >= PAGES || i === this.page) return; const a = this.app, x = a.core, starts = i === 1 && this.page === 0, index = x.fo_show_shows(a.index, i); if (this.flipped) this.flip(false); const boost = this.page >= BOOST; this.page = i; this.gas = 0;
+    const other = index !== this.index; if (other) { this.index = index; this.engine = a.engines[index]; }
+    // Your own build, and on the pages about boost your own parts with the factory's tune: what they say about the boost, the lag and the valve is about that.
+    if (a.engine !== this.engine) this.build = { parts: {}, tune: {} }; else if (i >= BOOST) this.build = { parts: a.build.parts, tune: { ...this.engine.tune } }; else this.build = a.build;
+    if (other) { this.fed = null; x.fo_show_open(index, ...this.engine.levels, i); }
     this.steps.forEach((s, k) => { s.inert = k !== i; s.classList.toggle('now', k === i); }); this.dots.forEach((d, k) => { d.hidden = i === LIVE || k >= BOOST !== i >= BOOST; if (k === i) d.setAttribute('aria-current', 'step'); else d.removeAttribute('aria-current'); });
     this.back.textContent = i ? 'Back' : 'Skip'; this.next.textContent = this.says(i, 3); this.leave.hidden = i !== LIVE; this.leave.parentNode.classList.toggle('three', i === LIVE); $('h2', this.steps[i]).focus({ preventScroll: true });
-    if (i && !a.started) a.begin(true).then(() => (!a.started ? this.close() : this.on ? this.play(starts ? 'cold' : 'warm') : a.play('cold'))); else if (starts) this.play('cold'); else if (other && a.started) this.play('warm'); else if (a.started) this.ear();       // browsers allow sound from here on, because something was pressed
+    // Browsers allow sound from here on, because something was pressed. Until it runs somebody may have turned a few pages, or left.
+    if (i && !a.started) this.coming ??= a.begin(true).then(() => { this.coming = null; if (!a.started) this.close(); else if (this.on) this.play(this.page === 1 ? 'cold' : 'warm'); else a.play('cold'); });
+    else if (starts) this.play('cold'); else if (a.started && other) this.play('warm'); else if (a.started) { this.ear(); if (boost !== i >= BOOST && a.engine === this.engine) a.sound.tune(this.build.tune); }
   }
   // The engine that is heard joins in, and from then on it is the one that is drawn.
-  play(start) { const a = this.app, d = a.sound; if (!this.on || !a.started) return; d.sent = {}; a.applySettings(); d.set('volume', 0); d.set('tunnel', 0); d.set('driver', 0); d.set('automatic', 0); d.set('watch', 1); this.ear(); d.select(this.index, this.engine, this.build, start); this.steer(start === 'cold' ? [0, 1, 0, 0, 0, 0] : undefined); }
+  play(start) { const a = this.app, d = a.sound; if (!this.on || !a.started) return; d.select(this.index, this.engine, this.build, start); d.sent = { throttle: 0, brake: 0, clutch: 0 }; a.applySettings(); d.set('volume', 0); d.set('tunnel', 0); d.set('driver', 0); d.set('automatic', 0); d.set('watch', 1); this.ear(); this.steer(start === 'cold' ? [0, 1, 0, 0, 0, 0] : undefined); }
   ear() { const x = this.app.core, d = this.app.sound; d.set('mic', x.fo_show_mic(this.page)); d.set('alone', x.fo_show_alone(this.page, this.flipped ? 1 : 0)); }
   // The switch of a page: the muffler comes off the engine that is heard, the rest of the engine falls silent, or the blow-off valve goes. And back.
   flip(on) {
@@ -57,11 +62,11 @@ export class Tour {
   }
   key(e, down) {
     const c = e.code, gas = ['KeyW', 'ArrowUp', 'Space'].includes(c); if (gas && this.app.core.fo_show_pedal(this.page)) { this.gas = down ? 1 : 0; e.preventDefault(); return; } if (!down || e.repeat) return;
-    if (c === 'ArrowRight' || c === 'Enter' || gas) { if (this.page < PAGES - 1) this.go(this.page + 1); else if (c === 'Enter') this.close(); } else if (c === 'ArrowLeft') this.go(this.page - 1); else if (c === 'Escape') this.close();
+    if (c === 'ArrowRight' || c === 'Enter' || c === 'Space') { if (this.page < PAGES - 1) this.go(this.page + 1); else if (c === 'Enter') this.close(); } else if (c === 'ArrowLeft') this.go(this.page - 1); else if (c === 'Escape') this.close();
   }
   close() {
     if (!this.on) return; const a = this.app, d = a.sound, key = this.asked && this.box.contains(document.activeElement); this.on = false; toured.set(); this.app.core.fo_show_close(); this.box.hidden = true; this.box.replaceChildren(); for (const n of this.others()) n.inert = false;
-    if (a.started) { for (const k of ['hold', 'watch', 'alone']) d.set(k, 0); d.sent = {}; a.applySettings(); a.play('warm'); } a.layout(); if (!a.started) $('#go')?.focus({ preventScroll: true }); else if (key) $('#b-settings').focus({ preventScroll: true });
+    if (a.started) { a.play('warm'); for (const k of ['hold', 'watch', 'alone']) d.set(k, 0); d.sent = { throttle: 0, brake: 0, clutch: 0 }; a.applySettings(); } a.layout(); if (!a.started) $('#go')?.focus({ preventScroll: true }); else if (key) $('#b-settings').focus({ preventScroll: true });
   }
 }
 
