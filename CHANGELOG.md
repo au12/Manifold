@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **Both shift buttons are above the brake.** In M, − and + stand side by side over the brake pedal, so your other thumb stays on the gas while you shift. ESC keeps its full size above the gas. The same on Android, iPhone, web and desktop.
+
 ## v2.5.2 — 2026-12-26
 
 The Ford Focus RS and its 2.3 EcoBoost join the list, which makes 75 engines, and every app now has US spelling.

@@ -69,7 +69,7 @@ struct StartButton: View { let m: Machine, side: CGFloat
 
 // MARK: the controls on an upright phone, and on a tablet
 private struct TallControls: View { let m: Machine, wide: Bool, short: Bool, share: ([Any]) -> Void
-    var body: some View { let _ = m.settings; let lefty = m.store.lefty, foot: CGFloat = wide ? 132 : 104
+    var body: some View { let _ = m.settings; let lefty = m.store.lefty, foot: CGFloat = wide ? 132 : 108
         VStack(spacing: 0) {
             Hint(m: m); PanelOr(m: m) { if wide { WideInstruments(m: m) } else { Cluster(m: m, height: short ? 88 : 104) } }
             Tools(m: m, share: share).frame(maxWidth: 560).padding(.top, 8).padding(.bottom, 10)
@@ -80,22 +80,22 @@ private struct TallControls: View { let m: Machine, wide: Bool, short: Bool, sha
             }.frame(height: short ? 148 : 190)
         }.padding(.horizontal, 12).padding(.bottom, 8) }
 }
-/// One pedal. Above it a paddle when you change gear yourself, and above the gas the ESC button.
+/// One pedal. Above the brake stand both paddles when you change gear yourself, so that the foot on the gas stays there, and above the gas the ESC button.
 private struct Foot: View { let m: Machine, gas: Bool
-    var body: some View { let own = m.lever == 2, esc = gas && m.car.gears > 0; VStack(spacing: 8) {
-        if own || esc { HStack(spacing: 8) {
-            if own { Button { m.shift(gas ? 1 : -1) } label: { Text(gas ? "+" : "\u{2212}").number(30).frame(maxWidth: .infinity).frame(height: 52) }.buttonStyle(PressStyle()).accessibilityLabel(gas ? "Shift up" : "Shift down") }
-            if esc { Esc(m: m, narrow: own) }
-        } }
+    var body: some View { VStack(spacing: 8) {
+        if gas && m.car.gears > 0 { Esc(m: m) }
+        if !gas && m.lever == 2 { HStack(spacing: 6) { Paddle(m: m, by: -1); Paddle(m: m, by: 1) } }
         Pedal(name: gas ? "Gas" : "Brake", holes: gas ? 7 : 5, glow: { gas ? Double(m[MF_THROTTLE] * m[MF_ON] * (0.45 + 0.55 * m[MF_HEAT])) : Double(m[MF_BRAKE] * min(0.75, max(0, m[MF_SPEED] / 160))) }) { m.press(gas ? 0 : 1, $0) }
     } }
 }
+private struct Paddle: View { let m: Machine, by: Int
+    var body: some View { Button { m.shift(by) } label: { Text(by > 0 ? "+" : "\u{2212}").number(34).frame(maxWidth: .infinity).frame(height: 56) }.buttonStyle(PressStyle()).accessibilityLabel(by > 0 ? "Shift up" : "Shift down") }
+}
 /// ESC eases the throttle so that the tires don't spin. Its light flickers while it does, as in a car.
-private struct Esc: View { let m: Machine, narrow: Bool
-    var body: some View { let _ = m.settings; let on = m.store.traction, lit = m.escLit, ink = lit ? C.floor : on ? C.chalk : C.quiet, name = on ? "ESC on" : "ESC off"
-        Button { m.setEsc(!on) } label: { Group {
-            if narrow { VStack(spacing: 0) { EscSign(color: ink, side: 21); Text(name).label(ink) } } else { HStack(spacing: 7) { EscSign(color: ink, side: 22); Text(name).modifier(Face(name: "Barlow-SemiBold", size: 14, color: ink, fixed: true)) } }
-        }.lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity).frame(height: narrow ? 52 : 44) }.buttonStyle(PressStyle(on: lit, dim: !on)).accessibilityLabel("ESC").accessibilityValue(on ? "On" : "Off") }
+private struct Esc: View { let m: Machine
+    var body: some View { let _ = m.settings; let on = m.store.traction, lit = m.escLit, ink = lit ? C.floor : on ? C.chalk : C.quiet
+        Button { m.setEsc(!on) } label: { HStack(spacing: 7) { EscSign(color: ink, side: 22); Text(on ? "ESC on" : "ESC off").modifier(Face(name: "Barlow-SemiBold", size: 14, color: ink, fixed: true)) }
+            .lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity).frame(height: 44) }.buttonStyle(PressStyle(on: lit, dim: !on)).accessibilityLabel("ESC").accessibilityValue(on ? "On" : "Off") }
 }
 /// A car that leaves wavy tracks, as on the button in a real one. The same drawing as in ui.js, on a square of 24.
 private struct EscSign: View { let color: Color, side: CGFloat

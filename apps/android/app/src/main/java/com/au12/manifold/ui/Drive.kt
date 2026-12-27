@@ -165,29 +165,24 @@ fun Modifier.turnable(): Modifier = pointerInput(Unit) {
         Spacer(Modifier.height(8.dp)); Tools(m, Modifier.widthIn(max = 560.dp).fillMaxWidth(), onShare); Spacer(Modifier.height(10.dp))
         if (low && m.panel != Panel.NONE) PanelOr(m, true) {}      // no room for both
         else Row(Modifier.fillMaxWidth().height(tall), verticalAlignment = Alignment.Bottom) {
-            val gas: @Composable () -> Unit = { Foot(m, true, Modifier.width(if (wide) 132.dp else 108.dp).fillMaxHeight()) }; val brake: @Composable () -> Unit = { Foot(m, false, Modifier.width(if (wide) 132.dp else 100.dp).fillMaxHeight()) }
+            val gas: @Composable () -> Unit = { Foot(m, true, Modifier.width(if (wide) 132.dp else 108.dp).fillMaxHeight()) }; val brake: @Composable () -> Unit = { Foot(m, false, Modifier.width(if (wide) 132.dp else 108.dp).fillMaxHeight()) }
             if (leftGas) gas() else brake()
             Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp), Arrangement.SpaceBetween, Alignment.CenterHorizontally) { Lever(m, Modifier.widthIn(max = 260.dp).fillMaxWidth()); StartButton(m, if (low) 60.dp else if (short) 72.dp else 88.dp) { m.ignition() }; if (!short) Text(if (m.on) commas(m.car.redline) + " redline" else "Ignition off", style = T.label, maxLines = 1) }
             if (leftGas) brake() else gas()
         }
     }
 }
-/** One pedal. Above it a paddle when you change gear yourself, and above the gas the ESC button. */
+/** One pedal. Above the brake stand both paddles when you change gear yourself, so that the foot on the gas stays there, and above the gas the ESC button. */
 @Composable private fun Foot(m: Machine, gas: Boolean, modifier: Modifier) = Column(modifier, Arrangement.spacedBy(8.dp)) {
-    val own = m.lever == 2; val esc = gas && m.car.gears > 0
-    if (own || esc) Row(Modifier.fillMaxWidth().height(if (own) 52.dp else 44.dp), Arrangement.spacedBy(8.dp)) {
-        if (own) Press({ m.shift(if (gas) 1 else -1) }, Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = if (gas) "Shift up" else "Shift down" }) { Text(if (gas) "+" else "\u2212", style = T.number(30)) }
-        if (esc) Esc(m, own, Modifier.weight(1f).fillMaxHeight())
-    }
+    if (gas && m.car.gears > 0) Esc(m, Modifier.fillMaxWidth().height(44.dp))
+    if (!gas && m.lever == 2) Row(Modifier.fillMaxWidth().height(56.dp), Arrangement.spacedBy(6.dp)) { Paddle(m, -1, Modifier.weight(1f).fillMaxHeight()); Paddle(m, 1, Modifier.weight(1f).fillMaxHeight()) }
     Pedal(if (gas) "Gas" else "Brake", if (gas) 7 else 5, Modifier.fillMaxWidth().weight(1f), glow = { m.beat; if (gas) m[S.THROTTLE] * (if (m.on) 1f else 0f) * (0.45f + 0.55f * m[S.HEAT]) else m[S.BRAKE] * (m[S.SPEED] / 160f).coerceIn(0f, 0.75f) }) { v -> press(m, gas, v) }
 }
+@Composable private fun Paddle(m: Machine, by: Int, modifier: Modifier) = Press({ m.shift(by) }, modifier.semantics { contentDescription = if (by > 0) "Shift up" else "Shift down" }) { Text(if (by > 0) "+" else "\u2212", style = T.number(34)) }
 /** ESC eases the throttle so that the tires don't spin. Its light flickers while it does, as in a car. */
-@Composable private fun Esc(m: Machine, narrow: Boolean, modifier: Modifier) {
-    val on = m.settings.let { m.store.traction }; val lit by remember { derivedStateOf { m.beat; m[S.ESC_LIT] > 0.5f } }; val ink = if (lit) C.floor else if (on) C.chalk else C.quiet; val name = if (on) "ESC on" else "ESC off"
-    Press({ m.esc(!on) }, modifier.semantics { contentDescription = "ESC"; toggleableState = ToggleableState(on) }, lit, dim = !on) {
-        if (narrow) Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(EscSign, null, Modifier.size(21.dp), ink); Text(name, style = T.label, color = ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) }
-        else { Icon(EscSign, null, Modifier.size(22.dp), ink); Spacer(Modifier.width(7.dp)); Text(name, style = T.button.copy(fontSize = 14.sp), color = ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) }
-    }
+@Composable private fun Esc(m: Machine, modifier: Modifier) {
+    val on = m.settings.let { m.store.traction }; val lit by remember { derivedStateOf { m.beat; m[S.ESC_LIT] > 0.5f } }; val ink = if (lit) C.floor else if (on) C.chalk else C.quiet
+    Press({ m.esc(!on) }, modifier.semantics { contentDescription = "ESC"; toggleableState = ToggleableState(on) }, lit, dim = !on) { Icon(EscSign, null, Modifier.size(22.dp), ink); Spacer(Modifier.width(7.dp)); Text(if (on) "ESC on" else "ESC off", style = T.button.copy(fontSize = 14.sp), color = ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) }
 }
 /** A car that leaves wavy tracks, as on the button in a real one. The same drawing as in ui.js. */
 private val EscSign = ImageVector.Builder("ESC", 24.dp, 24.dp, 24f, 24f).addPath(addPathNodes("M4.5 12.4v-3l1.9-4.6C6.8 3.7 7.5 3.2 8.5 3.2h7c1 0 1.7.5 2.1 1.6l1.9 4.6v3a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1zM5.2 8.2h13.6M8 10.8h.01M16 10.8h.01M9 16.4c-2.9 1.5 1.7 2.8-1.2 4.6M17.4 16.4c-2.9 1.5 1.7 2.8-1.2 4.6"), stroke = SolidColor(C.chalk), strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round).build()

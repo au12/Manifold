@@ -15,7 +15,7 @@ Manifold for Android phones and tablets, and for iPhone and iPad. They are nativ
 ## Driving
 
 - **Hold a pedal, and slide up to press harder.** The holes in the gas pedal glow with the heat of the exhaust.
-- **N, D, M.** N revs freely, D drives and shifts by itself, and M leaves the shifting to you, with a paddle above each pedal.
+- **N, D, M.** N revs freely, D drives and shifts by itself, and M leaves the shifting to you, with − and + side by side above the brake, so your thumb can stay on the gas.
 - **ESC,** above the gas, eases the throttle so that the tires don't spin. It is on from the start, and its light flickers while it steps in. Tap it for burnouts.
 - **Swipe the numbers** for power and boost, the firing order, the spectrum, and the pressure in a cylinder. A tablet shows most of them at once.
 - **Turn the engine** with one finger and come closer with two. It also turns a little as you tilt your hand.
