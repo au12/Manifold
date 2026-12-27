@@ -19,7 +19,7 @@ const whirl = (rpm, spool, turns, pace, lamp) => { const r = 2 + 40 * spool; ret
 // Without WebGL 2 the sound, the rev counter and everything else still work; only the engine is not drawn.
 function blank(canvas) {
   const x = canvas.getContext('2d');
-  return { gl: { getParameter: () => 'none' }, none: true, mesh: () => ({ box: [1, 1, 1, 0, 0, 0], free() {} }), size(w, h) { if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }, draw(items, cam, o) { x?.setTransform(1, 0, 0, 1, 0, 0); x?.clearRect(0, 0, canvas.width, canvas.height); if (x) { o.under(null, x); o.over(null, x); } } };
+  return { gl: { getParameter: () => 'none' }, none: true, wipe: () => x?.clearRect(0, 0, canvas.width, canvas.height), mesh: () => ({ box: [1, 1, 1, 0, 0, 0], free() {} }), size(w, h) { if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }, draw(items, cam, o) { x?.setTransform(1, 0, 0, 1, 0, 0); x?.clearRect(0, 0, canvas.width, canvas.height); if (x) { o.under(null, x); o.over(null, x); } } };
 }
 
 let px = 0, py = 0, pw = 0;                                 // where project() leaves its answer

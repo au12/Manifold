@@ -23,14 +23,16 @@ public:
     Shot shot; double shade = 0; bool blink = false, calm = false, on = false;       // shade: how much of the engine shows. blink: somebody who wants no flights sees it fade out here and in there
     bool bare = false;                                                               // the muffler is to come off, or has
 
-    void open(Stage& st) { on = true; had = st.view; st.look(View::Engine); st.turnBy = {}; st.settling = false; st.spin = 0; st.reveal = 0; start(); st.film = {}; st.film.on = true; }
+    void open(Stage& st) { on = true; had = st.view; hand = st.settling ? Stage::Turn{} : st.turnBy; st.look(View::Engine); st.turnBy = {}; st.settling = false; st.spin = 0; st.reveal = 0; start(); st.film = {}; st.film.on = true; }
     // The engine was changed, or is new here.
     void start() { c = {}; gone = {}; slip = {}; fresh = true; via = since = shade = turned = 0; page = seen = -1; key.clear(); chapter = at = -1; drawn = {0, 0, 1}; model = nullptr; speed = 9; blink = false; wide = tall = 0; }
-    // Gives back what was changed on the stage. Where the camera is now is what it goes on from, if the engine stays the same.
+    // Gives back what was changed on the stage. Where the camera is now is what it goes on from, if the engine stays the same: see home().
     Stage::Stand close(Stage& st, Rect area) {
         on = false; st.view = had; st.area = area; st.film = {}; st.pointed.reset(); st.reveal = st.revealTo = 1; Stage::Stand s = st.now; if (st.model) each(*st.model, [](Item& it) { if (it.off) it.hide = false; it.off = it.sent = false; it.go = {}; });
-        s[Stage::YAW] = c[YAW].x; s[Stage::PITCH] = c[PITCH].x; s[Stage::AT_X] = c[X0].x; s[Stage::AT_Y] = c[Y0].x; s[Stage::AT_Z] = c[Z0].x; s[Stage::DIST] = std::exp(c[FAR].x); s[Stage::MID_X] = c[SX].x; s[Stage::MID_Y] = c[SY].x; s[Stage::LOW] = c[LOW].x; s[Stage::RADIUS] = c[RADIUS].x; st.boxes.clear(); st.wanted = {}; return s;
+        s[Stage::YAW] = c[YAW].x + c[TURN_YAW].x - hand.yaw; s[Stage::PITCH] = c[PITCH].x + c[TURN_PITCH].x - hand.pitch; s[Stage::AT_X] = c[X0].x; s[Stage::AT_Y] = c[Y0].x; s[Stage::AT_Z] = c[Z0].x; s[Stage::DIST] = std::exp(c[FAR].x + c[ZOOM].x) / hand.zoom; s[Stage::MID_X] = c[SX].x; s[Stage::MID_Y] = c[SY].x; s[Stage::LOW] = c[LOW].x; s[Stage::RADIUS] = c[RADIUS].x; st.boxes.clear(); st.wanted = {}; return s;
     }
+    // The engine is as a person had turned it, and as near. from: where close() left the camera, or nothing when another engine was loaded in between.
+    void home(Stage& st, const Stage::Stand* from) const { st.turnBy = hand; if (from) st.resume(*from); }
     void drag(double dx, double dy) { drawn[0] = clamp(drawn[0] - dx * 0.007, -3.1, 3.1); drawn[1] = clamp(drawn[1] + dy * 0.005, -0.7, 0.9); }
     void pinch(double k) { drawn[2] = clamp(drawn[2] / std::max(0.2, k), 0.55, 1.6); }
     void turn(int to, double dt) { if (page != to) { page = to; since = 0; drawn = {0, 0, 1}; } since += dt; }
@@ -80,7 +82,7 @@ public:
 private:
     enum { X0, Y0, Z0, YAW, PITCH, ROLL, FAR, SX, SY, LOW, RADIUS, DIAL, EXPLODE, OPEN, TURN_YAW, TURN_PITCH, ZOOM, CHANNELS };
     static constexpr double TAN = 0.24007875908011603, AWAY = 20;                    // TAN: of half of what the camera sees, 27 degrees. AWAY: how many bores a part has gone when it need not be drawn any more
-    std::array<Glide, CHANNELS> c{}; std::array<Glide, shots::GROUPS> gone{}; Glide slip; bool fresh = true; double via = 0, since = 0, turned = 0, at = -1, speed = 9, glass = 0, wide = 0, tall = 0; int page = -1, seen = -1, chapter = -1; std::array<double, 3> drawn{0, 0, 1}; std::vector<double> key; View had = View::Engine; Goal g0{}, g1{}; V3 back{0, 0, 1}; const Model* model = nullptr;
+    std::array<Glide, CHANNELS> c{}; std::array<Glide, shots::GROUPS> gone{}; Glide slip; bool fresh = true; double via = 0, since = 0, turned = 0, at = -1, speed = 9, glass = 0, wide = 0, tall = 0; int page = -1, seen = -1, chapter = -1; std::array<double, 3> drawn{0, 0, 1}; std::vector<double> key; View had = View::Engine; Stage::Turn hand; Goal g0{}, g1{}; V3 back{0, 0, 1}; const Model* model = nullptr;
 
     template <class M, class F> static void each(M& m, const F& f) { for (auto& it : m.items) f(*it); for (auto& it : m.exhaustItems) f(*it); }
     // What a shot wants: the middle of what it is about, and how far away that fills the free space, whatever the engine and the screen. open: with the parts it has pulled this far from each other.

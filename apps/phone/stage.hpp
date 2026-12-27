@@ -100,7 +100,7 @@ public:
     enum { YAW, PITCH, AT_X, AT_Y, AT_Z, DIST, MID_X, MID_Y, LOW, RADIUS, FIRE, BORE, PLACES }; using Stand = std::array<double, PLACES>;      // where the camera stands, and the dial under what it looks at. FIRE: whether zooming in goes to it, BORE: how much of the space a cylinder takes from 1 away
     const Stand& stand() const { return want; }
     struct Lent { bool on = false, busy = false, still = false, steady = false, loose = false; double explode = 0, open = 0, glass = 0, dial = 1, flap = 0, angle = -1; Camera cam; } film;      // while the walk has it, see film.hpp. busy: a part is on its way, still: it doesn't rock on its mounts, steady: its fires don't flicker, loose: the picture turns by itself and slower than the engine, angle: where the crank is
-    void resume(const Stand& s) { now = s; now[YAW] = std::remainder(now[YAW], TURN); now[PITCH] = clamp(now[PITCH], 0, 1.2); now[FIRE] = 0; lens = 1; aimed = true; }      // it goes on from there
+    void resume(const Stand& s) { now = s; now[YAW] = std::remainder(now[YAW], TURN); now[PITCH] = clamp(now[PITCH], -0.95, 1.45); now[FIRE] = 0; lens = 1; aimed = true; }      // it goes on from there
     double scale() const { return std::min(density, 2.0) * quality; }
     bool stands() const { return moved < 1e-5; }
     double ghost() const { return (secret ? 0 : 1 - explode * 0.35) * (0.55 + 0.45 * lit); }

@@ -263,6 +263,8 @@ static int app() {
         mf_show(a, -2); run(0.1); int off = 0; double gone = 0; for (const auto* l : {&a->stage.model->items, &a->stage.model->exhaustItems}) for (const auto& it : *l) { off += it->off; gone += draw::len(it->go); } bool muffler = false; for (const auto& it : a->stage.model->exhaustItems) muffler |= it->part == draw::Group::Muffler && !it->hide;
         OK(!a->film.on && !a->stage.film.on && !off && gone == 0 && muffler && a->stage.view == draw::View::Exhaust && a->stage.reveal > 0.99 && a->stage.redline == b[P_REDLINE] && a->stage.model->s.cyl.size() == garage()[a->chosen()].cyl.size(), "left on page %d: %d parts away, muffler %d", page, off, muffler); mf_view(a, 0);
     }
+    // Whoever had zoomed in finds the engine as near as it was, also when the walk had another engine meanwhile.
+    for (int page : {2, 13}) { mf_view(a, 0); run(1); mf_pinch(a, 1.8); mf_show(a, page); for (int k = 0; k < 30; ++k) { const float* v; run(1 / 60.0); mf_ink(a, MF_SHOW, 360, 420, &v); std::this_thread::sleep_for(std::chrono::milliseconds(8)); } mf_show(a, -2); run(0.3); OK(!a->stage.far(), "still near after page %d", page); mf_view(a, 0); run(1); OK(a->stage.far(), "and back again"); }
     mf_show(a, 0); run(0.5); mf_show(a, -1); run(0.5);
     // The page's foot on the gas is not yours: whoever listened from the roadside does so again afterward. And whatever you tuned, the pages about boost have the factory's, and you get your own back.
     mf_stock(a, cc, b); b[P_BOOST] = 0; b[P_BOV] = 0; mf_choose(a, cc, b, 2); mf_set(a, MF_MIC, 3); wait(30); mf_show(a, MF_FORCED); wait(150); OK(s[MF_MIC_NOW] == 3 && s[MF_BOOST] > 0.4, "listens from %g, %g bar", s[MF_MIC_NOW], s[MF_BOOST]);
