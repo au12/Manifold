@@ -61,6 +61,7 @@ export class Film {
     const a = this.app, st = a.stage, w = this.want, h = this.have, quick = this.calm ? 8 : 4; let up = 1;
     if (w && w.engine !== h.engine) { up = 0; this.swap += dt; if (this.shade < 0.02) { this.have = w; this.want = null; this.fit(w); this.start(st); this.page = -2; this.swap = 0; up = 1; } }
     else if (w) { const bare = w.off && !h.off; if (!bare || this.slip.x > 0.97) { const same = JSON.stringify(w.build.parts) === JSON.stringify(h.build.parts); this.have = w; this.want = null; if (!same) this.fit(w, true); a.tuned(w.build); if (!w.off && h.off && !this.calm) { this.slip.set(1); for (const it of st.model.exhaustItems) if (it.part === 'Muffler') it.fresh = 0; } } else if (this.calm) this.slip.set(1); }
+    if (this.calm && this.shot[EXPLODE]) up = 0;                                      // without flights it is there in one piece from the start
     if (this.blink) { up = 0; if (this.shade < 0.02) { this.blink = false; this.fresh = true; } } this.shade = clamp(this.shade + (up ? dt : -dt) * quick);
   }
   fit({ engine, build }, same) {
@@ -101,7 +102,7 @@ export class Film {
     if (key !== this.key) { this.key = key; this.g0 = this.goal(st, s, 0); this.g1 = s[AT] > CYLINDER ? this.goal(st, s, 1) : this.g0; const g = this.g0, p = Math.cos(g.pitch); this.back = [Math.sin(g.yaw) * p, Math.sin(g.pitch), Math.cos(g.yaw) * p]; this.turned = 0; }
     const w = 7.5 / s[SECS], cut = this.fresh, to = (k, x, q = w) => (cut ? c[k].set(x) : c[k].to(x, q, dt)), { g0, g1 } = this, o = s[OPEN]; this.turned += this.calm ? 0 : s[ORBIT] * dt;
     const yaw = g0.yaw + this.turned; to('yaw', yaw + TURN * Math.round((c.yaw.a - yaw) / TURN)); to('dial', s[DIAL], w * 1.3); to('open', o, 9); to('explode', s[EXPLODE], 3.6); this.glass = s[GLASS]; for (const k of ['x', 'y', 'z', 'pitch', 'roll', 'far', 'sx', 'sy']) to(k, mix(g0[k], g1[k], o)); for (const k of ['low', 'radius']) if (g0[k] !== undefined) to(k, g0[k]);
-    to('turnYaw', this.drawn[0], 12); to('turnPitch', this.drawn[1], 12); to('zoom', Math.log(this.drawn[2]), 12); if (cut) { if (s[AT] === WHOLE && this.page === 0 && !this.calm) c.explode.set(1); this.fresh = false; }
+    to('turnYaw', this.drawn[0], 12); to('turnPitch', this.drawn[1], 12); to('zoom', Math.log(this.drawn[2]), 12); if (cut) { if (s[AT] === WHOLE && this.page === 0 && !this.calm) c.explode.set(1); this.fresh = this.calm && s[EXPLODE] > 0; }
     this.speed = Math.abs(c.far.v) + Math.abs(c.yaw.v) + Math.abs(c.pitch.v) + Math.abs(c.open.v); this.part(st, s, cut, dt); return this.look(st);
   }
   look(st) { const c = this.c, n = st.now ||= {}; Object.assign(n, { low: c.low.x, radius: c.radius.x, x: c.x.x, y: c.y.x, z: c.z.x, lens: 1, dist: Math.exp(c.far.x) }); return rolled([c.x.x, c.y.x, c.z.x], c.yaw.x + c.turnYaw.x, clamp(c.pitch.x + c.turnPitch.x, -1.4, 1.45), Math.exp(c.far.x + c.zoom.x), st.W / st.H, [c.sx.x, c.sy.x], c.roll.x); }

@@ -34,7 +34,7 @@ public:
     void drag(double dx, double dy) { drawn[0] = clamp(drawn[0] - dx * 0.007, -3.1, 3.1); drawn[1] = clamp(drawn[1] + dy * 0.005, -0.7, 0.9); }
     void pinch(double k) { drawn[2] = clamp(drawn[2] / std::max(0.2, k), 0.55, 1.6); }
     void turn(int to, double dt) { if (page != to) { page = to; since = 0; drawn = {0, 0, 1}; } since += dt; }
-    void settle(bool up, double dt) { if (blink) { up = false; if (shade < 0.02) { blink = false; fresh = true; } } shade = clamp(shade + (up ? dt : -dt) * (calm ? 8 : 4)); }
+    void settle(bool up, double dt) { if (calm && shot.v[Shot::EXPLODE] > 0) up = false; if (blink) { up = false; if (shade < 0.02) { blink = false; fresh = true; } } shade = clamp(shade + (up ? dt : -dt) * (calm ? 8 : 4)); }
     bool slid() const { return slip.x > 0.97; }
     void slide(double to) { slip.set(to); }
 
@@ -55,7 +55,7 @@ public:
             const double yaw = g0[GYAW] + turned; to(YAW, yaw + TURN * std::floor((c[YAW].a - yaw) / TURN + 0.5), w); to(DIAL, s.v[Shot::DIAL], w * 1.3); to(OPEN, o, 9); to(EXPLODE, s.v[Shot::EXPLODE], 3.6); glass = s.v[Shot::GLASS];
             for (const auto& [i, g] : {std::pair<int, int>{X0, GX}, {Y0, GY}, {Z0, GZ}, {PITCH, GPITCH}, {ROLL, GROLL}, {FAR, GFAR}, {SX, GSX}, {SY, GSY}}) to(i, mix(g0[g], g1[g], o), w);
             if (s.v[Shot::AT] < shots::Cylinder) { to(LOW, g0[GLOW1], w); to(RADIUS, g0[GRADIUS], w); }
-            to(TURN_YAW, drawn[0], 12); to(TURN_PITCH, drawn[1], 12); to(ZOOM, std::log(drawn[2]), 12); if (cut) { if (s.v[Shot::AT] == shots::Whole && page == 0 && !calm) c[EXPLODE].set(1); fresh = false; }
+            to(TURN_YAW, drawn[0], 12); to(TURN_PITCH, drawn[1], 12); to(ZOOM, std::log(drawn[2]), 12); if (cut) { if (s.v[Shot::AT] == shots::Whole && page == 0 && !calm) c[EXPLODE].set(1); fresh = calm && s.v[Shot::EXPLODE] > 0; }
             speed = std::fabs(c[FAR].v) + std::fabs(c[YAW].v) + std::fabs(c[PITCH].v) + std::fabs(c[OPEN].v); part(m, s, cut, dt);
         }
         st.now = {c[YAW].x, c[PITCH].x, c[X0].x, c[Y0].x, c[Z0].x, std::exp(c[FAR].x), c[SX].x, c[SY].x, c[LOW].x, c[RADIUS].x, 0, 1}; st.lens = 1; st.aimed = true;
