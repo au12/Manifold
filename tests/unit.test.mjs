@@ -157,3 +157,36 @@ test('everything is spelled as in the US', () => {
   walk(''); for (const f of ['dist/engines.json', 'build/phone/assets/phone.json']) if (existsSync(new URL(f, root))) for (const [w] of readFileSync(new URL(f, root), 'utf8').matchAll(british)) found.push(`${f} ${w}`);
   assert.deepEqual(found, []);
 });
+// The walk as tour.js plays it: one engine that is heard, one copy that draws.
+const walk = (id, set = {}) => {
+  const heard = fresh(), x = fresh(), mine = at(id), sound = []; let index = -1, on = false, fed = null, since = 0; const text = new TextDecoder();
+  const w = { page: -1, gas: 0, flipped: false, heard, sound,
+    go(i) {
+      const starts = i === 1 && this.page === 0, k = x.fo_show_shows(mine, i), other = k !== index; this.page = i; this.gas = 0; this.flipped = false; if (other) { index = k; fed = null; x.fo_show_open(k, ...engines[k].levels, i); }
+      if (i && (other || starts || !on)) { heard.fo_select(k, ...engines[k].levels); if (k === mine) { for (const q in set) heard.fo_set(+q, set[q]); heard.fo_fit(); heard.fo_retune(); } heard.fo_start(starts ? 0 : 1); heard.fo_set(17, 1); on = true; } heard.fo_set(4, x.fo_show_mic(i)); this.ear();
+    },
+    ear() { heard.fo_set(18, x.fo_show_alone(this.page, this.flipped ? 1 : 0)); },
+    // so many pictures at 60 a second. Returns the words in the last one.
+    play(n) {
+      let o; for (; n > 0; n--) {
+        if (fed) { new Float32Array(x.memory.buffer, x.fo_show_news(), 2168).set(fed); fed = null; x.fo_show_feed(); } x.fo_show_press(this.gas, this.flipped ? 1 : 0); const at0 = x.fo_show_draw(this.page, 1 / 60, 700, 600), [count, pace, hold, where, silent, gas] = new Float64Array(x.memory.buffer, at0, 6); o = new Float32Array(x.memory.buffer, where, count).slice(); this.pace = pace; if (!on) continue;
+        for (const [q, v] of [[5, pace], [16, hold], [3, silent ? 0 : 0.8], [0, gas]]) heard.fo_set(q, v); for (let k = 0; k < 800; k += 160) { const a = new Float32Array(heard.memory.buffer, heard.fo_render(160), 320); for (let j = 0; j < 160; j++) sound.push(a[2 * j]); if ((since += 160) >= 750) { since = 0; fed = new Float32Array(heard.memory.buffer, heard.fo_inside(), 2168).slice(); } }
+      }
+      const last = { 1: 7, 2: 7, 3: 9, 5: 8, 6: 8 }, words = []; for (let i = 0; i < o.length; i += o[i] === 4 ? 10 + o[i + 9] : last[o[i]] + (o[i] < 3 ? 2 * o[i + 6] : 0)) if (o[i] === 4) words.push(text.decode(Uint8Array.from(o.subarray(i + 10, i + 10 + o[i + 9])))); return words;
+    } }; return w;
+};
+test('the walk goes from page to page without a crack in the sound', () => {
+  // the biggest step in the tenth of a second after a page is turned that stands far above everything around it: a turbo's own treble does not
+  const w = walk('ferrari-458'), said = [], crack = (from) => { const d = []; for (let i = from - 960; i < from + 5760; i++) d.push(w.sound[i] - 2 * w.sound[i - 1] + w.sound[i - 2]); let most = 0; const around = (a, b) => { let e = 0; for (let i = a; i < b; i++) e += d[i] * d[i]; return Math.sqrt(e / (b - a)); }; for (let i = 966; i < 5760; i++) { const v = Math.abs(d[i]); if (v > most && v > 20 * Math.max(around(i - 960, i - 5), around(i + 6, i + 960))) most = v; } return most; };
+  // to another speed, to another engine, out of slow motion and into it, there and back
+  w.go(0); w.play(10); w.go(1); w.play(150); for (const page of [2, 7, 8, 7, 9, 10, 11, 12, 14, 13, 12, 11, 8, 14, 2]) { const from = w.sound.length; w.go(page); w.play(90); const most = crack(from); said.push(`${page}: ${most.toFixed(3)}`); assert.ok(most < 0.055, `page ${page}: a step of ${most}`); }
+  assert.ok(w.sound.every(Number.isFinite)); console.log(`# ${said.join(', ')}`);
+});
+test('the walk: a speed and a silence come in the time of the one who listens, however slow the engine', () => {
+  const x = fresh(), i = at('ferrari-458'), loud = () => { let e = 0; for (let k = 0; k < 40; k++) for (const v of new Float32Array(x.memory.buffer, x.fo_render(1024), 2048)) e += v * v; return 10 * Math.log10(e / 81920 + 1e-12); };
+  x.fo_select(i, ...engines[i].levels); x.fo_start(1); x.fo_set(17, 1); x.fo_set(0, 1); x.fo_set(16, 4000); run(x, 1); x.fo_set(16, 1500); x.fo_render(128); assert.ok(snap(x)[S.rpm] > 3500, 'a crank does not jump'); run(x, 1); assert.ok(Math.abs(snap(x)[S.rpm] - 1500) < 5);
+  x.fo_set(5, 1 / 300); x.fo_set(16, 3000); run(x, 1); assert.ok(Math.abs(snap(x)[S.rpm] - 3000) < 20, `in slow motion ${snap(x)[S.rpm]}`); const all = loud(); x.fo_set(18, 1); run(x, 1); const alone = loud(); assert.ok(all > -50 && alone < -70, `${all}, then only the turbo it hasn't got: ${alone} dB`);
+});
+test('the walk compares the tailpipe with an idling engine, however soon you step on the gas', () => {
+  const times = (words) => words.map((t) => / *([\d.]+)\u00d7 idle/.exec(t)).find(Boolean)?.[1]; for (const id of ['vw-cc', 'focus-rs']) { const w = walk(id); w.go(0); w.play(5); w.go(1); w.play(300); w.go(7); w.play(60); w.go(8); w.play(6); w.gas = 1; const words = w.play(150); assert.ok(+times(words) > 2, `${id}: ${words.join(' | ')}`); w.gas = 0; const idle = w.play(400); assert.ok(idle.includes('idling') || +times(idle) < 1.6, `${id}: ${idle.join(' | ')}`); }
+});

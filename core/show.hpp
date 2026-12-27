@@ -44,33 +44,35 @@ public:
     void press(double gas, bool on) { if (gas > 0.02) yoursNow = true; foot = gas; if (switched != on) { switched = on; flip(); } }
 
     void open(int engine, const double* levels, int at0 = Title) {
-        which = engine; const EngineSpec& s = spec(); own = std::make_unique<Host>(); own->select(engine, levels[0], levels[1], levels[2], levels[3]); own->set(P_WATCH, 1); own->set(P_MIC, mic(at0)); own->engine->warmStart(); const double turns = at0 >= Turbo ? steadyRpm(at0) : slow(); own->set(P_HOLD, turns); own->set(P_THROTTLE, 1); own->engine->hold(turns);
-        count = static_cast<int>(s.cyl.size()); news.clear(); bits.clear(); past.clear(); page = -1; tall = 0; foot = 0; yoursNow = switched = false; loudest = scaled = 0.3; time = at = 0; load = 0; fed = warm = 0; loud = false; pace = 0.02; for (int i = 0; i < 48; ++i) own->render(1024);     // a second to breathe itself in
-        own->inside(mail); full = 10; for (int i = 0; i < Engine::SCOPE; ++i) full = std::max(full, static_cast<double>(mail[Host::SCOPE_AT + i])); full *= 1.12;
-        own->set(P_PACE, 0.02);
+        which = engine; const EngineSpec& s = spec(); own = std::make_unique<Host>(); own->select(engine, levels[0], levels[1], levels[2], levels[3]); own->set(P_WATCH, 1); own->set(P_MIC, mic(at0)); own->engine->warmStart(); const double turns = at0 >= Turbo ? steadyRpm(at0) : slow(); own->set(P_HOLD, turns); own->set(P_THROTTLE, 1);
+        count = static_cast<int>(s.cyl.size()); news.clear(); bits.clear(); past.clear(); page = -1; tall = 0; foot = 0; yoursNow = switched = false; loudest = scaled = 0.3; time = at = 0; load = 0; fed = warm = idle = 0; sized = false; mine = true; wait = heardOnce ? 1 : 0; pace = wait > 0 || at0 >= Turbo ? 1 : 0.02; breath = 48; breathe(8);       // it needs a second to breathe itself in. All at once that was a picture that stood still for up to half a second, so most of it is done while the first pictures are drawn, see draw()
+        own->inside(mail); measure(mail);
     }
     // The engine of its own does what the page's switch says, as the one that is heard does.
     void flip() { if (!own || page < Turbo) return; own->set(P_MIC, mic(page)); own->set(P_ALONE, alone(page, switched)); if (page <= Lift) { own->set(P_BOV, static_cast<int>(valve(which, page == Lift && switched))); own->retune(); } }
     void close() { own.reset(); news.clear(); bits.clear(); page = -1; }
-    // The latest from the engine that is heard: Host::INSIDE numbers. A new one runs unheard for a moment, until its cylinders breathe as they would, and then takes over the picture.
-    void feed(const float* in) { if (static_cast<int>(in[29]) != which) return; if (fed <= 0) { loud = page >= Turbo; warm = loud ? page == Turbo ? 1.6 : 0.4 : page < 0 || slowly(page) ? 0.7 : 0; if (page >= Turbo) news.clear(); } fed = 0.5; if (warm <= 0 || loud) push(in); }
+    // The latest from the engine that is heard: Host::INSIDE numbers. A new one runs in real time for a moment, until its cylinders breathe as they would, and slows down before your eyes and ears.
+    void feed(const float* in) { if (static_cast<int>(in[29]) != which) return; heardOnce = true; wait = 0; if (fed <= 0) { warm = page == Turbo ? 1.6 : page >= Turbo ? 0.4 : page < 0 || slowly(page) ? 0.7 : 0; news.clear(); } fed = 0.5; push(in); mine = false; if (!sized && warm <= 0) { sized = true; measure(in); } }
     // What that engine should do now: how slow, held at how many rpm (0: it is free), and whether it is to be heard.
     double wantPace() const { return warm > 0 ? 1 : pace; }
     double wantHold() const { return warm > 0 ? page >= Turbo ? steadyRpm(page) : slow() : hold; }
     double wantThrottle() const { return page >= Turbo ? warm > 0 && page != Spool ? 1 : gasNow : wantHold() > 0 || (page == Live && foot > 0.02) ? 1 : 0; }
-    bool   silent() const { return page <= Title || (warm > 0 && !loud); }
+    bool   silent() const { return page <= Title; }
 
     // Moves on by dt seconds and draws the page on a sheet of w by h.
     void draw(int to, double dt, double w, double h) {
         v.clear(); U = clampd(std::min(w / 560, h / 560), std::min(w, h) < 200 ? 0.85 : 1, 1.6); w /= U; h /= U; W = w; H = h; dt = clampd(dt, 0, 0.1); time += dt;
         if (to != page) {                                               // from real time into slow motion: the throttle opens first, because slowed down it would take minutes, and then you hear and see the engine slow down
-            if (slowly(to) && !slowly(page) && page >= 0 && fed > 0) { warm = to == Turbo ? 1.6 : 0.7; loud = true; pace = 1; }
-            page = to; since = 0; bits.clear(); rings.clear(); note.clear(); idle = 0; top = 0; past.clear(); most2 = topTurns = let = 0; yoursNow = switched = false; foot = 0; flip();
+            if (slowly(to) && !slowly(page) && page >= 0 && fed > 0) { warm = to == Turbo ? 1.6 : 0.7; pace = 1; }
+            if (page == Title && !slowly(to)) pace = 1;
+            page = to; since = 0; bits.clear(); rings.clear(); note.clear(); top = 0; past.clear(); most2 = topTurns = let = still = 0; yoursNow = switched = false; foot = 0; flip();
         }
-        since += dt; steer(dt); fed -= dt; if (warm > 0) { warm -= dt; if (warm <= 0 && !loud) news.clear(); if (warm <= 0) loud = false; }
-        if ((fed <= 0 || (warm > 0 && !loud)) && own) { own->set(P_PACE, pace); own->set(P_HOLD, hold); own->set(P_THROTTLE, page >= Turbo ? gasNow : hold > 0); if (hold <= 0 && since < dt * 1.5) own->engine->warmStart(); for (double left = clampd(dt * RATE + rest, 0, 4800); ;) { const int n = std::min(1024, static_cast<int>(left)); if (n < 1) { rest = left; break; } own->render(n); left -= n; } own->inside(mail); push(mail); }
+        since += dt; steer(dt); fed -= dt; wait -= dt; if (warm > 0) warm -= dt;
+        if (fed <= 0 && own) {
+            const bool ready = breath <= 0; if (!ready) { own->set(P_PACE, 1); own->set(P_HOLD, hold); own->set(P_THROTTLE, page >= Turbo ? gasNow : hold > 0); breathe(3); } if ((ready && !mine) || (!ready && breath <= 0)) join(); mine = true;
+            if (breath <= 0) { own->set(P_PACE, pace); own->set(P_HOLD, hold); own->set(P_THROTTLE, page >= Turbo ? gasNow : hold > 0); if (hold <= 0 && since < dt * 1.5) own->engine->warmStart(); for (double left = clampd(dt * RATE + rest, 0, 4800); ;) { const int n = std::min(1024, static_cast<int>(left)); if (n < 1) { rest = left; break; } own->render(n); left -= n; } own->inside(mail); push(mail); } }
         if (news.empty()) { if (!own) return; own->inside(mail); push(mail); }
-        follow(dt); latch(); if (page >= Turbo) remember(dt);
+        follow(dt); resting(); latch(); if (page >= Turbo) remember(dt);
         zoom += ((page == Combustion ? 1 - 0.85 * smooth01(((after < 500 ? after : 0) - 30) / 80) : 0) - zoom) * (1 - std::exp(-dt * 5));      // close while it burns, then back, so the piston stays in the picture
         switch (page) {
             case Idle: case Note: together(); break;
@@ -147,7 +149,7 @@ private:
     struct Pt { double x, y; };
     struct Bit { double x, y, vx, vy, warm, life; int where; };      // a speck of gas: in the runner (0), in the cylinder (1) or on its way out (2). In bores, from the middle of the deck
     std::unique_ptr<Host> own; std::vector<std::array<float, N>> news; std::vector<Bit> bits; float mail[N]{}; std::array<float, N> now{};
-    int which = 0, page = -1, count = 4; double W = 0, H = 0, U = 1, time = 0, since = 0, fed = 0, rest = 0, at = 0, after = 0, was = 0, moved = 0, warm = 0, pace = 1, hold = 0, load = 0, shown = 0, front = 9, zoom = 0, near = 1, full = 60; bool loud = false; uint32_t dice = 2463534242u;
+    int which = 0, page = -1, count = 4; double W = 0, H = 0, U = 1, time = 0, since = 0, fed = 0, rest = 0, at = 0, after = 0, was = 0, moved = 0, warm = 0, pace = 1, hold = 0, load = 0, shown = 0, front = 9, zoom = 0, near = 1, full = 60; uint32_t dice = 2463534242u;
     const EngineSpec& spec() const { return garage()[which]; }
     static bool slowly(int p) { return p == Title || (p >= Intake && p <= Note) || p == Turbo || p == Blower || p == Whine; }
     double steadyRpm(int p) const { return std::min(p == Turbo ? 3500.0 : p == Spool ? 2600.0 : p == Lift ? 3500.0 : p == Blower ? 3000.0 : p == Whine ? 1500.0 : 4000.0, 0.8 * spec().redline); }
@@ -156,6 +158,27 @@ private:
     double roll() { dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5; return dice / 4294967296.0; }
     static double mix(double a, double b, double t) { return a + (b - a) * t; }
     static double mod(double a, double m) { a = std::fmod(a, m); return a < 0 ? a + m : a; }
+
+    // How strong the pressure at the tailpipe is while it idles, for what is compared to it: taken only when it really idles, however soon somebody steps on the gas.
+    void resting() {
+        if (idle > 0 || (page != Idle && page != Live)) return;
+        const double rpm = now[2]; if (since < 0.1) { rested = rpm; still = 0; } rested += (rpm - rested) * 0.06;
+        if (foot > 0.02 || now[22] > 0.05 || pace < 1 || rpm < 60 || std::fabs(rpm - rested) > 0.08 * rested || (page == Live && rpm > 1.6 * spec().idle)) still = since;
+        if (since - still < 1) return;
+        for (int i = 0; i < Engine::SCOPE; ++i) idle = std::max(idle, std::fabs(static_cast<double>(now[Host::SCOPE_AT + 3 * Engine::SCOPE + i])));
+    }
+    // Out of slow motion the clock speeds up again, in half a second, as it slowed down.
+    void quicken(double dt) { pace = pace > 0.98 ? 1 : std::min(1.0, pace * std::exp(dt * 12)); }
+    // How high the pressure goes, for the scale of what shows it.
+    void measure(const float* m) { full = 10; for (int i = 0; i < Engine::SCOPE; ++i) full = std::max(full, static_cast<double>(m[Host::SCOPE_AT + i])); full *= 1.12; }
+    void breathe(int blocks) { for (; blocks > 0 && breath > 0; --blocks, --breath) own->render(1024); }
+    // The engine of its own takes over the picture. It turns on until its piston is where the one in the picture is, or that would jump.
+    void join() {
+        own->set(P_PACE, 1); own->set(P_HOLD, hold); own->set(P_THROTTLE, page >= Turbo ? gasNow : hold > 0); if (hold > 0 && breath <= 0 && !mine) for (int i = 0; i < 5; ++i) own->render(1024);
+        for (int i = 0; i < 3000 && mod(own->engine->inside(0).after - after, 720) > 6; ++i) own->render(8);
+        own->inside(mail); if (!sized) measure(mail); news.clear(); push(mail);
+    }
+    double wait = 0; int breath = 0; bool mine = true, sized = false, heardOnce = false;      // for how long the engine that is heard may take to come, how much the own one has yet to breathe, whether it is the own one that is drawn
 
     // ---- which engine news is drawn -----------------------------------------------------------------------------------
     void push(const float* in) { news.emplace_back(); std::copy(in, in + N, news.back().begin()); if (news.size() > 14) news.erase(news.begin()); }
@@ -181,15 +204,15 @@ private:
         switch (page) {
             case Title: from = 340; to = 1000; rate = 100; quick = 170; break; case Intake: from = s.ivo - 6; to = s.ivc + 4; rate = 74; break; case Compression: from = s.ivc - 12; to = 700; rate = 46; break;
             case Combustion: from = mod(now[12], 720) - 10; to = 720 + s.evo; rate = after > 640 || after < 42 ? 18 : 18 + 40 * smooth01((after - 42) / 40); break; case Exhaust: from = s.evo - 10; to = s.evc; rate = 48; break; case Pipe: from = s.evo - 16; to = 420; rate = 36; break;
-            case Note: hold = since < 13 ? slow() : slow() * std::pow(fast() / slow(), clampd((since - 13) / 3, 0, 1)); { const double want = std::exp(std::log(1 / 25.0) * (1 - clampd((since - 3.5) / 7, 0, 1))); pace = since < 0.6 ? pace + (want - pace) * (1 - std::exp(-dt * 8)) : want; } return;
+            case Note: if (warm > 0 || wait > 0) { since = 0; hold = slow(); pace = 1; return; } hold = since < 13 ? slow() : slow() * std::pow(fast() / slow(), clampd((since - 13) / 3, 0, 1)); { const double want = std::exp(std::log(1 / 25.0) * (1 - clampd((since - 3.5) / 7, 0, 1))); pace = since < 0.6 ? pace + (want - pace) * (1 - std::exp(-dt * 8)) : want; } return;
             // Boost. The two that show how it is built run slowly, the others in real time, with a foot on the gas that comes and goes until yours takes over.
-            case Turbo: case Blower: { const double want = page == Turbo ? 1 / 400.0 : 1 / 300.0; hold = steadyRpm(page); gasNow = 1; near = 1; if (warm > 0) pace = 1; else pace = std::max(want, pace * std::exp(-dt * 4)); return; }
-            case Whine: { gasNow = 1; const double t = since - 9.5, low = steadyRpm(page), high = std::min(6000.0, 0.88 * s.redline); hold = t < 0 ? low : low * std::pow(high / low, 0.5 - 0.5 * std::cos(PI * std::min(t / 4.0, 1 + mod(t - 4, 9) / 4.5))); const double want = std::exp(std::log(1 / 150.0) * (1 - clampd((since - 1.5) / 6.5, 0, 1))); pace = warm > 0 ? 1 : since < 1 ? pace + (want - pace) * (1 - std::exp(-dt * 8)) : want; return; }
-            case Spool: case Lift: case Bypass: { pace = 1; hold = steadyRpm(page); const double on = page == Spool ? 4.0 : 2.6, off = page == Spool ? 2.4 : 2.6, t = mod(since - (page == Spool ? 0.8 : 0), on + off); gasNow = yoursNow ? foot : (page == Spool && since < 0.8) || t > on ? 0 : 1; return; }
-            default: pace = 1; hold = 0; return;
+            case Turbo: case Blower: { const double want = page == Turbo ? 1 / 400.0 : 1 / 300.0; hold = steadyRpm(page); gasNow = 1; near = 1; if (warm > 0 || wait > 0) pace = 1; else pace = std::max(want, pace * std::exp(-dt * 4)); return; }
+            case Whine: { gasNow = 1; if (warm > 0 || wait > 0) since = 0; const double t = since - 9.5, low = steadyRpm(page), high = std::min(6000.0, 0.88 * s.redline); hold = t < 0 ? low : low * std::pow(high / low, 0.5 - 0.5 * std::cos(PI * std::min(t / 4.0, 1 + mod(t - 4, 9) / 4.5))); const double want = std::exp(std::log(1 / 150.0) * (1 - clampd((since - 1.5) / 6.5, 0, 1))); pace = warm > 0 || wait > 0 ? 1 : since < 1 ? pace + (want - pace) * (1 - std::exp(-dt * 8)) : want; return; }
+            case Spool: case Lift: case Bypass: { quicken(dt); hold = steadyRpm(page); const double on = page == Spool ? 4.0 : 2.6, off = page == Spool ? 2.4 : 2.6, t = mod(since - (page == Spool ? 0.8 : 0), on + off); gasNow = yoursNow ? foot : (page == Spool && since < 0.8) || t > on ? 0 : 1; return; }
+            default: quicken(dt); hold = 0; return;
         }
         const double x = mod(after - from, 720), len = to - from, in = x < len ? 1 : std::max(clampd(1 - (720 - x) / 130, 0, 1), clampd(1 - (x - len) / 40, 0, 1)); hold = slow(); near = page == Title ? 1 : smooth01((in - 0.55) / 0.35);      // brakes early: the news is a little late
-        const double want = clampd(mix(quick, rate, in) / (6 * hold), 0.002, 1); if (warm > 0 && loud) { pace = 1; return; } if (pace > 0.1) pace = std::max(want, pace * std::exp(-dt * 4)); else pace += (want - pace) * (1 - std::exp(-dt * 14));
+        const double want = clampd(mix(quick, rate, in) / (6 * hold), 0.002, 1); if (warm > 0 || wait > 0) { pace = 1; return; } if (pace > 0.1) pace = std::max(want, pace * std::exp(-dt * 4)); else pace += (want - pace) * (1 - std::exp(-dt * 14));
     }
 
     // ---- the sum behind it, with the engine's own numbers ---------------------------------------------------------------------
@@ -490,13 +513,13 @@ private:
 
     // ---- yours ----------------------------------------------------------------------------------------------------------------
     // The exhaust as it is now, the pressure where the sound starts and where it leaves, and what you hear.
-    double idle = 0, top = 0, tall = 0;
+    double idle = 0, top = 0, tall = 0, rested = 0, still = 0;
     void yours() {
         const double x = 8, w = W - 16; double Y = 14 + sum(x, 14, w) - 4; const int ns = static_cast<int>(now[21]); double whole = now[26], widest = std::max(0.02f, now[27]); for (int i = 0; i < ns; ++i) { whole += now[Host::SEC_AT + i * 3]; widest = std::max(widest, static_cast<double>(now[Host::SEC_AT + i * 3 + 1])); }
         const bool small = H < 300; const double ph = small ? 30 : clampd(H * 0.13, 44, 70), mid = Y + ph / 2 + (small ? 0 : 6), fat = (ph - (small ? 6 : 18)) / std::max(widest, 0.18); double at0 = 0; std::vector<Pt> A, B; double nameAt = -1, half0 = 0;
         for (int i = -1; i < ns; ++i) { const double len = i < 0 ? now[26] : now[Host::SEC_AT + i * 3], dia = i < 0 ? now[27] : now[Host::SEC_AT + i * 3 + 1], X = x + at0 / whole * w, half = std::max(3.5, dia * fat / 2); A.push_back({X, mid - half}); A.push_back({X + len / whole * w, mid - half}); B.push_back({X, mid + half}); B.push_back({X + len / whole * w, mid + half}); if (i >= 0 && static_cast<int>(now[Host::SEC_AT + i * 3 + 2]) == static_cast<int>(Part::Muffler)) { nameAt = X + len / whole * w / 2; half0 = half; } at0 += len; }
         std::vector<Pt> body = A; body.insert(body.end(), B.rbegin(), B.rend()); shape(body, IRON2); line(A, 1.8, SOFT); line(B, 1.8, SOFT); if (nameAt > 0 && half0 > 8 && w > 330) words("muffler", clampd(nameAt, x + 26, x + w - 26), mid + 4, 12, 0, CHALK); if (!small) { words("engine", x, mid - ph / 2 + 2, 12, -1, QUIET); words("tailpipe", x + w, mid - ph / 2 + 2, 12, 1, QUIET); } Y += ph + (small ? 2 : 10);
-        const double left = H - Y, each = left * 0.27; top = 1e-9; for (int i = 0; i < Engine::SCOPE; ++i) top = std::max(top, std::fabs(static_cast<double>(now[Host::SCOPE_AT + 3 * Engine::SCOPE + i]))); if (idle <= 0 && since > 1.6) idle = top;
+        const double left = H - Y, each = left * 0.27; top = 1e-9; for (int i = 0; i < Engine::SCOPE; ++i) top = std::max(top, std::fabs(static_cast<double>(now[Host::SCOPE_AT + 3 * Engine::SCOPE + i])));
         words("pressure in cylinder 1", x, Y + 11, 12, -1, SOFT); { double hi = 0; for (int i = 0; i < Engine::SCOPE; ++i) hi = std::max(hi, static_cast<double>(now[Host::SCOPE_AT + i])); words("peak " + fixed(hi, 0) + " bar", x + w, Y + 11, 12, 1, CHALK); } curve(0, x, Y + 16, w, std::max(8.0, each - 22), 0, 0, 720, false); Y += each;
         words(W > 330 ? "pressure at the tailpipe, all cylinders" : "pressure at the tailpipe", x, Y + 11, 12, -1, SOFT); if (idle > 0) { const double n = top / idle; words(n < 1.2 ? "idling" : fixed(n, n < 9.95 ? 1 : 0) + "\xC3\x97 idle", x + w, Y + 11, 12, 1, CHALK); } curve(3, x, Y + 16, w, std::max(8.0, each - 22), 0.5, 0, 720, false); Y += each;
         output(x, Y, w, H - Y - 2, W > 330 ? "the sound you hear, with intake and engine noise" : "the sound you hear");
@@ -710,7 +733,7 @@ private:
             case Turbo: note = "1.0 bar of normal air + " + fixed(now[19], 1) + " bar of boost = " + fixed(1 + std::round(now[19] * 10) / 10, 1) + " times the pressure"; break;
             case Spool: note = fixed(rev, 0) + " rpm \xC3\xB7 60 = " + fixed(rev / 60, 0) + " turns a second: " + fixed(rev / 60, 0) + " Hz"; break;
             case Lift: note = now[22] > 0.4 ? "on the gas: the air goes into the engine" : let > 0.05 ? "lifted: the valve lets the air out" : "off the gas: the wheel runs on"; break;
-            case Blower: note = fixed(rpm, 0) + " rpm of the engine \xC3\x97 " + fixed(ratio, 2) + " = " + fixed(rpm * ratio, 0) + " rpm of the rotors"; break;
+            case Blower: note = fixed(rpm, 0) + " rpm of the engine \xC3\x97 " + fixed(ratio, 2) + " = " + fixed(rpm * std::round(ratio * 100) / 100, 0) + " rpm of the rotors"; break;
             case Whine: note = now[24] < 0.999 ? "still " + fixed(rpm, 0) + " rpm: only the clock changes" : fixed(turns, 0) + " turns a second \xC3\x97 " + std::to_string(n) + " pockets = " + fixed(std::round(turns) * n, 0) + " Hz"; break;
             default: note = now[22] > 0.4 ? "1.0 bar outside + " + fixed(now[19], 1) + " bar of boost = " + fixed(1 + std::round(now[19] * 10) / 10, 1) + " bar in the intake" : fixed(forced(6), 1) + " bar in the intake, 1.0 bar outside: a vacuum"; break;
         }

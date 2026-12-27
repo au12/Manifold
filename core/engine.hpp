@@ -254,11 +254,13 @@ public:
     double pipeWave(int b, int k, double u) const { return banks[b].pipes[k].at(u); }
     double intakeWave(int i, double u) const { return cyls[i].runner.at(u); }
     // For the walk through the simulation (core/show.hpp). Held: a dyno's brake keeps the crank at this speed, whatever the gas does. 0 lets go.
+    // No crank jumps from one speed to another, and one that did was a crack in the sound: it gets there in about a third of a second.
     void hold(double atRpm) {
-        if (atRpm <= 0) { holdRpm = false; return; }
+        if (atRpm <= 0) { holdRpm = false; holdAt = 0; return; }
         if (!holdRpm) { holdRpm = ignition = true; starter = catchT = 0; firstFuel = false; }
-        omega = turning = atRpm; omega *= 2 * PI / 60;
+        holdAt = atRpm * 2 * PI / 60;
     }
+    double haste = 1;                                // how many times slower than life it is heard: what belongs to the walk and not to the engine, a speed it is brought to or a part that is faded out, keeps the listener's time
     struct Inside { double after, P, T, V, m, fresh, xb, start, dur, Q, ex, in, out; bool burning; };
     // One cylinder, all of it: degrees since it fired, the gas in it, how the burn goes, how far the valves are open, and what flows out in m3/s.
     Inside inside(int i) const {
@@ -343,6 +345,7 @@ public:
         pedals();
         gearbox();
         controls();
+        if (holdRpm && holdAt > 0) { omega += (holdAt - omega) * std::min(1.0, DT * haste / 0.08); turning = omega * 60 / (2 * PI); }
         const double dTheta = omega * DT;                               // crank radians this step
         thetaDeg += dTheta * (180 / PI);
         if (thetaDeg >= cycle) thetaDeg -= cycle;
@@ -383,7 +386,7 @@ public:
         if (spec.blown == Blown::Turbo) { exL += song * outlet; exR += song * outlet; }        // with little in its way, the turbine is heard out of the tailpipe too
         if (spec.propeller) { double p = propSound(); exL += p; exR += p; }
         if (alone || solo > 0) {                                          // the walk through the sound: the engine itself steps back, and the turbo or the supercharger is left
-            solo = clampd(solo + (alone ? DT : -DT) / 0.4, 0, 1); const double rest = 1 - smooth01(solo), out = spec.blown == Blown::Turbo ? song * outlet : 0;
+            solo = clampd(solo + (alone ? DT : -DT) * haste / 0.4, 0, 1); const double rest = 1 - smooth01(solo), out = spec.blown == Blown::Turbo ? song * outlet : 0;
             exL = out + (exL - out) * rest; exR = out + (exR - out) * rest; in = sung + (in - sung) * rest; mech *= rest; road *= rest;
         }
         if (watched) singing += (sung * sung - singing) * DT / 0.04;
@@ -473,7 +476,7 @@ private:
     double catchT = 0, starter = 0, fuelCut = 0, limitHold = 0, limitCut = 0, limitSum = 0;
     bool   settling = false;                      // from cranking until the revs are down or the gas is touched
     bool   limiting = false, overrun = false, cutSpark = false;
-    bool   holdRpm = false;
+    bool   holdRpm = false; double holdAt = 0;
     // gearbox and clutch
     int    gear = 0, shiftFrom = 0, shiftTo = 0, queued = 0;
     bool   shifting = false, swapped = false, quick = false, locked = false, automatic = false, launchHold = false;

@@ -41,6 +41,17 @@ await step('the lever: N revs freely, D shifts by itself, M is yours', async () 
   await p.keyboard.press('g'); assert.equal(await get(p, () => window.manifold.lever), 1); await p.reload(); await p.waitForSelector(READY); await idle(p); assert.equal(await get(p, () => window.manifold.lever), 1); await p.keyboard.down('w'); await until(p, () => window.manifold.snap[7] > 5); await p.keyboard.up('w');
   await get(p, () => window.manifold.choose('spitfire')); for (const q of ['#lever', '#gear', '#speed']) assert.ok(!await p.locator(q).isVisible(), `an aircraft engine shows ${q}`); assert.ok(await p.locator('#rpm').isVisible()); await c.close();
 });
+await step('the walk: a link, a recording and a build of your own', async () => {
+  const [p, c] = await plain(); await idle(p); await get(p, () => window.manifold.choose('vw-cc')); await until(p, () => window.manifold.on); const tour = (f, a) => p.evaluate(f, a);
+  // Your own parts, but the factory's boost: a page about boost needs some. Before and after it is yours.
+  await tour(() => { const m = window.manifold; m.build.tune.boost = 0; m.built('tune'); const post = m.sound.port.postMessage.bind(m.sound.port); window.said = []; m.sound.port.postMessage = (d) => { const b = (d.select || d).set?.[42]; if (b !== undefined) window.said.push(b); post(d); }; });
+  const saved = p.waitForEvent('download'); await p.click('#b-record'); await until(p, () => window.manifold.recording); await tour(() => window.manifold.tour.open(8)); await saved; assert.ok(!await get(p, () => window.manifold.recording), 'nobody could end it in there');
+  await p.click('#tour .main'); await until(p, () => window.manifold.snap[6] > 0.4); await p.click('#tour nav .plain'); await until(p, () => window.manifold.tour.page === 8); assert.deepEqual(await get(p, () => window.said), [0, 0.6, 0]);
+  // From page to page before the sound has caught up: what is heard in the end is what the page is about.
+  await tour(async () => { const t = window.manifold.tour; for (const i of [12, 3, 13, 9, 14, 2, 10, 12]) { t.go(i); await new Promise((r) => setTimeout(r, i * 9)); } }); await until(p, () => window.manifold.tour.told[29] === window.manifold.tour.index && window.manifold.tour.engine.id === 'mini-r53' && Math.abs(window.manifold.snap[0] - 3000) < 5);
+  // A link to another engine ends the walk, or it would hold that one at its own speed.
+  await tour(async () => { const { link } = await import('./js/state.js'), m = window.manifold, e = m.engines.find((q) => q.id === 'ferrari-458'); location.hash = link(e, { parts: {}, tune: {} }); }); await until(p, () => !window.manifold.tour.on && window.manifold.engine.id === 'ferrari-458' && window.manifold.on); assert.ok(!await get(p, () => window.manifold.sound.sent.hold || window.manifold.sound.sent.watch)); await c.close();
+});
 await step('the tour: opens on the first visit, turns the heard engine slowly, and hands it back', async () => {
   const c = await browser.newContext({ viewport: { width: 1280, height: 800 } }), p = await c.newPage(); p.setDefaultTimeout(30000); p.on('pageerror', (e) => problems.push(String(e))); await p.goto(base); await p.waitForSelector('#tour .main'); await get(p, () => { window.manifold.stage.r.draw = () => {}; });
   const sent = (k) => get(p, (q) => window.manifold.sound.sent[q], k), at = () => get(p, () => window.manifold.tour.page), sizes = [[320, 480], [360, 640], [390, 844], [820, 1180], [568, 320], [667, 375], [1440, 900]];
