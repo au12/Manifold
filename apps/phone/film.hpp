@@ -71,8 +71,9 @@ public:
             const Item* it = find(m, static_cast<shots::Spot>(static_cast<int>(v[Shot::TAG + i]))); if (!it) { to[0] = to[1] = to[2] = 0; continue; }
             const V3 p = middle(*it); const bool front = on1(p, to); const double u = to[0] + x - a.x, w = to[1] + y - a.y; to[2] = still && front && u > 0 && w > 0 && u < a.w && w < a.h && !behind(m, st.film.cam.eye, p, *it) ? 1.0f : 0.0f;
         }
+        double apart = 0; for (int i = 0; i < shots::GROUPS; ++i) if (static_cast<int>(v[Shot::KEEP]) >> i & 1) apart = std::max(apart, gone[i].x);      // the specks wait until the last part they run through is there
         const int bits = static_cast<int>(v[Shot::WAYS]); const std::vector<V3> none, *ways[] = {bits & 1 ? &m.ways.air : &none, bits & 4 ? &m.ways.loop : bits & 2 ? &m.ways.gas : bits & 1 ? &m.ways.pair : &none};
-        for (int q = 0; q < 2; ++q, to += POINTS * 2 + 1) { to[POINTS * 2] = 0; if (ways[q]->size() < POINTS) continue; bool ok = true; for (int j = 0; j < POINTS; ++j) ok = on1((*ways[q])[j], to + j * 2) && ok; to[POINTS * 2] = static_cast<float>(ok && via <= 0 ? clamp(1.4 - speed) * clamp(1 - c[OPEN].x * 5) * shade * (q && bits & 4 ? v[Shot::FLAP] : 1) : 0); }
+        for (int q = 0; q < 2; ++q, to += POINTS * 2 + 1) { to[POINTS * 2] = 0; if (ways[q]->size() < POINTS) continue; bool ok = true; for (int j = 0; j < POINTS; ++j) ok = on1((*ways[q])[j], to + j * 2) && ok; to[POINTS * 2] = static_cast<float>(ok && via <= 0 ? clamp(1.4 - speed) * clamp(1 - c[OPEN].x * 5) * clamp(1 - apart * 8) * shade * (q && bits & 4 ? v[Shot::FLAP] : 1) : 0); }
     }
     static constexpr int POINTS = 24;
 
@@ -130,8 +131,8 @@ private:
         if (at == IntakeValve || at == ExhaustValve) { for (const auto& v : m.valves) if (v.e == (at == ExhaustValve) && v.c->i == 0) return v.it->off ? nullptr : v.it; return nullptr; }
         for (const char* n : names[at]) { const Item* o = nullptr; each(m, [&](const Item& it) { if (!o && std::string_view(it.name) == n && !it.off && it.cyl <= 0 && (it.bank < 0 || it.bank == m.near) && !it.inner) o = &it; }); if (o) return o; } return nullptr;
     }
-    // The middle of a part where it is now. A belt has nothing there: it is named where it runs round the crankshaft's pulley. And a compressor has its wheel there, so it is named at its volute.
-    static V3 middle(const Item& it) { V3 p = mid(it); const std::string_view n = it.name; if (n == "belt") { p.x = 0; p.y = it.mesh->box[1]; } else if (n == "compressor") p.y = mix(p.y, it.mesh->box[4], 0.75); return put(it.m, p); }
+    // The middle of a part where it is now. A belt has nothing there: it is named where it runs round the crankshaft's pulley. And a compressor or a turbine has its wheel there, so it is named at its volute.
+    static V3 middle(const Item& it) { V3 p = mid(it); const std::string_view n = it.name; if (n == "belt") { p.x = 0; p.y = it.mesh->box[1]; } else if (n == "compressor" || n == "turbine") p.y = mix(p.y, it.mesh->box[4], 0.75); return put(it.m, p); }
     // The line from the eye to the part, against the boxes of the parts that nobody can see through.
     bool behind(const Model& m, V3 eye, V3 p, const Item& self) const {
         static const std::set<std::string_view> solid{"compressor", "core", "turbine", "blower", "lobe", "muffler", "can", "cat", "resonator", "crank", "piston", "flywheel", "plenum", "airbox", "log"}; const std::string_view named = self.name; const bool into = named == "wheel" && back.x < -0.75; bool hit = false;       // into: you can see a compressor's wheel through its mouth

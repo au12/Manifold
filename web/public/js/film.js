@@ -134,7 +134,8 @@ export class Film {
       const spot = SPOTS[v[TAG + i]], list = spot?.names[0] && this.find(m, spot); if (!list) { to.fill(0, i * 3, i * 3 + 3); continue; } const p = middle(list[0]);
       const seen = on(p, i * 3), x = to[i * 3] + X - a.x, y = to[i * 3 + 1] + Y - a.y; to[i * 3 + 2] = still && seen && x > 0 && y > 0 && x < a.w && y < a.h && !this.behind(m, eye, p, list) ? 1 : 0;
     }
-    const bits = v[WAYS], l = m.ways || {}, ways = [bits & 1 && l.air, bits & 4 ? l.loop : bits & 2 ? l.gas : bits & 1 && l.pair]; for (let q = 0; q < 2; q++) { const k = TAGS * 3 + q * (POINTS * 2 + 1), w = ways[q]; to[k + POINTS * 2] = 0; if (!w) continue; let ok = true; for (let j = 0; j < POINTS; j++) ok = on(w[j], k + j * 2) && ok; to[k + POINTS * 2] = ok ? clamp(1.4 - this.speed) * clamp(1 - this.c.open.x * 5) * this.shade * (this.via > 0 ? 0 : 1) * (q && bits & 4 ? this.flap : 1) : 0; }
+    // The specks wait until the last part they run through is there.
+    const apart = this.gone.reduce((t, q, i) => (v[KEEP] & (1 << i) ? Math.max(t, q.x) : t), 0), bits = v[WAYS], l = m.ways || {}, ways = [bits & 1 && l.air, bits & 4 ? l.loop : bits & 2 ? l.gas : bits & 1 && l.pair]; for (let q = 0; q < 2; q++) { const k = TAGS * 3 + q * (POINTS * 2 + 1), w = ways[q]; to[k + POINTS * 2] = 0; if (!w) continue; let ok = true; for (let j = 0; j < POINTS; j++) ok = on(w[j], k + j * 2) && ok; to[k + POINTS * 2] = ok ? clamp(1.4 - this.speed) * clamp(1 - this.c.open.x * 5) * clamp(1 - apart * 8) * this.shade * (this.via > 0 ? 0 : 1) * (q && bits & 4 ? this.flap : 1) : 0; }
   }
   find(m, { names, e }) { for (const n of names) { const l = m.items.filter((it) => it.name === n && !it.off && (it.cyl ?? 0) === 0 && (e === undefined || it.e === e) && (it.bank ?? m.near) === m.near && !it.inner); if (l.length) return l; } return null; }
   // The line from the eye to the part, against the boxes of the parts that nobody can see through.
@@ -148,8 +149,8 @@ export class Film {
   }
 }
 const ZERO = [0, 0, 0];
-// The middle of a part where it is now. A belt has nothing there: it is named where it runs round the crankshaft's pulley. And a compressor has its wheel there, so it is named at its volute.
-function middle({ name, m, mesh: { box: b } }) { const p = [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2]; if (name === 'belt') { p[0] = 0; p[1] = b[1]; } else if (name === 'compressor') p[1] = mix(p[1], b[4], 0.75); return [0, 1, 2].map((k) => m[12 + k] + m[k] * p[0] + m[4 + k] * p[1] + m[8 + k] * p[2]); }
+// The middle of a part where it is now. A belt has nothing there: it is named where it runs round the crankshaft's pulley. And a compressor or a turbine has its wheel there, so it is named at its volute.
+function middle({ name, m, mesh: { box: b } }) { const p = [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2]; if (name === 'belt') { p[0] = 0; p[1] = b[1]; } else if (name === 'compressor' || name === 'turbine') p[1] = mix(p[1], b[4], 0.75); return [0, 1, 2].map((k) => m[12 + k] + m[k] * p[0] + m[4 + k] * p[1] + m[8 + k] * p[2]); }
 // The stage's camera with its head to one side, so that a bore that leans stands upright.
 function rolled(p, yaw, pitch, dist, aspect, shift, roll) {
   const c = camera(p, yaw, pitch, dist, 27 * RAD, aspect, shift); if (Math.abs(roll) < 1e-6) return c; const C = Math.cos(roll), D = Math.sin(roll), { vp, right: r, up: u, back: b } = c;
