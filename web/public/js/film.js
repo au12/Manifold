@@ -129,13 +129,14 @@ export class Film {
   // ---- what is drawn over it ------------------------------------------------------------------------------------------------------
   // Where the named parts and the ways of the gas are on the sheet. A name goes when its part has left, is behind another, or is still on its way.
   note(to, v) {
-    const st = this.app.stage, m = st.model, { vp, eye } = this.cam, [X, Y] = this.sheet, a = st.area, still = this.via <= 0 && !this.blink && !this.swap && this.speed < 0.3 && this.shade > 0.9, on = (p, k) => { const w = vp[3] * p[0] + vp[7] * p[1] + vp[11] * p[2] + vp[15]; to[k] = ((vp[0] * p[0] + vp[4] * p[1] + vp[8] * p[2] + vp[12]) / w * 0.5 + 0.5) * st.W - X; to[k + 1] = (0.5 - (vp[1] * p[0] + vp[5] * p[1] + vp[9] * p[2] + vp[13]) / w * 0.5) * st.H - Y; return w > 0.1; };
+    // Names and specks wait until the last part of the page is there. apart: how far that still has to go.
+    const apart = this.gone.reduce((t, q, i) => (v[KEEP] < 0 || v[KEEP] & (1 << i) ? Math.max(t, q.x) : t), 0);
+    const st = this.app.stage, m = st.model, { vp, eye } = this.cam, [X, Y] = this.sheet, a = st.area, still = this.via <= 0 && !this.blink && !this.swap && this.speed < 0.3 && apart < 0.012 && this.shade > 0.9, on = (p, k) => { const w = vp[3] * p[0] + vp[7] * p[1] + vp[11] * p[2] + vp[15]; to[k] = ((vp[0] * p[0] + vp[4] * p[1] + vp[8] * p[2] + vp[12]) / w * 0.5 + 0.5) * st.W - X; to[k + 1] = (0.5 - (vp[1] * p[0] + vp[5] * p[1] + vp[9] * p[2] + vp[13]) / w * 0.5) * st.H - Y; return w > 0.1; };
     for (let i = 0; i < TAGS; i++) {
       const spot = SPOTS[v[TAG + i]], list = spot?.names[0] && this.find(m, spot); if (!list) { to.fill(0, i * 3, i * 3 + 3); continue; } const p = middle(list[0]);
       const seen = on(p, i * 3), x = to[i * 3] + X - a.x, y = to[i * 3 + 1] + Y - a.y; to[i * 3 + 2] = still && seen && x > 0 && y > 0 && x < a.w && y < a.h && !this.behind(m, eye, p, list) ? 1 : 0;
     }
-    // The specks wait until the last part they run through is there.
-    const apart = this.gone.reduce((t, q, i) => (v[KEEP] & (1 << i) ? Math.max(t, q.x) : t), 0), bits = v[WAYS], l = m.ways || {}, ways = [bits & 1 && l.air, bits & 4 ? l.loop : bits & 2 ? l.gas : bits & 1 && l.pair]; for (let q = 0; q < 2; q++) { const k = TAGS * 3 + q * (POINTS * 2 + 1), w = ways[q]; to[k + POINTS * 2] = 0; if (!w) continue; let ok = true; for (let j = 0; j < POINTS; j++) ok = on(w[j], k + j * 2) && ok; to[k + POINTS * 2] = ok ? clamp(1.4 - this.speed) * clamp(1 - this.c.open.x * 5) * clamp(1 - apart * 8) * this.shade * (this.via > 0 ? 0 : 1) * (q && bits & 4 ? this.flap : 1) : 0; }
+    const bits = v[WAYS], l = m.ways || {}, ways = [bits & 1 && l.air, bits & 4 ? l.loop : bits & 2 ? l.gas : bits & 1 && l.pair]; for (let q = 0; q < 2; q++) { const k = TAGS * 3 + q * (POINTS * 2 + 1), w = ways[q]; to[k + POINTS * 2] = 0; if (!w) continue; let ok = true; for (let j = 0; j < POINTS; j++) ok = on(w[j], k + j * 2) && ok; to[k + POINTS * 2] = ok ? clamp(1.4 - this.speed) * clamp(1 - this.c.open.x * 5) * clamp(1.5 - apart * 80) * this.shade * (this.via > 0 ? 0 : 1) * (q && bits & 4 ? this.flap : 1) : 0; }
   }
   find(m, { names, e }) { for (const n of names) { const l = m.items.filter((it) => it.name === n && !it.off && (it.cyl ?? 0) === 0 && (e === undefined || it.e === e) && (it.bank ?? m.near) === m.near && !it.inner); if (l.length) return l; } return null; }
   // The line from the eye to the part, against the boxes of the parts that nobody can see through.
