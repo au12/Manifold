@@ -32,7 +32,7 @@ final class Car: Identifiable {
     }
     /// How many settings of `b` aren't stock.
     func changes(_ b: [Double]) -> Int { (20...59).filter { abs(b[$0] - stock[$0]) > 1e-6 }.count }
-    var facts: String { [layout, liters > 0 ? String(format: "%.1f L", liters) : nil, hp > 0 ? "\(commas(Double(hp))) hp" : nil].compactMap { $0?.replacingOccurrences(of: " ", with: "\u{00a0}") }.joined(separator: " · ") }
+    var facts: String { [liters > 0 ? String(format: "%.1f L", liters) : nil, layout, hp > 0 ? "\(commas(Double(hp))) hp" : nil].compactMap { $0?.replacingOccurrences(of: " ", with: "\u{00a0}") }.joined(separator: " · ") }
 
     private static func list(_ v: Any?) -> [[String: Any]] { v as? [[String: Any]] ?? [] }
     private static func pairs(_ v: Any?) -> [(id: Int, v: Double)] { (v as? [[NSNumber]] ?? []).map { ($0[0].intValue, $0[1].doubleValue) } }
@@ -52,6 +52,8 @@ struct Garage {
         guard let o = try JSONSerialization.jsonObject(with: data) as? [String: Any], let all = o["engines"] as? [[String: Any]], !all.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
         cars = all.enumerated().map { Car($0.offset, $0.element) }; var f: [String] = []; for c in cars where !f.contains(c.family) { f.append(c.family) }; families = f
     }
+    /// How many there are, and from the smallest to the largest: that is the order they stand in.
+    func range(_ own: [Car]) -> String { let sizes = own.filter { $0.liters > 0 }.map { String(format: "%.1f", $0.liters) }, many = own.count == 1 ? "1 engine" : "\(own.count) engines"; guard let a = sizes.first, let b = sizes.last else { return many }; return a == b ? "\(many) · \(a) L" : "\(many) · \(a) to \(b) L" }
     subscript(id: String?) -> Car? { cars.first { $0.id == id } }
     /// Every word typed has to be somewhere in the engine's name, code, maker, layout or years.
     func find(_ text: String) -> [Car] { let words = text.lowercased().split { $0 == " " || $0 == "," }; return cars.filter { c in words.allSatisfy { c.words.contains($0) } } }

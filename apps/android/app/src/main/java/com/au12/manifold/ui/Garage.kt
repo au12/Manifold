@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -72,7 +73,7 @@ import kotlinx.coroutines.delay
         if (found.isEmpty()) Column(Modifier.fillMaxWidth().padding(top = 60.dp, start = 30.dp, end = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(if (family == STARRED && text.isEmpty()) "No favorites yet" else "No engine matches", style = T.head); Text(if (family == STARRED && text.isEmpty()) "Tap the star on an engine to keep it here." else "Try a maker, a layout such as V8, or a code such as 2JZ.", Modifier.padding(top = 6.dp), style = T.body) }
         LazyVerticalGrid(GridCells.Adaptive(148.dp), Modifier.fillMaxSize(), at, PaddingValues(14.dp, 4.dp, 14.dp, 14.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             for (f in m.garage.families) { val own = found.filter { it.family == f }; if (own.isEmpty()) continue
-                item(span = { GridItemSpan(maxLineSpan) }, key = "f $f") { Row(Modifier.padding(top = 16.dp, bottom = 2.dp), Arrangement.spacedBy(8.dp)) { Text(f, Modifier.alignByBaseline(), style = T.strong); Text("${own.size}", Modifier.alignByBaseline(), style = T.small) } }
+                item(span = { GridItemSpan(maxLineSpan) }, key = "f $f") { Column(Modifier.padding(top = 20.dp, bottom = 4.dp).semantics(mergeDescendants = true) { heading() }, Arrangement.spacedBy(2.dp)) { Text(f, style = T.group); Text(m.garage.range(own), style = T.small, color = C.soft) } }
                 items(own, key = { it.id }) { c -> CarCard(m, c, c.id in builds) } }
         }
     }
