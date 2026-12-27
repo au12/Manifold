@@ -24,10 +24,10 @@ public:
         }
         Geo g; m.waves.push_back(std::make_unique<Wave>()); m.boost = m.waves.back().get(); m.boost->fill(0);
         for (auto& c : m.cold) {                                                         // from each compressor, round the end of the engine, to the throttle
-            const bool own = c.fly.has_value(), round = front && !own; const double x = round ? std::min(P.x - B * 0.34, -(m.length + B * 0.30)) : c.out.x; const V3 a = mad(c.out, c.d, B * 0.26), meet{x, P.y, P.z}, e = mad(c.mouth, c.axis, -B * 0.22);
-            g.pipe(round ? std::vector<V3>{c.out, a, {x, a.y, a.z}, meet, P} : len(meet - P) > B * 0.01 ? std::vector<V3>{c.out, a, meet, P} : std::vector<V3>{c.out, P}, B * 0.165, B * 0.30, 16);
-            if (s.bov && front) blowoff(mix(a, {x, a.y, a.z}, 0.55), Z * (a.z > 0 ? 1 : a.z < 0 ? -1 : 0), Y * -1); else if (s.bov && own) blowoff(mix(c.out, P, 0.5), m.S * -1, m.A); else if (s.bov) blowoff(mix(meet, P, 0.5), Y, Y);
-            if (c.room) { const V3 from = std::fabs(e.z) > B * 0.5 ? Z * (e.z > 0 ? 1 : -1) : Y; Item* hose = put("hose", Geo().pipe({c.mouth, e}, B * 0.34, B, 20), Body::here(), Style().shell().from(from)); Item* box = filter(e, c.axis * -1, m.S, from); if (own) hose->out = box->out = *c.fly; }
+            const bool own = c.fly.has_value(), round = front && !own; const bool alone = &c == &m.cold[0]; const double x = round ? std::min(P.x - B * 0.34, -(m.length + B * 0.30)) : c.out.x; const V3 a = mad(c.out, c.d, B * 0.26), meet{x, P.y, P.z}, e = mad(c.mouth, c.axis, -B * 0.22);
+            const Points way = round ? Points{c.out, a, {x, a.y, a.z}, meet, P} : len(meet - P) > B * 0.01 ? Points{c.out, a, meet, P} : Points{c.out, P}; g.pipe(way, B * 0.165, B * 0.30, 16); if (alone && !m.ways.air.empty()) { Points all = m.ways.air; all.insert(all.end(), way.begin() + 1, way.end()); all.push_back(mad(P, d, -length - B * 0.4)); m.ways.air = spread(all, B * 0.12); }
+            if (c.valve.it) breath(c.valve.it, c.valve.p, c.valve.d); else if (s.bov && own) blowoff(mix(c.out, P, 0.5), m.S * -1, m.A);
+            if (c.room) { const V3 from = std::fabs(e.z) > B * 0.5 ? Z * (e.z > 0 ? 1 : -1) : Y; Item* hose = put("hose", Geo().pipe({c.mouth, e}, c.r, B, 20), Body::here(), Style().shell().from(from)); Item* box = filter(e, c.axis * -1, m.S, from); if (own) hose->out = box->out = *c.fly; hose->apart = box->apart = c.apart; }
         }
         put("charge", g, Body::here(), Style().color(COLD).rough(0.4).wave(m.boost).cold());
     }
@@ -35,14 +35,16 @@ public:
 private:
     Body& m; double B; bool open; double r, length, size; V3 out;
 
-    Item* put(const char* name, const Geo& g, const M4& at, const Style& o) { Item* it = m.add(name, g.mesh(), at, o, true); it->out = out; it->air = true; return it; }
+    Item* put(const char* name, const Geo& g, const M4& at, const Style& o) { Item* it = m.add(name, g.mesh(), at, o, true); it->out = out; it->air = true; it->apart = m.mouth.apart; return it; }
     Item* filter(V3 at, V3 d, V3 x, V3 from = {}) { return put(open ? "filter" : "airbox", open ? cone(size, r) : box(size), facing(at, d, x), Style().color(open ? STEEL : DARK).rough(open ? 0.9 : 0.75).from(from)); }
     // The valve that lets the pressure off when the throttle shuts. It sits on the pipe at at and points along d; the air rushes out along to.
     void blowoff(V3 at, V3 d, V3 to) {
         const double a = B * 0.075, b = B * 0.15, y0 = B * 0.15, y1 = B * 0.22, y2 = B * 0.50, y3 = B * 0.54, h0 = B * 0.10, h1 = B * 0.27, h2 = B * 0.42; const V3 c = mad(at, d, B * 0.36); Geo g;
         g.put(Geo().lathe({{a, y0}, {a, y1}, {a, y1}, {b, y1}, {b, y1}, {b, y2}, {b, y2}, {a, y3}, {a, y3}, {0, y3}}, 20), facing(at, d));
-        g.put(Geo().lathe({{a, h0}, {a, h1}, {b, h2}, {b, h2}, {b * 0.86, h2}, {b * 0.86, h2}, {a * 0.8, h1}, {0, h1}}, 20), facing(c, to)); const Item* it = put("blowoff", g, Body::here(), Style().color(ALLOY).rough(0.25));
-        m.breath.push_back(m.plume("breath", it, mad(c, to, B * 0.40), to, {{{b * 0.7, 0}, {b, 0.2}, {b * 1.7, 0.6}, {b * 2.3, 1}}, {{b * 0.4, 0}, {b * 0.6, 0.2}, {b, 0.55}, {b * 1.3, 0.8}}}));
+        g.put(Geo().lathe({{a, h0}, {a, h1}, {b, h2}, {b, h2}, {b * 0.86, h2}, {b * 0.86, h2}, {a * 0.8, h1}, {0, h1}}, 20), facing(c, to)); const Item* it = put("blowoff", g, Body::here(), Style().color(ALLOY).rough(0.25)); breath(it, mad(c, to, B * 0.40), to);
+    }
+    void breath(const Item* it, V3 p, V3 d) {
+        const double b = B * 0.15; m.breath.push_back(m.plume("breath", it, p, d, {{{b * 0.7, 0}, {b, 0.2}, {b * 1.7, 0.6}, {b * 2.3, 1}}, {{b * 0.4, 0}, {b * 0.6, 0.2}, {b, 0.55}, {b * 1.3, 0.8}}}));
     }
     // A round plate for each bore, all on one shaft. at: the middle of the first bore's plate; d: along the bores; x: along the shaft.
     void plate(V3 at, V3 d, V3 x, double in, const std::vector<double>& bores) {

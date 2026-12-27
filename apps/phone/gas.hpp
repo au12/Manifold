@@ -11,7 +11,7 @@ constexpr int GASES = 6, BURNED = 3, PLACES = 90;                               
 constexpr double ROOF = 0.10;                                                        // how far the roof of a cylinder is above its deck, in bores
 enum GasKind { SPACE, PORT, CHAMBER, SPARK };                                        // what the shader is to draw
 
-inline Item* gasItem(Body& m, std::shared_ptr<Mesh> mesh, const M4& h, GasKind kind, V3 out) { Item* it = m.add("gas", std::move(mesh), h, Style().gas().out(out)); it->g[24] = kind; it->flip = dot(cross({h[0], h[1], h[2]}, {h[4], h[5], h[6]}), {h[8], h[9], h[10]}) < 0; return it; }
+inline Item* gasItem(Body& m, std::shared_ptr<Mesh> mesh, const M4& h, GasKind kind, V3 out, int cyl) { Item* it = m.add("gas", std::move(mesh), h, Style().gas().out(out).cyl(cyl)); it->g[24] = kind; it->flip = dot(cross({h[0], h[1], h[2]}, {h[4], h[5], h[6]}), {h[8], h[9], h[10]}) < 0; return it; }
 inline void put(Item* it, int at, std::initializer_list<double> l) { for (double v : l) it->g[at++] = static_cast<float>(v); }
 // A can that stands a little outside the round space it holds.
 inline Geo can() { const double k = 1 / std::cos(PI / 24); return Geo().lathe({{0, 0}, {k, 0}, {k, 0}, {k, 1}, {k, 1}, {0, 1}}, 24); }
@@ -37,26 +37,26 @@ inline void fitGas(Body& m) {
     const Look& s = m.s; const double B = m.B, D = m.D, R = m.R, LL = m.LL, r = m.gasR = B * 0.485; const V3 A = m.A; const bool side = s.train == Valvetrain::SideValves, four = s.valves != 2, two = s.cycle() == 360; const auto mesh = can().mesh(), round = ball().mesh();
     const auto depth = [&](double a) { return (R + LL - R * std::cos(a * RAD) - std::sqrt(LL * LL - std::pow(R * std::sin(a * RAD), 2)) + B * (ROOF + 0.04)) / r; }; const auto wall = [&](double a) { return -(depth(a) + depth(180)) / 2; }; m.opens = two ? s.ivo * 2 : std::min(s.ivo, 352.0); m.shuts = s.uniflow ? s.ivc * 2 : two ? 720 - m.opens : s.ivc; m.swirls = s.uniflow || (!two && (s.diesel || !four)); const double slack = std::max(0.0, 2 * R / (s.compression - 1) - B * (ROOF + 0.04)) / r; m.flow = momentum(m, [&](double a) { return depth(a) + slack; }, m.opens, m.shuts, two ? s.evo * 2 : s.evo, s.uniflow ? s.evc * 2 : two ? 720 - s.evo * 2 : s.evc);
     for (auto& c : m.place) {
-        const auto at = [&](V3 p) { const V3 d = p - c.o; return V3{dot(d, A) / r, (dot(d, c.u) - D - B * ROOF) / r, dot(d, c.ex) / r}; }; const V3 out = c.u * 0.36; Body::Charge& q = m.gas[c.i]; Item* g = q.space = gasItem(m, mesh, frame(c.o, A, c.u, c.ex), SPACE, out);
+        const auto at = [&](V3 p) { const V3 d = p - c.o; return V3{dot(d, A) / r, (dot(d, c.u) - D - B * ROOF) / r, dot(d, c.ex) / r}; }; const V3 out = c.u * 0.36; Body::Charge& q = m.gas[c.i]; Item* g = q.space = gasItem(m, mesh, frame(c.o, A, c.u, c.ex), SPACE, out, c.i);
         q.seed = c.i * 0.83; const V3 tip = at(q.tip); put(g, 20, {tip.x, tip.y, tip.z});
-        if (!s.diesel) { const double l = B * 0.46; q.sparks[0] = gasItem(m, round, frame(mad(q.tip, c.u, -B * 0.034), A * l, c.u * l, c.w * l), SPARK, c.u * 0.85); }
+        if (!s.diesel) { const double l = B * 0.46; q.sparks[0] = gasItem(m, round, frame(mad(q.tip, c.u, -B * 0.034), A * l, c.u * l, c.w * l), SPARK, c.u * 0.85, c.i); }
         // where it comes in and goes out: ports in the wall, or a valve or a pair of them overhead or beside the bore, each with a port through the head to its pipe
         // beside the bore there is a pocket over the valves
-        if (side) { q.pocket = gasItem(m, mesh, frame(m.by(c, D - B * 0.02, B * 0.72), A * (B * 0.46), c.u * (B * 0.12), c.ex * (B * 0.36)), SPACE, out); put(q.pocket, 12, {-0.5, -0.3, 0.2, 0, 0.5, -0.3, 0.2, 0, 0, 0, -0.9, 0}); }
+        if (side) { q.pocket = gasItem(m, mesh, frame(m.by(c, D - B * 0.02, B * 0.72), A * (B * 0.46), c.u * (B * 0.12), c.ex * (B * 0.36)), SPACE, out, c.i); put(q.pocket, 12, {-0.5, -0.3, 0.2, 0, 0.5, -0.3, 0.2, 0, 0, 0, -0.9, 0}); }
         int n = 0; if (two) { put(g, 12, {0, wall(s.ivo), -0.4, 1.25}); put(g, 16, {0, wall(s.evo), 1.3, 0}); }
         for (auto& v : m.valves) if (v.c->i == c.i) {
             const int e = v.e; q.lit.push_back(v.it); const V3 up = v.up, p = at(v.seat), w = cross(A, up), way = e ? m.port[c.i].p : m.tight ? m.head(c, D + B * 0.217, -m.face) : m.by(c, D + B * (side ? -0.26 : 0.217), side ? m.face : -m.face, side ? -B * 0.235 : 0); Geo geo; double length = 0;
             if (side) put(g, 12 + e * 4, {p.x, -0.1, 1.75, 0}); else put(g, 12 + e * 4, {p.x, 0.42, p.z, four ? B * (m.row ? -0.21 : 0.19) / r : 0});
             for (int k = four ? -1 : 0; k <= (four ? 1 : 0); k += 2) { const V3 from = m.row ? mad(v.seat, w, k * B * 0.21) : mad(v.seat, A, k * B * 0.19); const Way l({mad(from, up, B * 0.01), mad(from, up, B * 0.13), way}, B * 0.25); length = l.length(); geo.along(l, 0, length, {{B * (four ? 0.115 : 0.145), 0}, {B * 0.105, 1}}, 14); }
-            q.leads[n] = e; Item* it = q.ports[n++] = gasItem(m, geo.mesh(), Body::here(), PORT, c.u * (side ? 0.36 : 0.62)); put(it, 27, {length / B * 3.2});
+            q.leads[n] = e; Item* it = q.ports[n++] = gasItem(m, geo.mesh(), Body::here(), PORT, c.u * (side ? 0.36 : 0.62), c.i); put(it, 27, {length / B * 3.2});
         }
     }
 }
 // The three chambers of a rotor, between its faces and the housing. size: from the middle of the housing to where it reaches furthest, wide: how thick it is. px, py: where the housing reaches out furthest, and the ports are.
 inline void fitChambers(Body& m, const std::shared_ptr<Mesh>& mesh, const std::shared_ptr<Mesh>& round, double x, int r, double px, double py, double size, double wide, V3 out) {
     const double f = 1 / size; Item* sparks[2]; const size_t first = m.gas.size();
-    for (int k = 0; k < 3; ++k) { Item* it = gasItem(m, mesh, frame({x - wide / 2, 0, 0}, Y * size, X * wide, Z * size), CHAMBER, out); put(it, 12, {py * f, 0, px * f, 0, -py * f, 0, px * f, 0, 0, 0, -0.76, 0}); Body::Charge q; q.space = it; q.seed = r * 1.9 + k * 0.83; m.gas.push_back(q); }
-    for (int k : {0, 1}) sparks[k] = gasItem(m, round, frame({x, (k ? 1 : -1) * size * 0.145, -size * 0.735}, X * (size * 0.14), Z * (-size * 0.14), Y * (size * 0.14)), SPARK, out);
+    for (int k = 0; k < 3; ++k) { Item* it = gasItem(m, mesh, frame({x - wide / 2, 0, 0}, Y * size, X * wide, Z * size), CHAMBER, out, r); put(it, 12, {py * f, 0, px * f, 0, -py * f, 0, px * f, 0, 0, 0, -0.76, 0}); Body::Charge q; q.space = it; q.seed = r * 1.9 + k * 0.83; m.gas.push_back(q); }
+    for (int k : {0, 1}) sparks[k] = gasItem(m, round, frame({x, (k ? 1 : -1) * size * 0.145, -size * 0.735}, X * (size * 0.14), Z * (-size * 0.14), Y * (size * 0.14)), SPARK, out, r);
     for (size_t k = first; k < m.gas.size(); ++k) for (int j : {0, 1}) m.gas[k].sparks[j] = sparks[j];
 }
 

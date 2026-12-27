@@ -27,7 +27,7 @@ const madeUp = (S, crank, cyc) => {
   return s;
 };
 test('every engine is drawn as on the web, corner for corner, and its gas number for number', async () => {
-  const { EngineModel } = await import('../web/public/js/model.js'), { S } = await import('../web/public/js/audio.js'), r = { mesh: (g) => ({ g, free() {} }) }, models = {}, all = (a) => (a || []).reduce((t, v) => t + v, 0), far = (a, b) => Math.abs(a - b) / Math.max(1, Math.abs(a)); let worst = 0, n = 0, most = 0, numbers = 0;
+  const { EngineModel } = await import('../web/public/js/model.js'), { S } = await import('../web/public/js/audio.js'), r = { mesh: (g) => { const box = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; g.p.forEach((v, k) => { box[k % 3] = Math.min(box[k % 3], v); box[k % 3 + 3] = Math.max(box[k % 3 + 3], v); }); return { g, box, free() {} }; } }, models = {}, all = (a) => (a || []).reduce((t, v) => t + v, 0), far = (a, b) => Math.abs(a - b) / Math.max(1, Math.abs(a)); let worst = 0, n = 0, most = 0, numbers = 0;
   for (const row of (await model).trim().split('\n').map((l) => JSON.parse(l))) {
     const m = models[row.id] ||= new EngineModel(r, engines.find((e) => e.id === row.id)); m.crossAt = row.cross; m.exhaust(row.pipes, row.parts);
     const bad = []; let parts = 'none at 37.5 degrees', i = 0;
@@ -42,10 +42,14 @@ test('every engine is drawn as on the web, corner for corner, and its gas number
     };
     // Two pictures of an engine that hardly turns, then three made of several moments, and the first moment of the last.
     [[0], [37.5], [251.25, 130, 1, 2, [0.2, 0.6, 1]], [500.5, 249.25, 0.6, 3, [0.25, 0.5, 0.75, 1]], [1433.25, 900, 0.5, 4, [0.4, 0.9]]].forEach(([deg, by, fresh, gain = 1, at], k) => {
-      for (const t of m.tips) { t.life = 1; t.size = 0.5; } m.gain = gain; m.update({ deg, by, fresh, at, heat: 0.7, load: 0.8, fuel: 0.9, late: 0.2, spool: 1.5 + k * 0.4, vent: deg / 1500, blow: deg / 1500, explode: 0.3, rock: 0.02, gas: madeUp(S, deg, m.cycle) }, 0.016); compare(`at ${deg} degrees`);
+      for (const t of m.tips) { t.life = 1; t.size = 0.5; } m.gain = gain; m.update({ deg, by, fresh, at, heat: 0.7, load: 0.8, fuel: 0.9, late: 0.2, spool: 1.5 + k * 0.4, vent: deg / 1500, blow: deg / 1500, explode: 0.3, open: deg / 3000, rock: 0.02, gas: madeUp(S, deg, m.cycle) }, 0.016); compare(`at ${deg} degrees`);
     });
     m.pose(0); compare('at the first moment of the last picture');
     assert.equal(bad.length, 0, `${row.id} with ${JSON.stringify(row.parts)}: ${bad.join('; ')}. Parts that differ: ${parts}`);
+    // the groups, how a turbo or a supercharger comes apart, the middle of each of its parts and the ways of the air
+    const same = (what, a, b) => { assert.equal(a.length, b.length, `${row.id}: ${what}`); a.forEach((v, k) => assert.ok(typeof v === 'string' ? v === b[k] : Math.abs(v - b[k]) < 1e-4, `${row.id}, ${what}: ${v} on the web, ${b[k]} here, after ${a.slice(0, k).findLast((q) => typeof q === 'string')}`)); }, { ways: w } = m;
+    same('groups', m.items.flatMap((it) => [`${it.name} ${it.part}${it.opens ? ' opens' : ''}`, ...(it.apart || [0, 0, 0])]), row.groups);
+    same('ways', [...(w ? [...w.air, ...(w.gas || []), ...(w.pair || [])].flat() : []), ...['Cover', 'Wheel', 'Core', 'Hot', 'HotWheel', 'Gate', 'Valve', 'Case', 'Lobes', 'Gears', 'Drive', 'Bypass'].flatMap((p) => m.anchor(p) || [])], row.ways);
     row.gas.forEach((there, i) => {
       const [deg, ahead, slow, calm, on, by, at] = [[1437, 4, 1, 0, 1], [1441.5, -40, 1, 0, 1], [1441.5, -40, 1, 0, 1], [1456, 0, 0, 0, 1], [1490, 0, 0, 0, 1], [1600, 0, 0, 0, 1], [1700, 0, 0, 1, 1], [1704, 0, 0, 0, 0], [1904, 0, 0, 0, 1, 200, [0.3, 0.65, 1]], [2304, 0, 0, 1, 1, 400, [0.5, 1]]][i], s = madeUp(S, deg + ahead, m.cycle), here = [];
       m.gain = at ? 3 : 1; m.update({ deg, by, at, fresh: at ? 0.6 : 1, heat: 0, load: 0.8, fuel: 0.9, late: 0, spool: 0, vent: 0, explode: 0, rock: 0, gas: on ? s : null, pipe: slow ? s.subarray(S.pipe, S.pipe + 96) : null, calm: !!calm }, 0.016);

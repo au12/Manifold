@@ -62,11 +62,14 @@ static int model() {
             };
             struct Way { double deg, by, fresh, gain; std::vector<double> at; }; double spool = 1.1;
             for (const Way& q : std::vector<Way>{{0, -1, 1, 1, {1}}, {37.5, -1, 1, 1, {1}}, {251.25, 130, 1, 2, {0.2, 0.6, 1}}, {500.5, 249.25, 0.6, 3, {0.25, 0.5, 0.75, 1}}, {1433.25, 900, 0.5, 4, {0.4, 0.9}}}) {
-                const auto s = madeUp(q.deg, m.s.cycle()); draw::Pose st; st.gas = s.data(); st.deg = q.deg; st.by = q.by; st.fresh = q.fresh; st.at = q.at; m.gain = q.gain; st.heat = 0.7; st.load = 0.8; st.fuel = 0.9; st.late = 0.2; st.spool = spool += 0.4; st.vent = st.blow = q.deg / 1500; st.explode = 0.3; st.rock = 0.02; for (auto& t : m.tips) { t.life = 1; t.size = 0.5; } m.update(st, 0.016); sum(q.deg == 37.5);
+                const auto s = madeUp(q.deg, m.s.cycle()); draw::Pose st; st.gas = s.data(); st.deg = q.deg; st.by = q.by; st.fresh = q.fresh; st.at = q.at; m.gain = q.gain; st.heat = 0.7; st.load = 0.8; st.fuel = 0.9; st.late = 0.2; st.spool = spool += 0.4; st.vent = st.blow = q.deg / 1500; st.explode = 0.3; st.open = q.deg / 3000; st.rock = 0.02; for (auto& t : m.tips) { t.life = 1; t.size = 0.5; } m.update(st, 0.016); sum(q.deg == 37.5);
             }
             m.pose(0); sum(false);
             std::printf("],\"named\":{"); c = ""; for (auto& w : named) { std::printf("%s\"%s\":[%.8g,%zu]", c, w.first.c_str(), w.second.first, w.second.second); c = ","; }
-            std::printf("},\"gas\":["); if (!--left) gasNow(m); std::puts("]}");
+            // which group each part belongs to, where it goes when the booster is taken apart, where the middle of each group is, and the ways of the air
+            std::printf("},\"groups\":["); c = ""; for (auto* list : {&m.items, &m.exhaustItems}) for (auto& it : *list) { std::printf("%s\"%s %s%s\",%.6g,%.6g,%.6g", c, it->name, draw::GROUPS[static_cast<int>(it->part)], it->opens ? " opens" : "", it->apart.x, it->apart.y, it->apart.z); c = ","; }
+            std::printf("],\"ways\":["); c = ""; for (auto* way : {&m.ways.air, &m.ways.gas, &m.ways.pair}) for (draw::V3 p : *way) { std::printf("%s%.6g,%.6g,%.6g", c, p.x, p.y, p.z); c = ","; } for (int k = static_cast<int>(draw::Group::Cover); k <= static_cast<int>(draw::Group::Bypass); ++k) if (const auto p = m.anchor(static_cast<draw::Group>(k))) { std::printf("%s%.6g,%.6g,%.6g", c, p->x, p->y, p->z); c = ","; }
+            std::printf("],\"gas\":["); if (!--left) gasNow(m); std::puts("]}");
         }
     }
     return 0;

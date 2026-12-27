@@ -265,7 +265,7 @@ class Pipes {
 // the other. Hidden until it blows, and then l long and w times as wide.
 export function plume(m, name, of, p, d, shapes) {
   const y = norm(d), x = across(y), z = cross(x, y), g = new Geo(); for (const s of shapes) g.lathe(s, 22);
-  const it = m.add(name, m.mesh(g), frame(p, x, y, z), { layer: 'glow', color: [0, 0, 0], soft: 2, hide: true, out: of.out, air: of.air }); m.exhaustItems.push(it); return { it, p, x, y, z };
+  const it = m.add(name, m.mesh(g), frame(p, x, y, z), { layer: 'glow', color: [0, 0, 0], soft: 2, hide: true, out: of.out, apart: of.apart, air: of.air }); m.exhaustItems.push(it); return { it, p, x, y, z };
 }
 export function blow(t, l, w) { const h = t.it.home; for (let k = 0; k < 3; k++) { h[k] = t.x[k] * w; h[4 + k] = t.y[k] * l; h[8 + k] = t.z[k] * w; h[12 + k] = t.p[k]; } }
 
