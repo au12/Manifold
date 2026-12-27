@@ -8,6 +8,8 @@ import XCTest
     private func garage() throws -> Garage { try Garage(Data(contentsOf: Bundle.main.url(forResource: "phone", withExtension: "json")!)) }
     private func machine() throws -> Machine { let d = UserDefaults(suiteName: "t")!; d.removePersistentDomain(forName: "t"); return Machine(garage: try garage(), store: Store(d), tapes: FileManager.default.temporaryDirectory.appendingPathComponent("t")) }
     private func run(_ m: Machine, _ seconds: Double) { var a = [Float](repeating: 0, count: 4800); for _ in 0..<Int(seconds * 20) { mf_audio(m.core, &a, 2400); mf_tick(m.core, 0.05); m.frame() } }
+    /// The same with the page of the walk drawn, in real time: that is what moves the walk on, and what a foot on the gas goes through.
+    private func watch(_ m: Machine, _ seconds: Double) { for _ in 0..<Int(seconds * 20) { Thread.sleep(forTimeInterval: 0.05); run(m, 0.05); var v: UnsafePointer<Float>?; _ = mf_ink(m.core, Int32(MF_SHOW), 360, 420, &v) } }
 
     func testTheGarageIsTheSimulationsOwn() throws {
         let m = try machine(); XCTAssertEqual(Int(mf_count()), m.garage.cars.count)
@@ -24,8 +26,8 @@ import XCTest
         let car = { (id: String) in try XCTUnwrap(m.offered.first { $0.id == id }) }; XCTAssertEqual(m.shown.id, "mini-r53"); XCTAssertFalse(m.offered.contains { $0.id == "golf-gti" }); try m.pick(car("hellcat")); run(m, 0.5); XCTAssertEqual(m.shown.id, "hellcat"); XCTAssertEqual(m.tour, Machine.pages - 1)
         m.turn(to: 2); XCTAssertEqual(m.shown.id, "golf-gti"); XCTAssertFalse(m.offered.contains { ["rx7-fd", "fart"].contains($0.id) }); try m.pick(car("ktm-200")); run(m, 0.5); XCTAssertEqual(m.shown.id, "ktm-200"); m.turn(to: Machine.boost); XCTAssertEqual(m.shown.id, "golf-gti"); m.turn(to: Machine.pages - 1); XCTAssertEqual(m.shown.id, "hellcat")
         XCTAssertTrue(m.canFlip); m.flip(true); run(m, 0.5); XCTAssertTrue(m.flipped); m.chapter(1); XCTAssertEqual(m.tour, 2); m.setStill(true); XCTAssertTrue(m.still); m.open(word: 0); m.backward(); XCTAssertEqual(m.word, -1); XCTAssertEqual(m.tour, 2); m.onward(); XCTAssertFalse(m.still)
-        m.leaveTour(); XCTAssertEqual(m.store.tourAt, 3); m.openTour(); XCTAssertEqual(m.left, 3); m.openTour(Machine.boost); m.setSlide(1); for _ in 0..<20 { var v: UnsafePointer<Float>?; run(m, 0.05); _ = mf_ink(m.core, Int32(MF_SHOW), 360, 420, &v) }; XCTAssertEqual(m[MF_SHOW_SLID], 1, accuracy: 0.01); m.backward(); XCTAssertEqual(m.page, .drive, "opened from Settings, Back leads out again"); m.openTour(); m.turn(to: Machine.live); XCTAssertFalse(m.flipped); run(m, 0.5)
-        m.press(0, 1); run(m, 1.5); XCTAssertGreaterThan(m.rpm, 3500); XCTAssertTrue(m.canFlip); m.flip(true); run(m, 0.5); XCTAssertTrue(m.flipped); XCTAssertGreaterThan(m.rpm, 3500); m.leaveTour(); run(m, 1.5); XCTAssertTrue(m.on); XCTAssertLessThan(m.rpm, 2000); XCTAssertEqual(m.page, .drive)
+        m.leaveTour(); XCTAssertEqual(m.store.tourAt, 3); m.openTour(); XCTAssertEqual(m.left, 3); m.openTour(Machine.boost); m.setSlide(1); for _ in 0..<20 { var v: UnsafePointer<Float>?; run(m, 0.05); _ = mf_ink(m.core, Int32(MF_SHOW), 360, 420, &v) }; XCTAssertEqual(m[MF_SHOW_SLID], 1, accuracy: 0.01); m.backward(); XCTAssertEqual(m.page, .drive, "opened from Settings, Back leads out again"); m.openTour(); m.turn(to: Machine.live); XCTAssertFalse(m.flipped); watch(m, 0.5)
+        m.press(0, 1); watch(m, 2); XCTAssertGreaterThan(m.rpm, 3500); XCTAssertTrue(m.canFlip); m.flip(true); watch(m, 0.5); XCTAssertTrue(m.flipped); XCTAssertGreaterThan(m.rpm, 3500); m.leaveTour(); run(m, 1.5); XCTAssertTrue(m.on); XCTAssertLessThan(m.rpm, 2000); XCTAssertEqual(m.page, .drive)
     }
     /// It is on from the start, and the light on its button shows when it steps in.
     func testEscKeepsTheTiresFromSpinning() throws {
