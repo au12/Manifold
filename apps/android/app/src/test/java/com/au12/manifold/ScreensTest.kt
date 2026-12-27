@@ -93,8 +93,10 @@ class ScreensTest : Screens() {
         rule.runOnUiThread { ViewCompat.dispatchApplyWindowInsets(root, bars) }; turn(); drawn(); tap("Start the engine"); go(1.0)
         val name = rule.onNodeWithContentDescription("${m.car.name}. Choose an engine").getBoundsInRoot(); assertTrue("$name is under the clock", name.top >= 24.dp)
         for (under in listOf(rule.onNodeWithText("D"), rule.onNodeWithContentDescription("Stop the engine"))) assertTrue("${under.getBoundsInRoot()} touches $name", under.getBoundsInRoot().top >= name.bottom + 4.dp)
-        // What opens above the tools leaves room for the engine too, and doesn't lie over it.
-        for (open in listOf("Where you listen from", "Slow motion")) { tap(open); val room = stage.room(m.panel, IntSize(root.width, root.height), d); assertTrue("$open leaves $room above ${stage.bottom / d}", room[5] > 110 && room[3] + room[5] <= stage.bottom / d + 1 && room[2] > name.right.value - 1) }
+        // Listen opens above the tools and leaves room for the engine too, and doesn't lie over it. Slow leaves the engine where it was.
+        val room = { stage.room(m.panel, IntSize(root.width, root.height), d) }; val before = room(); assertTrue("the engine has $before", before[5] > 110)
+        tap("Where you listen from"); val up = room(); assertTrue("Listen leaves $up above ${stage.bottom / d}", up[5] > 110 && up[3] + up[5] <= stage.bottom / d + 1 && up[2] > name.right.value - 1)
+        tap("Slow motion"); assertEquals("Slow keeps the engine's place", before, room()); tap("Slow motion"); assertEquals("and so does shutting it", before, room())
     }
     @Test @Config(qualifiers = "w393dp-h852dp-port-xhdpi") fun straightOnAPhone() = straight()
     @Test @Config(qualifiers = "w800dp-h360dp-land-xhdpi") fun straightSideways() = straight()
