@@ -2,6 +2,7 @@
 // A pipe leaves its port, clears the engine and its flywheel, and never crosses another; tests/clearance.test.mjs checks them all.
 import { Geo, Way } from './gl.js';
 import { fitCushion, moveCushion } from './cushion.js';
+import { buildTurbo } from './boosters.js';
 import { add, sub, mul, mad, dot, cross, norm, len, mix, mix3, clamp, frame, heatInto } from './math.js';
 
 export const STEEL = [0.46, 0.49, 0.50], ALLOY = [0.62, 0.64, 0.63], DARK = [0.20, 0.22, 0.235], IRON = [0.30, 0.31, 0.32], BRASS = [0.66, 0.56, 0.38], COLD = [0.30, 0.37, 0.41], TITAN = [0.50, 0.49, 0.53], RUST = [0.40, 0.33, 0.29];
@@ -80,7 +81,7 @@ class Pipes {
   }
   // A turbo hangs beside the block under the ports. Pipes come from the front and the back and drop into it, nearest ones innermost.
   blown(b, lay = true) {
-    const { B, m, parts } = this, { list, side, up, out } = b, rotary = m.spec.kind === 'rotary', top = up, xt = (b.first + b.last) / 2, eT = b.wall + B * 0.73, hT = top - B * (rotary ? 0.95 : 1.15), center = this.at(b, xt, hT, eT), t = this.turbo(b, center, b.u, b.ex, m.vee || rotary ? b.u : mul(b.u, -1));
+    const { B, m, parts } = this, { list, side, up, out } = b, rotary = m.spec.kind === 'rotary', top = up, xt = (b.first + b.last) / 2, eT = b.wall + this.mm * 66 + B * 0.07, hT = top - B * (rotary ? 0.95 : 1.15), center = this.at(b, xt, hT, eT), t = this.turbo(b, center, b.u, b.ex, m.vee || rotary ? b.u : mul(b.u, -1));
     if (b.log) { const e = Math.max(out + B * 0.42, b.wall + B * 0.30); this.log(b, e, top - B * 0.10, B * 0.19, b.last + B * 0.18, [xt, t.inlet]); }
     else {
       const g = this.gap, e0 = Math.max(out + B * 0.34, b.wall + this.r + B * 0.1), hm = Math.min(top - B * 0.40, hT + B * 0.75), ends = [], mid = list.find((q) => Math.abs(q.c.x - xt) < B * 0.3), groups = [list.filter((q) => q !== mid && q.c.x <= xt).reverse(), list.filter((q) => q !== mid && q.c.x > xt)];
@@ -101,17 +102,17 @@ class Pipes {
   }
   // The turbine behind, the compressor in front, on one shaft along the crank. up: where the gas comes in from; out: away from the engine.
   // blow: which way the compressor blows, away: the side it does so on.
-  turbo(b, c, up, out, blow = up, away = out) {
-    const { B, m } = this, k = (v) => v * B, ring = k(0.40), pts = [mad(mad(c, out, -ring), up, k(0.33))], hotO = { bank: b.no, out: b.fly || mul(out, 0.42) }, along = frame(c, Y, X, Z), g = new Geo();
-    for (let j = 0; j <= 25; j++) { const a = j * 12 * Math.PI / 180; pts.push(add(c, add(mul(out, -Math.cos(a) * ring), mul(up, -Math.sin(a) * ring)))); }
-    g.tube(pts, (t) => k(mix(0.19, 0.075, t)), 14, 52).put(new Geo().lathe([[0, -0.22], [0.30, -0.22], [0.37, -0.13], [0.37, 0.12], [0.27, 0.22], [0.26, 0.30], [0.33, 0.30], [0.33, 0.30], [0.33, 0.36], [0.33, 0.36], [0, 0.36]].map(([r, x]) => [k(r), k(x)]), 26), along);
-    const hot = this.put('turbine', g, { ...hotO, color: RUST, rough: 0.7, hot: [0, 0] }); hot.turbine = true;
-    this.put('core', new Geo().put(new Geo().lathe([[0, -0.47], [0.25, -0.47], [0.25, -0.47], [0.25, -0.43], [0.25, -0.43], [0.15, -0.42], [0.15, -0.27], [0.25, -0.26], [0.25, -0.26], [0.25, -0.22], [0.25, -0.22], [0, -0.22]].map(([r, x]) => [k(r), k(x)]), 22), along), { ...hotO, color: IRON });
-    const cold = compressor(B, c, X, blow, away); this.put('compressor', cold.g, { ...hotO, color: ALLOY, rough: 0.25 });
-    m.wheels.push({ it: this.put('wheel', wheel(B), { ...hotO, color: STEEL, rough: 0.2, quick: true }), at: mad(c, X, k(-0.84)) });
-    m.cold.push({ mouth: cold.mouth, out: cold.out, d: blow, axis: X, room: !(m.vee && b.fly) && !b.inner });
-    return { inlet: pts[0], outlet: mad(c, X, k(0.36)) };
+  turbo(b, c, up, out, blow = up) {
+    const { m } = this, k = this.mm, t = buildTurbo(k, c, up, out, { blow }), hotO = { bank: b.no, out: b.fly || mul(out, 0.42) }, look = { iron: [RUST, 0.7], super: [TITAN, 0.35], steel: [STEEL, 0.4], alloy: [ALLOY, 0.3], bright: [[0.72, 0.74, 0.73], 0.2], dark: [DARK, 0.6] }, name = { turbineWheel: 'hotwheel' };
+    for (const [n, q] of Object.entries(t.parts)) {
+      const [color, rough] = look[q.mat], it = this.put(name[n] || n, q.g, { ...hotO, color, rough, apart: add(mul(X, k * q.dx), mul(q.side || X, q.side ? k * 45 : 0)), ...(q.nose ? { quick: true } : {}) });
+      if (n === 'turbine') { it.hot = [0, 0]; it.turbine = true; } if (q.nose) m.wheels.push({ it, at: q.at, nose: q.nose, sense: q.sense }); if (['turbine', 'compressor', 'core', 'backplate'].includes(n)) it.opens = true;
+    }
+    m.cold.push({ mouth: t.mouth, out: t.out, d: blow, axis: X, room: !(m.vee && b.fly) && !b.inner }); m.boosted = t;
+    return { inlet: mad(t.inlet, up, -k), outlet: t.outlet };
   }
+  // A millimeter of a turbo with a 51 mm wheel, scaled to the wheel the simulation reckons with (wheelDia in engine.hpp).
+  get mm() { const { m, B } = this, { spec: s } = m; return 0.001 * B / s.bore * Math.sqrt(s.hp * (s.diesel ? 1.5 : 1) / 220 / (s.turbos || 1)); }
 
   // A motorcycle's row of pipes: down in front, under the crankcase, together behind it and up to the muffler.
   under() {
@@ -306,5 +307,5 @@ function follow(m, l, k, st, two) {
 }
 // The turbo's wheel, a part of the way back to where it was in the last picture.
 export function turnWheels(m, back) {
-  const a = m.spool - m.whirl * back, c = Math.cos(a), q = Math.sin(a); for (const w of m.wheels) { const h = w.it.home; h[0] = 0; h[1] = c; h[2] = q; h[4] = -1; h[5] = h[6] = 0; h[8] = 0; h[9] = q; h[10] = -c; h[12] = w.at[0]; h[13] = w.at[1]; h[14] = w.at[2]; }
+  const a = m.spool - m.whirl * back; for (const w of m.wheels) { const t = a * w.sense, x = [0, Math.cos(t), Math.sin(t)]; frame(w.at, x, w.nose, cross(x, w.nose), w.it.home); }
 }

@@ -14,11 +14,11 @@ const STEPS = 20, NEED = 0.0125;                                                
 // ---- what belongs together, and so may touch ----------------------------------------------------------------------------
 const pairs = (o) => new Set(Object.entries(o).flatMap(([a, l]) => l.split(' ').flatMap((b) => [`${a} ${b}`, `${b} ${a}`])));
 // castings, drawn see-through, with what they hold for every cylinder
-const HOLDS = pairs({ block: 'case liner piston rod crank camshaft pushrod valve spring', case: 'liner piston rod crank camshaft pushrod prop', head: 'liner valve spring plug pushrod', cover: 'valve spring plug pushrod rocker camshaft', drum: 'impeller trunk crank', blower: 'lobe runner snout', crank: 'housing chamber rotor', throttle: 'plate', scoop: 'plate' });
+const HOLDS = pairs({ block: 'case liner piston rod crank camshaft pushrod valve spring', case: 'liner piston rod crank camshaft pushrod prop', head: 'liner valve spring plug pushrod', cover: 'valve spring plug pushrod rocker camshaft', drum: 'impeller trunk crank', blower: 'lobe runner snout gear blower bypass duct', turbine: 'hotwheel shaft core gate', core: 'shaft', compressor: 'wheel backplate shaft diverter actuator', wheel: 'shaft', hotwheel: 'shaft', backplate: 'core shaft', crank: 'housing chamber rotor', throttle: 'plate', scoop: 'plate' });
 // the parts of one cylinder
 const CYLINDER = pairs({ piston: 'rod', liner: 'piston rod valve', fins: 'liner piston rod valve', flange: 'header stub', housing: 'chamber rotor', chamber: 'rotor' });
 // one bolted or welded to the next, on the same bank or between the two
-const JOINED = pairs({ crank: 'flywheel pulley prop impeller', plenum: 'runner trunk throttle charge duct hose', blower: 'throttle scoop duct', throttle: 'hose charge', hose: 'filter airbox compressor', charge: 'compressor blowoff', header: 'log merge ring collector pipe', turbine: 'log merge join', gear: 'gear crank snout pulley', join: 'merge collector muffler pipe cat', compressor: 'impeller snout', snout: 'impeller', ring: 'pipe', bag: 'pipe neck', neck: 'lip' });
+const JOINED = pairs({ crank: 'flywheel pulley prop impeller', plenum: 'runner trunk throttle charge duct hose', blower: 'throttle scoop duct', throttle: 'hose charge', hose: 'filter airbox compressor', charge: 'compressor blowoff', header: 'log merge ring collector pipe', turbine: 'log merge join', gear: 'gear crank snout pulley', bypass: 'blower', gate: 'actuator', join: 'merge collector muffler pipe cat', compressor: 'impeller snout', snout: 'impeller', ring: 'pipe', bag: 'pipe neck', neck: 'lip' });
 const SECTION = new Set(['pipe', 'collector', 'cat', 'resonator', 'muffler', 'tip', 'chamberpipe']);
 function belong(a, b) {
   const p = `${a.name} ${b.name}`, bank = a.bank === undefined || b.bank === undefined || a.bank === b.bank, one = SECTION.has(a.name), two = SECTION.has(b.name);
@@ -49,7 +49,7 @@ function build(i, choice) {
 const stand = (m, deg, explode = 0, gas = null) => m.update({ deg, explode, gas, heat: 0, load: 0, fuel: 0, late: 0, spool: 0, rock: 0 }, 0.016);
 
 // ---- one engine, with one exhaust or all of them ---------------------------------------------------------------------------
-const MOVES = new Set(['piston', 'rod', 'valve', 'crank', 'camshaft', 'rotor', 'prop', 'spring', 'lobe', 'pushrod', 'rocker', 'impeller', 'snout', 'gear']), CASTINGS = new Set(['liner', 'head', 'cover', 'block', 'case', 'fins']);
+const MOVES = new Set(['piston', 'rod', 'valve', 'crank', 'camshaft', 'rotor', 'prop', 'spring', 'lobe', 'pushrod', 'rocker', 'impeller', 'snout', 'gear', 'wheel', 'hotwheel']), CASTINGS = new Set(['liner', 'head', 'cover', 'block', 'case', 'fins']);
 const box = (it) => { const s = solid(it.mesh).box, M = it.m, o = []; for (let r = 0; r < 3; r++) { let c = M[12 + r], h = 0; for (let k = 0; k < 3; k++) { c += M[k * 4 + r] * (s[k] + s[k + 3]) / 2; h += Math.abs(M[k * 4 + r]) * (s[k + 3] - s[k]) / 2; } o.push(c - h, c + h); } return o; };
 function look(i, list = Object.entries(choices(engines[i])), spoil = null) {
   const found = [], named = (it) => (it.cyl === undefined ? it.name : `${it.name} ${it.cyl + 1}`);
@@ -97,7 +97,7 @@ else {
     await Promise.all(Array.from({ length: Math.min(4, many, availableParallelism()) }, () => new Promise((done, fail) => {
       const w = new Worker(new URL(import.meta.url)), next = () => { if (queue.length) w.postMessage(queue.shift()); else { w.terminate(); done(); } }; w.on('message', (l) => { found.push(...l); next(); }); w.on('error', fail); next();
     })));
-    assert.equal(found.length, 0, `${found.length} places on ${many} engines:\n${found.slice(0, 40).join('\n')}`);
+    assert.equal(found.length, 0, `${found.length} places on ${many} engines:\n${found.slice(0, 4000).join('\n')}`);
   });
   test('a part in the wrong place is noticed', () => {
     const shift = (name, cyl, v) => (m) => { const { home } = m.items.find((q) => q.name === name && q.cyl === cyl); v.forEach((x, c) => { home[12 + c] += x * m.B; }); };
