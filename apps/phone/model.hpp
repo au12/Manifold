@@ -266,10 +266,13 @@ private:
     void blower() {
         const Rotary size = *rotors(); const BlowerSize& o = size.o; const bool low = size.low; const double mm = size.k, r0 = size.r0, y = size.y, rate = s.drive, x0 = -back * (xEnd + B * 0.05), far = (xEnd + B * 0.05) / mm - o.L / 2 - 43; const V3 fly = low ? V3{0, 0, -0.6} : V3{0, 0.9, 0};      // far: from the case to the belt
         const Supercharger t = makeSupercharger(o, low && o.pulley > 0 ? std::min(far, 78.0) : far); const V3 ez = X * back, ey = low ? Z * -1 : Y * -1, ex = cross(ey, ez), c{x0 - back * t.plane * mm, y, size.z}; const M4 at0 = frame({}, ex * mm, ey * mm, ez * mm); const auto turn = [&](V3 p) { return ex * (p.x * mm) + (ey * (p.y * mm) + ez * (p.z * mm)); }; const auto to = [&](V3 p) { return c + turn(p); };
-        for (auto& q : t.parts) { Style o1 = Style().color(q.color).rough(q.rough).out(fly).apart(turn(q.apart)); if (std::string(q.name) == "blower") o1.shell(); Item* it = add(q.name, Geo().put(q.g, at0).mesh(), q.turns ? still() : frame(c, X, Y, Z), o1); if (q.turns) turns(it, rate * q.rate * back, to({q.x, 0, 0}), true); }
+        for (auto& q : t.parts) { Style o1 = Style().color(q.color).rough(q.rough).out(fly).apart(turn(q.apart)); if (std::string(q.name) == "blower") o1.shell(); o1.opens(std::string(q.name) == "bypass"); Item* it = add(q.name, Geo().put(q.g, at0).mesh(), q.turns ? still() : frame(c, X, Y, Z), o1); if (q.turns) turns(it, rate * q.rate * back, to({q.x, 0, 0}), true); }
         const V3 gone = turn({0, 0, -o.L - 191}), out = to(t.outlet), drive = to({t.xa, 0, t.plane}); if (low) { const double w = out.z - B * 0.24; add("duct", Geo().pipe({out, {out.x, y, w}, {out.x, plenum.y, w}, {out.x, plenum.y, plenum.z - B * 0.2}}, B * 0.17, B * 0.24, 14).mesh(), here(), Style().color(COLD).rough(0.5).out(fly).apart(turn({0, 60, 0}))); }
         // the air goes round the outside of the rotors, never between them
         const double a = t.c / 2, h = o.L / 2, r = t.r; const auto way = [&](double q) { Points l{{0, 0, h + 110}, {0, 0, h + 30}, {q * a, -r * 0.6, h - 4}, {q * (a + r * 0.5), -r * 0.66, h * 0.5}, {q * (a + r * 0.83), 0, 0}, {q * (a + r * 0.5), r * 0.66, -h * 0.4}, {0, r + 4, 24 - h}, {0, r + 60, 22 - h}}; for (V3& p : l) p = to(p); return spread(l, mm * 8); }; ways.air = way(1); ways.pair = way(-1);
+        if (!t.loop.empty()) {                                                  // the flap in the pipe round the rotors
+            Geo d; d.lathe({{0, -0.6}, {11.4, -0.6}, {11.4, -0.6}, {11.4, 0.6}, {11.4, 0.6}, {0, 0.6}}, 24); rod(d, {-13, 0, 0}, {13, 0, 0}, 1.6, 10); disc = {add("disc", Geo().put(d, frame({}, X * mm, Y * mm, Z * mm)).mesh(), frame(to(t.flap), X, Y, Z), Style().color(BRASS).rough(0.3).out(fly).apart(turn(t.flapApart))), to(t.flap), ez, ex}; Points l = t.loop; for (V3& p : l) p = to(p); ways.loop = spread(l, mm * 14);
+        }
         if (o.top) mouth = {to({0, -size.half / mm, 0}), Y, X * -1, fly, 0, true}; else mouth = {to({0, 0, t.mouth}), ez, {}, fly, 0, true, turn({0, 0, 60})};
         if (s.geared) return gears({0, drive.y, drive.z}, rate, fly, gone);
         const double r1 = t.pulley * mm, yc = drive.y, zc = drive.z, over = std::atan2(yc, zc), part = std::acos((r0 - r1) / std::hypot(zc, yc));
@@ -331,7 +334,7 @@ private:
     // Which choice in Build a part of the exhaust or the intake was made for. Of the pipes, the first belongs to the catalyst, then come the middle and the tail.
     static int madeFor(const std::string& name, int n, const Parts& p) {
         const auto is = [&](std::initializer_list<const char*> l) { return std::any_of(l.begin(), l.end(), [&](const char* s) { return name == s; }); };
-        if (is({"turbine", "hotwheel", "shaft", "core", "backplate", "compressor", "wheel", "actuator", "gate", "diverter", "throttle", "plate", "charge", "blowoff", "breath"})) return 0;
+        if (is({"turbine", "hotwheel", "shaft", "core", "backplate", "compressor", "wheel", "actuator", "gate", "diverter", "poppet", "throttle", "plate", "charge", "blowoff", "breath"})) return 0;
         if (is({"filter", "airbox", "hose", "scoop"})) return p.intake;
         return p.metal * 100 + (name == "pipe" ? (n % 3 == 0 ? p.cat : n % 3 == 1 ? p.mid * 10 + p.exit : p.exit) : name == "cat" ? p.cat : is({"resonator", "crossover"}) ? p.mid : is({"muffler", "can", "chamberpipe"}) ? p.muffler : is({"tip", "flame", "bag", "neck", "lip", "puff"}) ? p.exit : p.manifold);
     }
@@ -340,7 +343,7 @@ public:
     // ---- the exhaust and the way in, rebuilt every time a part changes ---------------------------------------------
     void exhaust(const std::vector<PipeSpec>& sections, const Parts& parts) {
         std::map<size_t, double> had; for (auto& it : exhaustItems) had[it->key] = it->fresh; std::map<std::string, int> count; std::vector<Item*> made; const auto last = [](const Item& it) { return std::max(0.0, it.out.x); };
-        exhaustItems.clear(); tips.clear(); wheels.clear(); cold.clear(); if (fed) cold.push_back(*fed); line.clear(); logs.clear(); waves.clear(); cushion = {}; low = engineLow; down = {}; if (s.blown == Blown::Turbo) ways = {};
+        exhaustItems.clear(); tips.clear(); wheels.clear(); poppets.clear(); cold.clear(); if (fed) cold.push_back(*fed); line.clear(); logs.clear(); waves.clear(); cushion = {}; low = engineLow; down = {}; if (s.blown == Blown::Turbo) ways = {};
         Pipes(*this, sections, parts).fit(); Intake(*this, parts).fit();
         // Only what was not there before drops in: the front ones first, each from its own side. A slider stretches parts, it doesn't make new ones.
         for (auto& it : exhaustItems) {

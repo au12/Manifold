@@ -56,14 +56,15 @@ export function coldSide(a0) {
 // All of it. a0: where the compressor's neck stands, can and valve: where the wastegate's can and the diverter valve do, as angles from z to y.
 // parts: name, shape, color, how rough, and where it goes when the turbo is taken apart.
 export function turbo(a0, can, valve) {
-  const cold = coldSide(a0), hot = new Geo(), core = new Geo(), act = new Geo(), gate = new Geo(), div = new Geo(), ad = round(can, 1, 0), dv = round(valve, 1, 0), at = (x, d, r) => [x, d[1] * r, d[2] * r], ap = at(-62, ad, 74), rod = at(20, ad, 50), dp = at(-68, dv, 46);
+  const cold = coldSide(a0), hot = new Geo(), core = new Geo(), act = new Geo(), gate = new Geo(), div = new Geo(), pop = new Geo(), ad = round(can, 1, 0), dv = round(valve, 1, 0), at = (x, d, r) => [x, d[1] * r, d[2] * r], ap = at(-62, ad, 74), rod = at(20, ad, 50), dp = at(-68, dv, 46);
   const s = scroll(hot, 0, Math.PI, -1, 25, 15.5, 24, 16.7); turned(hot, [[24, -9], [40, -9], [40, -9], [40, -5], [40, -5], [31, -4], [31, -4], [31, 8], [27, 16], [26, 27], [35, 28], [35, 28], [35, 34], [35, 34], [24, 34], [24, 34], [20.4, 16], [20.4, 9.5], [23.4, 4.5], [27, 4.5]], 32);
   turned(core, [[7.5, -10], [32, -10], [32, -10], [32, -14], [32, -14], [23, -15], [21, -19], [21, -31], [25, -38], [36, -40], [36, -40], [36, -45], [36, -45], [7.5, -45]], 32);
   for (const [a, r] of [[0.4, 7], [-Math.PI / 2, 8.5], [-0.5, 6.5]]) stud(core, [-26, 0, 0], round(a, 1, 0), [[0, 0], [r, 0], [r, 27], [r, 27], [r + 2.5, 27], [r + 2.5, 27], [r + 2.5, 31], [r + 2.5, 31], [0, 31]], 12);      // oil in at the side and out below, and water
   stud(act, ap, X, [[0, -18], [13, -18], [18, -14], [18, -3], [20.5, -2], [20.5, 1.5], [18, 3], [15, 9], [5, 12], [5, 18], [0, 18]], 24).pipe([mad(ap, X, 16), mad(ap, X, 40), rod], 2.6, 12, 8);
   stud(gate, at(20, ad, 29), ad, [[0, 0], [3.6, 0], [3.6, 0], [3.6, 16], [3.6, 16], [0, 16]], 10).pipe([at(20, ad, 44), at(20, ad, 49)], 3.2, 5, 8);
   stud(div, dp, mul(X, -1), [[0, 0], [17, 0], [17, 0], [17, 5], [17, 5], [13.5, 6], [13.5, 30], [11, 33], [11, 33], [0, 33]], 20); stud(div, mad(dp, X, -20), dv, [[6, 10], [6, 21], [8, 21], [8, 21], [8, 23], [8, 23], [5, 23], [5, 23], [5, 14], [0, 14]]);
-  const parts = [['turbine', hot, RUST, 0.7, [58, 0, 0]], ['shaft', turned(new Geo(), [[0, -52], [3, -52], [3, -46], [5.5, -46], [5.5, -9], [7, -9], [7, -4.5], [0, -4.5]], 14), STEEL, 0.4, [0, 0, 0]], ['core', core, RUST, 0.7, [0, 0, 0]], ['backplate', cold.plate, ALLOY, 0.3, [-22, 0, 0]], ['compressor', cold.g, ALLOY, 0.3, [-84, 0, 0]], ['actuator', act, STEEL, 0.4, at(-40, ad, 45)], ['gate', gate, STEEL, 0.4, [58, 0, 0]], ['diverter', div, DARK, 0.6, [-112, 0, 0]]];
+  stud(pop, dp, mul(X, -1), [[0, 7], [3, 7], [3, 7], [3, 13], [3, 13], [0, 13]]); stud(pop, dp, mul(X, -1), [[0, 2.5], [12.4, 2.5], [12.4, 2.5], [12.4, 7.5], [12.4, 7.5], [0, 7.5]], 20);      // what lifts off its seat in there when the valve opens
+  const parts = [['turbine', hot, RUST, 0.7, [58, 0, 0]], ['shaft', turned(new Geo(), [[0, -52], [3, -52], [3, -46], [5.5, -46], [5.5, -9], [7, -9], [7, -4.5], [0, -4.5]], 14), STEEL, 0.4, [0, 0, 0]], ['core', core, RUST, 0.7, [0, 0, 0]], ['backplate', cold.plate, ALLOY, 0.3, [-22, 0, 0]], ['compressor', cold.g, ALLOY, 0.3, [-84, 0, 0]], ['actuator', act, STEEL, 0.4, at(-40, ad, 45)], ['gate', gate, STEEL, 0.4, [58, 0, 0]], ['diverter', div, DARK, 0.6, [-112, 0, 0]], ['poppet', pop, BRASS, 0.3, [-112, 0, 0]]];
   return { parts, cold, inlet: s.out, puff: at(-88, dv, 72), dv, gas: [...s.pts].reverse().concat(swirl(Math.PI, 22, 12, 0, 16), [[34, 0, 0], [60, 0, 0]]) };
 }
 
@@ -92,7 +93,7 @@ function twisted(g, pts, l, twist, slices) {
 // D, L: how wide and how long the rotors are. n and m: the lobes of the driven one and of the other; a screw's differ. snout: how long.
 // top: it breathes through its top and not at the end. over: the side the bypass is on.
 export function supercharger({ D, L, n, m, twist, snout, pulley, top, over = 1 }) {
-  const screw = n !== m, c = D / 2 / rotors(1, m, n, screw).R, pair = rotors(c, m, n, screw), [other, driven] = pair.lines, xa = c / 2, r = [screw ? pair.b : pair.R, pair.R], h = L / 2, tail = -h - 28 - snout, parts = [], gone = -L - 16, tau = twist * Math.PI / 180;
+  const screw = n !== m, c = D / 2 / rotors(1, m, n, screw).R, pair = rotors(c, m, n, screw), [other, driven] = pair.lines, xa = c / 2, r = [screw ? pair.b : pair.R, pair.R], h = L / 2, tail = -h - 28 - snout, parts = [], gone = -L - 16, tau = twist * Math.PI / 180; let loop = null;
   const about = (g, x, prof, seg = 24) => g.put(new Geo().lathe(prof, seg), frame([x, 0, 0], X, Z, [0, -1, 0])), ring = (e) => { const o = []; for (let j = 0; j < 34; j++) { const q = j < 17 ? 0 : 1, t = (j - q - 8) / 16 * Math.PI; o.push([(q ? -xa : xa) + Math.cos(t) * (r[q] + e), Math.sin(t) * (r[q] + e)]); } return o; }, slab = (g, e, z0, z1) => g.extrude(ring(e), z0, z1), add = (name, g, color, rough, apart, x = null, rate = 0) => parts.push({ name, g, color, rough, apart, x, rate });
   // the rotors: a hollow of each looks at a lobe of the other
   const roll = (pts, t) => pts.map(([x, y]) => [x * Math.cos(t) - y * Math.sin(t), x * Math.sin(t) + y * Math.cos(t)]), bar = [[0, h], [8, h], [8, h + 12], [8, h + 12], [0, h + 12]];
@@ -109,6 +110,6 @@ export function supercharger({ D, L, n, m, twist, snout, pulley, top, over = 1 }
   const back = slab(new Geo(), 5, h + 2, h + 8); if (!top) { about(slab(back, -6, h + 8, h + 34), 0, [[30, h + 34], [30, h + 40], [30, h + 40], [38, h + 40], [38, h + 40], [38, h + 45], [38, h + 45], [27, h + 45], [27, h + 45], [27, h + 34]], 28); }
   add('blower', back, ALLOY, 0.35, [0, 0, 60]);
   // from behind the throttle a pipe goes round the rotors, open while nobody asks for boost: vacuum in a can works its valve
-  if (!top) { const x = xa * 0.6, y = r[0] + 27, g = new Geo(), at = (y, z) => [x, y * over, z]; g.pipe([at(r[0] - 8, h + 21), at(y, h + 21), at(y, -6), at(r[0] + 9, -6)], 13, 17, 14); add('bypass', stud(g, at(y, h * 0.35), X, [[3, 10], [3, 30], [20, 31], [20, 38], [23, 39], [23, 41], [20, 42], [16, 52], [0, 53]], 20), ALLOY, 0.35, [0, 65 * over, 20]); }
-  return { parts, xa, y1, pulley, plane: tail - 15, mouth: h + 45, outlet: [0, y1, 22 - h], r, c };
+  if (!top) { const x = xa * 0.6, y = r[0] + 27, g = new Geo(), at = (y, z) => [x, y * over, z]; g.pipe([at(r[0] - 8, h + 21), at(y, h + 21), at(y, -6), at(r[0] + 9, -6)], 13, 17, 14); add('bypass', stud(g, at(y, h * 0.35), X, [[3, 10], [3, 30], [20, 31], [20, 38], [23, 39], [23, 41], [20, 42], [16, 52], [0, 53]], 20), ALLOY, 0.35, [0, 65 * over, 20]); loop = { at: at(y, h * 0.35), way: [at(r[0] - 8, -6), at(y, -6), at(y, h + 21), at(r[0] - 8, h + 21)] }; }
+  return { loop, parts, xa, y1, pulley, plane: tail - 15, mouth: h + 45, outlet: [0, y1, 22 - h], r, c };
 }

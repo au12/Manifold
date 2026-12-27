@@ -45,7 +45,7 @@ inline Group groupOf(const std::string& name, bool first) {
     static const std::map<std::string, Group> all = [] {
         std::map<std::string, Group> o; for (const auto& [g, names] : std::vector<std::pair<Group, std::vector<const char*>>>{{Group::Train, {"crank", "camshaft"}}, {Group::Manifold, {"header", "flange", "log", "merge", "join", "ring", "stub"}}, {Group::Down, {"pipe", "collector", "cat", "resonator", "crossover", "chamberpipe", "tip", "flame"}}, {Group::Muffler, {"muffler", "can"}},
             {Group::Filter, {"hose", "filter", "airbox", "scoop"}}, {Group::Air, {"charge", "throttle", "plate", "plenum", "duct", "trunk"}}, {Group::Cover, {"compressor"}}, {Group::Wheel, {"wheel", "impeller"}}, {Group::Core, {"core", "backplate", "shaft"}}, {Group::Hot, {"turbine"}}, {Group::HotWheel, {"hotwheel"}}, {Group::Gate, {"actuator", "gate"}},
-            {Group::Valve, {"diverter", "blowoff", "breath"}}, {Group::Case, {"blower"}}, {Group::Lobes, {"lobe"}}, {Group::Gears, {"gear"}}, {Group::Drive, {"snout", "belt"}}, {Group::Bypass, {"bypass"}}}) for (const char* n : names) o[n] = g;
+            {Group::Valve, {"diverter", "poppet", "blowoff", "breath"}}, {Group::Case, {"blower"}}, {Group::Lobes, {"lobe"}}, {Group::Gears, {"gear"}}, {Group::Drive, {"snout", "belt"}}, {Group::Bypass, {"bypass", "disc"}}}) for (const char* n : names) o[n] = g;
         return o; }();
     const auto at = all.find(name); return at != all.end() ? at->second : first ? Group::One : Group::Rest;
 }
@@ -71,7 +71,7 @@ struct Style {
 // At speed an engine turns more than once from one picture to the next. So a picture is made of several moments, the way a camera with its
 // shutter open makes it: by is how far the crank came since the last picture (below 0: work it out), and at at which parts of that way it is
 // looked at, the last being 1, where it is now. open: how far the turbo or the supercharger is apart, and close: above a half, one sees through its housings. fresh: how much of the light is from this picture, 1 is all of it.
-struct Pose { double deg = 0, heat = 0, load = 0, fuel = 0, late = 0, spool = 0, explode = 0, open = 0, close = 0, rock = 0, throttle = -1, pulley = 1, vent = 0, blow = 0, by = -1, fresh = 1; std::vector<double> at{1}; const float* gas = nullptr; const float* pipe = nullptr; bool calm = false; };
+struct Pose { double deg = 0, heat = 0, load = 0, fuel = 0, late = 0, spool = 0, explode = 0, open = 0, close = 0, rock = 0, throttle = -1, pulley = 1, vent = 0, blow = 0, flap = 0, by = -1, fresh = 1; std::vector<double> at{1}; const float* gas = nullptr; const float* pipe = nullptr; bool calm = false; };
 
 // The engine as valves.hpp and pipes.hpp see it: where its cylinders stand, how big it is, and the parts so far.
 struct Body {
@@ -87,7 +87,7 @@ struct Body {
     struct Vent { const Item* it = nullptr; V3 p, d; };                                         // the opening of a diverter valve
     struct Mouth { V3 p, d, turn, out; double reach = 0; bool there = false; V3 apart{}; };                  // where the plenum breathes in, which way, and where the pipe bends to
     struct Cold { V3 mouth, out, d, axis; double r; bool room; std::optional<V3> fly; Vent valve{}; V3 apart{}; int bank = -1; bool shown = false; };                   // a compressor: its mouth, its outlet and which way that points, and the line it turns about, from its mouth inward. r: its mouth's radius. shown: the one the walk takes apart. room: for a filter. fly: how that one moves when the engine is taken apart, if not like the rest of the intake
-    struct Plate { Item* it = nullptr; V3 at, d, x; };
+    struct Plate { Item* it = nullptr; V3 at, d, x; }; struct Poppet { Item* it; V3 by; };      // by: how far it goes when it is open
     struct Cushion { Item *bag = nullptr, *neck = nullptr, *lips[2] = {nullptr, nullptr}; V3 a; double R = 1, k = 1, hinge = 0, L = 0, back = 0; Tip puff{}; };       // the fart engine's, see cushion.hpp
     struct Gear { const Place* c; int e; Item *it, *sp; V3 seat, up; double x; V3 top; double mid, k; const std::vector<float>* lift = nullptr; double camX = 0; V3 way{}; Item *push = nullptr, *rock = nullptr; V3 pushAt{}, rockU{}, rockG{}; double arm = 1; };
 
@@ -100,7 +100,7 @@ struct Body {
     // flywheel sits, and nose the pulley at the other end. length: half the block's. back: the flywheel's end, away from you. cam: where one in the block turns.
     // two: a two-stroke with nothing but ports. tight: two rows of cylinders under one head. fed: the compressor of a supercharger, which stays when the exhaust changes.
     double under = 0, face = 0, half = 0, lean = 0, length = 0, xEnd = 0, nose = 0, drum = 0, drumX = 0; int back = 1; bool across = false, two = false, vr = false, tight = false, flat = false, vee = false, radial = false; V3 S = Z, A = X, cam;
-    std::vector<Place> place; std::vector<Port> port; std::vector<Turning> turning; std::vector<Wheel> wheels; std::vector<Cold> cold; std::optional<Cold> fed; Mouth mouth; V3 down; Plate plate; Cushion cushion; Wave* boost = nullptr; std::vector<Tip> breath; std::vector<Log> logs; std::vector<std::unique_ptr<Wave>> waves;
+    std::vector<Place> place; std::vector<Port> port; std::vector<Turning> turning; std::vector<Wheel> wheels; std::vector<Poppet> poppets; Plate disc; std::vector<Cold> cold; std::optional<Cold> fed; Mouth mouth; V3 down; Plate plate; Cushion cushion; Wave* boost = nullptr; std::vector<Tip> breath; std::vector<Log> logs; std::vector<std::unique_ptr<Wave>> waves;
     // gasR: the radius of the space it fills. whole: how many of the 720 degrees of a cycle the picture shows, awake: how clearly the gas shows, own: whether it is each cylinder's own
     // opens and shuts: when its way in does, swirls: whether the charge goes round the bore instead of rolling over. flow: how far it has, and how far it has streamed in and out (momentum in gas.hpp)
     struct Flow { std::vector<float> roll, into, out; };
@@ -109,7 +109,7 @@ struct Body {
     double time = 0, swept = 0, thin = 1, faint = 1, went = 0, fresh = 1, gain = 1, spool = 0, whirl = 0;         // went: how far the crank came since the last picture, and swept in one moment of it. gain: how much brighter than the rest a flash is taken for
     std::vector<double> at{1};
     int near = 0;                                               // the bank on your side
-    struct Ways { std::vector<V3> air, gas, pair; } ways;          // the lines the air and the exhaust take through a turbo, or the air on both sides of a supercharger's rotors, when it is together. down: where what is behind the turbine goes when it is taken apart
+    struct Ways { std::vector<V3> air, gas, pair, loop; } ways;          // the lines the air and the exhaust take through a turbo, or the air on both sides of a supercharger's rotors, when it is together. down: where what is behind the turbine goes when it is taken apart
 
     explicit Body(const Look& look) : s(look), pulse(look.cyl.size()), suck(look.cyl.size()), flash(look.cyl.size()) { for (auto& w : pulse) w.fill(0); for (auto& w : suck) w.fill(0); }
 

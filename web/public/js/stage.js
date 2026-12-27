@@ -31,7 +31,7 @@ export class Stage {
     this.floor = new Painter(); this.over = new Painter(); if (this.r.none) for (const p of [this.floor, this.over]) p.flat = { over: [] }; this.view = 'engine'; this.area = null; this.W = this.H = 0;
     this.turn = { yaw: 0, pitch: 0, zoom: 1, to: 1 }; this.spin = 0; this.lean = [0, 0]; this.leanTo = [0, 0]; this.back = null; this.now = null; this.want = null; this.sparks = [];
     this.deg = 0; this.turned = 0; this.moved = 0; this.speed = 0; this.strobe = 1; this.spool = 0; this.explode = 0; this.reveal = 1; this.revealTo = 1; this.lit = 0; this.fuel = 0; this.late = 0; this.load = 0; this.heat = 0; this.glow = 0; this.flare = 0; this.road = 0; this.rock = 0; this.rockV = 0; this.rpm = 0;
-    this.level = 0; this.fixed = 0; this.ceiling = 0; this.hold = 20; this.wait = 0; this.deaf = 0; this.shut = 300; this.tried = null; this.frames = 0; this.slowOnes = 0; this.time = 0; this.fps = 0; this.calm = false; this.secret = false;
+    this.level = 0; this.fixed = 0; this.ceiling = 0; this.hold = 20; this.wait = 0; this.deaf = 0; this.shut = 300; this.tried = null; this.frames = 0; this.slowOnes = 0; this.time = 0; this.fps = 0; this.calm = false; this.secret = false; this.film = this.pointed = null;
     this.pose = { gas: null, pipe: null, by: 0, at: null }; this.at = []; this.dither = this.spooled = 0; this.lamp = false; this.opt = { ink: 0.85, pose: (k) => this.model.pose(k), under: (gl, x) => (gl ? this.floor.draw(gl) : this.floor.plain(x, this.scale)), over: (gl, x) => (gl ? this.over.draw(gl) : this.over.plain(x, this.scale)) };
     this.r.onRestore = () => { this.floor.lost(); this.over.lost(); if (this.spec) this.load3d(this.spec, this.sections, this.parts, this.cross); }; this.hands();
   }
@@ -86,20 +86,20 @@ export class Stage {
     // The crank turns as fast as the simulation's. With the timing light on (a setting), only a few times a second, still in step with itself.
     const lamp = this.lamp && !slow, seen = lamp ? follow(rps) : rps; this.strobe = seen > 0.1 ? rps / seen : 1; this.moved = seen * 360 * dt;
     // Its angle is the simulation's own. It is approached, not jumped to, so messages that come early or late do not shake it. In slow motion it hurries on to it, because waiting for it would look like an engine that stands still.
-    if (snap && !lamp) { const back = slow ? cyc / 16 : cyc / 2; let e = (snap[S.crank] + rpm * 6 * pace * Math.min(age, 0.05) - this.deg - this.moved) % cyc; if (e > cyc - back) e -= cyc; else if (e < -back) e += cyc; this.moved = Math.max(0, this.moved + e * ease(dt, 6)); }
+    const film = this.film; if (snap && !lamp && !film?.loose) { const back = slow ? cyc / 16 : cyc / 2; let e = ((film?.angle ?? snap[S.crank] + rpm * 6 * pace * Math.min(age, 0.05)) - this.deg - this.moved) % cyc; if (e > cyc - back) e -= cyc; else if (e < -back) e += cyc; this.moved = Math.max(0, this.moved + e * ease(dt, 6)); }
     this.deg = (this.deg + this.moved) % (cyc * 6); this.turned += this.moved; this.speed = seen * 360; this.spool += dt * (snap ? whirl(rpm, snap[S.spool], snap[S.wheel], pace, lamp) : 0);
     this.load = mix(this.load, on ? Math.max(0.08, clamp((snap[S.map] - 0.25) / (0.8 + this.boost))) : 0, k); this.heat = mix(this.heat, snap ? clamp(snap[S.heat] * 0.95 + (on ? 0.06 : 0)) : 0, ease(dt, 1.6));
     const torque = snap ? clamp(snap[S.nm] / (spec.liters * 100 * (1 + this.boost)), -1, 1.4) : 0;
     for (let left = Math.min(dt, 0.1); left > 0; left -= 0.008) {             // small steps, or a slow frame would throw the engine off its mounts
       const h = Math.min(left, 0.008); this.rockV += ((torque * 0.045 - this.rock) * 180 - this.rockV * 14) * h + (on ? (Math.random() - 0.5) * 0.11 * (1 - clamp(rpm / 3000)) : 0) + (spec.flap && snap ? (Math.random() - 0.5) * 0.6 * snap[S.lips] : 0); this.rock = clamp(this.rock + this.rockV * h, -0.12, 0.12);
     }
-    if (this.calm) this.rock = this.rockV = 0;
+    if (this.calm || film?.close) this.rock = this.rockV = 0;
     // The light over the engine comes up as it catches, and flickers with every compression while the starter turns it.
     this.lit = mix(this.lit, on ? 1 : rpm > 20 ? 0.35 + 0.35 * Math.sin(this.deg * RAD * 1.5) ** 2 : 0, ease(dt, on ? 5 : 9)); this.flare = Math.max(0, this.flare - dt * 5);
-    this.explode = clamp(this.explode + (this.view === 'apart' ? dt : -dt) / 1.1); this.reveal = mix(this.reveal, this.revealTo, ease(dt, 7)); this.aim(dt);
+    this.explode = film ? film.explode : clamp(this.explode + (this.view === 'apart' ? dt : -dt) / 1.1); this.reveal = mix(this.reveal, this.revealTo, ease(dt, 7)); this.aim(dt);
     if (this.reveal > 0.004) {
-      const st = this.pose; st.deg = this.deg; st.heat = this.heat; st.load = this.load; st.fuel = this.fuel; st.late = this.late; st.spool = this.spool; st.explode = this.explode; st.rock = this.rock; st.calm = this.calm; st.throttle = snap ? snap[S.throttle] : 0; st.pulley = snap ? snap[S.pulley] || 1 : 1; st.vent = snap ? snap[S.vent] : 0; st.blow = snap ? snap[S.spool] : 0;
-      st.gas = snap; st.pipe = snap && slow ? snap.subarray(S.pipe, S.pipe + 96) : null; st.by = this.moved; st.at = this.moments(dt); st.fresh = this.opt.fresh; m.update(st, Math.min(dt, 0.05));      // the simulation's own gas, and in slow motion its own waves
+      const st = this.pose; st.deg = this.deg; st.heat = this.heat; st.load = this.load; st.fuel = this.fuel; st.late = this.late; st.spool = this.spool; st.explode = this.explode; st.rock = this.rock; st.calm = this.calm || !!film?.steady; st.open = film ? film.opened : 0; st.close = film ? film.glass : 0; st.flap = film ? film.flap : 0; st.throttle = snap ? snap[S.throttle] : 0; st.pulley = snap ? snap[S.pulley] || 1 : 1; st.vent = snap ? snap[S.vent] : 0; st.blow = snap ? snap[S.spool] : 0;
+      st.gas = snap; st.pipe = snap && slow && !film?.loose ? snap.subarray(S.pipe, S.pipe + 96) : null; st.by = this.moved; st.at = this.moments(dt); st.fresh = this.opt.fresh; m.update(st, Math.min(dt, 0.05));      // the simulation's own gas, and in slow motion its own waves
       let g = 0; for (const f of m.flash) if (f > g) g = f; this.glow = mix(this.glow, Math.min(1, g), ease(dt, 22));
     } else this.glow *= 0.9;
     const cam = this.cam, u = 1 / this.scale; this.floor.begin(this.W, this.H, u); this.over.begin(this.W, this.H, u); this.drawFloor(cam, dt, flags, snap, pace); this.drawOver(cam, dt, flags);
@@ -113,7 +113,7 @@ export class Stage {
     // Steps too wide to look smooth never fall on the same places twice.
     const off = by / n > 20 ? this.dither = (this.dither + 0.618034) % 1 : 0; for (let k = 0; k < n; k++) at[k] = (k + 1 - off) / n;
     // An eye sees the last thirtieth of a second as one, unless you turn the engine meanwhile. In a calm picture the light hardly flickers at any speed.
-    const eye = this.calm ? 0.16 * smooth((fast - 2) / 6) : 0.034 * smooth((fast - 14) / 40), last = this.eyed, vp = this.cam?.vp; let go = 0; if (vp) { if (last) for (let k = 0; k < 16; k++) go = Math.max(go, Math.abs(vp[k] - last[k])); else this.eyed = new Float32Array(16); this.eyed.set(vp); }
+    const eye = this.calm || this.film?.steady ? 0.16 * smooth((fast - 2) / 6) : 0.034 * smooth((fast - 14) / 40), last = this.eyed, vp = this.cam?.vp; let go = 0; if (vp) { if (last) for (let k = 0; k < 16; k++) go = Math.max(go, Math.abs(vp[k] - last[k])); else this.eyed = new Float32Array(16); this.eyed.set(vp); }
     o.fresh = eye ? Math.max(1 - Math.exp(-dt / eye), clamp(go * 40)) : 1;
     // A flash is far brighter than a screen can show. So the shorter it is, the more it counts, and the cylinders glow at any speed.
     this.model.gain = o.flash = n > 1 ? clamp(by / 18 * (0.5 + 0.5 / o.fresh), 1, 9) : 1; return at;
@@ -122,7 +122,7 @@ export class Stage {
   // ---- the camera ---------------------------------------------------------------------------------------------------
   // Where to stand. On a tall screen you look down on the engine from behind, so the pipes and their flames come toward you.
   shot() {
-    const a = this.area, tall = a.h > a.w * 0.86, rotary = this.spec.kind === 'rotary';
+    if (this.pointed) return this.pointed; const a = this.area, tall = a.h > a.w * 0.86, rotary = this.spec.kind === 'rotary';
     if (this.view === 'exhaust') return tall ? [1.05, 0.32] : [0.50, 0.30]; if (this.view === 'apart') return tall ? [1.08, 0.34] : [-0.62, 0.26];
     return rotary ? (tall ? [0.86, 0.42] : [0.80, 0.26]) : tall ? [0.96, 0.50] : [0.62, 0.32];
   }
@@ -149,7 +149,7 @@ export class Stage {
     const low = Math.min(-0.50, this.model.low - 0.06), ring = LEAST * RIM, wide = (a.w / 2 - (niceTop(this.redline || this.spec.redline) <= 5000 ? 34 : 14)) * px2, whole = (a.h - UNDER - 4) * px2;
     let mu = (u0 + u1) / 2, mv = (v0 + v1) / 2; const mz = (z0 + z1) / 2, drop = () => low - cp * mv - sp * mz, foot = (t) => (drop() * cp - ring * sp) / (t - drop() * sp - ring * cp), side = (t) => ring / (t - drop() * sp);
     for (let turn = 0; turn < 3; turn++) {                                       // each time from a better middle
-      let near = 1.2, far = 30, cx = 0, cy = 0;
+      let near = dial ? 1.2 : 0.5, far = 30, cx = 0, cy = 0;
       for (let k = 0; k < 20; k++) {
         const t = (near + far) / 2; let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity; for (let j = 0; j < n; j++) { const z = t - (Z[j] - mz); if (z < 0.3) { a0 = -1e9; a1 = 1e9; break; } const u = (U[j] - mu) / z, v = (V[j] - mv) / z; if (u < a0) a0 = u; if (u > a1) a1 = u; if (v < b0) b0 = v; if (v > b1) b1 = v; }
         if (a1 - a0 < fillX && b1 - b0 < fillY && (!dial || (b1 - foot(t) < whole && side(t) < wide))) far = t; else near = t; cx = (a0 + a1) / 2; cy = (b0 + b1) / 2;
@@ -177,6 +177,7 @@ export class Stage {
     } return false;
   }
   aim(dt) {
+    if (this.film) { this.cam = this.film.aim(this, dt); return; }
     if (!this.boxes) this.collect(); if (!this.want) this.solve(); const w = this.want, n = this.now ||= { ...w, lens: 1 }, q = ease(dt, 4.2), t = this.turn, far = mix(n.lens * n.dist, w.dist, q); for (const k in w) n[k] = mix(n[k], w[k], q);
     n.lens = far / n.dist;                                                       // how much wider it sees than FOV. Eased this way, the engine only grows or only shrinks
     if (this.back) { const s = this.back; s.t = Math.min(1, s.t + dt * 1.6); const f = smooth(s.t); t.yaw = mix(s.yaw, 0, f); t.pitch = mix(s.pitch, 0, f); t.zoom = t.to = mix(s.zoom, 1, f); if (s.t >= 1) this.back = null; }
@@ -192,7 +193,7 @@ export class Stage {
     const x = this.floor, { W, H, rpm, spec, lit } = this, { radius: R, x: mx, z: mz, low } = this.now, vp = cam.vp, turned = Math.atan2(cam.right[2], cam.right[0]); let X = 0, Y = 0;
     const ground = (gx, gz) => { project(vp, gx, low, gz); X = (px * 0.5 + 0.5) * W; Y = (0.5 - py * 0.5) * H; }, at = (r, a) => ground(mx + Math.cos(turned + a) * r, mz + Math.sin(turned + a) * r);      // 0: screen right, 90 degrees: toward you
     // light from the engine pooling on the floor. Close up, its near side would come behind you, and the dial's too. Both fade before that
-    at(R, 0); const xr = X; at(R, Math.PI); const half = Math.abs(xr - X) / 2, rad = half * 1.32; at(0, 0); const depth = pw, ahead = clamp((depth - R * RIM * Math.hypot(cam.back[0], cam.back[2]) - 0.25) * 2), g = this.glow * 0.35 + this.heat * 0.28, on = (0.45 + 0.55 * lit) * ahead;
+    at(R, 0); const xr = X; at(R, Math.PI); const half = Math.abs(xr - X) / 2, rad = half * 1.32; at(0, 0); const depth = pw, ahead = clamp((depth - R * RIM * Math.hypot(cam.back[0], cam.back[2]) - 0.25) * 2), g = this.glow * 0.35 + this.heat * 0.28, dial = this.film ? this.film.dial : 1, on = (0.45 + 0.55 * lit) * ahead * dial;
     if (ahead) x.pool(X, Y, rad, rad * Math.max(0.30, Math.abs(cam.back[1]) * 0.95), rgba(70 + 150 * g, 80 + 40 * g, 86 - 30 * g, (0.24 + g * 0.36) * on), rgba(50 + 90 * g, 60 + 10 * g, 66, (0.12 + g * 0.10) * on), 0);
 
     // The road under a moving car. Its marks are drawn as long as the way they have come since the last picture, and that much fainter.
@@ -203,7 +204,7 @@ export class Stage {
       const run = (a, b, s, t) => { const N = Math.ceil((b - a) / 0.9); for (let j = 1; j <= N; j++) { const u = j / N, q = mix(a, b, u); put(q, mix(s, t, u) * mix(tail, 1, (q - x0) / long)); } };        // from a to b, as bright as s there and t here
       if (whole) { put(x0, l / gap); run(x0, x1, l / gap, l / gap); } else { const e = m / Math.max(way, 1e-6), soft = way > 0.02; put(x0, soft ? 0 : tail); if (soft) run(x0, x0 + m, 0, e); run(x0 + (soft ? m : 0), x1 - (soft ? m : 0), e, e); if (soft) run(x1 - m, x1, e, 0); } if (clear) x.band(P, Q, C, n);
     }
-    const show = this.secret ? 0 : clamp(1.4 - this.explode * 2.4) * ahead; if (show <= 0) return;                                // it leaves while the engine is taken apart
+    const show = this.secret ? 0 : clamp(1.4 - this.explode * 2.4) * ahead * dial; if (show <= 0) return;                                // it leaves while the engine is taken apart
 
     const a0 = 206 * RAD, a1 = -26 * RAD, red = this.redline || spec.redline, top = this.top = niceTop(red), f = clamp(rpm / top, 0, 1.02), dim = (0.72 + 0.28 * lit) * show, lim = flags & FLAG.limiter, ang = (t) => a0 + (a1 - a0) * t;
     const arc = (r0, r1, f0, f1, color) => { const n = clamp(Math.ceil(Math.abs(f1 - f0) * 90), 2, 94); for (let k = 0; k <= n; k++) { const t = mix(f0, f1, k / n), a = ang(t); at(r0, a); P[k * 2] = X; P[k * 2 + 1] = Y; at(r1, a); Q[k * 2] = X; Q[k * 2 + 1] = Y; C[k] = color(t); } x.band(P, Q, C, n + 1); };
@@ -225,8 +226,9 @@ export class Stage {
   drawOver(cam, dt, flags) {
     const { W, H, over: x, sparks: s, now, area: a } = this; let n = 0;
     // Zoomed in, the engine runs on behind the words and the instruments. There it fades into the floor, or they couldn't be read on it.
-    const dark = x.flat ? 0 : 0.84 * this.reveal * smooth((0.9 - this.turn.zoom) / 0.4);
-    if (dark > 0.01) { const c = rgba(15, 19, 21, dark), y = a.y + a.h, y0 = Math.max(0, a.y - 44), y1 = Math.min(H, y + 40); x.quad(0, 0, W, 0, W, y0, 0, y0, c, c, c, c); x.quad(0, y0, W, y0, W, a.y + 36, 0, a.y + 36, c, c, 0, 0); x.quad(0, y - 52, W, y - 52, W, y1, 0, y1, 0, 0, c, c); x.quad(0, y1, W, y1, W, H, 0, H, c, c, c, c); }
+    const dark = x.flat ? 0 : this.film ? 0.94 : 0.84 * this.reveal * smooth((0.9 - this.turn.zoom) / 0.4);
+    if (dark > 0.01) { const c = rgba(15, 19, 21, dark), y = a.y + a.h, y0 = Math.max(0, a.y - 44), y1 = Math.min(H, y + 40); x.quad(0, 0, W, 0, W, y0, 0, y0, c, c, c, c); x.quad(0, y0, W, y0, W, a.y + 36, 0, a.y + 36, c, c, 0, 0); x.quad(0, y - 52, W, y - 52, W, y1, 0, y1, 0, 0, c, c); x.quad(0, y1, W, y1, W, H, 0, H, c, c, c, c);
+      if (this.film) for (const [e, d] of [[a.x, 1], [a.x + a.w, -1]]) { const far = d > 0 ? 0 : W, i = e + d * 30, o = e - d * 6; if ((e - far) * d < 8) continue; x.quad(far, 0, o, 0, o, H, far, H, c, c, c, c); x.quad(o, 0, i, 0, i, H, o, H, c, 0, 0, c); } }      // beside it as well, in the walk
     for (const q of s) {
       q.life -= dt * 1.5; if (q.life <= 0) continue; s[n++] = q; const k = Math.exp(-dt * 1.7); q.u *= k; q.v = q.v * k - 2.6 * dt; q.w *= k; q.x += q.u * dt; q.y += q.v * dt; q.z += q.w * dt; if (q.y < now.low) { q.y = now.low; q.v *= -0.35; }
       project(cam.vp, q.x, q.y, q.z); if (pw < 0.3) continue; const ax = (px * 0.5 + 0.5) * W, ay = (0.5 - py * 0.5) * H; project(cam.vp, q.x - q.u * 0.022, q.y - q.v * 0.022, q.z - q.w * 0.022); if (pw < 0.3) continue; const l = clamp(q.life * 2.2); x.line((px * 0.5 + 0.5) * W, (0.5 - py * 0.5) * H, ax, ay, 1.9, 0, tint(heatOf(q.heat * (0.55 + 0.45 * l)), l * this.reveal));

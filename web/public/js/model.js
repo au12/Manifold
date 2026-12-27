@@ -18,7 +18,7 @@ const drum = (g, x, dir, profile, seg) => g.put(new Geo().lathe(profile, seg), f
 
 export class EngineModel {
   constructor(renderer, spec) {
-    this.r = renderer; this.spec = spec; this.items = []; this.meshes = []; this.exhaustItems = []; this.tips = []; this.wheels = []; if (!this.size) this.ways = null; this.line = [];
+    this.r = renderer; this.spec = spec; this.items = []; this.meshes = []; this.exhaustItems = []; this.tips = []; this.wheels = []; this.poppets = []; this.disc = null; if (!this.size) this.ways = null; this.line = [];
     this.turning = []; this.pistons = []; this.gas = []; this.valves = []; this.wankel = []; this.port = []; this.place = [];
     this.pulse = spec.cyl.map(() => new Float32Array(8)); this.suck = spec.cyl.map(() => new Float32Array(8)); this.flash = spec.cyl.map(() => 0);
     this.cycle = spec.kind === 'two-stroke' ? 360 : spec.kind === 'rotary' ? 1080 : 720; this.run = this.more = this.time = this.spool = this.whirl = this.near = 0; this.gain = 1;
@@ -276,10 +276,13 @@ export class EngineModel {
   blower() {
     const { B, D, A, xEnd, back, plenum, spec: s } = this, { k, o, low, top, r0, y, z, half } = this.rotors(), rate = s.drive, fly = low ? [0, 0, -0.6] : [0, 0.9, 0], x0 = -back * (xEnd + B * 0.05), far = (xEnd + B * 0.05) / k - o.L / 2 - 43;      // far: from the case to the belt
     const t = supercharger({ ...o, snout: low && o.pulley ? Math.min(far, 78) : far }), ez = mul(X, back), ey = low ? [0, 0, -1] : [0, -1, 0], ex = cross(ey, ez), turn = (p) => add(mul(ex, p[0] * k), add(mul(ey, p[1] * k), mul(ez, p[2] * k))), c = [x0 - back * t.plane * k, y, z], here = frame([0, 0, 0], mul(ex, k), mul(ey, k), mul(ez, k)), at = (p) => add(c, turn(p));
-    for (const q of t.parts) { const g = new Geo().put(q.g, here), it = this.add(q.name, this.mesh(g), q.x === null ? frame(c, X, Y, Z) : this.still(), { color: q.color, rough: q.rough, out: fly, apart: turn(q.apart), layer: q.name === 'blower' ? 'shell' : 'solid' }); if (q.x !== null) this.turns(it, rate * q.rate * back, at([q.x, 0, 0]), true); }
+    for (const q of t.parts) { const g = new Geo().put(q.g, here), it = this.add(q.name, this.mesh(g), q.x === null ? frame(c, X, Y, Z) : this.still(), { color: q.color, rough: q.rough, out: fly, apart: turn(q.apart), layer: q.name === 'blower' ? 'shell' : 'solid', opens: q.name === 'bypass' }); if (q.x !== null) this.turns(it, rate * q.rate * back, at([q.x, 0, 0]), true); }
     const gone = turn([0, 0, -o.L - 191]), out = at(t.outlet), drive = at([t.xa, 0, t.plane]); if (low) { const w = out[2] - B * 0.24; this.add('duct', this.mesh(new Geo().pipe([out, [out[0], y, w], [out[0], plenum[1], w], [out[0], plenum[1], plenum[2] - B * 0.2]], B * 0.17, B * 0.24, 14)), frame([0, 0, 0], X, Y, Z), { color: COLD, rough: 0.5, out: fly, apart: turn([0, 60, 0]) }); }
     // the air goes round the outside of the rotors, never between them
     const a = t.c / 2, h = o.L / 2, r = t.r[0], way = (q) => spread([[0, 0, h + 110], [0, 0, h + 30], [q * a, -r * 0.6, h - 4], [q * (a + r * 0.5), -r * 0.66, h * 0.5], [q * (a + r * 0.83), 0, 0], [q * (a + r * 0.5), r * 0.66, -h * 0.4], [0, r + 4, 24 - h], [0, r + 60, 22 - h]].map(at), k * 8); this.ways = { air: way(1), pair: way(-1) };
+    if (t.loop) {                                                               // the flap in the pipe round the rotors
+      const d = new Geo().lathe([[0, -0.6], [11.4, -0.6], [11.4, -0.6], [11.4, 0.6], [11.4, 0.6], [0, 0.6]], 24); rod(d, [-13, 0, 0], [13, 0, 0], 1.6, 10); this.disc = { it: this.add('disc', this.mesh(new Geo().put(d, frame([0, 0, 0], mul(X, k), mul(Y, k), mul(Z, k)))), frame(at(t.loop.at), X, Y, Z), { color: BRASS, rough: 0.3, out: fly, apart: turn(t.parts.find((q) => q.name === 'bypass').apart) }), at: at(t.loop.at), d: ez, x: ex }; this.ways.loop = spread(t.loop.way.map(at), k * 14);
+    }
     this.mouth = top ? { p: at([0, -half / k, 0]), d: Y, turn: [-1, 0, 0], out: fly } : { p: at([0, 0, t.mouth]), d: ez, out: fly, apart: turn([0, 0, 60]) };
     if (s.geared) return this.gears([0, drive[1], drive[2]], rate, fly, gone);
     const r1 = t.pulley * k, [, yc, zc] = drive, to = Math.atan2(yc, zc), part = Math.acos((r0 - r1) / Math.hypot(zc, yc)), belt = (e) => { const o = []; for (let j = 0; j <= 20; j++) { const t = to + part + (Math.PI - part) * j / 10; o.push([Math.cos(t) * (r0 + e), Math.sin(t) * (r0 + e)]); } for (let j = 0; j <= 10; j++) { const t = to - part + part * j / 5; o.push([zc + Math.cos(t) * (r1 + e), yc + Math.sin(t) * (r1 + e)]); } return o; };
@@ -336,7 +339,7 @@ export class EngineModel {
   exhaust(sections, parts) {
     const had = new Map(this.exhaustItems.map((it) => [it.key, it.fresh])), count = {}, last = (it) => Math.max(0, it.out[0]);
     for (const it of this.exhaustItems) { it.mesh.free(); this.meshes.splice(this.meshes.indexOf(it.mesh), 1); }
-    this.items = this.items.filter((i) => !this.exhaustItems.includes(i)); this.exhaustItems = []; this.tips = []; this.wheels = []; if (!this.size) this.ways = null; this.cold = this.fed ? [this.fed] : []; this.line = []; this.cushion = this.down = null; this.low = this.engineLow;
+    this.items = this.items.filter((i) => !this.exhaustItems.includes(i)); this.exhaustItems = []; this.tips = []; this.wheels = []; this.poppets = []; if (!this.size) this.ways = null; this.cold = this.fed ? [this.fed] : []; this.line = []; this.cushion = this.down = null; this.low = this.engineLow;
     fitPipes(this, sections, parts); fitIntake(this, parts);
     // Only what was not there before drops in: the front ones first, each from its own side. A slider stretches parts, it doesn't make new ones.
     for (const it of this.exhaustItems) { const n = count[it.name] = (count[it.name] ?? -1) + 1, [x, y, z] = it.out; it.key = `${it.name} ${n} ${madeFor(it.name, n, parts)}`; it.fresh = had.get(it.key) || 0; it.from ||= norm(Math.hypot(y, z) > 0.02 ? [0, y, z] : [x, y, z]); }
@@ -360,12 +363,13 @@ export class EngineModel {
     const { st, S } = this, back = this.went * (1 - this.at[k]), deg = st.deg - back, run = this.run - back * RAD, more = this.more - back * RAD * ((st.pulley ?? 1) - 1);
     for (const t of this.turning) { const m = t.it.home, a = (t.belt ? run + more : run) * t.rate, c = Math.cos(a), q = Math.sin(a); m[4] = S[0] * q; m[5] = c; m[6] = S[2] * q; m[8] = S[0] * c; m[9] = -q; m[10] = S[2] * c; m[12] = t.at[0]; m[13] = t.at[1]; m[14] = t.at[2]; }
     if (this.spec.kind === 'rotary') this.turnRotors(st, deg); else { this.movePistons(st, deg); moveValves(this, deg); } turnWheels(this, 1 - this.at[k]); flapLips(this, st, 1 - this.at[k]);
-    for (const it of this.items) if (it.quick) this.stand(it, st);
+    for (const it of this.items) { if (it.quick) this.stand(it, st); if (it.off) it.hide = true; }
   }
   // Take it apart from the outside in, drop new parts in the same way, rock it on its mounts.
   stand(it, st) {
     const { S } = this, m = it.m, o = it.out, e = smooth(st.explode * 1.6 - 0.6 * Math.max(0, 1 - Math.hypot(o[0], o[1], o[2]))); m.set(it.home); m[12] += o[0] * e; m[13] += o[1] * e; m[14] += o[2] * e;
     if (st.open && it.apart) for (let k = 0; k < 3; k++) m[12 + k] += it.apart[k] * st.open;
+    if (it.go) { m[12] += it.go[0]; m[13] += it.go[1]; m[14] += it.go[2]; }            // out of the way, in the walk: film.js
     if (it.fresh > 0) { const f = smooth(it.fresh) * 0.45, d = it.from; m[12] += d[0] * f; m[13] += d[1] * f; m[14] += d[2] * f; }
     if (st.rock) { const c = Math.cos(st.rock), q = Math.sin(st.rock) * (S[2] || S[0]), z = S[2] ? 2 : 0; for (let k = 0; k < 16; k += 4) { const a = m[k + 1], b = m[k + z]; m[k + 1] = a * c - b * q; m[k + z] = a * q + b * c; } }
   }
@@ -431,5 +435,5 @@ const CHOICE = { cat: 'cat', resonator: 'mid', crossover: 'mid', muffler: 'muffl
 function madeFor(name, n, p) { return ALWAYS.has(name) ? '' : CHOICE[name] === 'intake' ? p.intake : `${p.metal} ${name === 'pipe' ? [p.cat, p.mid * 10 + p.exit, p.exit][n % 3] : p[CHOICE[name] || 'manifold']}`; }
 // What the walk shows by itself and lets the rest go dim round it. Whatever isn't here belongs to its cylinder, or to the rest of the engine.
 const GROUP = {}; for (const [part, names] of Object.entries({ Train: 'crank camshaft', Manifold: 'header flange log merge join ring stub', Down: 'pipe collector cat resonator crossover chamberpipe tip flame', Muffler: 'muffler can', Filter: 'hose filter airbox scoop', Air: 'charge throttle plate plenum duct trunk',
-  Cover: 'compressor', Wheel: 'wheel impeller', Core: 'core backplate shaft', Hot: 'turbine', HotWheel: 'hotwheel', Gate: 'actuator gate', Valve: 'diverter blowoff breath', Case: 'blower', Lobes: 'lobe', Gears: 'gear', Drive: 'snout belt', Bypass: 'bypass' })) for (const n of names.split(' ')) GROUP[n] = part;
+  Cover: 'compressor', Wheel: 'wheel impeller', Core: 'core backplate shaft', Hot: 'turbine', HotWheel: 'hotwheel', Gate: 'actuator gate', Valve: 'diverter poppet blowoff breath', Case: 'blower', Lobes: 'lobe', Gears: 'gear', Drive: 'snout belt', Bypass: 'bypass disc' })) for (const n of names.split(' ')) GROUP[n] = part;
 const NOW = [1], ONE = new Float32Array(8), TWO = new Float32Array(8), HOT = new Float32Array(8), COOL = new Float32Array(8);

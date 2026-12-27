@@ -91,7 +91,7 @@ public:
         if (!news.empty()) { follow(dt); count1(); if (page >= Turbo) remember(dt); }
         const double low = foot1(); const double all[STEPS] = {warm > 0 ? 1 : pace, warm > 0 ? page >= Turbo ? steadyRpm(page) : slow() : hold, page <= Title ? 1.0 : 0.0, page >= Turbo ? warm > 0 && page != Spool ? 1 : gasNow : (warm > 0 ? slow() : hold) > 0 || (pedal(page) && foot > 0.02) ? 1.0 : 0.0,
             look(), slid, pauses(page) ? done : -1, 0, 20 * U, w, h - (20 + low) * U}; std::copy(all, all + STEPS, told);
-        film = shots::shot(page, shown, slid, switched, spec());
+        film = shots::shot(page, shown, slid, switched, spec()); if (spec().kind == Kind::FourStroke && !news.empty()) film.v[shots::Shot::AFTER] = after; if (!news.empty()) film.v[shots::Shot::FLAP] = 1 - clampd(forced(5), 0, 1);
     }
     shots::Shot film;                                                 // what the camera does on this page now
 
@@ -266,7 +266,11 @@ private:
     // ---- over the engine: names of its parts, and the ways of the gas ---------------------------------------------------------
     // The names stand at the edge, each at the height of its part, and only a thin line goes there. They come once the camera has arrived.
     void tags() {
-        struct Name { std::string t; Pt p; double a, y; bool left; }; std::vector<Name> all; for (int i = 0; i < TAGS; ++i) { const float* p = places + i * 3; double& a = seen[i]; a += ((p[2] > 0.5f && film.tags[i] ? 1 : 0) - a) * (1 - std::exp(-beat * 7)); if (a > 0.02 && film.tags[i]) all.push_back({film.tags[i], {p[0] / U, p[1] / U}, a, 0, p[0] / U < W / 2}); }
+        struct Name { std::string t; Pt p; double a, y; bool left; }; std::vector<Name> all; std::vector<double> xs; for (int i = 0; i < TAGS; ++i) if (const float* p = places + i * 3; p[0] != 0 || p[1] != 0) xs.push_back(p[0] / U); std::sort(xs.begin(), xs.end()); const size_t many = xs.size(); const double mean = many > 1 ? (xs[many / 2] + xs[(many - 1) / 2]) / 2 : W / 2;
+        for (int i = 0; i < TAGS; ++i) {                                // which side it stands on is settled when it comes, and when another name follows it is gone before that comes
+            Tag& t = shownTags[i]; const float* p = places + i * 3; const bool same = t.t == film.tags[i], on = same && t.t && p[2] > 0.5f; t.a += ((on ? 1 : 0) - t.a) * (1 - std::exp(-beat * (on ? 7 : 12))); if (on) { if (t.a < 0.15) t.left = p[0] / U < mean; t.p = {p[0] / U, p[1] / U}; } if (!same && t.a < 0.04) { t.t = film.tags[i]; t.a = 0; }
+            if (t.a > 0.02 && t.t) all.push_back({t.t, t.p, t.a, 0, t.left});
+        }
         const double low = 40, high = H - foot1() - 14; std::sort(all.begin(), all.end(), [](const Name& a, const Name& b) { return a.p.y < b.p.y; });
         for (const bool left : {true, false}) {
             double last = low - 24; std::vector<Name*> side; for (Name& n : all) if (n.left == left) { n.y = std::max(last + 24, clampd(n.p.y - 26, low, high)); last = n.y; side.push_back(&n); }
@@ -274,12 +278,12 @@ private:
         }
         for (const Name& n : all) { const double wide = 6.9 * static_cast<double>(n.t.size()) + 10, x = n.left ? 8 : W - 8 - wide, end = n.left ? x + wide : x; line({{end, n.y - 4}, n.p}, 1.2, SOFT, 0.7 * n.a); disc(n.p.x, n.p.y, 2.6, CHALK, n.a); box(x, n.y - 16, wide, 23, FLOOR, 0.8 * n.a); words(n.t, x + 5, n.y, 13, -1, CHALK, n.a); }
     }
-    double seen[TAGS]{};
+    struct Tag { const char* t = nullptr; Pt p{0, 0}; double a = 0; bool left = true; } shownTags[TAGS];
     // Specks show which way the gas goes and how much of it: blue air to the engine, glowing exhaust from it.
     void ways() {
         for (int q = 0; q < WAYS; ++q) {
-            const float* p = places + TAGS * 3 + q * (POINTS * 2 + 1); if (p[POINTS * 2] < 0.5f || page < Turbo) continue; std::vector<Pt> o; for (int i = 0; i < POINTS; ++i) o.push_back({p[i * 2] / U, p[i * 2 + 1] / U}); const Way way = lay(o); if (way.len() < 20) continue;
-            const bool fire1 = q == 1 && page < Blower; const double heat = 0.55 + 0.25 * clampd(now[18], 0, 1); stream(way, way.len() / 11, (fire1 ? fireAt : airAt) * way.len() * 0.35, 6, [&](double s) { return fire1 ? hot(heat - 0.22 * s / way.len()) : COLD; }, clampd(0.35 + share(), 0, 0.95), q * 3.0);
+            const float* p = places + TAGS * 3 + q * (POINTS * 2 + 1); if (p[POINTS * 2] < 0.02f || page < Turbo) continue; std::vector<Pt> o; for (int i = 0; i < POINTS; ++i) o.push_back({p[i * 2] / U, p[i * 2 + 1] / U}); const Way way = lay(o); if (way.len() < 20) continue;
+            const bool fire1 = q == 1 && page < Blower; const double heat = 0.55 + 0.25 * clampd(now[18], 0, 1); stream(way, way.len() / 11, (fire1 ? fireAt : airAt) * way.len() * 0.35, 6, [&](double s) { return fire1 ? hot(heat - 0.22 * s / way.len()) : COLD; }, clampd(0.35 + share(), 0, 0.95) * p[POINTS * 2], q * 3.0);
         }
     }
 

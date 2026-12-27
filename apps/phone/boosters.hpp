@@ -64,7 +64,7 @@ inline ColdSide coldSide(double a0) {
 // parts: name, shape, color, how rough, and where it goes when the turbo is taken apart.
 struct Turbo { struct Piece { const char* name; Geo g; V3 color; double rough; V3 apart; }; std::vector<Piece> parts; ColdSide cold; V3 inlet, puff, dv; Points gas; };
 inline Turbo makeTurbo(double a0, double can, double valve) {
-    Turbo o; o.cold = coldSide(a0); Geo hot, core, act, gate, div, shaft; const V3 ad = about(can, 1, 0), dv = about(valve, 1, 0); const auto at = [](double x, V3 d, double r) { return V3{x, d.y * r, d.z * r}; }; const V3 ap = at(-62, ad, 74), rod = at(20, ad, 50), dp = at(-68, dv, 46);
+    Turbo o; o.cold = coldSide(a0); Geo hot, core, act, gate, div, pop, shaft; const V3 ad = about(can, 1, 0), dv = about(valve, 1, 0); const auto at = [](double x, V3 d, double r) { return V3{x, d.y * r, d.z * r}; }; const V3 ap = at(-62, ad, 74), rod = at(20, ad, 50), dp = at(-68, dv, 46);
     const Scroll s = snail(hot, 0, PI, -1, 25, 15.5, 24, 16.7); turned(hot, {{24, -9}, {40, -9}, {40, -9}, {40, -5}, {40, -5}, {31, -4}, {31, -4}, {31, 8}, {27, 16}, {26, 27}, {35, 28}, {35, 28}, {35, 34}, {35, 34}, {24, 34}, {24, 34}, {20.4, 16}, {20.4, 9.5}, {23.4, 4.5}, {27, 4.5}}, 32);
     turned(core, {{7.5, -10}, {32, -10}, {32, -10}, {32, -14}, {32, -14}, {23, -15}, {21, -19}, {21, -31}, {25, -38}, {36, -40}, {36, -40}, {36, -45}, {36, -45}, {7.5, -45}}, 32);
     for (const P2 q : {P2{0.4, 7}, P2{-PI / 2, 8.5}, P2{-0.5, 6.5}}) { const double r = q.y; stud(core, {-26, 0, 0}, about(q.x, 1, 0), {{0, 0}, {r, 0}, {r, 27}, {r, 27}, {r + 2.5, 27}, {r + 2.5, 27}, {r + 2.5, 31}, {r + 2.5, 31}, {0, 31}}, 12); }      // oil in at the side and out below, and water
@@ -72,7 +72,8 @@ inline Turbo makeTurbo(double a0, double can, double valve) {
     stud(gate, at(20, ad, 29), ad, {{0, 0}, {3.6, 0}, {3.6, 0}, {3.6, 16}, {3.6, 16}, {0, 16}}, 10).pipe({at(20, ad, 44), at(20, ad, 49)}, 3.2, 5, 8);
     stud(div, dp, X * -1, {{0, 0}, {17, 0}, {17, 0}, {17, 5}, {17, 5}, {13.5, 6}, {13.5, 30}, {11, 33}, {11, 33}, {0, 33}}, 20); stud(div, mad(dp, X, -20), dv, {{6, 10}, {6, 21}, {8, 21}, {8, 21}, {8, 23}, {8, 23}, {5, 23}, {5, 23}, {5, 14}, {0, 14}});
     turned(shaft, {{0, -52}, {3, -52}, {3, -46}, {5.5, -46}, {5.5, -9}, {7, -9}, {7, -4.5}, {0, -4.5}}, 14);
-    o.parts = {{"turbine", hot, RUST, 0.7, {58, 0, 0}}, {"shaft", shaft, STEEL, 0.4, {}}, {"core", core, RUST, 0.7, {}}, {"backplate", o.cold.plate, ALLOY, 0.3, {-22, 0, 0}}, {"compressor", o.cold.g, ALLOY, 0.3, {-84, 0, 0}}, {"actuator", act, STEEL, 0.4, at(-40, ad, 45)}, {"gate", gate, STEEL, 0.4, {58, 0, 0}}, {"diverter", div, DARK, 0.6, {-112, 0, 0}}};
+    stud(pop, dp, X * -1, {{0, 7}, {3, 7}, {3, 7}, {3, 13}, {3, 13}, {0, 13}}); stud(pop, dp, X * -1, {{0, 2.5}, {12.4, 2.5}, {12.4, 2.5}, {12.4, 7.5}, {12.4, 7.5}, {0, 7.5}}, 20);      // what lifts off its seat in there when the valve opens
+    o.parts = {{"turbine", hot, RUST, 0.7, {58, 0, 0}}, {"shaft", shaft, STEEL, 0.4, {}}, {"core", core, RUST, 0.7, {}}, {"backplate", o.cold.plate, ALLOY, 0.3, {-22, 0, 0}}, {"compressor", o.cold.g, ALLOY, 0.3, {-84, 0, 0}}, {"actuator", act, STEEL, 0.4, at(-40, ad, 45)}, {"gate", gate, STEEL, 0.4, {58, 0, 0}}, {"diverter", div, DARK, 0.6, {-112, 0, 0}}, {"poppet", pop, BRASS, 0.3, {-112, 0, 0}}};
     o.inlet = s.out; o.puff = at(-88, dv, 72); o.dv = dv; o.gas.assign(s.pts.rbegin(), s.pts.rend()); swirl(o.gas, PI, 22, 12, 0, 16); o.gas.push_back({34, 0, 0}); o.gas.push_back({60, 0, 0}); return o;
 }
 
@@ -107,7 +108,7 @@ inline Geo twisted(const Outline& pts, double l, double twist, int slices) {
 // D, L: how wide and how long the rotors are. n and m: the lobes of the driven one and of the other; a screw's differ. snout: how long.
 // top: it breathes through its top and not at the end. over: the side the bypass is on.
 struct BlowerSize { double D = 0, L = 0; int n = 0, m = 0; double twist = 0, pulley = 0; bool top = false; double over = 1; };
-struct Supercharger { struct Piece { const char* name; Geo g; V3 color; double rough; V3 apart; bool turns = false; double x = 0, rate = 0; }; std::vector<Piece> parts; double xa, y1, pulley, plane, mouth; V3 outlet; double r, c; };
+struct Supercharger { struct Piece { const char* name; Geo g; V3 color; double rough; V3 apart; bool turns = false; double x = 0, rate = 0; }; std::vector<Piece> parts; double xa, y1, pulley, plane, mouth; V3 outlet; double r, c; Points loop; V3 flap, flapApart; };       // loop: the way through the bypass, flap: where its valve sits
 inline Supercharger makeSupercharger(const BlowerSize& q, double snout) {
     const double D = q.D, L = q.L, pulley = q.pulley, over = q.over; const int n = q.n, m = q.m; const bool top = q.top, screw = n != m; const double c = D / 2 / makeRotors(1, m, n, screw).R; const RotorPair pair = makeRotors(c, m, n, screw); const Outline &other = pair.lines[0], &driven = pair.lines[1];
     const double xa = c / 2, r[] = {screw ? pair.b : pair.R, pair.R}, h = L / 2, tail = -h - 28 - snout, gone = -L - 16, tau = q.twist * PI / 180; Supercharger o; auto& parts = o.parts;
@@ -128,7 +129,7 @@ inline Supercharger makeSupercharger(const BlowerSize& q, double snout) {
     Geo back; slab(back, 5, h + 2, h + 8); if (!top) about(slab(back, -6, h + 8, h + 34), 0, {{30, h + 34}, {30, h + 40}, {30, h + 40}, {38, h + 40}, {38, h + 40}, {38, h + 45}, {38, h + 45}, {27, h + 45}, {27, h + 45}, {27, h + 34}}, 28);
     parts.push_back({"blower", back, ALLOY, 0.35, {0, 0, 60}});
     // from behind the throttle a pipe goes round the rotors, open while nobody asks for boost: vacuum in a can works its valve
-    if (!top) { const double x = xa * 0.6, y = r[0] + 27; Geo g; const auto at = [&](double y, double z) { return V3{x, y * over, z}; }; g.pipe({at(r[0] - 8, h + 21), at(y, h + 21), at(y, -6), at(r[0] + 9, -6)}, 13, 17, 14); parts.push_back({"bypass", stud(g, at(y, h * 0.35), X, {{3, 10}, {3, 30}, {20, 31}, {20, 38}, {23, 39}, {23, 41}, {20, 42}, {16, 52}, {0, 53}}, 20), ALLOY, 0.35, {0, 65 * over, 20}}); }
+    if (!top) { const double x = xa * 0.6, y = r[0] + 27; Geo g; const auto at = [&](double y, double z) { return V3{x, y * over, z}; }; g.pipe({at(r[0] - 8, h + 21), at(y, h + 21), at(y, -6), at(r[0] + 9, -6)}, 13, 17, 14); parts.push_back({"bypass", stud(g, at(y, h * 0.35), X, {{3, 10}, {3, 30}, {20, 31}, {20, 38}, {23, 39}, {23, 41}, {20, 42}, {16, 52}, {0, 53}}, 20), ALLOY, 0.35, {0, 65 * over, 20}}); o.loop = {at(r[0] - 8, -6), at(y, -6), at(y, h + 21), at(r[0] - 8, h + 21)}; o.flap = at(y, h * 0.35); o.flapApart = {0, 65 * over, 20}; }
     o.xa = xa; o.y1 = y1; o.pulley = pulley; o.plane = tail - 15; o.mouth = h + 45; o.outlet = {0, y1, 22 - h}; o.r = r[0]; o.c = c; return o;
 }
 

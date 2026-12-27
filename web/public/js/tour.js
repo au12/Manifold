@@ -4,11 +4,12 @@
 import { $, el, icon, held } from './ui.js';
 import { settings, toured } from './state.js';
 import { trace } from './debug.js';
+import { Film } from './film.js';
 
 const PAGES = 16, LIVE = 8, BOOST = 9, MUFFLER = 1, ALONE = 2, VALVE = 3, UTF8 = new TextDecoder();
 
 export class Tour {
-  constructor(app) { this.app = app; this.on = false; this.page = 0; this.gas = 0; this.flipped = false; this.box = $('#tour'); }
+  constructor(app) { this.app = app; this.on = false; this.page = 0; this.gas = 0; this.flipped = false; this.slide = -1; this.paused = false; this.box = $('#tour'); this.film = new Film(app); }
   get able() { return !!this.app.core; }
 
   open(first = 0) {
@@ -25,7 +26,7 @@ export class Tour {
     this.back = el('button', { class: 'plain', onclick: () => (this.page ? this.go(this.page - 1) : this.close()) }); this.next = el('button', { class: 'main', onclick: () => (this.page < PAGES - 1 ? this.go(this.page + 1) : this.close()) }); this.leave = el('button', { class: 'plain', onclick: () => this.close() }, this.says(LIVE, 7));
     this.dots = this.steps.map((_, i) => el('button', { 'aria-label': i ? this.says(i, 0) : 'Beginning', onclick: () => this.go(i) }));
     this.box.replaceChildren(this.canvas, el('div', { class: 'steps' }, ...this.steps), el('nav', {}, this.back, this.leave, el('div', { class: 'dots', role: 'group', 'aria-label': 'Steps' }, ...this.dots), this.next), el('button', { class: 'tile', 'aria-label': 'Close', title: 'Close (Esc)', html: icon.close, onclick: () => this.close() }));
-    this.box.hidden = false; for (const n of this.others()) n.inert = true; this.size(); this.go(first); trace('app', 'tour', this.engine.id);
+    this.box.hidden = false; for (const n of this.others()) n.inert = true; this.size(); this.film.open(this); this.go(first); trace('app', 'tour', this.engine.id);
   }
   // Has the page's switch something to change? A muffler that is off already cannot come off.
   can(i) { const x = this.app.core, a = this.app, what = x.fo_show_switch(x.fo_show_shows(a.index, i), i), parts = a.index === x.fo_show_shows(a.index, i) ? a.build.parts : {}; return !!what && !(what === MUFFLER && (Number(parts.muffler || 0) === 3 || Number(parts.exit || 0) === 2)); }
@@ -35,7 +36,7 @@ export class Tour {
     const other = index !== this.index; if (other) { this.index = index; this.engine = a.engines[index]; }
     // Your own build, and on the pages about boost your own parts with the factory's tune: what they say about the boost, the lag and the valve is about that.
     if (a.engine !== this.engine) this.build = { parts: {}, tune: {} }; else if (i >= BOOST) this.build = { parts: a.build.parts, tune: { ...this.engine.tune } }; else this.build = a.build;
-    if (other) { this.fed = null; x.fo_show_open(index, ...this.engine.levels, i); }
+    this.film.load(this.engine, this.build); if (other) { this.fed = null; x.fo_show_open(index, ...this.engine.levels, i); }
     this.steps.forEach((s, k) => { s.inert = k !== i; s.classList.toggle('now', k === i); }); this.dots.forEach((d, k) => { d.hidden = i === LIVE || k >= BOOST !== i >= BOOST; if (k === i) d.setAttribute('aria-current', 'step'); else d.removeAttribute('aria-current'); });
     this.back.textContent = i ? 'Back' : 'Skip'; this.next.textContent = this.says(i, 3); this.leave.hidden = i !== LIVE; this.leave.parentNode.classList.toggle('three', i === LIVE); $('h2', this.steps[i]).focus({ preventScroll: true });
     // Browsers allow sound from here on, because something was pressed. Until it runs somebody may have turned a few pages, or left.
@@ -48,7 +49,7 @@ export class Tour {
   // The switch of a page: the muffler comes off the engine that is heard, the rest of the engine falls silent, or the blow-off valve goes. And back.
   flip(on) {
     const x = this.app.core, d = this.app.sound, i = this.page, what = x.fo_show_switch(this.index, i); if (!this.app.started || !this.flips[i]) return; this.flipped = on; this.flips[i].textContent = this.says(i, on ? 6 : 5);
-    if (what === MUFFLER) d.parts({ muffler: on ? 3 : this.build.parts.muffler || 0 }); else if (what === VALVE) d.tune({ bov: on ? x.fo_show_valve(this.index, 1) : this.build.tune.bov ?? this.engine.tune.bov }); else if (what === ALONE) this.ear();
+    if (what === MUFFLER) { const parts = { ...this.build.parts, muffler: on ? 3 : this.build.parts.muffler || 0 }; d.parts({ muffler: parts.muffler }); this.film.load(this.engine, { ...this.build, parts }); } else if (what === VALVE) d.tune({ bov: on ? x.fo_show_valve(this.index, 1) : this.build.tune.bov ?? this.engine.tune.bov }); else if (what === ALONE) this.ear();
   }
   hear(inside) { if (this.on) this.fed = this.told = inside; }
   steer(o) { const d = this.app.sound; if (o) { d.set('pace', o[0]); d.set('hold', o[1]); d.set('volume', o[2] ? 0 : settings.volume); } d.set('throttle', o ? o[3] : 0); }
@@ -57,7 +58,7 @@ export class Tour {
   frame(dt) {
     const x = this.app.core; if (!this.w) return;
     if (this.fed) { new Float32Array(x.memory.buffer, x.fo_show_news(), this.fed.length).set(this.fed); this.fed = null; x.fo_show_feed(); }
-    x.fo_show_press(this.gas, this.flipped ? 1 : 0, -1, 0); const at = x.fo_show_step(this.page, dt, this.w, this.h), o = new Float64Array(x.memory.buffer, at, 11).slice(); if (this.app.started) this.steer(o); const drawn = x.fo_show_draw(), [count, where] = new Float64Array(x.memory.buffer, drawn, 2);
+    x.fo_show_press(this.gas, this.flipped ? 1 : 0, this.slide, this.paused ? 1 : 0); const at = x.fo_show_step(this.page, dt, this.w, this.h), o = new Float64Array(x.memory.buffer, at, 11).slice(); if (this.app.started) this.steer(o); this.film.frame(dt, o, this.page); const drawn = x.fo_show_draw(), [count, where] = new Float64Array(x.memory.buffer, drawn, 2);
     this.pen.setTransform(this.k, 0, 0, this.k, 0, 0); this.pen.clearRect(0, 0, this.w, this.h); play(this.pen, new Float32Array(x.memory.buffer, where, count));
   }
   key(e, down) {
@@ -65,7 +66,7 @@ export class Tour {
     if (c === 'ArrowRight' || c === 'Enter' || c === 'Space') { if (this.page < PAGES - 1) this.go(this.page + 1); else if (c === 'Enter') this.close(); } else if (c === 'ArrowLeft') this.go(this.page - 1); else if (c === 'Escape') this.close();
   }
   close() {
-    if (!this.on) return; const a = this.app, d = a.sound, key = this.asked && this.box.contains(document.activeElement); this.on = false; toured.set(); this.app.core.fo_show_close(); this.box.hidden = true; this.box.replaceChildren(); for (const n of this.others()) n.inert = false;
+    if (!this.on) return; const a = this.app, d = a.sound, key = this.asked && this.box.contains(document.activeElement); this.on = false; toured.set(); this.app.core.fo_show_close(); this.film.close(); this.box.hidden = true; this.box.replaceChildren(); for (const n of this.others()) n.inert = false;
     if (a.started) { a.play('warm'); for (const k of ['hold', 'watch', 'alone']) d.set(k, 0); d.sent = { throttle: 0, brake: 0, clutch: 0 }; a.applySettings(); } a.layout(); if (!a.started) $('#go')?.focus({ preventScroll: true }); else if (key) $('#b-settings').focus({ preventScroll: true });
   }
 }
