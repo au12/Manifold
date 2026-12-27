@@ -15,7 +15,7 @@ export class Tour {
   // first: the page to open, whose Back button leads out again. Without it the walk begins at its beginning, and offers to go on where you left it.
   open(first = 0) {
     const a = this.app, x = a.core; if (this.on || !x) return; if (a.recording) a.record(); a.setDemo(false); a.garage.hide(); a.deck.shut(); this.asked = $('#sheet').open; $('#sheet').close?.();
-    this.on = true; this.page = this.index = this.told7 = this.word = -1; this.first = first; this.fed = null; this.flipped = this.paused = this.keyed = false; this.downs = new Map(); this.left = first ? 0 : toured.at(); x.fo_show_units(settings.units === 'mph' ? 1 : 0); const shows = (page) => x.fo_show_shows(a.index, page);
+    this.on = true; this.page = this.index = this.over = this.word = -1; this.first = first; this.fed = null; this.flipped = this.paused = this.keyed = false; this.downs = new Map(); this.left = first ? 0 : toured.at(); x.fo_show_units(settings.units === 'mph' ? 1 : 0); const shows = (page) => x.fo_show_shows(a.index, page);
     this.says = (page, what) => { const p = x.fo_show_say(shows(page), page, what), m = new Uint8Array(x.memory.buffer); return UTF8.decode(m.subarray(p, m.indexOf(0, p))); };
     this.canvas = el('canvas', { role: 'img' }); this.pen = this.canvas.getContext('2d');
     // Every page's words lie on one place, so nothing moves when one follows the other. So do the text and the explanations of its terms, which are links and not buttons because a button can't go on in the next line.
@@ -95,15 +95,15 @@ export class Tour {
   frame(dt) {
     const x = this.app.core; if (!this.w) return;
     if (this.fed) { const at = x.fo_show_news(); new Float32Array(x.memory.buffer, at, this.fed.length).set(this.fed); this.fed = null; x.fo_show_feed(); }
-    x.fo_show_press(this.gas, this.flipped ? 1 : 0, this.slide, this.paused ? 1 : 0); const at = x.fo_show_step(this.page, dt, this.w, this.h), o = new Float64Array(x.memory.buffer, at, 11).slice(); if (this.app.started) this.steer(o); this.film.frame(dt, o, this.page); const drawn = x.fo_show_draw(), [count, where] = new Float64Array(x.memory.buffer, drawn, 2);
+    x.fo_show_press(this.gas, this.flipped ? 1 : 0, this.slide, this.paused ? 1 : 0); const at = x.fo_show_step(this.page, dt, this.w, this.h), o = this.o = new Float64Array(x.memory.buffer, at, 11).slice(); this.shown = this.page; if (this.app.started) this.steer(o); this.film.frame(dt, o, this.page); const drawn = x.fo_show_draw(), [count, where] = new Float64Array(x.memory.buffer, drawn, 2);
     this.pen.setTransform(this.k, 0, 0, this.k, 0, 0); this.pen.clearRect(0, 0, this.w, this.h); play(this.pen, new Float32Array(x.memory.buffer, where, count));
     const knob = this.sliders[this.page]; if (knob && this.slide < 0 && Math.abs(knob.value - o[5]) > 0.004) { knob.value = o[5]; this.slid(knob, o[5]); }
-    const over = Math.max(0, o[6]); if (Math.abs(over - this.told7) > 0.003) { this.told7 = over; this.ring.style.strokeDasharray = `${over * 100} 100`; this.fill(over); }
+    const over = Math.max(0, o[6]); if (Math.abs(over - this.over) > 0.003 || (over === 1 && this.over < 1)) { this.over = over; this.ring.style.strokeDasharray = `${over * 100} 100`; this.fill(over); }
     // The next page comes by itself when this one is over, but not under a finger, and not while somebody reads what a term means.
     if (over >= 1 && this.turns && !this.paused && !this.downs.size && this.word < 0) { this.ripe += dt; if (this.ripe > 0.4) this.go(this.page + 1); }
   }
   key(e, down) {
-    const c = e.code; if (c === 'KeyW' || c === 'ArrowUp') { if (this.app.core.fo_show_pedal(this.page)) this.gas = down ? 1 : 0; e.preventDefault(); return; } if (c === 'Space') e.preventDefault(); if (!down || e.repeat) return;
+    const c = e.code; if (c === 'KeyW' || c === 'ArrowUp') { if (this.app.core.fo_show_pedal(this.page)) this.gas = down ? 1 : 0; e.preventDefault(); return; } if (!down) return; if (c === 'Space') e.preventDefault(); if (e.repeat) return;
     if (c === 'Tab') { this.keyed = true; this.fill(1); } else if (c === 'ArrowRight' || c === 'Enter') { if (c === 'Enter' || this.page < PAGES - 1) this.after(); } else if (c === 'ArrowLeft') { if (this.page > this.first) this.before(); } else if (c === 'Space') this.still(!this.paused); else if (c === 'Escape') { if (this.word >= 0) this.explain(-1); else this.close(); } else { const n = /^(?:Digit|Numpad)([1-9])$/.exec(c)?.[1]; if (this.bars[n - 1]) this.go(this.app.core.fo_show_first(n - 1), true); }
   }
   // Leaves the walk, and keeps the page to go on with. The title and the first sound are no place to come back to, and after the last page there is none.
