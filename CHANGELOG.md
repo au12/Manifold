@@ -27,6 +27,8 @@
 - **Turning a page in "How the sound is made" no longer cracks,** goes silent or lets the revs jump, and leaving it gives you back your engine, view and settings as they were.
 - **Slow motion slows the shake of the engine block too.** It used to rock on at full speed while everything in it stood nearly still.
 - **Slow motion leaves your view alone.** Turn the engine, zoom in, then switch Slow on or off as often as you like: it stays where it is, as large as it was. The button that ends it now says "Real time".
+- **Diesels have turbo lag.** Stepping on the gas used to bring full boost in a quarter of a second, because the turbine got as much from lukewarm exhaust as from hot.
+- **Six more engines tick with direct injection,** as the real ones do: Audi RS3, Ferrari 458 and 812, Huracán, 911 GT3 and the Formula 1 V6 hybrid.
 - **Four superchargers no longer borrow a bypass valve.** The gasser, the Bugatti 35B, the Top Fuel dragster and the Detroit Diesel sounded off the gas as if they had one, which the real ones never did.
 - **A turbo runs down after the engine is switched off.** In the picture its wheel used to turn on for as long as you looked.
 
