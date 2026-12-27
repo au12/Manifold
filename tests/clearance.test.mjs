@@ -46,10 +46,10 @@ function build(i, choice) {
   const s = new Float32Array(sim.memory.buffer, sim.fo_snapshot(), S.intake), pipes = Array.from({ length: s[S.sections] }, (_, k) => { const [len, dia, part, valved] = s.subarray(S.section + k * 4); return { len, dia, part, valved }; });
   const m = new EngineModel(mesher, engines[i]); m.crossAt = s[S.cross]; m.exhaust(pipes, parts); for (const it of m.items) it.fresh = 0; return m;
 }
-const stand = (m, deg, explode = 0, gas = null) => m.update({ deg, explode, gas, heat: 0, load: 0, fuel: 0, late: 0, spool: 0, rock: 0 }, 0.016);
+const stand = (m, deg, explode = 0, gas = null, open = 0) => m.update({ deg, explode, open, gas, heat: 0, load: 0, fuel: 0, late: 0, spool: 0, rock: 0 }, 0.016);
 
 // ---- one engine, with one exhaust or all of them ---------------------------------------------------------------------------
-const MOVES = new Set(['piston', 'rod', 'valve', 'crank', 'camshaft', 'rotor', 'prop', 'spring', 'lobe', 'pushrod', 'rocker', 'impeller', 'snout', 'gear', 'wheel', 'hotwheel']), CASTINGS = new Set(['liner', 'head', 'cover', 'block', 'case', 'fins']);
+const MOVES = new Set(['piston', 'rod', 'valve', 'crank', 'camshaft', 'rotor', 'prop', 'spring', 'lobe', 'pushrod', 'rocker', 'impeller', 'snout', 'gear']), CASTINGS = new Set(['liner', 'head', 'cover', 'block', 'case', 'fins']);
 const box = (it) => { const s = solid(it.mesh).box, M = it.m, o = []; for (let r = 0; r < 3; r++) { let c = M[12 + r], h = 0; for (let k = 0; k < 3; k++) { c += M[k * 4 + r] * (s[k] + s[k + 3]) / 2; h += Math.abs(M[k * 4 + r]) * (s[k + 3] - s[k]) / 2; } o.push(c - h, c + h); } return o; };
 function look(i, list = Object.entries(choices(engines[i])), spoil = null) {
   const found = [], named = (it) => (it.cyl === undefined ? it.name : `${it.name} ${it.cyl + 1}`);
@@ -78,6 +78,8 @@ function look(i, list = Object.entries(choices(engines[i])), spoil = null) {
         }
       }
     }
+    // the turbo or the supercharger taken apart on its own, as in the walk
+    if (name === 'stock' && m.ways) { stand(m, 7, 0, null, 1); check(all, null, 'its booster taken apart'); }
     // the fart engine's cushion, empty and with its lips wide open
     if (m.cushion) { const s = new Float32Array(1404); s.fill(1, S.lips, S.lips + 33); stand(m, 7, 0, s); check(gas, null, 'its cushion empty'); check(gas, rest, 'its cushion empty'); }
     // taken apart, flames and air still come out of a pipe
@@ -97,7 +99,7 @@ else {
     await Promise.all(Array.from({ length: Math.min(4, many, availableParallelism()) }, () => new Promise((done, fail) => {
       const w = new Worker(new URL(import.meta.url)), next = () => { if (queue.length) w.postMessage(queue.shift()); else { w.terminate(); done(); } }; w.on('message', (l) => { found.push(...l); next(); }); w.on('error', fail); next();
     })));
-    assert.equal(found.length, 0, `${found.length} places on ${many} engines:\n${found.slice(0, 4000).join('\n')}`);
+    assert.equal(found.length, 0, `${found.length} places on ${many} engines:\n${found.slice(0, 40).join('\n')}`);
   });
   test('a part in the wrong place is noticed', () => {
     const shift = (name, cyl, v) => (m) => { const { home } = m.items.find((q) => q.name === name && q.cyl === cyl); v.forEach((x, c) => { home[12 + c] += x * m.B; }); };

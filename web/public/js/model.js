@@ -4,12 +4,12 @@
 import { S } from './audio.js';
 import { Geo } from './gl.js';
 import { RAD, add, clamp, cross, dot, frame, hull, mad, mix, mul, norm, smooth } from './math.js';
-import { ALLOY, BRASS, COLD, DARK, IRON, PART, STEEL, X, Y, Z, compressor, fitPipes, moveLine, rod, turnWheels, wheel } from './pipes.js';
+import { ALLOY, BRASS, COLD, DARK, IRON, PART, STEEL, X, Y, Z, fitPipes, moveLine, rod, turnWheels } from './pipes.js';
+import { BRIGHT, coldSide, coldWheel, spread, supercharger } from './boosters.js';
 import { fitIntake, moveIntake } from './intake.js';
 import { can, fitChambers, fitGas, moveChambers, moveGas, readGas, shineGas } from './gas.js';
 import { fitValves, moveValves } from './valves.js';
 import { flapLips } from './cushion.js';
-import { buildRoots } from './boosters.js';
 export { PART };
 
 const angle = (a) => Math.abs(((a + 540) % 360 + 360) % 360 - 180);                    // between two directions, 0..180
@@ -18,7 +18,7 @@ const drum = (g, x, dir, profile, seg) => g.put(new Geo().lathe(profile, seg), f
 
 export class EngineModel {
   constructor(renderer, spec) {
-    this.r = renderer; this.spec = spec; this.items = []; this.meshes = []; this.exhaustItems = []; this.tips = []; this.wheels = []; this.line = [];
+    this.r = renderer; this.spec = spec; this.items = []; this.meshes = []; this.exhaustItems = []; this.tips = []; this.wheels = []; if (!this.size) this.ways = null; this.line = [];
     this.turning = []; this.pistons = []; this.gas = []; this.valves = []; this.wankel = []; this.port = []; this.place = [];
     this.pulse = spec.cyl.map(() => new Float32Array(8)); this.suck = spec.cyl.map(() => new Float32Array(8)); this.flash = spec.cyl.map(() => 0);
     this.cycle = spec.kind === 'two-stroke' ? 360 : spec.kind === 'rotary' ? 1080 : 720; this.run = this.more = this.time = this.spool = this.whirl = 0; this.gain = 1;
@@ -29,7 +29,7 @@ export class EngineModel {
   mesh(g) { const m = this.r.mesh(g); this.meshes.push(m); return m; }
   // name: what it is. out: which way it flies in the exploded view, and how far.
   add(name, mesh, m, o = {}) {
-    const it = { name, mesh, home: m, m: new Float32Array(m), color: STEEL, layer: 'solid', out: [0, 0, 0], ...o }; this.items.push(it); return it;
+    const it = { name, mesh, home: m, m: new Float32Array(m), color: STEEL, layer: 'solid', out: [0, 0, 0], part: GROUP[name] || (o.cyl === undefined || this.spec.cyl[o.cyl].num > 1 ? 'Rest' : 'One'), ...o }; this.items.push(it); return it;
   }
   still() { return frame([0, 0, 0], this.A, Y, this.S); }
   // A part that turns with the crank, rate times as fast, about a line along it through at. On a belt it goes faster still with a smaller pulley.
@@ -223,7 +223,7 @@ export class EngineModel {
     const g = new Geo(); drum(g, xEnd * to, to, [[jr, 0], [fr * 0.96, 0], [fr * 0.96, 0], [fr, e], [fr, e * 4], [fr * 0.96, e * 5], [fr * 0.96, e * 5], [fr * 0.80, e * 5], [fr * 0.78, e * 3.6], [fr * 0.46, e * 3.6], [fr * 0.44, e * 5], [jr, e * 5]], 48);
     for (let j = 0; j < 6; j++) { const a = j / 6 * Math.PI * 2; g.put(new Geo().lathe([[0, 0], [fr * 0.07, 0], [fr * 0.07, 0], [fr * 0.07, e], [fr * 0.07, e], [0, e]], 10), frame([to * (xEnd + e * 5), Math.cos(a) * fr * 0.33, Math.sin(a) * fr * 0.33], Y, mul(X, to), Z)); }
     this.turns(this.add('flywheel', this.mesh(g), this.still(), { color: IRON, rough: 0.35, out: mul(A, 0.35 * to) }), 1);
-    const eaton = s.geared ? null : this.beside(), q = eaton ? eaton.k * 32.75 * s.drive : B * (across ? 0.26 : 0.42), p = new Geo(); drum(p, -to * nose, -to, [[0, 0], [q, 0], [q, 0], [q * 0.88, B * 0.05], [q, B * 0.10], [q, B * 0.10], [q * 0.7, B * 0.10], [q * 0.66, B * 0.07], [0, B * 0.07]], 30);
+    const q = this.rotors()?.r0 || B * (across ? 0.26 : 0.42), p = new Geo(); drum(p, -to * nose, -to, [[0, 0], [q, 0], [q, 0], [q * 0.88, B * 0.05], [q, B * 0.10], [q, B * 0.10], [q * 0.7, B * 0.10], [q * 0.66, B * 0.07], [0, B * 0.07]], 30);
     p.box(-to * (nose + B * 0.09), q * 0.42, 0, B * 0.04, q * 0.5, B * 0.045); this.turns(this.add('pulley', this.mesh(p), this.still(), { color: IRON, out: mul(A, (nose > xEnd ? -0.6 : -0.3) * to) }), 1);
   }
   // An aircraft engine's blower: a wheel in a drum behind the crankcase. Gears spin the real one seven times faster than this.
@@ -237,13 +237,13 @@ export class EngineModel {
 
   // ---- intake: a plenum, and a runner to each port on the cool side --------------------------------
   inlet() {
-    const { B, A, S, D, span, place, vee, tight, flat, two, half, lean, spec: s } = this, n = place.length, flow = B * 0.13, rr = B * (n < 3 ? 0.27 : 0.33), low = this.beside(), wheel = s.wheel && !s.propeller, roots = s.blown === 'roots' && !s.propeller && !low && !wheel, long = Math.max(span * (s.narrow ? 1 : 0.94), B * 1.1), M = add(mul(Y, Math.cos(lean * RAD)), mul(S, Math.sin(lean * RAD))), N = cross(A, M), hi = s.uniflow ? D - this.R * 2 + B * 0.12 : D + B * (two ? -0.46 : 0.217), face = B * (tight ? 1.14 : two ? (s.finned ? 0.67 : 0.575) : 0.56);
+    const { B, A, S, D, span, place, vee, tight, flat, two, half, lean, spec: s } = this, n = place.length, flow = B * 0.13, rr = B * (n < 3 ? 0.27 : 0.33), size = this.rotors(), low = size && size.low, wheel = s.wheel && !s.propeller, roots = size && !low, long = Math.max(span * (s.narrow ? 1 : 0.94), B * 1.1), M = add(mul(Y, Math.cos(lean * RAD)), mul(S, Math.sin(lean * RAD))), N = cross(A, M), hi = s.uniflow ? D - this.R * 2 + B * 0.12 : D + B * (two ? -0.46 : 0.217), face = B * (tight ? 1.14 : two ? (s.finned ? 0.67 : 0.575) : 0.56);
     const h = (D + B * 0.217) * Math.cos(half * RAD) + B * (tight ? 1.14 : 0.56) * Math.sin(half * RAD) + B * 0.62, cool = -face - B * 1.06, side = s.train === 2;
-    const middle = vee ? mul(M, roots ? this.blowerAt() - B * 0.32 : h) : flat ? mul(Y, B * 1.62) : side ? add(mul(Y, D + B * 0.34), mul(S, this.face + B * 0.62)) : add(mul(Y, D + B * (two ? 0.1 : 0.5)), mul(S, cool));
+    const middle = vee ? mul(M, roots ? size.y - size.half + B * 0.1 : h) : flat ? mul(Y, B * 1.62) : side ? add(mul(Y, D + B * 0.34), mul(S, this.face + B * 0.62)) : add(mul(Y, D + B * (two ? 0.1 : 0.5)), mul(S, cool));
     const fly = roots ? [0, 0.9, 0] : vee || flat ? mul(M, 0.9) : side ? mul(S, 0.7) : mul(S, -0.6);
     // where the air comes in: at the end away from the flywheel, or next to a turbo that sits behind the engine; on a motorcycle behind the plenum or above it, on a Harley at your side
     const behind = s.blown === 'turbo' && (vee || flat) && new Set(s.cyl.map((c) => c.bank)).size < 2, e = behind ? 1 : -1, beside = vee || flat;
-    if (!s.propeller) this.mouth = { out: fly, ...(roots ? { p: mul(Y, this.blowerAt() + B * 0.40), d: Y, turn: [-1, 0, 0] } : low && s.geared ? { p: [0, low.y, low.z - B * 0.40], d: mul(Z, -1), turn: mul(Y, -1), out: mul(S, -0.6) } : wheel && this.across ? { p: mad(middle, Y, -rr * 0.9), d: mul(Y, -1) } : !this.across ? { p: mad(middle, X, e * long / 2), d: mul(X, e), turn: beside ? Z : mul(Y, -1), reach: beside ? Math.max(B * 0.34, this.long + B * 0.16 - long / 2) : 0 }
+    if (!s.propeller) this.mouth = { out: fly, ...(size ? {} : wheel && this.across ? { p: mad(middle, Y, -rr * 0.9), d: mul(Y, -1) } : !this.across ? { p: mad(middle, X, e * long / 2), d: mul(X, e), turn: beside ? Z : mul(Y, -1), reach: beside ? Math.max(B * 0.34, this.long + B * 0.16 - long / 2) : 0 }
       : !vee ? { p: mad(middle, S, -rr * 0.9), d: norm(add(mul(S, -1), mul(Y, 0.35))) } : s.train === 1 ? { p: mad(middle, A, -this.back * long / 2), d: mul(A, -this.back) } : { p: mad(middle, M, rr * 0.9), d: M }) };
     this.plenum = middle; if (!roots) this.add('plenum', this.mesh(new Geo().lathe([[0, -long / 2], [rr * 0.75, -long / 2], [rr, -long / 2 + rr * 0.4], [rr, long / 2 - rr * 0.4], [rr * 0.75, long / 2], [0, long / 2]], 24)), frame(middle, Y, A, S), { color: DARK, rough: 0.7, out: fly });
     if (s.propeller) this.add('trunk', this.mesh(new Geo().pipe([[this.drumX + B * 0.30, this.drum, 0], [this.drumX + B * 0.30, h, 0], [long / 2 - rr * 0.1, h, 0]], B * 0.22, B * 0.4, 16)), frame([0, 0, 0], X, Y, Z), { color: DARK, rough: 0.7, out: mul(M, 0.9) });
@@ -263,59 +263,46 @@ export class EngineModel {
     for (const c of this.place) this.add('runner', this.mesh(new Geo().pipe([this.by(c, D + B * 0.217, -this.face), this.by(c, D + B * 0.217, -B * 0.86), this.by(c, D + B * 0.05, -B * 0.86, B * 0.75), this.by(c, r + B * 0.3, -B * 0.42, x), this.by(c, r, -B * 0.32, x)], B * 0.11, B * 0.25, 12)), frame([0, 0, 0], X, Y, Z), { cyl: c.i, color: COLD, rough: 0.5, wave: this.suck[c.i], cold: true, out: add(mul(c.u, 0.5), [0.3, 0, 0]) });
   }
 
-  // Two rotors that roll on one another without touching, as in the real thing: tips and hollows are cut by the same small circle.
-  // On top of a V. Beside a row of cylinders it hangs on the cool side, one rotor above the other, and blows up into the plenum.
-  blowerAt() { return (this.D + this.B * 0.62) * 0.94; }
-  beside() { const { B, D, spec: s } = this; return s.blown === 'roots' && s.layout === 'inline' && !s.wheel ? { y: D - B * 1.05, z: -B * 1.34, ...this.rotors() } : null; }
-  // How big the rotors are follows from the air a turn of them has to move; an M45 moves 737 cc with rotors 82 mm across and 121 long.
-  rotors() { const { B, spec: s } = this, each = s.liters * 1e6 / (s.kind === 'two-stroke' ? 1 : 2) * 1.05 * (1 + s.tune.boost) / s.drive; return { k: 0.001 * B / s.bore, f: Math.cbrt(each / 737000) }; }
-  blower() {
-    if (this.beside() && !this.spec.geared) return this.eaton();
-    const { B, D, span, xEnd, back } = this, l = span * 0.86, a = B * 0.27, low = this.beside(), y = low ? low.y : this.blowerAt(), z0 = low ? low.z : 0, q0 = low ? -1 : 1, turned = low ? Math.PI / 2 : 0, E = [0, Math.sin(turned), Math.cos(turned)], F = [0, Math.cos(turned), -Math.sin(turned)], fly = low ? [0, 0, -0.6] : [0, 0.9, 0], rate = this.spec.drive, small = a / 6, lob = [], shell = [], rc = B * 0.40;
-    for (let j = 0; j < 60; j++) { const t = j / 60 * Math.PI * 2, tip = Math.floor(j / 10) % 2 === 0, k = tip ? 7 : 5, R = tip ? a + small : a - small, f = tip ? -1 : 1, g = B * 0.006; const x = R * Math.cos(t) + f * small * Math.cos(k * t), z = R * Math.sin(t) - small * Math.sin(k * t), q = Math.hypot(x, z), m = (q - g) / q; lob.push([x * m, z * m]); }
-    for (const q of [-1, 1]) { const g = new Geo(); for (let j = 0; j < 8; j++) { const b = q * j * 0.13 + (q > 0 ? Math.PI / 3 : 0) + turned; g.put(new Geo().extrude(lob, -l / 2 + j * l / 8, -l / 2 + (j + 1) * l / 8, j === 0 || j === 7), frame([0, 0, 0], [0, Math.sin(b), Math.cos(b)], [0, Math.cos(b), -Math.sin(b)], X)); } this.turns(this.add('lobe', this.mesh(g), this.still(), { color: ALLOY, rough: 0.25, out: fly }), rate * q * q0, add([0, y, z0], mul(E, q * a)), true); }
-    for (let j = 0; j < 32; j++) { const t = (j + 0.5) / 32 * Math.PI * 2; shell.push([(Math.cos(t) > 0 ? a : -a) + Math.cos(t) * rc, Math.sin(t) * rc]); }
-    this.add('blower', this.mesh(new Geo().extrude(shell, -l / 2 - B * 0.04, l / 2 + B * 0.04)), frame([0, y, z0], E, F, mul(X, -1)), { layer: 'shell', out: fly });
-    if (low) this.add('duct', this.mesh(new Geo().pipe([[0, y + B * 0.66, z0], [0, D + B * 0.02, z0 - B * 0.08], [0, D + B * 0.32, z0 - B * 0.46]], B * 0.15, B * 0.2, 14)), frame([0, 0, 0], X, Y, Z), { color: COLD, rough: 0.5, out: fly });
-    // driven by gears or a belt from the crank
-    if (this.spec.geared) {
-      const at = add([0, y, z0], mul(E, a * q0)), g = new Geo(); this.gears(at, rate, fly); rod(g, [-back * (xEnd + B * 0.05), 0, 0], [-l / 2, 0, 0], B * 0.05, 12); this.turns(this.add('snout', this.mesh(g), this.still(), { color: IRON, out: fly }), rate, at, true); return;
-    }
-    const r0 = B * 0.40, r1 = r0 / rate, x0 = -back * (xEnd + B * 0.05), p = new Geo(), zc = z0 + E[2] * a * q0, yc = y + E[1] * a * q0, way = Math.atan2(yc, zc), part = Math.acos((r0 - r1) / Math.hypot(zc, yc)), belt = (e) => { const o = []; for (let j = 0; j <= 20; j++) { const t = way + part + (Math.PI - part) * j / 10; o.push([Math.cos(t) * (r0 + e), Math.sin(t) * (r0 + e)]); } for (let j = 0; j <= 10; j++) { const t = way - part + part * j / 5; o.push([zc + Math.cos(t) * (r1 + e), yc + Math.sin(t) * (r1 + e)]); } return o; };
-    drum(p, x0 - B * 0.06, 1, [[0, 0], [r1, 0], [r1, 0], [r1, B * 0.12], [r1, B * 0.12], [0, B * 0.12]], 22); rod(p, [x0, 0, 0], [-l / 2, 0, 0], B * 0.05, 12); this.turns(this.add('snout', this.mesh(p), this.still(), { color: IRON, out: fly }), rate, [0, yc, zc], true);
-    this.add('belt', this.mesh(new Geo().band(belt(B * 0.035), belt(B * 0.005), -B * 0.045, B * 0.045)), frame([x0, 0, 0], Z, Y, mul(X, -1)), { color: DARK, rough: 0.8, out: [-0.5 * back, 0.2, 0] });
+  // How big the rotors are follows from the air one turn of them moves: an M45's are 82 mm across and 121 long, for 737 cc. The old kind on a dragster or a truck
+  // is longer and slimmer, and breathes through its top. Four lobes are twisted by 160 degrees, three by 60, and a screw's by more.
+  rotors() {
+    const { B, spec: s } = this; if (s.blown !== 'roots' || s.wheel || s.propeller) return null; if (this.size) return this.size;
+    const low = s.layout === 'inline', old = s.geared || (!low && s.pockets === 6), long = old ? 2.6 : 1.476, D = Math.cbrt(s.liters * (s.kind === 'two-stroke' ? 1e6 : 5e5) * 1.05 * (1 + s.tune.boost) / s.drive / 0.9056 / long), k = 0.001 * B / s.bore, n = s.screw ? s.pockets : s.pockets / 2, small = Math.cbrt(D / 82);
+    const p = s.geared ? 0 : old ? D * 0.42 : 32.75 * small, top = old && !low, half = (D / 2 + 14) * k, o = { D, L: D * long, n, m: s.screw ? 3 : n, twist: s.screw ? 170 : n > 3 ? 160 : 60, pulley: p, top, over: low ? 1 : -1 };
+    return this.size = { k, o, low, top, half, r0: p * s.drive * k, y: low ? this.D - Math.max(B * 1.05, (D * 0.84 + 9) * k - B * 0.09) : (this.D + B * 0.62) * 0.94 - B * 0.42 + half, z: low ? -(B * 0.62 + half) : 0 };
   }
-
-  // An Eaton at the size it has, on the cool side: one rotor above the other, the lower one on the belt. In at the back, out at the side, up into the plenum.
-  eaton() {
-    const { B, D, xEnd, back, plenum } = this, { y, z, k: mm, f } = this.beside(), k = mm * f, fly = [0, 0, -0.6], rate = this.spec.drive, look = { iron: [IRON, 0.45], steel: [STEEL, 0.3], alloy: [ALLOY, 0.35], bright: [[0.72, 0.74, 0.73], 0.2], brass: [BRASS, 0.3] }, t = buildRoots(k, { pulley: 65.5 / f }), x0 = -back * (xEnd + B * 0.05), ez = mul(X, back), ey = mul(Z, -1), ex = cross(ey, ez), c = [x0 - back * t.pulley[2], y, z], here = frame([0, 0, 0], ex, ey, ez), put = (p) => add(c, add(mul(ex, p[0]), add(mul(ey, p[1]), mul(ez, p[2])))), names = { lobe2: 'lobe', gearA: 'gear', gearB: 'gear', gearcase: 'blower', inlet: 'blower' };
-    for (const [n, q] of Object.entries(t.parts)) {
-      const [color, rough] = look[q.mat], o = { color, rough, out: fly, apart: add(mul(ez, k * q.dz), add(mul(ey, k * 90 * (q.dy || 0)), mul(ex, k * 60 * (q.dx || 0)))), ...(q.shell ? { layer: 'shell' } : {}) }, g = new Geo().put(q.g, here), it = this.add(names[n] || n, this.mesh(g), q.turn ? this.still() : frame(c, X, Y, Z), o);
-      if (q.turn) this.turns(it, rate * q.turn, put([q.x, 0, 0]), true);
-    }
-    const o = put(t.outlet), far = o[2] - B * 0.24; this.add('duct', this.mesh(new Geo().pipe([o, [o[0], o[1], far], [o[0], plenum[1], far], [o[0], plenum[1], plenum[2] - B * 0.2]], B * 0.17, B * 0.24, 14)), frame([0, 0, 0], X, Y, Z), { color: COLD, rough: 0.5, out: fly });
-    const r0 = t.pulleyR * rate, r1 = t.pulleyR, [, yc, zc] = put(t.pulley), way = Math.atan2(yc, zc), part = Math.acos((r0 - r1) / Math.hypot(zc, yc)), belt = (e) => { const o = []; for (let j = 0; j <= 20; j++) { const t = way + part + (Math.PI - part) * j / 10; o.push([Math.cos(t) * (r0 + e), Math.sin(t) * (r0 + e)]); } for (let j = 0; j <= 10; j++) { const t = way - part + part * j / 5; o.push([zc + Math.cos(t) * (r1 + e), yc + Math.sin(t) * (r1 + e)]); } return o; };
-    this.add('belt', this.mesh(new Geo().band(belt(B * 0.035), belt(B * 0.005), -k * 10, k * 10)), frame([x0, 0, 0], Z, Y, mul(X, -1)), { color: DARK, rough: 0.8, out: [-0.5 * back, 0.2, 0] });
-    this.mouth = { p: put(t.mouth), d: ez, out: fly }; this.boosted = t; this.boostedAt = put;
+  // On top of a V, blowing down, or beside a row of cylinders, one rotor above the other, blowing out and up into the plenum.
+  blower() {
+    const { B, D, A, xEnd, back, plenum, spec: s } = this, { k, o, low, top, r0, y, z, half } = this.rotors(), rate = s.drive, fly = low ? [0, 0, -0.6] : [0, 0.9, 0], x0 = -back * (xEnd + B * 0.05), far = (xEnd + B * 0.05) / k - o.L / 2 - 43;      // far: from the case to the belt
+    const t = supercharger({ ...o, snout: low && o.pulley ? Math.min(far, 78) : far }), ez = mul(X, back), ey = low ? [0, 0, -1] : [0, -1, 0], ex = cross(ey, ez), turn = (p) => add(mul(ex, p[0] * k), add(mul(ey, p[1] * k), mul(ez, p[2] * k))), c = [x0 - back * t.plane * k, y, z], here = frame([0, 0, 0], mul(ex, k), mul(ey, k), mul(ez, k)), at = (p) => add(c, turn(p));
+    for (const q of t.parts) { const g = new Geo().put(q.g, here), it = this.add(q.name, this.mesh(g), q.x === null ? frame(c, X, Y, Z) : this.still(), { color: q.color, rough: q.rough, out: fly, apart: turn(q.apart), layer: q.name === 'blower' ? 'shell' : 'solid' }); if (q.x !== null) this.turns(it, rate * q.rate * back, at([q.x, 0, 0]), true); }
+    const gone = turn([0, 0, -o.L - 191]), out = at(t.outlet), drive = at([t.xa, 0, t.plane]); if (low) { const w = out[2] - B * 0.24; this.add('duct', this.mesh(new Geo().pipe([out, [out[0], y, w], [out[0], plenum[1], w], [out[0], plenum[1], plenum[2] - B * 0.2]], B * 0.17, B * 0.24, 14)), frame([0, 0, 0], X, Y, Z), { color: COLD, rough: 0.5, out: fly, apart: turn([0, 60, 0]) }); }
+    // the air goes round the outside of the rotors, never between them
+    const a = t.c / 2, h = o.L / 2, r = t.r[0], way = (q) => spread([[0, 0, h + 110], [0, 0, h + 30], [q * a, -r * 0.6, h - 4], [q * (a + r * 0.5), -r * 0.66, h * 0.5], [q * (a + r * 0.83), 0, 0], [q * (a + r * 0.5), r * 0.66, -h * 0.4], [0, r + 4, 24 - h], [0, r + 60, 22 - h]].map(at), k * 8); this.ways = { air: way(1), pair: way(-1) };
+    this.mouth = top ? { p: at([0, -half / k, 0]), d: Y, turn: [-1, 0, 0], out: fly } : { p: at([0, 0, t.mouth]), d: ez, out: fly, apart: turn([0, 0, 60]) };
+    if (s.geared) return this.gears([0, drive[1], drive[2]], rate, fly, gone);
+    const r1 = t.pulley * k, [, yc, zc] = drive, to = Math.atan2(yc, zc), part = Math.acos((r0 - r1) / Math.hypot(zc, yc)), belt = (e) => { const o = []; for (let j = 0; j <= 20; j++) { const t = to + part + (Math.PI - part) * j / 10; o.push([Math.cos(t) * (r0 + e), Math.sin(t) * (r0 + e)]); } for (let j = 0; j <= 10; j++) { const t = to - part + part * j / 5; o.push([zc + Math.cos(t) * (r1 + e), yc + Math.sin(t) * (r1 + e)]); } return o; };
+    this.add('belt', this.mesh(new Geo().band(belt(B * 0.035), belt(B * 0.005), -k * 11, k * 11)), frame([x0, 0, 0], Z, Y, mul(X, -1)), { color: DARK, rough: 0.8, out: [-0.5 * back, 0.2, 0], apart: gone });
   }
 
   // A row of gears from the crank to what turns rate times as fast at at: the last is that much smaller, and one or three in between fill the way. They mesh as they turn.
-  gears(at, rate, fly) {
+  gears(at, rate, fly, apart) {
     const { B, A, S, back, xEnd } = this, x = -back * (xEnd + B * 0.05), s = dot(at, S), to = Math.hypot(at[1], s), way = Math.atan2(s, at[1]), z0 = 40, z1 = Math.round(z0 / Math.min(rate, 4)), all = to / (B * 0.01), many = all - z0 - z1 > 170 ? 3 : 1, zi = Math.max(8, Math.round((all - z0 - z1) / (2 * many))), one = 2 * to / (z0 + z1 + 2 * many * zi);
     let turn = 1, far = 0, was = 0, first = way; for (let k = 0; k < many + 2; k++) {                       // one: how much wider a gear gets for each tooth. first: where one of its teeth stands
       const z = !k ? z0 : k > many ? z1 : zi, r = z * one / 2, step = Math.PI * 2 / z, line = [], g = new Geo(); if (k) { far += (was + z) * one / 2; first = way + Math.PI - ((first - way) / (Math.PI * 2 / was) + 0.5) * step; turn *= -was / z; }
       for (let j = 0; j < z; j++) for (const [e, h] of [[-0.34, -1.1], [-0.15, 0.9], [0.15, 0.9], [0.34, -1.1]]) { const t = first + (j + e) * step, q = r + h * one / 2; line.push([Math.sin(t) * q, Math.cos(t) * q]); }
       g.put(new Geo().extrude(line, -B * 0.045, B * 0.045, true, [0, 0]), frame([x, 0, 0], Z, Y, X)); drum(g, x - B * 0.07, 1, [[0, 0], [B * 0.07, 0], [B * 0.07, 0], [B * 0.07, B * 0.14], [B * 0.07, B * 0.14], [0, B * 0.14]], 14);
-      this.turns(this.add('gear', this.mesh(g), this.still(), { color: k % 2 ? BRASS : STEEL, rough: 0.3, out: add(mul(A, -0.55 * back), mul(fly, 0.4 * k / (many + 1))) }), turn, add(mul(Y, Math.cos(way) * far), mul(S, Math.sin(way) * far))); was = z;
+      this.turns(this.add('gear', this.mesh(g), this.still(), { color: k % 2 ? BRASS : STEEL, rough: 0.3, apart, out: add(mul(A, -0.55 * back), mul(fly, 0.4 * k / (many + 1))) }), turn, add(mul(Y, Math.cos(way) * far), mul(S, Math.sin(way) * far))); was = z;
     }
   }
   // A supercharger that throws the air outward: a wheel in a scroll like a turbo's, but on gears. Behind a motorcycle's cylinders, or in front of a V. It blows into the throttle.
   scroll() {
-    const { B, A, S, D, xEnd, nose, back, across, spec: s } = this, axis = across ? mul(A, -back) : X, at = across ? add(mul(Y, D - B * 1.16), mul(S, -B * 1.22)) : [-xEnd - B * 0.34, B * 1.35, 0], c = mad(at, axis, B * 0.66), away = across ? mul(S, -1) : Z, fly = across ? add(mul(S, -0.6), mul(Y, -0.5)) : [-0.7, 0.2, 0];
-    const h = compressor(B, c, axis, Y, away); this.add('compressor', this.mesh(h.g), frame([0, 0, 0], X, Y, Z), { color: ALLOY, rough: 0.25, out: fly });
-    const dir = dot(axis, A) > 0 ? -1 : 1, p = mad(c, axis, -B * 0.84), g = new Geo().put(wheel(B), frame([0, 0, 0], Y, mul(X, dir), mul(Z, -dir))), q = new Geo(), gear = -back * (xEnd + B * 0.05); this.turns(this.add('impeller', this.mesh(g), this.still(), { color: STEEL, rough: 0.2, out: fly }), s.drive, p, true);
+    const { B, A, S, D, xEnd, nose, back, across, spec: s } = this, axis = across ? mul(A, -back) : X, at = across ? add(mul(Y, D - B * 1.16), mul(S, -B * 1.22)) : [-xEnd - B * 0.34, B * 1.35, 0], k = B * 0.0105, c = mad(at, axis, k * 60), away = across ? mul(S, -1) : Z, fly = across ? add(mul(S, -0.6), mul(Y, -0.5)) : [-0.7, 0.2, 0];
+    const { g, plate, way } = coldSide(0), here = frame(c, mul(axis, k), mul(Y, k), mul(away, k)), place = (p) => add(c, add(mul(axis, p[0] * k), add(mul(Y, p[1] * k), mul(away, p[2] * k)))), dir = Math.sign(dot(cross(away, Y), A)), q = new Geo(), gear = -back * (xEnd + B * 0.05);
+    this.add('compressor', this.mesh(new Geo().put(g, here).put(plate, here)), frame([0, 0, 0], X, Y, Z), { color: ALLOY, rough: 0.25, out: fly });
+    this.turns(this.add('impeller', this.mesh(new Geo().put(coldWheel(), frame([0, 0, 0], mul(away, k), mul(axis, -k), mul(Y, k)))), this.still(), { color: BRIGHT, rough: 0.2, out: fly }), s.drive * dir, mad(c, axis, k * -49.4), true);
     rod(q, [gear, 0, 0], [dot(mad(c, axis, -B * 0.45), A), 0, 0], B * 0.05, 12); this.gears(across ? mad(at, A, -dot(at, A)) : [0, at[1], 0], s.drive, fly); this.turns(this.add('snout', this.mesh(q), this.still(), { color: IRON, out: fly }), s.drive, mad(at, A, -dot(at, A)), true);
-    this.fed = { mouth: h.mouth, out: h.out, d: Y, axis, room: true, fly: mad(fly, axis, -0.25) };
+    this.fed = { mouth: place([-96, 0, 0]), out: place(way.at(-1)), d: Y, axis, r: k * 26, room: true, fly: mad(fly, axis, -0.25) };
   }
 
   // ---- rotary: housings, rotors, eccentric shaft ----------------------------------------------------------
@@ -348,7 +335,7 @@ export class EngineModel {
   exhaust(sections, parts) {
     const had = new Map(this.exhaustItems.map((it) => [it.key, it.fresh])), count = {}, last = (it) => Math.max(0, it.out[0]);
     for (const it of this.exhaustItems) { it.mesh.free(); this.meshes.splice(this.meshes.indexOf(it.mesh), 1); }
-    this.items = this.items.filter((i) => !this.exhaustItems.includes(i)); this.exhaustItems = []; this.tips = []; this.wheels = []; this.cold = this.fed ? [this.fed] : []; this.line = []; this.cushion = null; this.low = this.engineLow;
+    this.items = this.items.filter((i) => !this.exhaustItems.includes(i)); this.exhaustItems = []; this.tips = []; this.wheels = []; if (!this.size) this.ways = null; this.cold = this.fed ? [this.fed] : []; this.line = []; this.cushion = this.down = null; this.low = this.engineLow;
     fitPipes(this, sections, parts); fitIntake(this, parts);
     // Only what was not there before drops in: the front ones first, each from its own side. A slider stretches parts, it doesn't make new ones.
     for (const it of this.exhaustItems) { const n = count[it.name] = (count[it.name] ?? -1) + 1, [x, y, z] = it.out; it.key = `${it.name} ${n} ${madeFor(it.name, n, parts)}`; it.fresh = had.get(it.key) || 0; it.from ||= norm(Math.hypot(y, z) > 0.02 ? [0, y, z] : [x, y, z]); }
@@ -365,7 +352,7 @@ export class EngineModel {
     const by = this.went = first ? 0 : st.by ?? st.deg - this.deg - Math.round((st.deg - this.deg) / cyc) * cyc; this.deg = st.deg; this.run += (first ? st.deg : by) * RAD; this.more += by * RAD * ((st.pulley ?? 1) - 1); this.time += dt; this.swept = Math.abs(by) / n; this.fresh = st.fresh ?? 1; this.st = st;
     readGas(this, st, dt); this.shine(st);
     moveLine(this, st, dt); moveIntake(this, st);
-    for (const it of this.items) if (!it.quick) this.stand(it, st); this.pose(n - 1);
+    for (const it of this.items) { if (it.opens) it.layer = st.close > 0.5 ? 'shell' : 'solid'; if (!it.quick) this.stand(it, st); } this.pose(n - 1);
   }
   // Everything that turns with the crank, where it is at one of the picture's moments.
   pose(k) {
@@ -377,9 +364,15 @@ export class EngineModel {
   // Take it apart from the outside in, drop new parts in the same way, rock it on its mounts.
   stand(it, st) {
     const { S } = this, m = it.m, o = it.out, e = smooth(st.explode * 1.6 - 0.6 * Math.max(0, 1 - Math.hypot(o[0], o[1], o[2]))); m.set(it.home); m[12] += o[0] * e; m[13] += o[1] * e; m[14] += o[2] * e;
-    if (it.apart && st.open) for (let c = 0; c < 3; c++) m[12 + c] += it.apart[c] * st.open;
+    if (st.open && it.apart) for (let k = 0; k < 3; k++) m[12 + k] += it.apart[k] * st.open;
     if (it.fresh > 0) { const f = smooth(it.fresh) * 0.45, d = it.from; m[12] += d[0] * f; m[13] += d[1] * f; m[14] += d[2] * f; }
     if (st.rock) { const c = Math.cos(st.rock), q = Math.sin(st.rock) * (S[2] || S[0]), z = S[2] ? 2 : 0; for (let k = 0; k < 16; k += 4) { const a = m[k + 1], b = m[k + z]; m[k + 1] = a * c - b * q; m[k + z] = a * q + b * c; } }
+  }
+  // The middle of a part of the engine, where it is now. Of two turbos the first one's counts.
+  anchor(part) {
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], all = this.items.filter((it) => it.part === part && it.layer !== 'glow' && it.layer !== 'gas' && it.bank === this.items.find((q) => q.part === part).bank); if (!all.length) return null;
+    for (const { m, mesh: { box: b } } of all) for (let k = 0; k < 8; k++) for (let r = 0; r < 3; r++) { const v = m[12 + r] + m[r] * b[k & 1 ? 3 : 0] + m[4 + r] * b[k & 2 ? 4 : 1] + m[8 + r] * b[k & 4 ? 5 : 2]; lo[r] = Math.min(lo[r], v); hi[r] = Math.max(hi[r], v); }
+    return lo.map((v, r) => (v + hi[r]) / 2);
   }
   phase(deg, fire) { const a = (deg - fire) % this.cycle; return a < 0 ? a + this.cycle : a; }
   // Something that moves, such as a pulse in a pipe, is drawn as long as the way it has come and that much fainter, as an eye would see it.
@@ -433,6 +426,9 @@ export class EngineModel {
   pop(bank, size) { const n = this.tips.length; for (const t of this.tips) if (t.bank === bank || n === 1 || (n === 2 && Math.random() < 0.5)) { t.life = 1; t.size = Math.max(0.12, size) * 0.42; } }
 }
 // Which choice in Build a part of the exhaust or the intake was made for. Of the pipes, the first belongs to the catalyst, then come the middle and the tail.
-const CHOICE = { cat: 'cat', resonator: 'mid', crossover: 'mid', muffler: 'muffler', can: 'muffler', chamberpipe: 'muffler', tip: 'exit', flame: 'exit', bag: 'exit', neck: 'exit', lip: 'exit', puff: 'exit', filter: 'intake', airbox: 'intake', hose: 'intake', scoop: 'intake' }, ALWAYS = new Set(['hotwheel', 'shaft', 'backplate', 'diverter', 'actuator', 'gate', 'turbine', 'core', 'compressor', 'wheel', 'throttle', 'plate', 'charge', 'blowoff', 'breath']);
+const CHOICE = { cat: 'cat', resonator: 'mid', crossover: 'mid', muffler: 'muffler', can: 'muffler', chamberpipe: 'muffler', tip: 'exit', flame: 'exit', bag: 'exit', neck: 'exit', lip: 'exit', puff: 'exit', filter: 'intake', airbox: 'intake', hose: 'intake', scoop: 'intake' }, ALWAYS = new Set('turbine hotwheel shaft core backplate compressor wheel actuator gate diverter throttle plate charge blowoff breath'.split(' '));
 function madeFor(name, n, p) { return ALWAYS.has(name) ? '' : CHOICE[name] === 'intake' ? p.intake : `${p.metal} ${name === 'pipe' ? [p.cat, p.mid * 10 + p.exit, p.exit][n % 3] : p[CHOICE[name] || 'manifold']}`; }
+// What the walk shows by itself and lets the rest go dim round it. Whatever isn't here belongs to its cylinder, or to the rest of the engine.
+const GROUP = {}; for (const [part, names] of Object.entries({ Train: 'crank camshaft', Manifold: 'header flange log merge join ring stub', Down: 'pipe collector cat resonator crossover chamberpipe tip', Muffler: 'muffler can', Filter: 'hose filter airbox scoop', Air: 'charge throttle plate plenum duct trunk',
+  Cover: 'compressor', Wheel: 'wheel impeller', Core: 'core backplate shaft', Hot: 'turbine', HotWheel: 'hotwheel', Gate: 'actuator gate', Valve: 'diverter blowoff', Case: 'blower', Lobes: 'lobe', Gears: 'gear', Drive: 'snout belt', Bypass: 'bypass' })) for (const n of names.split(' ')) GROUP[n] = part;
 const NOW = [1], ONE = new Float32Array(8), TWO = new Float32Array(8), HOT = new Float32Array(8), COOL = new Float32Array(8);
