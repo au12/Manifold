@@ -1,6 +1,6 @@
 # The engines
 
-Seventy-five, in the order the app lists them. This page is written from `core/garage.hpp` by `npm run build -- --docs`.
+Seventy-nine, in the order the app lists them. This page is written from `core/garage.hpp` by `npm run build -- --docs`.
 
 ## Sixes
 
@@ -44,6 +44,7 @@ Seventy-five, in the order the app lists them. This page is written from `core/g
 | Bugatti Type 35B | 2.3 straight-eight | 1927-1930 | 138 hp | 5,500 | Eight small cylinders in a row, a blower on gears and one straight pipe to the tail. People say it sounds like tearing calico. |
 | BRM Type 15 V16 | 1.5 V16 supercharged | 1950-1955 | 585 hp | 12,000 | Sixteen cylinders of 93 cc and a stub for each. The blower wakes up with the revs: a fifth of the power at 6,000, three quarters at 9,000. |
 | Top Fuel dragster | 500 Hemi on nitro | today | 11000 hp | 8,400 | Nitromethane brings its own oxygen, so it can burn many times the fuel. It still burns as the valve opens: that is the crack, and the flame. |
+| Brabham BT52 BMW | BMW M12/13 1.5 turbo | 1982-1987 | 640 hp | 11,000 | A road car's iron block at 11,000 rpm. Four big, even pulses, one turbo and one short pipe: a hard, clean blare, once the boost has come. |
 
 ## V8
 
@@ -59,6 +60,7 @@ Seventy-five, in the order the app lists them. This page is written from `core/g
 | BMW M3 (E92) | S65B40 | 2007-2013 | 414 hp | 8,300 | Small cylinders, a stiff block and a throttle for each: a cross-plane V8 that wails instead of rumbling. |
 | Ferrari 458 Italia | F136 FB 4.5 | 2009-2015 | 562 hp | 9,000 | Left, right, left, right: each bank is an even four-cylinder, and the two add up to one smooth scream at eight pulses a cycle. |
 | Ferrari F40 | F120A 2.9 | 1987-1992 | 471 hp | 7,800 | A small flat-plane V8 behind two IHI turbos, with almost no silencing. Long lag, then everything at once, wastegates chattering. |
+| Jaguar F-Type SVR | AJ133 5.0 supercharged | 2016-2020 | 567 hp | 6,800 | Four twisted lobes a rotor smooth the blower's whine to a hum. Over it lies the cross-plane crackle, through a thin titanium exhaust with valves. |
 
 ## V10 and up
 
@@ -72,6 +74,8 @@ Seventy-five, in the order the app lists them. This page is written from `core/g
 | Ferrari 812 Superfast | F140 GA 6.5 | 2017-2024 | 789 hp | 8,900 | Overlapping, perfectly even pulses. The only thing left to hear is one rising note, with silk around it. |
 | McLaren F1 | BMW S70/2 6.1 | 1992-1998 | 618 hp | 7,500 | The air intake runs over the driver's head, so the induction is the loudest thing in the car. Switch the mic to Cabin. |
 | Bugatti Chiron | 8.0 W16 | 2016-2022 | 1479 hp | 6,700 | Two narrow banks of eight, each with two turbos. Eight pulses a turn blur into one deep hum, and you hear as much air going in as gas coming out. |
+| Aston Martin V12 Vantage | AM11 5.9 | 2009-2013 | 510 hp | 7,000 | Six cylinders a side, each side an even-firing six with a pipe of its own. You hear the six under the twelve, until the valves open and both howl. |
+| Volkswagen Touareg V10 TDI | 5.0 PD biturbo | 2002-2010 | 309 hp | 4,500 | Ten pump injectors clatter, and a turbo a side whistles. Each bank is a five with its own pipe, so under it lies a five's warble, deep and in stereo. |
 
 ## Boxers
 

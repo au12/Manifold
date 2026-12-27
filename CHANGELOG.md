@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Four new engines, 79 in all,** measured against videos of the real cars:
+  - **Jaguar F-Type SVR.** The supercharged 5.0 V8 with its titanium exhaust. Four twisted lobes a rotor make its blower hum where the Hellcat's screams.
+  - **Aston Martin V12 Vantage** of 2009. Each side is an even-firing six with a pipe of its own, so you hear a six under the twelve.
+  - **Volkswagen Touareg V10 TDI.** The first ten-cylinder diesel here, with a turbo and a five's warble on either side. "Straight pipes" in Build is the loud one.
+  - **Brabham BT52 with the BMW M12/13.** The 1.5 turbo four of the 1983 Formula 1 title: 640 hp, 11,000 rpm, and a wait for boost.
+
+### Changed
+- **The Mercedes C63 AMG** was tuned again after a recording of a real one. It idles lower, its main note stands out more, and "Downpipes and exhaust" in Build is the setup in that recording.
+
 ## v2.5.2 — 2026-12-26
 
 The Ford Focus RS and its 2.3 EcoBoost join the list, which makes 75 engines, and every app now has US spelling.
