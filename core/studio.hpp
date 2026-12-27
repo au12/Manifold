@@ -14,6 +14,7 @@ public:
     std::atomic<bool> tunnel{false};
     std::atomic<double> pace{1.0};               // 1 = real time, 0.02 = fifty times slower
     double carX = -160, carSpeed = 0;            // roadside mic: the car's place along the road, meters
+    static constexpr double HELD = 2e-5;         // slow motion goes down to 0.001. This is for the pages of the walk that are held still: at 1,500 rpm the crank needs five seconds for a degree
     static constexpr double ROAD = 220, OFFSET = 6;
 
     Studio() {
@@ -46,7 +47,7 @@ public:
     void render(Engine& e, float* out, int frames, double fade0 = 1, double fade1 = 1) {
         const int want = mic.load();
         if (heard < 0) heard = want;
-        const double loud = volume.load(), speed = clampd(pace.load(), 0.001, 1.0);
+        const double loud = volume.load(), speed = clampd(pace.load(), HELD, 1.0);
         const bool slow = speed < 0.999, inTunnel = tunnel.load();
         for (int n = 0; n < frames; ++n) {
             // Another microphone is a cut in a film: the old one fades out, then the new one comes in.

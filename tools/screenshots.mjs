@@ -31,7 +31,11 @@ await shot('desktop-apart', { id: 'bmw-435i', act: all(js(() => window.manifold.
 await shot('desktop-quiz', { w: 1280, h: 800, act: press('#tab-quiz', 'text=Easy ten'), wait: 6000 });
 await shot('desktop-engines', { w: 1280, h: 800, id: 'ferrari-458', act: press('#name'), wait: 900 });
 await shot('desktop-settings', { w: 1280, h: 800, workers: 'allow', act: all((p) => p.waitForFunction(() => navigator.serviceWorker.controller), press('#b-settings')), wait: 700 });
-await shot('desktop-tour', { w: 1280, h: 800, act: js(() => { window.manifold.stage.fixed = 0.4; window.manifold.tour.open(4); }), wait: 0, until: () => { const t = window.manifold.tour, a = t.film.angle === null ? -1 : t.film.angle - t.engine.cyl[0].fire; if (!window.held && t.page === 4 && t.o?.[0] < 0.02 && a > 8 && a < 45) { t.still(true); window.held = performance.now(); setTimeout(() => { window.manifold.stage.fixed = 1; }, 2000); } return window.held && performance.now() - window.held > 5000; } });        // held still while it burns. Until then coarser pictures, or a computer without a graphics chip never catches up
+// Held still while it burns. Until then the picture is small, or a computer without a graphics chip never catches up with the walk.
+await shot('desktop-tour', { w: 330, h: 480, act: async (p) => {
+  await p.evaluate(() => new Promise((done) => { const a = window.manifold, t = a.tour, look = () => { const at = t.film.angle; if (t.page === 4 && t.o?.[0] < 0.004 && at > 14 && at < 30) { t.still(true); done(); } else requestAnimationFrame(look); }; a.stage.fixed = 0; a.stage.level = 4; t.open(4); look(); }));
+  await nap(1500); await p.setViewportSize({ width: 1280, height: 800 }); await p.evaluate(() => { window.manifold.stage.fixed = 1; });
+}, wait: 4000 });
 await shot('mobile-drive', { w: 390, h: 844, phone: true, id: 'porsche-gt3', act: all(js(() => window.manifold.setLever(1)), gas(1)), wait: 5200 });
 await shot('mobile-exhaust', { w: 390, h: 844, phone: true, id: 'subaru-sti', act: all((p) => p.click('#b-garage'), gas(0.6)), wait: 4000 });
 await shot('mobile-quiz', { w: 390, h: 844, phone: true, act: all((p) => p.click('#tab-quiz'), (p) => p.click('text=Hard ten')), wait: 5000 });

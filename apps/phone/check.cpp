@@ -249,7 +249,7 @@ static int app() {
     // Your foot takes over, the revs go with it, and the bypass opens. Every switch has something to change and goes back by itself with the page.
     mf_pedals(a, 1, 0); wait(60); const float pushed = s[MF_BOOST], high = s[MF_RPM]; mf_pedals(a, 0, 0); wait(60); OK(pushed > 0.3 && s[MF_BOOST] < 0.05 && s[MF_THROTTLE] < 0.1 && s[MF_RPM] < high - 300 && s[MF_RPM] > 2300, "lifted: %g then %g bar at %g", pushed, s[MF_BOOST], s[MF_RPM]);
     for (int page : {11, 12, 14, 15}) { mf_show(a, page); wait(20); OK(mf_show_switch(a, -1) == 1 && mf_show_switch(a, 1) == 1 && a->flipped, "page %d has a switch", page); wait(10); mf_show(a, page - 1); OK(!a->flipped, "and it goes back"); }
-    mf_show(a, MF_FORCED); OK(mf_show_switch(a, -1) == 0, "nothing to change there"); mf_show(a, MF_LIVE); wait(40); mf_pedals(a, 1, 0); for (int k = 0; k < 90; ++k) { const float* v; run(1 / 60.0); mf_ink(a, MF_SHOW, 360, 420, &v); } OK(s[MF_RPM] > 3500, "the gas is yours: %g", s[MF_RPM]);
+    mf_show(a, MF_FORCED); OK(mf_show_switch(a, -1) == 0, "nothing to change there"); mf_show(a, MF_LIVE); wait(40); mf_pedals(a, 1, 0); wait(90); OK(s[MF_RPM] > 3500, "the gas is yours: %g", s[MF_RPM]);
     // The muffler comes off while it runs, and goes back on.
     OK(mf_show_switch(a, -1) == 1 && !a->flipped, "this car has a muffler to take off"); OK(mf_show_switch(a, 1) == 1 && a->flipped, "off"); wait(20); OK(s[MF_RPM] > 3500, "and it runs on: %g", s[MF_RPM]); OK(mf_show_switch(a, 0) == 1 && !a->flipped, "and on again"); mf_pedals(a, 0, 0);
     // Another engine from the list: the page is about it, it is heard, and what it can't be about is refused.

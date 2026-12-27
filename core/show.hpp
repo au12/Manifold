@@ -85,7 +85,7 @@ public:
         }
         steer(dt); shown += dt; fed -= dt; wait -= dt; if (!frozen) since += dt;
         if (warm > 0) warm -= dt;
-        if (frozen) pace = std::max(STILL, held * std::exp(-dt * 14));
+        if (frozen) pace = std::max(Studio::HELD, held * std::exp(-dt * 14));
         held = pace;
         if (fed <= 0 && own) {
             const bool ready = breath <= 0; if (!ready) { own->set(P_PACE, 1); own->set(P_HOLD, hold); own->set(P_THROTTLE, page >= Turbo ? gasNow : hold > 0); breathe(3); } if ((ready && !mine) || (!ready && breath <= 0)) join(); mine = true;
