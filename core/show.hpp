@@ -52,7 +52,7 @@ public:
     void flip() { if (!own || page < Turbo) return; own->set(P_MIC, mic(page)); own->set(P_ALONE, alone(page, switched)); if (page <= Lift) { own->set(P_BOV, static_cast<int>(valve(which, page == Lift && switched))); own->retune(); } }
     void close() { own.reset(); news.clear(); bits.clear(); page = -1; }
     // The latest from the engine that is heard: Host::INSIDE numbers. A new one runs in real time for a moment, until its cylinders breathe as they would, and slows down before your eyes and ears.
-    void feed(const float* in) { if (static_cast<int>(in[29]) != which) return; heardOnce = true; wait = 0; if (fed <= 0) { warm = page == Turbo ? 1.6 : page >= Turbo ? 0.4 : page < 0 || slowly(page) ? 0.7 : 0; news.clear(); } fed = 0.5; push(in); mine = false; if (!sized && warm <= 0) { sized = true; measure(in); } }
+    void feed(const float* in) { if (static_cast<int>(in[29]) != which) return; heardOnce = true; wait = 0; if (fed <= 0) { warm = page < 0 || slowly(page) ? 0.7 : 0; news.clear(); } fed = 0.5; push(in); mine = false; if (!sized && warm <= 0) { sized = true; measure(in); } }
     // What that engine should do now: how slow, held at how many rpm (0: it is free), and whether it is to be heard.
     double wantPace() const { return warm > 0 ? 1 : pace; }
     double wantHold() const { return warm > 0 ? page >= Turbo ? steadyRpm(page) : slow() : hold; }
@@ -63,7 +63,7 @@ public:
     void draw(int to, double dt, double w, double h) {
         v.clear(); U = clampd(std::min(w / 560, h / 560), std::min(w, h) < 200 ? 0.85 : 1, 1.6); w /= U; h /= U; W = w; H = h; dt = clampd(dt, 0, 0.1); time += dt;
         if (to != page) {                                               // from real time into slow motion: the throttle opens first, because slowed down it would take minutes, and then you hear and see the engine slow down
-            if (slowly(to) && !slowly(page) && page >= 0 && fed > 0) { warm = to == Turbo ? 1.6 : 0.7; pace = 1; }
+            if (slowly(to) && !slowly(page) && page >= 0 && fed > 0) { warm = 0.7; pace = 1; }
             if (page == Title && !slowly(to)) pace = 1;
             page = to; since = 0; bits.clear(); rings.clear(); note.clear(); top = 0; past.clear(); most2 = topTurns = let = still = 0; yoursNow = switched = false; foot = 0; flip();
         }
@@ -134,7 +134,7 @@ public:
             case 97: return "The crankshaft drives two rotors by belt. Their lobes carry air around the housing and push in more than the engine can swallow, so pressure builds. No lag, but boost grows with the revs, and turning the rotors costs power.";
             case 98: case 106: case 114: return "Supercharger " + std::to_string(page - Lift) + " of 3 \xC2\xB7 " + s.name;
             case 104: return "Why it whines";
-            case 105: return "Roots rotors carry air, they don't squeeze it. As each pocket opens, the boost beyond bursts back in: one pulse, " + std::to_string(s.rotors.pockets) + " per turn. The clock speeds up and the pulses become a whine. Then the revs rise, and it climbs.";
+            case 105: return "Roots rotors carry air, they don't squeeze it. As each pocket opens, the boost beyond bursts back in: " + std::to_string(s.rotors.pockets) + " pulses per turn. Slow the clock and you can count them. At full speed they are a whine, and it climbs with the revs.";
             case 110: case 117: return "Supercharger only";
             case 112: return "Lift, and it hushes";
             case 113: return "Off the gas, vacuum opens a bypass valve and the air goes round in a circle. The rotors spin as fast as before, but no pressure bursts back into the pockets, so the whine fades. No recording did that, only math.";
@@ -151,8 +151,14 @@ private:
     std::unique_ptr<Host> own; std::vector<std::array<float, N>> news; std::vector<Bit> bits; float mail[N]{}; std::array<float, N> now{};
     int which = 0, page = -1, count = 4; double W = 0, H = 0, U = 1, time = 0, since = 0, fed = 0, rest = 0, at = 0, after = 0, was = 0, moved = 0, warm = 0, pace = 1, hold = 0, load = 0, shown = 0, front = 9, zoom = 0, near = 1, full = 60; uint32_t dice = 2463534242u;
     const EngineSpec& spec() const { return garage()[which]; }
-    static bool slowly(int p) { return p == Title || (p >= Intake && p <= Note) || p == Turbo || p == Blower || p == Whine; }
-    double steadyRpm(int p) const { return std::min(p == Turbo ? 3500.0 : p == Spool ? 2600.0 : p == Lift ? 3500.0 : p == Blower ? 3000.0 : p == Whine ? 1500.0 : 4000.0, 0.8 * spec().redline); }
+    static bool slowly(int p) { return p == Title || (p >= Intake && p <= Note); }
+    // Boost is heard in motion, as in a car: on these pages the revs climb while there is a foot on the gas and fall when it lifts, between these two. At one speed a whistle and a whine are just a beep.
+    double steadyRpm(int p) const { return std::min(p == Turbo ? 1900.0 : p == Spool ? 1900.0 : p == Lift ? 2600.0 : p == Blower ? 1600.0 : p == Whine ? 1500.0 : 2400.0, 0.4 * spec().redline); }
+    double highRpm(int p) const { return std::min(p == Turbo ? 4000.0 : p == Spool ? 4200.0 : p == Lift ? 4400.0 : p == Blower ? 4200.0 : p == Whine ? 6000.0 : 5200.0, 0.85 * spec().redline); }
+    void drive(double dt, double up) {
+        const double low = steadyRpm(page), high = highRpm(page); if (hold <= 0) hold = clampd(now[2], low, high); if (gasNow > 0.05 && hold < high) hold = std::min(high, hold + (high - low) / up * gasNow * dt); else { const double to = gasNow > 0.05 ? high : low; hold += (to - hold) * (1 - std::exp(-dt / 0.9)); }
+    }
+    double look() const { return page == Turbo ? 1 / 400.0 : page == Blower ? 1 / 300.0 : now[24]; }         // how slow the wheels are drawn: two pages show them as a timing light would, while the sound stays as it is
     double slow() const { return std::min(1500.0, 0.9 * spec().redline); }
     double fast() const { return std::min(3000.0, 0.9 * spec().redline); }
     double roll() { dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5; return dice / 4294967296.0; }
@@ -206,9 +212,9 @@ private:
             case Combustion: from = mod(now[12], 720) - 10; to = 720 + s.evo; rate = after > 640 || after < 42 ? 18 : 18 + 40 * smooth01((after - 42) / 40); break; case Exhaust: from = s.evo - 10; to = s.evc; rate = 48; break; case Pipe: from = s.evo - 16; to = 420; rate = 36; break;
             case Note: if (warm > 0 || wait > 0) { since = 0; hold = slow(); pace = 1; return; } hold = since < 13 ? slow() : slow() * std::pow(fast() / slow(), clampd((since - 13) / 3, 0, 1)); { const double want = std::exp(std::log(1 / 25.0) * (1 - clampd((since - 3.5) / 7, 0, 1))); pace = since < 0.6 ? pace + (want - pace) * (1 - std::exp(-dt * 8)) : want; } return;
             // Boost. The two that show how it is built run slowly, the others in real time, with a foot on the gas that comes and goes until yours takes over.
-            case Turbo: case Blower: { const double want = page == Turbo ? 1 / 400.0 : 1 / 300.0; hold = steadyRpm(page); gasNow = 1; near = 1; if (warm > 0 || wait > 0) pace = 1; else pace = std::max(want, pace * std::exp(-dt * 4)); return; }
-            case Whine: { gasNow = 1; if (warm > 0 || wait > 0) since = 0; const double t = since - 9.5, low = steadyRpm(page), high = std::min(6000.0, 0.88 * s.redline); hold = t < 0 ? low : low * std::pow(high / low, 0.5 - 0.5 * std::cos(PI * std::min(t / 4.0, 1 + mod(t - 4, 9) / 4.5))); const double want = std::exp(std::log(1 / 150.0) * (1 - clampd((since - 1.5) / 6.5, 0, 1))); pace = warm > 0 || wait > 0 ? 1 : since < 1 ? pace + (want - pace) * (1 - std::exp(-dt * 8)) : want; return; }
-            case Spool: case Lift: case Bypass: { quicken(dt); hold = steadyRpm(page); const double on = page == Spool ? 4.0 : 2.6, off = page == Spool ? 2.4 : 2.6, t = mod(since - (page == Spool ? 0.8 : 0), on + off); gasNow = yoursNow ? foot : (page == Spool && since < 0.8) || t > on ? 0 : 1; return; }
+            // First the whine as it is, then the clock slows down until the pockets can be counted, comes back, and the revs climb.
+            case Whine: { gasNow = 1; if (warm > 0 || wait > 0) since = 0; const double t = since - 10, low = steadyRpm(page), high = highRpm(page), slowest = std::log(1 / 16.0), to = t < 0 ? low : low * std::pow(high / low, 0.5 - 0.5 * std::cos(PI * std::min(t / 4.0, 1 + mod(t - 4, 9) / 4.5))); if (hold <= 0) hold = low; hold += (to - hold) * (1 - std::exp(-dt / 0.15)); if (since < 1) quicken(dt); else pace = std::exp(slowest * (smooth01((since - 1.0) / 1.8) - smooth01((since - 4.2) / 5.0))); return; }
+            case Turbo: case Blower: case Spool: case Lift: case Bypass: { quicken(dt); const bool calm = page == Turbo || page == Blower; const double on = calm ? 5.0 : page == Spool ? 4.0 : 2.6, off = calm || page == Spool ? 2.4 : 2.6, before = page == Spool ? 0.8 : 0.3, t = mod(since - before, on + off); gasNow = yoursNow ? foot : since < before || t > on ? 0 : calm ? 0.8 : 1; drive(dt, on); return; }
             default: quicken(dt); hold = 0; return;
         }
         const double x = mod(after - from, 720), len = to - from, in = x < len ? 1 : std::max(clampd(1 - (720 - x) / 130, 0, 1), clampd(1 - (x - len) / 40, 0, 1)); hold = slow(); near = page == Title ? 1 : smooth01((in - 0.55) / 0.35);      // brakes early: the news is a little late
@@ -528,6 +534,7 @@ private:
     void speed() {
         told += (std::log(1 / std::max(now[24], 0.002f)) - told) * 0.12; const double n = std::exp(told), r = n > 100 ? 50 : n > 20 ? 10 : 1; std::string t = n < 1.5 ? "real time" : fixed(std::max(2.0, std::round(n / r) * r), 0) + " times slower"; if (page >= Intake && page <= Exhaust && near < 0.3 && pace < 0.12) t = "skipping ahead";
         if (page >= Intake && page <= Pipe && W > 380) t = fixed(std::round(hold), 0) + " rpm, full throttle, " + t;
+        if (page == Turbo || page == Blower) t = "you hear it in real time, the picture is " + fixed(1 / look(), 0) + " times slower";
         if (page > Turbo && pedal(page) && !yoursNow && W > 330 && (W < H * 1.05 || W > 760)) t += ", and the gas works by itself until you press it";
         words(t, 8, 14, 13, -1, SOFT);
     }
@@ -541,11 +548,11 @@ private:
     double forced(int i) const { return now[Host::BOOST_AT + i]; }
     double share() const { return clampd(forced(3) * 1.8, 0, 1.2); }        // of the most air this engine moves
     void remember(double dt) {
-        const double slowed = now[24]; wheelAt = mod(wheelAt + forced(1) * slowed * dt, 1); crankAt = mod(crankAt + now[2] / 60 * slowed * dt, 1);
-        const double go = slowed < 0.5 ? 0.55 : 1.5; airAt += dt * go * share(); fireAt += dt * go * (0.15 + share()) * (slowed < 0.5 ? 0.35 + 1.3 * pulse() : 1); roundAt += dt * 1.3 * (1 - forced(5));
+        const double slowed = look(); wheelAt = mod(wheelAt + forced(1) * slowed * dt, 1); crankAt = mod(crankAt + now[2] / 60 * slowed * dt, 1);
+        const double go = slowed < 0.5 ? 0.55 : 1.5; airAt += dt * go * share(); fireAt += dt * go * (0.15 + share()) * (slowed < 0.5 ? 0.35 + 1.3 * swell : 1); roundAt += dt * 1.3 * (1 - forced(5));
         let = std::max(forced(4), let * std::exp(-dt / (own && valve(which, page == Lift && switched) == Valve::Flutter ? 0.03 : 0.35)));      // over in a moment, so what is drawn lets go a little later, like the needle of a meter; a flutter has to be seen
         ventAt += dt * 1.6 * clampd(let * 2, 0, 1); burns += (smooth01((scope(0, 15) / std::max(scope(0, 705), 0.5) - 1.05) / 0.3) - burns) * (1 - std::exp(-dt * 8));      // off the gas the fuel is cut, and then a cylinder has no more pressure after its top than before
-        swell += (pulse() - swell) * (1 - std::exp(-dt * (slowed < 0.02 ? 30 : 3)));
+        swell += (pulse() - swell) * (1 - std::exp(-dt * (now[24] < 0.02 ? 30 : 3)));
         past.push_back({time, now[22], now[19], page == Whine ? forced(1) * slowed : forced(1), forced(7)}); size_t old = 0; while (old < past.size() && past[old].t < time - 7) ++old; past.erase(past.begin(), past.begin() + static_cast<std::ptrdiff_t>(old));
     }
     // The pressure of all cylinders together where the headers meet, just before the turbine.
@@ -589,7 +596,7 @@ private:
         const int n = std::min(count, 6); const Pt a = P(x0, y0), b = P(x1, y1); const double gap = 4, h = b.y - a.y, w = std::min((b.x - a.x - gap * (n - 1)) / n, h / (bored() + 0.62)), X = (a.x + b.x - w * n - gap * (n - 1)) / 2, each = now[2] / 120 * now[24], steady = smooth01((each - 1.5) / 2.5), blur = smooth01((moved > 0 ? moved - 25 : 0) / 60) * (each > 4 ? 1 : 0);
         std::vector<int> row(count); for (int i = 0; i < count; ++i) row[i] = i; std::sort(row.begin(), row.end(), [&](int p, int q) { return spec().order.empty() ? p < q : spec().order[p] < spec().order[q]; }); for (int j = 0; j < n; ++j) pot(row[j], X + j * (w + gap), a.y, w, std::min(h, w * (bored() + 0.62)), steady, blur);
     }
-    double blurred(double perFrame) const { return smooth01((forced(1) * now[24] / 60 * perFrame - 0.25) / 0.35); }        // of what turns, when a picture spans this many of its parts
+    double blurred(double perFrame) const { return smooth01((forced(1) * look() / 60 * perFrame - 0.25) / 0.35); }        // of what turns, when a picture spans this many of its parts
     void wheel(double x, double y, double R, int blades, bool split, double bend, Rgb c) {
         const double b = blurred(blades); shape(ring(x, y, R), FLOOR); if (b > 0) for (int i = 0; i < 3; ++i) shape(ring(x, y, R * (1 - 0.22 * i)), c, 0.13 * b);
         if (b < 1) for (int i = 0; i < blades * 2; i += split ? 1 : 2) { const double a0 = 2 * PI * (wheelAt + i / (2.0 * blades)); std::vector<Pt> l; for (int j = 0; j <= 6; ++j) { const double t = j / 6.0, r = R * mix(i % 2 ? 0.50 : 0.26, 0.96, t), a = a0 + bend * t * t; l.push_back(P(x + std::cos(a) * r, y + std::sin(a) * r)); } line(l, std::max(1.5, k * (i % 2 ? 0.014 : 0.022)), c, (i % 2 ? 0.7 : 1) * (1 - b)); }

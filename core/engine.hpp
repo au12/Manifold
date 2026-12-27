@@ -281,6 +281,7 @@ public:
         return {wheel ? spinning() : 0, wheel ? spinning() * topSpin : omega / (2 * PI) * ratio, wheel ? phTurbo[0] : phBlower, clampd(exFlow / rushRef, 0, 1.2), ventNow(), wheel ? 1 : shut, (wheel ? pPlenum : suck) * 1e-5, std::sqrt(singing), wheel ? 1 : ratio};
     }
     bool alone = false;                              // hear only that
+    double unheard = 0;                              // how loud the rest would have been under the hood. The recorder's level control still goes by it, or a lone whistle would be turned up until it is as loud as the whole engine
     // An oscilloscope that runs by the crank instead of the clock: what one cycle looks like at the valve of cylinder 1, at the end of its header and at the tailpipe.
     static constexpr int SCOPE = 180;
     bool  watched = false;
@@ -339,13 +340,14 @@ public:
     double road = 0;             // tires and wind, a fifth microphone signal written by step()
     double puff = 0;             // what the blow-off valve lets into the open, for the microphones to pick up
     bool   inCabin = false;      // set by the microphone: inside a car the hiss stays steady at any load
+    bool   inBay = false;        // and this one too
 
     // One simulation step. Fills the exhaust (stereo), intake and mechanical signals.
     void step(double& exL, double& exR, double& in, double& mech) {
         pedals();
         gearbox();
         controls();
-        if (holdRpm && holdAt > 0) { omega += (holdAt - omega) * std::min(1.0, DT * haste / 0.08); turning = omega * 60 / (2 * PI); }
+        if (holdRpm && holdAt > 0) { omega += (holdAt - omega) * std::min(1.0, DT * haste / 0.05); turning = omega * 60 / (2 * PI); }
         const double dTheta = omega * DT;                               // crank radians this step
         thetaDeg += dTheta * (180 / PI);
         if (thetaDeg >= cycle) thetaDeg -= cycle;
@@ -381,14 +383,15 @@ public:
         const double coast = lagging ? 1 : std::max(0.3, std::min(1.0, banged));
         hush += ((overrun && !plain ? coast : 1) - hush) * DT * (thrLP > 0.05 || coast > hush ? 60 : 3);
         exL *= hush * gEx * spec.exLevel; exR *= hush * gEx * spec.exLevel;
-        const double song = blowerSound(), sung = box2.lp(box1.lp(song));
+        const double song = blowerSound(), sung = box2.lp(box1.lp(song)) * (!inBay || !watched ? 1 : spec.blown == Blown::Turbo ? 0.70 : 0.42);      // in the walk the microphone hangs over the block and not in front of the air filter, or the engine would drown: the Mini's whine is 10 dB louder than it there
         in = in * gIn * spec.inLevel * airbox + sung;
         if (spec.blown == Blown::Turbo) { exL += song * outlet; exR += song * outlet; }        // with little in its way, the turbine is heard out of the tailpipe too
         if (spec.propeller) { double p = propSound(); exL += p; exR += p; }
         if (alone || solo > 0) {                                          // the walk through the sound: the engine itself steps back, and the turbo or the supercharger is left
             solo = clampd(solo + (alone ? DT : -DT) * haste / 0.4, 0, 1); const double rest = 1 - smooth01(solo), out = spec.blown == Blown::Turbo ? song * outlet : 0;
+            const double less = (1 - rest) * earLow.hp(1.5 * (in - sung) + 1.6 * mech + 0.3 * road + 0.29 * (exL + exR - 2 * out)); unheard += (less * less - unheard) * DT / 0.01;
             exL = out + (exL - out) * rest; exR = out + (exR - out) * rest; in = sung + (in - sung) * rest; mech *= rest; road *= rest;
-        }
+        } else unheard = 0;
         if (watched) singing += (sung * sung - singing) * DT / 0.04;
         // Switched off and stopped: leftover pressure waves and the wind of a rolling car fade out.
         still = clampd(still + DT * (ignition || omega > 1 ? 10 : -1), 0, 1);
@@ -430,7 +433,7 @@ private:
     std::vector<Header>   headers;
     std::vector<Bank>     banks;
     Pipe duct;
-    OnePole ductTip, inNoise, box1, box2;
+    OnePole ductTip, inNoise, box1, box2, earLow;
     double turbine = 1;                                                  // turbo size against the factory one
     double airbox = 1, outlet = 0, chargeT = 315;                                   // how much intake sound gets out; charge temperature, K
     Rng rng;
@@ -566,7 +569,7 @@ private:
         if (spec.pumpInjector) { head.bandpass(690, 1.1, SR); needle.bandpass(2150, 1.4, SR); }
         wobble.set(12); housing.bandpass(1000, 1.0, SR); tickLp.set(5500); knockHp.set(700); mechLp.set(9000); ringLp1.set(1000); ringLp2.set(1000);
         kOpen = lpCoef(25); kClose = lpCoef(spec.shiftTime < 0.1 ? 18 : 11);
-        jetHp.set(1200); propLp.set(700); propHp.set(60);
+        jetHp.set(1200); earLow.set(170); propLp.set(700); propHp.set(60);
         roadLp.set(260); tread.bandpass(800, 0.7, SR); windLp.set(900); windHp.set(250); scrubLp.set(2600);
         sway.set(2.5); soft.set(2600); wet.set(3500); cheeks.bandpass(250, 1.1, SR);
         sq1.bandpass(815, 14, SR); sq2.bandpass(1240, 11, SR);
@@ -575,7 +578,7 @@ private:
             Rng luck; luck.s += static_cast<uint32_t>(spec.hp * 7 + spec.liters * 1000);             // every wheel and every pair of rotors has its own small faults
             if (spec.blown == Blown::Turbo || spec.rotors.type == Rotors::Wheel) { const int blades = spec.blown == Blown::Turbo ? 6 : spec.rotors.pockets; sing = wheelTurn(blades, false, luck); saw = wheelTurn(blades, true, luck); tuneWhistle(); }
             else song = rotorTurn(spec.rotors, luck);
-            snout.init(0.35 + 0.6 * spec.ductLen, 3e-3, 345, 1.19, 6000, 0.95, 0);
+            snout.init(0.35 + 0.6 * spec.ductLen, 3e-3, 345, 1.19, spec.blown == Blown::Turbo ? 1500 : 6000, 0.95, 0);      // the foam and the rubber on a turbo's side of the filter eat the treble, or its rush would ring like a tin tube
         }
         const double perCycle = spec.kind == Kind::TwoStroke ? 2 : 1;
         const double shown = spec.liters * (spec.kind == Kind::Rotary ? 2 : 1);
@@ -1611,7 +1614,7 @@ private:
     double blowerSound() {
         if (muteExtras || spec.blown == Blown::None) return 0;
         wob += 0.0006 * (rng.bi() - wob); gust += 0.0012 * (rng.bi() - gust);
-        double y = 0;
+        double y = 0, rush1 = 0;
         if (spec.blown == Blown::Turbo) {
             // Every pulse of the exhaust gives the turbine a little push.
             const double push = clampd((banks[0].join - banks[0].steady) / 3e4, -1, 1) * 0.004;
@@ -1628,16 +1631,19 @@ private:
             const double turns = omega / (2 * PI) * spec.rotors.ratio * pulley();
             phBlower += turns * (1 + 0.004 * wob) * DT; phBlower -= std::floor(phBlower);
             const double r = clampd(rpm() / stock.redline, 0, 1.2), load = boost / std::max(0.2e5, stock.boostBar * 1e5);
-            const double lvl = (0.05 + 0.95 * std::pow(clampd(load, 0, 3), 0.8)) * std::pow(r, 0.8) * (1 + 1.2 * gust);
+            // How hard it bursts back is the pressure at that moment, and every cylinder that breathes in takes a bite out of it. The belt is never quite steady either.
+            const double bite = clampd((pPlenum - suck) / std::max(0.2e5, boost), -0.5, 0.5);
+            const double lvl = (0.05 + 0.95 * std::pow(clampd(load, 0, 3), 0.8)) * std::pow(r, 0.8) * (1 + 10 * gust + bite);
             y = song(phBlower) * lvl * 0.60 * spec.whistle;
-            // The air that is on its way round when the bypass opens, and the rush of what goes in.
-            y += (hiss.run(rng.bi(), 900 + 2600 * r, 0.9) * (0.5 * load * r + 2.2 * (1 - shut) * shut * r)) * 0.35;
+            // What bursts back is a jet through a gap that has only just opened, so each pocket brings a puff of rush along with its note. And there is the air on its way round when the bypass opens.
+            const double pocket = phBlower * spec.rotors.pockets, puffed = 0.35 + 2.6 * std::exp(-4 * (pocket - std::floor(pocket)));
+            rush1 = hiss.run(rng.bi(), 900 + 2600 * r, 0.9) * (1.8 * puffed * lvl * spec.whistle * smooth01(load * 2) + 0.77 * (1 - shut) * shut * r);
         }
         // It leaves through the pipe to the air filter, which answers to some notes more than to others, so the whine changes color as it climbs.
         snout.arrive(1.0);
         const double back = -0.45 * snout.outF;
         snout.send(y + 0.45 * snout.outB, back);
-        return 0.75 * y + 0.50 * snout.outF;
+        return 0.75 * y + 0.50 * snout.outF + 0.9 * rush1;
     }
     // What the blow-off valve lets out. hunts: how often a second it nearly shuts, if it is one that flutters, and how much slower that gets as the pressure falls.
     void letGo(double hunts, double slower) {
@@ -1649,7 +1655,7 @@ private:
         const double p = ventNow(), first = std::exp(-vented() * 16);
         jetLp += (0.45 + 0.40 * p) * (n - jetLp);
         // A factory blow-off lets the air back into the intake, so less of it gets out.
-        const double heard = parts.intake || spec.vents || spec.bov != stock.bov ? 3.2 : 0.6;
+        const double heard = parts.intake || spec.vents || spec.bov != stock.bov || inBay ? 3.2 : 0.6;      // but under the hood you are next to it
         puff = (jetHp.hp(jetLp) * (0.55 + 0.45 * first) + 0.8 * plume.run(n, 2200 + 4400 * p, 0.35)) * p * std::pow(bovGust, 0.6) * heard * (spec.bov == Valve::Flutter ? 1.4 : 1);
     }
     // A compressor wheel: spin is 1 at full boost, top the turns a second it makes there, flow 1 at full power.
@@ -1657,10 +1663,12 @@ private:
         double y = 0;
         const double speed = tipMach * spin, shocks = smooth01((speed - 1.2) / 0.3);
         const double lvl = std::pow(spin, 1.2) * (0.7 + 0.3 * thr) * (0.6 + 0.4 * std::min(1.0, 1.3 * flow)) * spec.whistle * 0.55 / std::sqrt(spec.turbos);
+        // The wastegate holds the boost, but it is a flap on a spring in a storm of pulses: it hunts, about twice a second, and the wheel with it.
+        gate1 += 2 * PI * 2 * DT * (rng.bi() - gate1); gate2 += 2 * PI * 2 * DT * (gate1 - gate2); const double hunt = spec.blown == Blown::Turbo ? 3.6 * gate2 * smooth01((spin - 0.5) * 3) : 0;
         drift += 0.00002 * (rng.bi() - drift);      // two turbos share the work, but never quite evenly: they slide past each other, about 0.15 % apart
         for (int k = 0; k < spec.turbos; ++k) {
-            phTurbo[k] += spin * top * (1 + 0.8 * drift * k + 0.05 * wob * (1 - k) + push) * DT; phTurbo[k] -= std::floor(phTurbo[k]);
-            y += (sing(phTurbo[k]) * (1 - shocks) + saw(phTurbo[k]) * shocks) * lvl * (1 + (k ? -2.5 : 2.5) * gust);
+            phTurbo[k] += spin * top * (1 + 0.8 * drift * k + 0.05 * wob * (1 - k) + push + hunt) * DT; phTurbo[k] -= std::floor(phTurbo[k]);
+            y += (sing(phTurbo[k]) * (1 - shocks) + saw(phTurbo[k]) * shocks) * lvl * (1 + (k ? -6 : 6) * gust);
         }
         // Air torn off at the blade tips: a rush whose pitch climbs with the wheel. Loudest when there is much boost and little flow yet,
         // the moment you step on it.
@@ -1677,7 +1685,7 @@ private:
         tipMach = rim / 346; topSpin = rim / (PI * wheelDia()); throws = std::pow(1 + spec.boostBar, 1 / 3.5) - 1;
     }
     Turn sing, saw, song; Sweep hiss, plume; double jetLp = 0; OnePole jetHp; Pipe snout;
-    double gust = 0, drift = 0, topSpin = 2000, tipMach = 1, throws = 0;       // throws: how much the wheel of a supercharger heats what it packs, at full boost
+    double gust = 0, drift = 0, gate1 = 0, gate2 = 0, topSpin = 2000, tipMach = 1, throws = 0;       // throws: how much the wheel of a supercharger heats what it packs, at full boost
     double propSound() {
         if (muteExtras) return 0;
         const double n = rpm() / spec.redline;

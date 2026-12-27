@@ -51,7 +51,7 @@ public:
         for (int n = 0; n < frames; ++n) {
             // Another microphone is a cut in a film: the old one fades out, then the new one comes in.
             if (want == heard) cut = std::min(1.0, cut + 1 / 480.0); else if ((cut -= 1 / 240.0) <= 0) listen(want);
-            const int m = heard; e.inCabin = m == static_cast<int>(Mic::Cabin);
+            const int m = heard; e.inCabin = m == static_cast<int>(Mic::Cabin); e.inBay = m == static_cast<int>(Mic::EngineBay);
             double s[6];
             if (!slow) { record(e, s); for (int q = 0; q < 6; ++q) { t0[q] = t1[q]; t1[q] = s[q]; } tapeAt = 0; }
             else {                                                              // play the tape slower than it is recorded
@@ -114,7 +114,7 @@ public:
             // A recorder's level control: it halves the steps, in decibels, so idle stays audible and full throttle still hits
             // hard. It listens as an ear does, less to the bass, and it is too slow to follow single pulses, which would make
             // them pump. The roadside mic keeps its distance: there the control is slower and gentler still.
-            const double hL = ear[0].hp(L), hR = ear[1].hp(R), pk = 0.5 * (hL * hL + hR * hR) + 0.06 * (L * L + R * R);
+            const double hL = ear[0].hp(L), hR = ear[1].hp(R), pk = 0.5 * (hL * hL + hR * hR) + 0.06 * (L * L + R * R) + e.unheard * deep * deep * speed;
             env += (pk > env ? 0.00035 : (m == 3 ? 0.00002 : 0.00005)) * (pk - env);
             const double lvl = std::sqrt(env) + 1e-4;
             // 1 is a factory car near its redline. Loud builds get louder than that, but less and less, or peaks would be flattened.
