@@ -21,7 +21,7 @@ export class EngineModel {
     this.r = renderer; this.spec = spec; this.items = []; this.meshes = []; this.exhaustItems = []; this.tips = []; this.wheels = []; if (!this.size) this.ways = null; this.line = [];
     this.turning = []; this.pistons = []; this.gas = []; this.valves = []; this.wankel = []; this.port = []; this.place = [];
     this.pulse = spec.cyl.map(() => new Float32Array(8)); this.suck = spec.cyl.map(() => new Float32Array(8)); this.flash = spec.cyl.map(() => 0);
-    this.cycle = spec.kind === 'two-stroke' ? 360 : spec.kind === 'rotary' ? 1080 : 720; this.run = this.more = this.time = this.spool = this.whirl = 0; this.gain = 1;
+    this.cycle = spec.kind === 'two-stroke' ? 360 : spec.kind === 'rotary' ? 1080 : 720; this.run = this.more = this.time = this.spool = this.whirl = this.near = 0; this.gain = 1;
     if (spec.kind === 'rotary') this.rotary(); else this.build();
     this.engineLow = this.low; this.fires = this.gas[0].tip ? this.gas.map((q) => mad(q.tip, q.c.u, -this.B * 0.4)) : [[0, 0, 0]];      // where the fire is, in every cylinder
   }
@@ -78,6 +78,7 @@ export class EngineModel {
     this.ends();
     if (radial) this.breathers(); else if (!s.flap) this.inlet();
     if (s.blown === 'roots' && !s.propeller) { if (s.wheel) this.scroll(); else this.blower(); }
+    this.near = (this.place.find((c) => c.sign > 0) || this.place[0]).bank;
     this.port = this.place.map((c) => ({ p: tight ? this.head(c, D + B * 0.217, this.face) : this.by(c, D + B * (two ? -0.34 : s.train === 2 ? -0.26 : 0.217), this.face, s.train === 2 ? B * 0.235 : 0), d: c.hx, c }));
     fitGas(this);
   }
@@ -368,9 +369,9 @@ export class EngineModel {
     if (it.fresh > 0) { const f = smooth(it.fresh) * 0.45, d = it.from; m[12] += d[0] * f; m[13] += d[1] * f; m[14] += d[2] * f; }
     if (st.rock) { const c = Math.cos(st.rock), q = Math.sin(st.rock) * (S[2] || S[0]), z = S[2] ? 2 : 0; for (let k = 0; k < 16; k += 4) { const a = m[k + 1], b = m[k + z]; m[k + 1] = a * c - b * q; m[k + z] = a * q + b * c; } }
   }
-  // The middle of a part of the engine, where it is now. Of two turbos the first one's counts.
+  // The middle of a part of the engine, where it is now. Of two, such as turbos, the one on your side counts.
   anchor(part) {
-    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], all = this.items.filter((it) => it.part === part && it.layer !== 'glow' && it.layer !== 'gas' && it.bank === this.items.find((q) => q.part === part).bank); if (!all.length) return null;
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], all = this.items.filter((it) => it.part === part && it.layer !== 'glow' && it.layer !== 'gas' && (it.bank ?? this.near) === this.near); if (!all.length) return null;
     for (const { m, mesh: { box: b } } of all) for (let k = 0; k < 8; k++) for (let r = 0; r < 3; r++) { const v = m[12 + r] + m[r] * b[k & 1 ? 3 : 0] + m[4 + r] * b[k & 2 ? 4 : 1] + m[8 + r] * b[k & 4 ? 5 : 2]; lo[r] = Math.min(lo[r], v); hi[r] = Math.max(hi[r], v); }
     return lo.map((v, r) => (v + hi[r]) / 2);
   }

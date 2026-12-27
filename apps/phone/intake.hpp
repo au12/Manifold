@@ -24,10 +24,10 @@ public:
         }
         Geo g; m.waves.push_back(std::make_unique<Wave>()); m.boost = m.waves.back().get(); m.boost->fill(0);
         for (auto& c : m.cold) {                                                         // from each compressor, round the end of the engine, to the throttle
-            const bool own = c.fly.has_value(), round = front && !own; const bool alone = &c == &m.cold[0]; const double x = round ? std::min(P.x - B * 0.34, -(m.length + B * 0.30)) : c.out.x; const V3 a = mad(c.out, c.d, B * 0.26), meet{x, P.y, P.z}, e = mad(c.mouth, c.axis, -B * 0.22);
-            const Points way = round ? Points{c.out, a, {x, a.y, a.z}, meet, P} : len(meet - P) > B * 0.01 ? Points{c.out, a, meet, P} : Points{c.out, P}; g.pipe(way, B * 0.165, B * 0.30, 16); if (alone && !m.ways.air.empty()) { Points all = m.ways.air; all.insert(all.end(), way.begin() + 1, way.end()); all.push_back(mad(P, d, -length - B * 0.4)); m.ways.air = spread(all, B * 0.12); }
+            const bool own = c.fly.has_value(), round = front && !own; const double x = round ? std::min(P.x - B * 0.34, -(m.length + B * 0.30)) : c.out.x; const V3 a = mad(c.out, c.d, B * 0.26), meet{x, P.y, P.z}, e = mad(c.mouth, c.axis, -B * 0.22);
+            const Points way = round ? Points{c.out, a, {x, a.y, a.z}, meet, P} : len(meet - P) > B * 0.01 ? Points{c.out, a, meet, P} : Points{c.out, P}; g.pipe(way, B * 0.165, B * 0.30, 16); if (c.shown) { Points all = m.ways.air; all.insert(all.end(), way.begin() + 1, way.end()); all.push_back(mad(P, d, -length - B * 0.4)); m.ways.air = spread(all, B * 0.12); }
             if (c.valve.it) breath(c.valve.it, c.valve.p, c.valve.d); else if (s.bov && own) blowoff(mix(c.out, P, 0.5), m.S * -1, m.A);
-            if (c.room) { const V3 from = std::fabs(e.z) > B * 0.5 ? Z * (e.z > 0 ? 1 : -1) : Y; Item* hose = put("hose", Geo().pipe({c.mouth, e}, c.r, B, 20), Body::here(), Style().shell().from(from)); Item* box = filter(e, c.axis * -1, m.S, from); if (own) hose->out = box->out = *c.fly; hose->apart = box->apart = c.apart; }
+            if (c.room) { const V3 from = std::fabs(e.z) > B * 0.5 ? Z * (e.z > 0 ? 1 : -1) : Y; Item* hose = put("hose", Geo().pipe({c.mouth, e}, c.r, B, 20), Body::here(), Style().shell().from(from)); Item* box = filter(e, c.axis * -1, m.S, from); if (own) hose->out = box->out = *c.fly; hose->apart = box->apart = c.apart; hose->bank = box->bank = c.bank; }
         }
         put("charge", g, Body::here(), Style().color(COLD).rough(0.4).wave(m.boost).cold());
     }

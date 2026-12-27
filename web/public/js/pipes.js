@@ -103,14 +103,14 @@ class Pipes {
   // A turbo at c, its shaft along the crank and the turbine behind. up: where the exhaust comes in from; out: away from the engine. blow: which way the compressor
   // blows. On which side it does follows from the way the wheels turn.
   turbo(b, c, up, out, blow = up, hold = 0) {
-    const { m, mm: k } = this, a0 = Math.atan2(-dot(blow, out), dot(blow, up)), t = turbo(a0, ...(Math.abs(a0) < 1 ? [-1.21, -0.31] : up[1] > 0 ? [-0.6, 0.9] : [0.9, -0.6])), [x, y, z] = [X, up, out].map((v) => mul(v, k)), at = (p) => add(c, turn(p)), turn = (p) => add(mul(x, p[0]), add(mul(y, p[1]), mul(z, p[2]))), away = ([a, b, d]) => turn([a + hold, b, d]), here = frame(c, x, y, z), o = { bank: b.no, out: b.fly || mul(out, 0.42) }; let valve = null;
+    const { m, mm: k } = this, a0 = Math.atan2(-dot(blow, out), dot(blow, up)), t = turbo(a0, ...(Math.abs(a0) < 1 ? [-1.21, -0.31] : up[1] > 0 ? [-0.6, 0.9] : [0.9, -0.6])), [x, y, z] = [X, up, out].map((v) => mul(v, k)), at = (p) => add(c, turn(p)), shown = b.no === m.near && !b.inner, turn = (p) => add(mul(x, p[0]), add(mul(y, p[1]), mul(z, p[2]))), away = ([a, b, d]) => turn([a + hold, b, d]), here = frame(c, x, y, z), o = { bank: b.no, out: b.fly || mul(out, 0.42) }; let valve = null;
     for (const [name, g, color, rough, apart] of t.parts) {
       if (name === 'diverter' && !m.spec.tune.bov) continue; const it = this.put(name, new Geo().put(g, here), { ...o, color, rough, apart: !b.inner && away(apart), opens: color === ALLOY || color === RUST });
       if (name === 'turbine') { it.turbine = true; it.hot = [0, 0]; } if (name === 'diverter') valve = { it, p: at(t.puff), d: norm(turn(t.dv)) };
     }
     for (const [name, g, color, s, p, apart] of [['wheel', coldWheel(), BRIGHT, -1, -49.4, -46], ['hotwheel', hotWheel(), TITAN, 1, -4.5, 26]]) m.wheels.push({ it: this.put(name, new Geo().put(g, frame([0, 0, 0], mul(X, k), mul(Y, k), mul(Z, k))), { ...o, color, rough: 0.25, quick: true, apart: !b.inner && away([apart, 0, 0]) }), at: at([p, 0, 0]), up, out, nose: mul(X, s) });
-    m.cold.push({ mouth: at([-96, 0, 0]), out: at(t.cold.out), d: blow, axis: X, r: k * 26, valve, room: !(m.vee && b.fly) && !b.inner, apart: !b.inner && away([-145, 0, 0]) }); if (!b.inner) m.down = away([95, 0, 0]);
-    const inlet = at(t.inlet), outlet = at([34, 0, 0]); m.ways ||= { air: t.cold.way.map(at), gas: spread([mad(inlet, up, this.B * 0.5), ...t.gas.map(at), mad(outlet, X, this.B)], k * 5) }; return { inlet, outlet, r: Math.min(this.B * 0.19, k * 17) };
+    m.cold.push({ mouth: at([-96, 0, 0]), out: at(t.cold.out), d: blow, axis: X, r: k * 26, valve, bank: b.no, shown, room: !(m.vee && b.fly) && !b.inner, apart: !b.inner && away([-145, 0, 0]) }); if (!b.inner) m.down = away([95, 0, 0]);
+    const inlet = at(t.inlet), outlet = at([34, 0, 0]); if (shown) m.ways = { air: t.cold.way.map(at), gas: spread([mad(inlet, up, this.B * 0.5), ...t.gas.map(at), mad(outlet, X, this.B)], k * 5) }; return { inlet, outlet, r: Math.min(this.B * 0.19, k * 17) };
   }
   // A millimeter, at the size the simulation reckons the wheel to have (wheelDia in engine.hpp). No wheel is wider than its cylinder.
   get mm() { const { m, B } = this, { spec: s } = m; return B / 51 * Math.min(0.95, 0.051 / s.bore * Math.sqrt(s.hp * (s.diesel ? 1.5 : 1) / 220 / (s.turbos || 1))); }

@@ -57,6 +57,7 @@ private:
         ends();
         if (radial) breathers(); else if (!s.flap) inlet();
         if (s.blown == Blown::Roots && !s.propeller) { if (s.wheel) scroll(); else blower(); }
+        this->near = place[0].bank; for (auto& c : place) if (c.sign > 0) { this->near = c.bank; break; }
         const bool side = s.train == Valvetrain::SideValves; for (auto& c : place) port.push_back({tight ? head(c, D + B * 0.217, face) : by(c, D + B * (two ? -0.34 : side ? -0.26 : 0.217), face, side ? B * 0.235 : 0), c.hx, c});
         fitGas(*this); for (auto& p : pistons) gas[p.c->i].under = p.piston;
     }

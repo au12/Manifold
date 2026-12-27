@@ -22,9 +22,9 @@ export function fitIntake(m, parts) {
   const g = new Geo(); m.boost = new Float32Array(8);
   for (const c of cold) {                                                      // from each compressor, round the end of the engine, to the throttle
     const a = mad(c.out, c.d, B * 0.26), round = front && c !== m.fed, x = round ? Math.min(P[0] - B * 0.34, -(m.long + B * 0.30)) : c.out[0], meet = [x, P[1], P[2]], e = mad(c.mouth, c.axis, -B * 0.22);
-    const way = round ? [c.out, a, [x, a[1], a[2]], meet, P] : len(sub(meet, P)) > B * 0.01 ? [c.out, a, meet, P] : [c.out, P]; g.pipe(way, B * 0.165, B * 0.30, 16); if (c === cold[0] && m.ways) m.ways.air = spread([...m.ways.air, ...way.slice(1), mad(P, d, -long - B * 0.4)], B * 0.12);
+    const way = round ? [c.out, a, [x, a[1], a[2]], meet, P] : len(sub(meet, P)) > B * 0.01 ? [c.out, a, meet, P] : [c.out, P]; g.pipe(way, B * 0.165, B * 0.30, 16); if (c.shown) m.ways.air = spread([...m.ways.air, ...way.slice(1), mad(P, d, -long - B * 0.4)], B * 0.12);
     if (c.valve) breath(m, c.valve); else if (s.tune.bov && c === m.fed) blowoff(m, put, mix3(c.out, P, 0.5), mul(m.S, -1), m.A);
-    if (c.room) { const from = Math.abs(e[2]) > B * 0.5 ? [0, 0, Math.sign(e[2])] : Y; const o = { from, ...(c.fly && { out: c.fly }), apart: c.apart }; put('hose', new Geo().pipe([c.mouth, e], c.r, B, 20), here, { layer: 'shell', ...o }); filter(e, mul(c.axis, -1), m.S, o); }
+    if (c.room) { const from = Math.abs(e[2]) > B * 0.5 ? [0, 0, Math.sign(e[2])] : Y; const o = { from, ...(c.fly && { out: c.fly }), bank: c.bank, apart: c.apart }; put('hose', new Geo().pipe([c.mouth, e], c.r, B, 20), here, { layer: 'shell', ...o }); filter(e, mul(c.axis, -1), m.S, o); }
   }
   put('charge', g, here, { color: COLD, rough: 0.4, wave: m.boost, cold: true });
 }

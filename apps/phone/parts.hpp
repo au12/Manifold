@@ -86,7 +86,7 @@ struct Body {
     struct Wheel { Item* it; V3 at, up, out, nose; };                                             // up, out: it turns from out to up. nose: which way its axle points
     struct Vent { const Item* it = nullptr; V3 p, d; };                                         // the opening of a diverter valve
     struct Mouth { V3 p, d, turn, out; double reach = 0; bool there = false; V3 apart{}; };                  // where the plenum breathes in, which way, and where the pipe bends to
-    struct Cold { V3 mouth, out, d, axis; double r; bool room; std::optional<V3> fly; Vent valve{}; V3 apart{}; };                   // a compressor: its mouth, its outlet and which way that points, and the line it turns about, from its mouth inward. r: its mouth's radius. room: for a filter. fly: how that one moves when the engine is taken apart, if not like the rest of the intake
+    struct Cold { V3 mouth, out, d, axis; double r; bool room; std::optional<V3> fly; Vent valve{}; V3 apart{}; int bank = -1; bool shown = false; };                   // a compressor: its mouth, its outlet and which way that points, and the line it turns about, from its mouth inward. r: its mouth's radius. shown: the one the walk takes apart. room: for a filter. fly: how that one moves when the engine is taken apart, if not like the rest of the intake
     struct Plate { Item* it = nullptr; V3 at, d, x; };
     struct Cushion { Item *bag = nullptr, *neck = nullptr, *lips[2] = {nullptr, nullptr}; V3 a; double R = 1, k = 1, hinge = 0, L = 0, back = 0; Tip puff{}; };       // the fart engine's, see cushion.hpp
     struct Gear { const Place* c; int e; Item *it, *sp; V3 seat, up; double x; V3 top; double mid, k; const std::vector<float>* lift = nullptr; double camX = 0; V3 way{}; Item *push = nullptr, *rock = nullptr; V3 pushAt{}, rockU{}, rockG{}; double arm = 1; };
@@ -108,6 +108,7 @@ struct Body {
     std::vector<Gear> valves; std::vector<float> lobes[2]; bool row = false; int to = -1; double coil = 0;
     double time = 0, swept = 0, thin = 1, faint = 1, went = 0, fresh = 1, gain = 1, spool = 0, whirl = 0;         // went: how far the crank came since the last picture, and swept in one moment of it. gain: how much brighter than the rest a flash is taken for
     std::vector<double> at{1};
+    int near = 0;                                               // the bank on your side
     struct Ways { std::vector<V3> air, gas, pair; } ways;          // the lines the air and the exhaust take through a turbo, or the air on both sides of a supercharger's rotors, when it is together. down: where what is behind the turbine goes when it is taken apart
 
     explicit Body(const Look& look) : s(look), pulse(look.cyl.size()), suck(look.cyl.size()), flash(look.cyl.size()) { for (auto& w : pulse) w.fill(0); for (auto& w : suck) w.fill(0); }
@@ -119,13 +120,11 @@ struct Body {
         const V3 y = norm(d), x = norm(cross(std::fabs(y.y) > 0.9 ? X : Y, y)), z = cross(x, y); Geo g; for (auto& s : shapes) g.lathe(s, 22);
         Style o = Style().glow(2).hide().out(of->out); o.it.air = of->air; o.it.apart = of->apart; return {add(name, g.mesh(), frame(p, x, y, z), o, true), p, x, y, z, r, bank};
     }
-    // The middle of a part of the engine, where it is now. Of two turbos the first one's counts.
+    // The middle of a part of the engine, where it is now. Of two, such as turbos, the one on your side counts.
     std::optional<V3> anchor(Group part) const {
-        V3 lo{1e9, 1e9, 1e9}, hi = lo * -1; const Item* first = nullptr;
+        V3 lo{1e9, 1e9, 1e9}, hi = lo * -1;
         for (auto* list : {&items, &exhaustItems}) for (auto& it : *list) {
-            if (it->part != part) continue;
-            if (!first) first = it.get();
-            if (it->layer == Layer::Glow || it->layer == Layer::Gas || it->bank != first->bank) continue;
+            if (it->part != part || it->layer == Layer::Glow || it->layer == Layer::Gas || (it->bank >= 0 && it->bank != near)) continue;
             const M4& w = it->m; const auto& b = it->mesh->box;
             for (int k = 0; k < 8; ++k) for (int r = 0; r < 3; ++r) { const double v = w[12 + r] + w[r] * b[k & 1 ? 3 : 0] + w[4 + r] * b[k & 2 ? 4 : 1] + w[8 + r] * b[k & 4 ? 5 : 2]; lo[r] = std::min(lo[r], v); hi[r] = std::max(hi[r], v); }
         }

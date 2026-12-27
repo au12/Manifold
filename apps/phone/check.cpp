@@ -68,7 +68,7 @@ static int model() {
             std::printf("],\"named\":{"); c = ""; for (auto& w : named) { std::printf("%s\"%s\":[%.8g,%zu]", c, w.first.c_str(), w.second.first, w.second.second); c = ","; }
             // which group each part belongs to, where it goes when the booster is taken apart, where the middle of each group is, and the ways of the air
             std::printf("},\"groups\":["); c = ""; for (auto* list : {&m.items, &m.exhaustItems}) for (auto& it : *list) { std::printf("%s\"%s %s%s\",%.6g,%.6g,%.6g", c, it->name, draw::GROUPS[static_cast<int>(it->part)], it->opens ? " opens" : "", it->apart.x, it->apart.y, it->apart.z); c = ","; }
-            std::printf("],\"ways\":["); c = ""; for (auto* way : {&m.ways.air, &m.ways.gas, &m.ways.pair}) for (draw::V3 p : *way) { std::printf("%s%.6g,%.6g,%.6g", c, p.x, p.y, p.z); c = ","; } for (int k = static_cast<int>(draw::Group::Cover); k <= static_cast<int>(draw::Group::Bypass); ++k) if (const auto p = m.anchor(static_cast<draw::Group>(k))) { std::printf("%s%.6g,%.6g,%.6g", c, p->x, p->y, p->z); c = ","; }
+            std::printf("],\"ways\":["); c = ""; for (auto* way : {&m.ways.air, &m.ways.gas, &m.ways.pair}) for (draw::V3 p : *way) { std::printf("%s%.6g,%.6g,%.6g", c, p.x, p.y, p.z); c = ","; } for (int k = 0; k <= static_cast<int>(draw::Group::Bypass); ++k) if (const auto p = m.anchor(static_cast<draw::Group>(k))) { std::printf("%s%.6g,%.6g,%.6g", c, p->x, p->y, p->z); c = ","; }
             std::printf("],\"gas\":["); if (!--left) gasNow(m); std::puts("]}");
         }
     }
