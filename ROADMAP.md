@@ -2,6 +2,7 @@
 
 ## Shipped
 
+- **2.6.0:** a new walk through how the sound is made, for any engine but the rotaries, four new engines, 79 in all, an engine list in twelve families, both shift buttons above the brake, smooth edges, and less work for the battery.
 - **2.5.2:** the 2.3 EcoBoost of the Ford Focus RS, 75 engines in all, and US spelling everywhere.
 - **2.5.1:** twelve new engines, 74 in all, sound on phones that is worked out ahead of time, fuller sound from a phone's own speaker, and a round of fixes to every app.
 - **2.5.0:** turbo spool and supercharger whine from their own wheels and rotors, a 2006 Mini Cooper S, an engine list with a picture of every engine, a clearer walk from combustion to sound, livelier air and fire, and a fart engine that has been taken seriously.

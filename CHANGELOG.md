@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v2.6.0 — 2026-12-27
+
+"How the sound is made" is new from the ground up and works with any engine you like, four engines join the list, which is sorted into clear families now, and the picture is smoother and easier on the battery.
 
 ### Added
 - **Four new engines, 79 in all,** measured against videos of the real cars:
