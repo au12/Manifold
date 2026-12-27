@@ -29,6 +29,13 @@ object Core {
     external fun show(page: Int)
     external fun showSwitch(on: Int): Int
     external fun showPedal(page: Int): Int
+    /** The chapter of a page, the first page of a chapter, what a page's slider moves (0 nothing, 1 the clock, 2 the parts), and whether a page can be held still and turns by itself. */
+    external fun showChapter(page: Int): Int
+    external fun showFirst(chapter: Int): Int
+    external fun showSlides(page: Int): Int
+    external fun showPauses(page: Int): Int
+    external fun showSlide(at: Double)
+    external fun showPause(on: Boolean)
     external fun quizBegin(mode: Int, today: String)
     external fun quizAnswer(engine: Int)
     external fun quizHint()
@@ -55,14 +62,14 @@ object Core {
     const val ORDER = 0; const val PRESSURE = 1; const val SPECTRUM = 2; const val FINGERPRINT = 3; const val STRIP = 4; const val DYNO_SHEET = 5; const val SHOW = 6
 
     /** Words for [text]. */
-    const val HINT = 0; const val NOTE = 1; const val DYNO_POWER = 2; const val DYNO_LOUD = 3; const val QUIZ_HINT = 4; const val QUIZ_VERDICT = 5; const val QUIZ_SHARE = 6; const val QUIZ_MARKS = 7; const val SHOW_ENGINE = 8; const val SHOW_HEAD = 9; const val SHOW_TEXT = 10; const val SHOW_SMALL = 11; const val SHOW_BUTTON = 12; const val SHOW_OTHER = 13; const val SHOW_OFF = 14; const val SHOW_ON = 15; const val SHOW_LEAVE = 16; const val VALUE = 1000
+    const val HINT = 0; const val NOTE = 1; const val DYNO_POWER = 2; const val DYNO_LOUD = 3; const val QUIZ_HINT = 4; const val QUIZ_VERDICT = 5; const val QUIZ_SHARE = 6; const val QUIZ_MARKS = 7; const val SHOW_ENGINE = 8; const val SHOW_HEAD = 9; const val SHOW_TEXT = 10; const val SHOW_SMALL = 11; const val SHOW_BUTTON = 12; const val SHOW_OTHER = 13; const val SHOW_OFF = 14; const val SHOW_ON = 15; const val SHOW_LEAVE = 16; const val SHOW_TERMS = 17; const val SHOW_FROM = 18; const val SHOW_TO = 19; const val SHOW_CHAPTER = 20; const val SHOW_SEEN = 21; const val VALUE = 1000
 
     const val BUILD = 60
 }
 
 /** What [Core.state] fills in, in the order of `manifold.h`. */
 enum class S { RPM, GEAR, SPEED, FLAGS, HP, NM, BOOST, MAP, EGT, PEDAL, BRAKE, THROTTLE, HEAT, GLOW, STROBE, FPS, QUALITY, LOAD, HZ,
-    POPS, TOO_FAST, RECORDING, REDLINE, TOP, CAR_X, LEVER_NOW, DEMO_NOW, MIC_NOW, HUM, ON, PEAK, LEVEL, DYNO, DEG, SLIP, ESC_LIT }
+    POPS, TOO_FAST, RECORDING, REDLINE, TOP, CAR_X, LEVER_NOW, DEMO_NOW, MIC_NOW, HUM, ON, PEAK, LEVEL, DYNO, DEG, SLIP, ESC_LIT, SHOW_SLID, SHOW_OVER }
 
 /** What [Core.quiz] fills in. */
 enum class Q { PHASE, AT, SIZE, SCORE, POINTS, HINTED, ANSWER, PICKED, RIGHT, LAST, OPTION }

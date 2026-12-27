@@ -125,7 +125,7 @@ class MainActivity : ComponentActivity() {
     override fun onKeyUp(code: Int, e: KeyEvent): Boolean = key(code, false, 0) || super.onKeyUp(code, e)
     private var gasKey = 0.0; private var brakeKey = 0.0
     private fun key(code: Int, down: Boolean, again: Int): Boolean {
-        val m = machine; if (down && (m.page != Page.DRIVE || m.paused)) return false      // letting go counts everywhere
+        val m = machine; if (down && m.page == Page.TOUR) m.keyed = true; if (down && (m.page != Page.DRIVE || m.paused)) return false      // letting go counts everywhere
         when (code) {
             KeyEvent.KEYCODE_W, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_BUTTON_R2 -> { gasKey = if (down) 1.0 else 0.0; if (again == 0) m.pedals(gasKey, brakeKey) }
             KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_BUTTON_L2 -> { brakeKey = if (down) 1.0 else 0.0; if (again == 0) m.pedals(gasKey, brakeKey) }
@@ -152,7 +152,7 @@ class MainActivity : ComponentActivity() {
     val still = androidx.compose.ui.platform.LocalInspectionMode.current // a test turns the clock itself
     // The instruments move sixty times a second, or as often as the display does if that is less than twice as much. More nobody sees, and it costs battery.
     LaunchedEffect(Unit) { var last = 0L; while (!still) { val at = withFrameNanos { it }; if (at - last > 9_500_000) { last = at; m.frame(at / 1e9) } } }
-    val room = stage.room(m.panel, size, density); LaunchedEffect(room) { if (size != IntSize.Zero) Core.layout(room[0], room[1], density.toDouble(), room[2], room[3], room[4], room[5]) }
+    val room = if (m.page == Page.TOUR) stage.walk(size, density) else stage.room(m.panel, size, density); LaunchedEffect(room) { if (size != IntSize.Zero) Core.layout(room[0], room[1], density.toDouble(), room[2], room[3], room[4], room[5]) }
     // What you recorded before you left is offered once you are back.
     LaunchedEffect(m.kept, m.page) { m.kept?.let { if (m.page != Page.TOUR) { m.kept = null; onShare(it) } } }
     val view = LocalView.current; val lit = !paused && (m.on || m.recording || m.page == Page.TOUR); DisposableEffect(lit) { view.keepScreenOn = lit; onDispose { view.keepScreenOn = false } }
@@ -160,12 +160,12 @@ class MainActivity : ComponentActivity() {
         Box(if (paused) Modifier.fillMaxSize().clearAndSetSemantics { } else Modifier.fillMaxSize()) {
             picture()
             Box(Modifier.fillMaxSize().turnable())
-            BackHandler(m.page != Page.DRIVE || m.panel != Panel.NONE) { when { m.page == Page.QUIZ -> m.quizLeave(m.asked == 0); m.page == Page.TOUR -> if (m.tour > 0) m.tour(m.tour - 1) else m.leaveTour(); m.page != Page.DRIVE -> m.page = Page.DRIVE; else -> m.open(m.panel) } }
+            BackHandler(m.page != Page.DRIVE || m.panel != Panel.NONE) { when { m.page == Page.QUIZ -> m.quizLeave(m.asked == 0); m.page == Page.TOUR -> m.backward(); m.page != Page.DRIVE -> m.page = Page.DRIVE; else -> m.open(m.panel) } }
             if (m.page == Page.DRIVE) DriveScreen(m, stage, onShare)
             if (m.page == Page.QUIZ) QuizScreen(m, stage)
             AnimatedVisibility(m.page == Page.GARAGE, enter = fadeIn(), exit = fadeOut()) { GarageScreen(m) }
             AnimatedVisibility(m.page == Page.SETTINGS, enter = fadeIn(), exit = fadeOut()) { SettingsScreen(m, onShare) }
-            AnimatedVisibility(m.page == Page.TOUR, enter = fadeIn(), exit = fadeOut()) { TourScreen(m) }
+            AnimatedVisibility(m.page == Page.TOUR, enter = fadeIn(), exit = fadeOut()) { TourScreen(m, stage) }
         }
         if (paused) {
             val activity = LocalActivity.current; BackHandler { activity?.moveTaskToBack(true) }      // made only now, so it comes before the one in Settings

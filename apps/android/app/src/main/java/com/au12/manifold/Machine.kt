@@ -2,6 +2,7 @@ package com.au12.manifold
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -64,13 +65,13 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
         if (on != this[S.ON] > 0.5f) { on = this[S.ON] > 0.5f; Trace.log("engine") { if (on) "running" else "off" } }
         lever = this[S.LEVER_NOW].toInt(); demo = this[S.DEMO_NOW] > 0.5f; if (mic != this[S.MIC_NOW].toInt()) mic = this[S.MIC_NOW].toInt()
         // Under the garage and the settings the engine isn't drawn, once they have faded in. That saves the battery.
-        under = if (page == Page.GARAGE || page == Page.SETTINGS || page == Page.TOUR) under + 1 else 0; if (under > 24 != covered) { covered = !covered; Core.set(Core.COVERED, if (covered) 1.0 else 0.0) }
+        under = if (page == Page.GARAGE || page == Page.SETTINGS) under + 1 else 0; if (under > 24 != covered) { covered = !covered; Core.set(Core.COVERED, if (covered) 1.0 else 0.0) }
         if (frame % 6 == 0) { hint = Core.text(Core.HINT, 0.0); note = Core.text(Core.NOTE, 0.0) }
         val p = this[S.POPS].toInt(); val fast = this[S.TOO_FAST].toInt(); val g = this[S.GEAR].toInt()
         val feel = page != Page.TOUR; if (feel && pops in 0 until p) buzz.pop(p - pops); pops = p
         if (feel && tooFast in 0 until fast) { buzz.no(); say("Too fast for that gear") }; tooFast = fast
         if (feel && g != gear && g > 0 && on) { buzz.click(); Trace.log("gear") { "$gear to $g at ${this[S.RPM].toInt()} rpm" } }; gear = g
-        if (feel || Core.showPedal(tour) == 1) buzz.feel(this)
+        if (feel || Core.showPedal(tour) == 1) buzz.feel(this); if (!feel) ripen()
     }
 
     // ---- the engine ------------------------------------------------------------------------------------------
@@ -154,14 +155,34 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
 
     // ---- the walk through the simulation, core/show.hpp ----------------------------------------------------------------
     var tour by mutableIntStateOf(0); private set
-    fun openTour(first: Int = 0) { if (panel != Panel.NONE) open(panel); if (pace != 1.0) pace(1.0); if (stock) compare(false); if (recording) kept = record(); tour = first; if (first > 0) awake = true; page = Page.TOUR; Core.show(first); canFlip = Core.showSwitch(-1) == 1; flipped = false; Trace.log("tour") { "opened" } }
+    /** The page whose Back leads out again, and the one you left the last time, 0 for none. */
+    private var first = 0; var left by mutableIntStateOf(0); private set
+    /** [at]: the page to open, as from Settings. Without it the walk begins at its beginning, and offers to go on where you left it. */
+    fun openTour(at: Int = 0) { if (panel != Panel.NONE) open(panel); if (pace != 1.0) pace(1.0); if (stock) compare(false); if (recording) kept = record(); first = at; left = if (at == 0) store.tourAt.takeIf { it in 2 until PAGES } ?: 0 else 0; if (at > 0) awake = true; page = Page.TOUR; keyed = false; fingers = false; begin(at); Trace.log("tour") { "opened" } }
+    private fun begin(at: Int) { flipped = false; still = false; word = -1; ripe = 0; slide = -1f; tour = at; Core.show(at); canFlip = Core.showSwitch(-1) == 1 }
     /** Whoever goes past the first page has heard the engine, and finds it running afterward. */
-    fun tour(to: Int) { if (page != Page.TOUR || to !in 0 until PAGES) return; pedals(0.0, 0.0); flipped = false; tour = to; if (to > 0) awake = true; Core.show(to); canFlip = Core.showSwitch(-1) == 1; buzz.click() }
+    fun tour(to: Int) { if (page != Page.TOUR || to !in 0 until PAGES) return; pedals(0.0, 0.0); if (to > 0) awake = true; if (to < first) first = 0; begin(to); buzz.click() }
+    fun chapter(c: Int) = tour(Core.showFirst(c))
+    fun onward() { if (tour < PAGES - 1) tour(tour + 1) else leaveTour(0) }
+    fun backward() { if (word >= 0) word = -1 else if (tour == first) leaveTour() else tour(tour - 1) }
     /** The switch of the open page: the muffler off, the turbo with or without the engine, the blow-off valve gone. And back. */
     var canFlip by mutableStateOf(false); private set
     var flipped by mutableStateOf(false); private set
     fun flip(on: Boolean) { Core.showSwitch(if (on) 1 else 0); flipped = on; buzz.click() }
-    fun leaveTour() { pedals(0.0, 0.0); store.toured = true; Core.show(if (awake) -2 else -1); page = Page.DRIVE; pops = -1; buzz.click() }
+    /** Sound and picture stand still together, on the pages that can. */
+    var still by mutableStateOf(false); private set
+    fun still(on: Boolean) { if (Core.showPauses(tour) == 0) return; still = on; Core.showPause(on); buzz.click() }
+    /** Where a finger has the slider of the page, below 0 while it still goes by itself. */
+    var slide by mutableFloatStateOf(-1f); private set
+    fun slide(at: Float) { slide = at; Core.showSlide(at.toDouble()) }
+    /** The term whose explanation stands in the place of the text, -1 for none. */
+    var word by mutableIntStateOf(-1)
+    /** Pages turn by themselves, but not for those who asked for less motion or use a screen reader or a keyboard, and not under a finger. */
+    var reader by mutableStateOf(false); var keyed by mutableStateOf(false); var fingers = false; private var ripe = 0
+    val turns get() = !reader && !keyed && !store.calm && Core.showPauses(tour) == 1
+    private fun ripen() { if (turns && !still && !fingers && word < 0 && this[S.SHOW_OVER] >= 1f) { if (++ripe > 24) tour(tour + 1) } }
+    /** Keeps the page to go on with. The title and the first sound are no place to come back to, and after the last page there is none. */
+    fun leaveTour(at: Int = tour) { pedals(0.0, 0.0); store.toured = true; if (at > 1 || (at == 0 && tour > 0)) store.tourAt = at; Core.show(if (awake) -2 else -1); page = Page.DRIVE; word = -1; still = false; pops = -1; buzz.click() }
 
     // ---- settings -------------------------------------------------------------------------------------------------------
     fun setting(change: Store.() -> Unit) { store.change(); applySettings(); settings++ }
@@ -174,7 +195,7 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
 
     companion object {
         /** The walk: how many pages, the one you can leave from, and the first about turbos and superchargers. */
-        const val PAGES = 15; const val LIVE = 8; const val BOOST = 9
+        const val PAGES = 16; const val LIVE = 8; const val BOOST = 9
         val MICS = listOf("Outside" to "Behind the car, where the exhaust is.", "Engine bay" to "Hood up: valves, gears, belts and the intake.", "Cabin" to "From the driver's seat, through glass and carpet.", "Roadside" to "Beside the road. The car goes past by itself, and the pitch falls as it does.")
         val DETENTS = listOf(1.0, 0.5, 0.1, 0.02, 0.005, 0.001)
     }

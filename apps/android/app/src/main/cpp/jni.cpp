@@ -122,6 +122,12 @@ FN(jdouble, recordStop) { return mf_record_stop(app()); }
 FN(void, show, jint page) { mf_show(app(), page); }
 FN(jint, showSwitch, jint on) { return mf_show_switch(app(), on); }
 FN(jint, showPedal, jint page) { return mf_show_pedal(page); }
+FN(jint, showChapter, jint page) { return mf_show_chapter(page); }
+FN(jint, showFirst, jint chapter) { return mf_show_first(chapter); }
+FN(jint, showSlides, jint page) { return mf_show_slides(page); }
+FN(jint, showPauses, jint page) { return mf_show_pauses(page); }
+FN(void, showSlide, jdouble at) { mf_show_slide(app(), at); }
+FN(void, showPause, jboolean on) { mf_show_pause(app(), on); }
 FN(void, quizBegin, jint mode, jstring today) { mf_quiz_begin(app(), mode, text(e, today).c_str()); }
 FN(void, quizAnswer, jint engine) { mf_quiz_answer(app(), engine); }
 FN(void, quizHint) { mf_quiz_hint(app()); }

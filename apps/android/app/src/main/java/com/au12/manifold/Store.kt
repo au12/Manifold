@@ -21,6 +21,8 @@ class Store(private val p: SharedPreferences) {
     var lefty by flag("lefty", false)
     /** Whether the walk through the simulation has opened by itself. */
     var toured by flag("toured", false)
+    /** The page of the walk to go on with, 0 for none. */
+    var tourAt by whole("tourAt", 0)
     var detail by whole("detail", 0)
     /** The last crash you were told about: the first line of it. */
     var crashSeen: String?

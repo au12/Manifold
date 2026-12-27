@@ -86,6 +86,9 @@ fun flat(wide: Dp, high: Dp) = high.flat && wide >= 540.dp
 
 /** Keeps the engine out from under the controls: it is drawn in the space between [top] and [bottom], left of [right], or where the [dials] are while Listen is open on a phone on its side. Slow never moves it: you may have zoomed in on something, so it keeps the place it had. */
 class Stage { var top by mutableFloatStateOf(0f); var bottom by mutableFloatStateOf(0f); var right by mutableFloatStateOf(0f); var dials by mutableStateOf(Rect.Zero); private var kept = emptyList<Double>()
+    /** The walk has a sheet of its own for the engine. What is free of it, core/show.hpp says. */
+    var sheet by mutableStateOf(Rect.Zero)
+    fun walk(size: IntSize, density: Float): List<Double> { val d = density.toDouble(); return listOf(size.width / d, size.height / d, sheet.left / d, sheet.top / d, sheet.width / d, sheet.height / d) }
     /** The size of the whole screen and the engine's place on it, in dp: width, height, then x, y, width and height. */
     fun room(panel: Panel, size: IntSize, density: Float): List<Double> {
         val d = density.toDouble(); val w = size.width / d; val h = size.height / d
