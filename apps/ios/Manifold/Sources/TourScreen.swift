@@ -44,12 +44,17 @@ private struct TourSheet: View { let m: Machine, stage: Stage; @State private va
 }
 /// The engine the page is about, over the picture. A press opens the list of all it can be about, in the families of the garage.
 private struct TourEngine: View { let m: Machine
-    var body: some View { let all = m.offered, now = m.shown
-        SwiftUI.Menu { Picker("Engine", selection: Binding(get: { now.index }, set: { m.pick(m.garage.cars[$0]) })) {
-            ForEach(m.garage.families.filter { f in all.contains { $0.family == f } }, id: \.self) { f in Section(f) { ForEach(all.filter { $0.family == f }, id: \.index) { Text($0.name).tag($0.index) } } } } }
-        label: { HStack(spacing: 5) { Text(now.short).font(.custom("Barlow-SemiBold", size: 14)).foregroundStyle(C.chalk).lineLimit(1); Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(C.quiet) }
-            .padding(.horizontal, 11).frame(height: 36).background(C.iron2, in: RoundedRectangle(cornerRadius: 11)).overlay { RoundedRectangle(cornerRadius: 11).strokeBorder(C.line2) }.frame(height: 44).contentShape(Rectangle()) }
-            .frame(maxWidth: 230, alignment: .trailing).accessibilityLabel("Engine").accessibilityValue(now.name)
+    var body: some View { let now = m.shown
+        SwiftUI.Menu { list(m.offered, now) } label: { label(now.short) }.frame(maxWidth: 230, alignment: .trailing).accessibilityLabel("Engine").accessibilityValue(now.name)
+    }
+    private func list(_ all: [Car], _ now: Car) -> some View {
+        let chosen = Binding<Int>(get: { now.index }, set: { (i: Int) in m.pick(m.garage.cars[i]) }), families: [String] = m.garage.families.filter { f in all.contains { $0.family == f } }
+        return Picker("Engine", selection: chosen) { ForEach(families, id: \.self) { (f: String) in family(f, all.filter { $0.family == f }) } }
+    }
+    private func family(_ name: String, _ own: [Car]) -> some View { SwiftUI.Section(name) { ForEach(own, id: \.index) { (c: Car) in Text(c.name).tag(c.index) } } }
+    private func label(_ name: String) -> some View {
+        HStack(spacing: 5) { Text(name).font(.custom("Barlow-SemiBold", size: 14)).foregroundStyle(C.chalk).lineLimit(1); Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(C.quiet) }
+            .padding(.horizontal, 11).frame(height: 36).background(C.iron2, in: RoundedRectangle(cornerRadius: 11)).overlay { RoundedRectangle(cornerRadius: 11).strokeBorder(C.line2) }.frame(height: 44).contentShape(Rectangle())
     }
 }
 /// The chapters, each as full as its pages were seen, and the cross. Where five names have no room, the bar says where you are.
