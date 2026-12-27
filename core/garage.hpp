@@ -492,8 +492,6 @@ static std::vector<EngineSpec> makeEngines() {
         s.liters = 4.921; s.boreStroke = 0.848; s.compression = 18; s.idle = 650; s.redline = 4500; s.inertia = 0.62; s.breath = 0.62; cams(s, 128, 372, 348, 578); s.burnVar = 0.045;
         s.headerDia = 0.038; s.line.dia = 0.058; s.line.tip = 0.075; s.line.cross = 0; s.line.quiet = 0.55; s.steep = 1.15; s.exLevel = 1.45; turbo(s, 1.4, 0.9, Valve::None, 0.9); s.turbos = 2;
         s.inLevel = 0.34; s.mechLevel = 0.30; s.plain = true; s.pumpInjector = true; car(s, 2744, 1.12, 0.2, 1.0); gears(s, 2.26, 3.27, {4.15, 2.37, 1.56, 1.16, 0.86, 0.69}); s.block = {{620, 1450, 2900}};
-        s.kits = {{"Straight pipes", "Catalysts and mufflers out, more boost on a new map. The two fives sing on their own.",
-                   {{"boost", 1.8}, {"whistle", 1.4}}, {{"cat", 2}, {"muffler", 3}}}};
     });
 
     // ---- boxers ---------------------------------------------------------------------------------
