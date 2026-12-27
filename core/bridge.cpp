@@ -42,10 +42,24 @@ EXPORT(fo_show_open) void fo_show_open(int engine, double ex, double in, double 
 EXPORT(fo_show_close) void fo_show_close() { show().close(); }
 EXPORT(fo_show_news) float* fo_show_news() { return insides; }                       // fill it, then feed
 EXPORT(fo_show_feed) void fo_show_feed() { show().feed(insides); }
-// The gas pedal, and whether the page's switch is on.
-EXPORT(fo_show_press) void fo_show_press(double gas, int on) { show().press(gas, on != 0); }
-// Returns how many numbers the orders take, how slow and at how many rpm the engine that is heard should run, where the orders are, whether it is to be silent, and how far to open its throttle.
-EXPORT(fo_show_draw) const double* fo_show_draw(int page, double dt, double w, double h) { static double r[6]; Show& s = show(); s.draw(page, dt, w, h); r[0] = static_cast<double>(s.v.size()); r[1] = s.wantPace(); r[2] = s.wantHold(); r[4] = s.silent(); r[5] = s.wantThrottle(); r[3] = static_cast<double>(reinterpret_cast<uintptr_t>(s.v.data())); return r; }
+// The gas pedal, whether the page's switch is on, where a finger has its slider (below 0: nowhere yet), and whether time is held still.
+EXPORT(fo_show_press) void fo_show_press(double gas, int on, double slide, int still) { show().press(gas, on != 0, slide, still != 0); }
+EXPORT(fo_show_units) void fo_show_units(int us) { Show::us = us != 0; }
+// Moves the walk on. Returns the numbers of Show::Step.
+EXPORT(fo_show_step) const double* fo_show_step(int page, double dt, double w, double h) { Show& s = show(); s.step(page, dt, w, h); return s.told; }
+// What the camera and the parts do now (Shot in shots.hpp), and the place to tell where on the sheet the page's tags and ways are (Show::places).
+EXPORT(fo_show_film) const double* fo_show_film() { return show().film.v; }
+EXPORT(fo_show_places) float* fo_show_places() { return show().places; }
+// Is the engine of the walk's own drawn, because the one that is heard doesn't run yet? Then this is its snapshot.
+EXPORT(fo_show_quiet) int fo_show_quiet() { return show().quiet(); }
+EXPORT(fo_show_snapshot) float* fo_show_snapshot() { show().snapshot(snap); return snap; }
+// What lies over the picture. Returns how many numbers the orders take, and where they are.
+EXPORT(fo_show_draw) const double* fo_show_draw() { static double r[2]; Show& s = show(); s.draw(); r[0] = static_cast<double>(s.v.size()); r[1] = static_cast<double>(reinterpret_cast<uintptr_t>(s.v.data())); return r; }
+// The chapter of a page and the first page of a chapter; what its slider moves (Show::Slide); can it be held still? Such a page turns by itself, too.
+EXPORT(fo_show_chapter) int fo_show_chapter(int page) { return Show::chapter(page); }
+EXPORT(fo_show_first) int fo_show_first(int chapter) { return Show::first(chapter); }
+EXPORT(fo_show_slides) int fo_show_slides(int page) { return Show::slides(page); }
+EXPORT(fo_show_pauses) int fo_show_pauses(int page) { return Show::pauses(page); }
 // What a page's switch changes (Show::Switch), and with it on or off: is only the boost heard, and which blow-off valve is fitted. fo_show_mic: where that page listens. fo_show_pedal: has it a gas pedal?
 EXPORT(fo_show_switch) int fo_show_switch(int engine, int page) { return Show::switches(engine, page); }
 EXPORT(fo_show_alone) int fo_show_alone(int page, int on) { return Show::alone(page, on != 0); }

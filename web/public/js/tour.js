@@ -5,7 +5,7 @@ import { $, el, icon, held } from './ui.js';
 import { settings, toured } from './state.js';
 import { trace } from './debug.js';
 
-const PAGES = 15, LIVE = 8, BOOST = 9, MUFFLER = 1, ALONE = 2, VALVE = 3, UTF8 = new TextDecoder();
+const PAGES = 16, LIVE = 8, BOOST = 9, MUFFLER = 1, ALONE = 2, VALVE = 3, UTF8 = new TextDecoder();
 
 export class Tour {
   constructor(app) { this.app = app; this.on = false; this.page = 0; this.gas = 0; this.flipped = false; this.box = $('#tour'); }
@@ -51,14 +51,14 @@ export class Tour {
     if (what === MUFFLER) d.parts({ muffler: on ? 3 : this.build.parts.muffler || 0 }); else if (what === VALVE) d.tune({ bov: on ? x.fo_show_valve(this.index, 1) : this.build.tune.bov ?? this.engine.tune.bov }); else if (what === ALONE) this.ear();
   }
   hear(inside) { if (this.on) this.fed = this.told = inside; }
-  steer(o) { const d = this.app.sound; if (o) { d.set('pace', o[1]); d.set('hold', o[2]); d.set('volume', o[4] ? 0 : settings.volume); } d.set('throttle', o ? o[5] : 0); }
+  steer(o) { const d = this.app.sound; if (o) { d.set('pace', o[0]); d.set('hold', o[1]); d.set('volume', o[2] ? 0 : settings.volume); } d.set('throttle', o ? o[3] : 0); }
 
   size() { const c = this.canvas; if (!this.on) return; const w = c.clientWidth, h = c.clientHeight, k = Math.min(devicePixelRatio || 1, 2); this.w = w; this.h = h; this.k = k; c.width = Math.round(w * k); c.height = Math.round(h * k); }
   frame(dt) {
     const x = this.app.core; if (!this.w) return;
     if (this.fed) { new Float32Array(x.memory.buffer, x.fo_show_news(), this.fed.length).set(this.fed); this.fed = null; x.fo_show_feed(); }
-    x.fo_show_press(this.gas, this.flipped ? 1 : 0); const p = x.fo_show_draw(this.page, dt, this.w, this.h), o = new Float64Array(x.memory.buffer, p, 6).slice(); if (this.app.started) this.steer(o);
-    this.pen.setTransform(this.k, 0, 0, this.k, 0, 0); this.pen.clearRect(0, 0, this.w, this.h); play(this.pen, new Float32Array(x.memory.buffer, o[3], o[0]));
+    x.fo_show_press(this.gas, this.flipped ? 1 : 0, -1, 0); const at = x.fo_show_step(this.page, dt, this.w, this.h), o = new Float64Array(x.memory.buffer, at, 11).slice(); if (this.app.started) this.steer(o); const drawn = x.fo_show_draw(), [count, where] = new Float64Array(x.memory.buffer, drawn, 2);
+    this.pen.setTransform(this.k, 0, 0, this.k, 0, 0); this.pen.clearRect(0, 0, this.w, this.h); play(this.pen, new Float32Array(x.memory.buffer, where, count));
   }
   key(e, down) {
     const c = e.code, gas = ['KeyW', 'ArrowUp', 'Space'].includes(c); if (gas && this.app.core.fo_show_pedal(this.page)) { this.gas = down ? 1 : 0; e.preventDefault(); return; } if (!down || e.repeat) return;

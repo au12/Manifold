@@ -139,7 +139,7 @@ struct mf {
         }
         put(MF_HEAT, stage.heat); put(MF_GLOW, stage.glow); put(MF_STROBE, stage.strobe); put(MF_FPS, stage.fps); put(MF_QUALITY, stage.quality); put(MF_POPS, pops); put(MF_TOO_FAST, tooFast); put(MF_RECORDING, tape.seconds()); put(MF_REDLINE, shown[P_REDLINE]); put(MF_TOP, stage.top);
         put(MF_LEVER_NOW, lever); put(MF_DEMO_NOW, demo); put(MF_MIC_NOW, mic); put(MF_ON, running); put(MF_HUM, !have ? 0 : running ? 0.25 + 0.75 * stage.load : s[S::rpm] > 20 ? 0.45 : 0); put(MF_PEAK, peak); put(MF_LEVEL, level.load()); put(MF_DYNO, dyno.runs()); put(MF_DEG, stage.deg);
-        const int f = have ? static_cast<int>(s[S::flags]) : 0; put(MF_ESC_LIT, esc.lit(at, f & draw::flag::tc, running && f & draw::flag::traction, stage.calm));
+        const int f = have ? static_cast<int>(s[S::flags]) : 0; put(MF_ESC_LIT, esc.lit(at, f & draw::flag::tc, running && f & draw::flag::traction, stage.calm)); put(MF_SHOW_SLID, show.told[Show::Slid]); put(MF_SHOW_OVER, walking < 0 ? -1 : show.told[Show::Over]);
     }
     // The light on the ESC button flickers while it holds the throttle back, as in a car. A short step in still shows for a moment. The same as in deck.js.
     struct { double from = -1e9, seen = -1e9; bool lit(double t, bool on, bool busy, bool calm) { if (!on) seen = -1e9; else if (busy) { if (t - seen > 0.35) from = t; seen = t; } return t - seen < 0.35 && (calm || std::fmod(t - from, 0.22) < 0.12); } } esc;
@@ -163,7 +163,7 @@ struct mf {
             case MF_NOTE: { const double hz = have ? last.v[0] / 60 * draw::perTurn(e) * pace : 0; return hz > 16 ? "Fires at " + commas(hz) + " Hz, " + draw::noteOf(hz) : ""; }
             case MF_QUIZ_HINT: { if (game.phase == quiz::Menu || !game.hinted) return ""; const EngineSpec& a = garage()[game.now().answer]; return quiz::layoutName(a) + ", " + (a.blown == Blown::None ? "no turbo" : a.blown == Blown::Turbo ? "turbocharged" : "supercharged") + (a.diesel ? ", diesel" : "") + ", revs to " + commas(a.redline) + "."; }
             case MF_QUIZ_VERDICT: return game.verdict(); case MF_QUIZ_SHARE: return game.share(); case MF_QUIZ_MARKS: return game.marks;
-            case MF_SHOW_ENGINE: { const int q = Show::shows(engine, static_cast<int>(v)); return (q == engine ? "" : "Shown on the ") + garage()[q].name; } case MF_SHOW_HEAD: case MF_SHOW_TEXT: case MF_SHOW_SMALL: case MF_SHOW_BUTTON: case MF_SHOW_OTHER: case MF_SHOW_OFF: case MF_SHOW_ON: case MF_SHOW_LEAVE: return Show::say(Show::shows(engine, static_cast<int>(v)), static_cast<int>(v), what - MF_SHOW_HEAD);
+            case MF_SHOW_ENGINE: { const int q = Show::shows(engine, static_cast<int>(v)); return (q == engine ? "" : "Shown on the ") + garage()[q].name; } case MF_SHOW_HEAD: case MF_SHOW_TEXT: case MF_SHOW_SMALL: case MF_SHOW_BUTTON: case MF_SHOW_OTHER: case MF_SHOW_OFF: case MF_SHOW_ON: case MF_SHOW_LEAVE: case MF_SHOW_TERMS: case MF_SHOW_FROM: case MF_SHOW_TO: case MF_SHOW_CHAPTER: case MF_SHOW_SEEN: return Show::say(Show::shows(engine, static_cast<int>(v)), static_cast<int>(v), what - MF_SHOW_HEAD);
             default: return what >= MF_VALUE ? say(what - MF_VALUE, v) : "";
         }
     }
@@ -176,7 +176,7 @@ struct mf {
             if (was < 0) return;
             walking = -1; flipped = false; show.close(); gas = 0; if (lever == 2) lever = 0; choose(engine, build, page < -1 ? 2 : 0); param(P_HOLD, 0); param(P_WATCH, 0); param(P_ALONE, 0); param(P_VOLUME, volume); param(P_PACE, pace); param(P_MIC, mic); param(P_TUNNEL, tunnel); param(P_AUTOMATIC, lever == 1); return;
         }
-        if (page != was) { flip(0); foot = 0; }
+        if (page != was) { flip(0); foot = 0; slide = -1; paused = false; }
         const bool opens = was < 0, starts = was == Show::Title && page == Show::Idle; const int q = Show::shows(engine, page), before = opens ? -1 : Show::shows(engine, was); walking = page;
         if (opens) { demo = false; gas = brake = 0; walkAt = Clock::now(); param(P_VOLUME, 0); param(P_TUNNEL, 0); param(P_AUTOMATIC, 0); param(P_DRIVER, 0); param(P_WATCH, 1); }
         if (starts) { gas = 0; param(P_HOLD, 0); param(P_PACE, 1); param(P_VOLUME, volume); }
@@ -201,14 +201,16 @@ struct mf {
         if (flipped && what == Show::NoMuffler) b[P_MUFFLER] = 3; else if (flipped) b[P_BOV] = static_cast<int>(Show::valve(walkEngine(), true));
         Order o; o.what = Order::Fit; o.build = b; send(o); return 1;
     }
+    void slideTo(double at0) { slide = clampd(at0, 0, 1); }
+    void pause(bool on) { paused = on; }
     void pedals(double g, double b) { foot = g; if (walking < 0) gas = g; brake = b; }
     void walked(draw::Sheet& x) {
         if (walking < 0) return;
         const auto t = Clock::now(); const double dt = std::chrono::duration<double>(t - walkAt).count(); walkAt = t; bool fresh = false; { std::lock_guard<std::mutex> l(news); const uint32_t k = due(seenInner); const Post& p = box[k % box.size()]; if (k != seenInner && p.inside && p.mail.gen == gen) { fresh = true; feeding = p.inner; } seenInner = k; }
         if (fresh) show.feed(feeding.data());
-        show.press(foot, flipped);
-        show.draw(walking, dt, x.w, x.h); x.v = show.v;
-        if (fresh) { param(P_PACE, show.wantPace()); param(P_HOLD, show.wantHold()); param(P_VOLUME, show.silent() ? 0 : volume); gas = show.wantThrottle(); }
+        Show::us = mph; show.press(foot, flipped, slide, paused); const double* const o = show.told;
+        show.step(walking, dt, x.w, x.h); show.draw(); x.v = show.v;
+        if (fresh) { param(P_PACE, o[Show::Pace]); param(P_HOLD, o[Show::Hold]); param(P_VOLUME, o[Show::Silent] > 0 ? 0 : volume); gas = o[Show::Throttle]; }
     }
 
     // ---- quiz -------------------------------------------------------------------------------------------------------
@@ -238,7 +240,7 @@ private:
     std::array<std::atomic<float>, RING> ring{}; std::atomic<uint32_t> at{0}; std::atomic<float> level{0};
     // everyone else's
     Clock::time_point ticked; int engine = 0, gen = 0, lever = 0, mic = 0, gear = 0, pops = 0, tooFast = 0, seen = -1; unsigned point = 0; double pace = 1, volume = 0.8, peak = 0; bool demo = false, mph = false, tunnel = false, running = false, revved = false, heldIn = false, qrev = false, have = false; Mail last; std::vector<PipeSpec> pipes;
-    Show show; std::atomic<int> walking{-1}; std::atomic<double> foot{0}; Clock::time_point walkAt; std::array<float, Host::INSIDE> feeding{};
+    Show show; std::atomic<int> walking{-1}; std::atomic<double> foot{0}, slide{-1}; std::atomic<bool> paused{false}; Clock::time_point walkAt; std::array<float, Host::INSIDE> feeding{};
 
     void send(const Order& o) { std::lock_guard<std::mutex> l(post); orders.push_back(o); }
     void param(int id, double v) { Order o; o.what = Order::Set; o.id = id; o.v = v; send(o); }

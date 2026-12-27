@@ -67,7 +67,7 @@ export function portrait(m, paint = PAINT[m.spec.id]) {
   return out;
 }
 
-// ---- as a PNG of at most 48 colors: a quarter of the size, and nobody can tell at this one ---------------------------------
+// ---- as a PNG of at most 64 colors: a quarter of the size, and nobody can tell at this one ---------------------------------
 // The colors come from halving the box that is spread widest, until there are enough.
 function reduce(rgba, most) {
   const count = new Map(), px = new Uint32Array(rgba.buffer, rgba.byteOffset, rgba.length / 4), near = (v) => ((v & 255) >> 2 << 2 | (v >> 8 & 255) >> 2 << 10 | (v >> 16 & 255) >> 2 << 18 | (v >>> 24) << 24) >>> 0;
@@ -80,6 +80,6 @@ function reduce(rgba, most) {
 const CRC = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
 export function png(rgba) {
   const chunk = (t, d) => { const b = Buffer.concat([Buffer.from(t), Buffer.from(d)]); let c = 0xffffffff; for (const v of b) c = CRC[(c ^ v) & 255] ^ (c >>> 8); const o = Buffer.alloc(8 + b.length); o.writeUInt32BE(d.length, 0); b.copy(o, 4); o.writeUInt32BE((c ^ 0xffffffff) >>> 0, 4 + b.length); return o; };
-  const { colors, index } = reduce(rgba, 48), head = Buffer.alloc(13), raw = Buffer.alloc((W + 1) * H); head.writeUInt32BE(W, 0); head.writeUInt32BE(H, 4); head.set([8, 3, 0, 0, 0], 8); for (let y = 0; y < H; y++) raw.set(index.subarray(y * W, (y + 1) * W), y * (W + 1) + 1);
+  const { colors, index } = reduce(rgba, 64), head = Buffer.alloc(13), raw = Buffer.alloc((W + 1) * H); head.writeUInt32BE(W, 0); head.writeUInt32BE(H, 4); head.set([8, 3, 0, 0, 0], 8); for (let y = 0; y < H; y++) raw.set(index.subarray(y * W, (y + 1) * W), y * (W + 1) + 1);
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('PLTE', colors.flatMap((c) => c.slice(0, 3))), chunk('tRNS', colors.map((c) => c[3])), chunk('IDAT', deflateSync(raw, { level: 9 })), chunk('IEND', [])]);
 }

@@ -34,6 +34,12 @@ const char* mf_text(mf* a, int what, double v) { static thread_local std::string
 void mf_show(mf* a, int page) { Lock l(a->m); a->walk(page); }
 int  mf_show_switch(mf* a, int on) { Lock l(a->m); return a->flip(on); }
 int  mf_show_pedal(int page) { return Show::pedal(page); }
+int  mf_show_chapter(int page) { return Show::chapter(page); }
+int  mf_show_first(int chapter) { return Show::first(chapter); }
+int  mf_show_slides(int page) { return Show::slides(page); }
+int  mf_show_pauses(int page) { return Show::pauses(page); }
+void mf_show_slide(mf* a, double at) { a->slideTo(at); }
+void mf_show_pause(mf* a, int on) { a->pause(on != 0); }
 void mf_dyno(mf* a) { Lock l(a->m); a->measure(); }
 int  mf_record(mf* a, const char* path) { Lock l(a->m); return a->tape.start(path); }
 double mf_record_stop(mf* a) { Lock l(a->m); return a->tape.stop(); }

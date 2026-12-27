@@ -15,11 +15,11 @@ enum { MF_VOLUME = 3, MF_MIC = 4, MF_PACE = 5, MF_TUNNEL = 6, MF_TRACTION = 8,
        MF_DEMO = 100, MF_LEVER, MF_MPH, MF_CALM, MF_DETAIL, MF_POINT, MF_COVERED, MF_SLOWED, MF_SMALL };       /* lever: 0 neutral, 1 automatic, 2 manual; detail: 0 automatic, 1 high, 2 low; point: parts to outline, as bits; covered: another screen lies over the engine, so nothing is drawn; slowed: a fast engine is drawn slower than it turns, so an eye can follow it; small: it plays through the little loudspeaker of a phone (voice.hpp) */
 /* what mf_state fills in */
 enum { MF_RPM, MF_GEAR, MF_SPEED, MF_FLAGS, MF_HP, MF_NM, MF_BOOST, MF_MAP, MF_EGT, MF_PEDAL, MF_BRAKE, MF_THROTTLE, MF_HEAT, MF_GLOW, MF_STROBE, MF_FPS, MF_QUALITY, MF_LOAD, MF_HZ,
-       MF_POPS, MF_TOO_FAST, MF_RECORDING, MF_REDLINE, MF_TOP, MF_CAR_X, MF_LEVER_NOW, MF_DEMO_NOW, MF_MIC_NOW, MF_HUM, MF_ON, MF_PEAK, MF_LEVEL, MF_DYNO, MF_DEG, MF_SLIP, MF_ESC_LIT, MF_STATE };                  /* esc lit: the light on the ESC button, which flickers while it holds the throttle back */
+       MF_POPS, MF_TOO_FAST, MF_RECORDING, MF_REDLINE, MF_TOP, MF_CAR_X, MF_LEVER_NOW, MF_DEMO_NOW, MF_MIC_NOW, MF_HUM, MF_ON, MF_PEAK, MF_LEVEL, MF_DYNO, MF_DEG, MF_SLIP, MF_ESC_LIT, MF_SHOW_SLID, MF_SHOW_OVER, MF_STATE };      /* show slid: where the slider of the open page is. show over: how much of a page that turns by itself is over, below 0 for the others; esc lit: the light on the ESC button, which flickers while it holds the throttle back */
 /* drawings for mf_ink */
 enum { MF_ORDER, MF_PRESSURE, MF_SPECTRUM, MF_FINGERPRINT, MF_STRIP, MF_DYNO_SHEET, MF_SHOW };                 /* MF_SHOW: the page of the walk through the simulation that is open. It moves on by itself, and needs a picture every frame */
 /* words for mf_text */
-enum { MF_HINT, MF_NOTE, MF_DYNO_POWER, MF_DYNO_LOUD, MF_QUIZ_HINT, MF_QUIZ_VERDICT, MF_QUIZ_SHARE, MF_QUIZ_MARKS, MF_SHOW_ENGINE, MF_SHOW_HEAD, MF_SHOW_TEXT, MF_SHOW_SMALL, MF_SHOW_BUTTON, MF_SHOW_OTHER, MF_SHOW_OFF, MF_SHOW_ON, MF_SHOW_LEAVE, MF_VALUE = 1000 };  /* MF_VALUE + a build number: that setting, as people say it. MF_SHOW_HEAD and on: of the page given as the value */
+enum { MF_HINT, MF_NOTE, MF_DYNO_POWER, MF_DYNO_LOUD, MF_QUIZ_HINT, MF_QUIZ_VERDICT, MF_QUIZ_SHARE, MF_QUIZ_MARKS, MF_SHOW_ENGINE, MF_SHOW_HEAD, MF_SHOW_TEXT, MF_SHOW_SMALL, MF_SHOW_BUTTON, MF_SHOW_OTHER, MF_SHOW_OFF, MF_SHOW_ON, MF_SHOW_LEAVE, MF_SHOW_TERMS, MF_SHOW_FROM, MF_SHOW_TO, MF_SHOW_CHAPTER, MF_SHOW_SEEN, MF_VALUE = 1000 };  /* MF_VALUE + a build number: that setting, as people say it. MF_SHOW_HEAD and on: of the page given as the value, see Say in core/show.hpp */
 /* what mf_quiz fills in */
 enum { MQ_PHASE, MQ_AT, MQ_SIZE, MQ_SCORE, MQ_POINTS, MQ_HINTED, MQ_ANSWER, MQ_PICKED, MQ_RIGHT, MQ_LAST, MQ_OPTION, MQ_STATE = MQ_OPTION + 6 };
 
@@ -63,10 +63,16 @@ void mf_quiz_rev(mf*, int down);
 void mf_quiz_end(mf*, int engine, const double* build);                       /* back to driving this one */
 void mf_quiz(mf*, int* out);
 
-enum { MF_PAGES = 15, MF_LIVE = 8, MF_FORCED = 9 };                            /* the page you can leave from, because what follows is about turbos and superchargers, and the first of those */
+enum { MF_PAGES = 16, MF_LIVE = 8, MF_FORCED = 9, MF_CHAPTERS = 5 };           /* live: the page you can leave from, because what follows is about turbos and superchargers. forced: the first of those */
 void mf_show(mf*, int page);                                                  /* the walk through the simulation, core/show.hpp: opens it, turns the page, or leaves it for the car as it was: with -1 not running, with -2 running */
 int  mf_show_switch(mf*, int on);                                             /* the switch of the open page: the muffler off, the turbo with the engine, no blow-off valve (1), or as it was (0). -1 changes nothing. Returns 1 if there is something to change */
 int  mf_show_pedal(int page);                                                 /* 1 if that page has a gas pedal */
+int  mf_show_chapter(int page);
+int  mf_show_first(int chapter);                                              /* its first page */
+int  mf_show_slides(int page);                                                /* what the page's slider moves: 0 it has none, 1 how fast time goes, 2 how far the parts are from each other */
+int  mf_show_pauses(int page);                                                /* 1 if that page can be held still, and turns by itself */
+void mf_show_slide(mf*, double at);                                           /* a finger has the slider here, 0 to 1. It moves by itself until then */
+void mf_show_pause(mf*, int on);
 
 #ifdef __cplusplus
 }
