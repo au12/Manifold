@@ -303,7 +303,7 @@ export class EngineModel {
   scroll() {
     const { B, A, S, D, xEnd, nose, back, across, spec: s } = this, axis = across ? mul(A, -back) : X, at = across ? add(mul(Y, D - B * 1.16), mul(S, -B * 1.22)) : [-xEnd - B * 0.34, B * 1.35, 0], k = B * 0.0105, c = mad(at, axis, k * 60), away = across ? mul(S, -1) : Z, fly = across ? add(mul(S, -0.6), mul(Y, -0.5)) : [-0.7, 0.2, 0];
     const { g, plate, way } = coldSide(0), here = frame(c, mul(axis, k), mul(Y, k), mul(away, k)), place = (p) => add(c, add(mul(axis, p[0] * k), add(mul(Y, p[1] * k), mul(away, p[2] * k)))), dir = Math.sign(dot(cross(away, Y), A)), q = new Geo(), gear = -back * (xEnd + B * 0.05);
-    this.add('compressor', this.mesh(new Geo().put(g, here).put(plate, here)), frame([0, 0, 0], X, Y, Z), { color: ALLOY, rough: 0.25, out: fly, apart: mul(axis, k * -110) });
+    this.add('compressor', this.mesh(new Geo().put(g, here).put(plate, here)), frame([0, 0, 0], X, Y, Z), { color: ALLOY, rough: 0.25, out: fly, apart: mul(axis, k * -110), opens: true });
     this.turns(this.add('impeller', this.mesh(new Geo().put(coldWheel(), frame([0, 0, 0], mul(away, k), mul(axis, -k), mul(Y, k)))), this.still(), { color: BRIGHT, rough: 0.2, out: fly }), s.drive * dir, mad(c, axis, k * -49.4), true);
     rod(q, [gear, 0, 0], [dot(mad(c, axis, -B * 0.45), A), 0, 0], B * 0.05, 12); this.gears(across ? mad(at, A, -dot(at, A)) : [0, at[1], 0], s.drive, fly, mul(axis, k * 50)); this.turns(this.add('snout', this.mesh(q), this.still(), { color: IRON, out: fly, apart: mul(axis, k * 50) }), s.drive, mad(at, A, -dot(at, A)), true);
     this.fed = { mouth: place([-96, 0, 0]), out: place(way.at(-1)), d: Y, axis, r: k * 26, room: true, fly: mad(fly, axis, -0.25) };

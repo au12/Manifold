@@ -68,5 +68,5 @@ export function moveIntake(m, st) {
   if (m.disc) { const { it, at, d, x } = m.disc, a = 88 * clamp(st.flap || 0) * RAD, y = add(mul(d, Math.cos(a)), mul(cross(x, d), Math.sin(a))); frame(at, x, y, cross(x, y), it.home); }
   if (m.boost) m.boost.fill(clamp(st.blow || 0) * 0.55);                               // the wheel's speed says how hard it blows
   const v = Math.sqrt(st.vent || 0); for (const { it, by } of m.poppets) for (let k = 0; k < 3; k++) it.home[12 + k] = by[k] * clamp(v * 1.5);
-  for (const t of m.breath) { t.it.hide = v < 0.14; if (!t.it.hide) { blow(t, m.B * (0.5 + 1.3 * v) * (0.85 + 0.3 * m.flicker(7)), 0.7 + 0.5 * v); for (let k = 0; k < 3; k++) t.it.color[k] = COLD[k] * v; } }
+  for (const t of m.breath) { t.it.hide = v < 0.14 || !st.vents; if (!t.it.hide) { blow(t, m.B * (0.5 + 1.3 * v) * (0.85 + 0.3 * m.flicker(7)), 0.7 + 0.5 * v); for (let k = 0; k < 3; k++) t.it.color[k] = COLD[k] * v; } }
 }

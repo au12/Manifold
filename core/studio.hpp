@@ -114,16 +114,17 @@ public:
             // A recorder's level control: it halves the steps, in decibels, so idle stays audible and full throttle still hits
             // hard. It listens as an ear does, less to the bass, and it is too slow to follow single pulses, which would make
             // them pump. The roadside mic keeps its distance: there the control is slower and gentler still.
-            const double hL = ear[0].hp(L), hR = ear[1].hp(R), pk = 0.5 * (hL * hL + hR * hR) + 0.06 * (L * L + R * R) + e.unheard * deep * deep * speed;
+            const double hL = ear[0].hp(L), hR = ear[1].hp(R), pk = 0.5 * (hL * hL + hR * hR) + 0.06 * (L * L + R * R) + std::min(e.unheard * deep * deep * speed, 4 * (0.5 * (hL * hL + hR * hR) + 1e-9));
             env += (pk > env ? 0.00035 : (m == 3 ? 0.00002 : 0.00005)) * (pk - env);
             const double lvl = std::sqrt(env) + 1e-4;
             // 1 is a factory car near its redline. Loud builds get louder than that, but less and less, or peaks would be flattened.
             // In the walk one page follows the other, from an idle behind the car to full boost under the hood. There it evens out more, but only in
             // real time: slow motion has no room for more, its pulses are as high as the speakers take. A lone supercharger has: slowed down it is all low notes, so it is brought closer.
+            // The engine comes a little closer too, because small speakers have only the edges of slow pulses to play. And how loud a lone supercharger would be next to its engine counts only so far, or a Detroit's could not be heard at all.
             const double even = e.watched ? 0.32 * speed : 0, close = e.watched && m == 1 ? 0.75 : 1;
-            lone += 0.0005 * ((e.alone ? clampd(std::pow(speed, -0.4), 1, 3) : 1) - lone);
+            lone += 0.0005 * ((e.alone ? clampd(std::pow(speed, -0.4), 1, 3) : e.watched ? clampd(std::pow(speed, -0.25), 1, 2.5) : 1) - lone);
             const double g = 0.195 * close * std::pow(lvl, lvl > 1 ? -0.8 : m == 3 ? -0.35 : -0.45 - even);
-            gain += 0.0015 * (std::min(g, e.spec.flap ? 0.19 : 1.6) - gain);                // it does not turn up for the pauses of the fart engine, or a small one would be as loud as a big one
+            gain += 0.0015 * (std::min(g, e.spec.flap ? 0.19 : e.watched ? 4.0 : 1.6) - gain);                // it does not turn up for the pauses of the fart engine, or a small one would be as loud as a big one
             const double fade = fade0 + (fade1 - fade0) * n / frames;
             vol += 0.004 * (loud - vol);
             const double through = gain * lone * vol * 1.15 * cut * cut * (3 - 2 * cut);

@@ -110,7 +110,7 @@ class Pipes {
     }
     for (const [name, g, color, s, p, apart] of [['wheel', coldWheel(), BRIGHT, -1, -49.4, -46], ['hotwheel', hotWheel(), TITAN, 1, -4.5, 26]]) m.wheels.push({ it: this.put(name, new Geo().put(g, frame([0, 0, 0], mul(X, k), mul(Y, k), mul(Z, k))), { ...o, color, rough: 0.25, quick: true, apart: !b.inner && away([apart, 0, 0]) }), at: at([p, 0, 0]), up, out, nose: mul(X, s) });
     m.cold.push({ mouth: at([-96, 0, 0]), out: at(t.cold.out), d: blow, axis: X, r: k * 26, valve, bank: b.no, shown, room: !(m.vee && b.fly) && !b.inner, apart: !b.inner && away([-145, 0, 0]) }); if (!b.inner) m.down = away([95, 0, 0]);
-    const inlet = at(t.inlet), outlet = at([34, 0, 0]); if (shown) m.ways = { air: t.cold.way.map(at), gas: spread([mad(inlet, up, this.B * 0.5), ...t.gas.map(at), mad(outlet, X, this.B)], k * 5) }; return { inlet, outlet, r: Math.min(this.B * 0.19, k * 17) };
+    const inlet = at(t.inlet), outlet = at([34, 0, 0]); if (shown) m.ways = { air: t.cold.way.map(at), gas: spread([mad(inlet, up, this.B * 0.5), ...t.gas.map(at), mad(outlet, X, this.B)], k * 5), ...(valve && { loop: spread(t.loop.map(at), k * 14) }) }; return { inlet, outlet, r: Math.min(this.B * 0.19, k * 17) };
   }
   // A millimeter, at the size the simulation reckons the wheel to have (wheelDia in engine.hpp). No wheel is wider than its cylinder.
   get mm() { const { m, B } = this, { spec: s } = m; return B / 51 * Math.min(0.95, 0.051 / s.bore * Math.sqrt(s.hp * (s.diesel ? 1.5 : 1) / 220 / (s.turbos || 1))); }
@@ -158,7 +158,7 @@ class Pipes {
   }
   // Two banks into one turbo behind the engine, up in the middle: each bank's pipes gather beside it and sweep in.
   center() {
-    const { B, m } = this, g = this.gap, xm = m.span / 2 + B * 0.12, k = this.mm, xt = m.span / 2 + Math.max(B * 1.12, k * 98 + B * 0.23), yT = Math.max(m.cr * 1.15 + k * 66 + B * 0.1, B * 1.45), b = { no: 0, fly: [0.55, 0, -0.15] }, t = this.turbo(b, [xt, yT, 0], Y, Z, Y, 84), r = B * 0.18, meet = t.inlet, high = [meet[0], meet[1] + B * 0.26, meet[2]];
+    const { B, m } = this, g = this.gap, xm = m.span / 2 + B * 0.12, k = this.mm, xt = m.span / 2 + Math.max(B * 1.12, k * 98 + B * 0.23), yT = Math.max(m.cr * 1.15 + k * 66 + B * 0.1, B * 1.45), b = { no: 0, fly: [0.55, 0, -0.15] }, t = this.turbo(b, [xt, yT, 0], Y, Z, Y, 125), r = B * 0.18, meet = t.inlet, high = [meet[0], meet[1] + B * 0.26, meet[2]];
     for (const sign of [-1, 1]) {
       const list = m.port.filter((q) => q.c.sign === sign).sort((a, c) => c.c.x - a.c.x), c = list[0].c; this.fly = mul(c.ex, 0.42); const k = { u: c.u, ex: c.ex }, up = dot(list[0].p, c.u), out = dot(list[0].p, c.ex), ends = [], lanes = list.map((_, j) => out + B * 0.34 + j * g), e = (lanes[0] + lanes.at(-1)) / 2;
       list.forEach((q, j) => { this.header(q, [q.p, this.at(k, q.c.x, up, lanes[j]), this.at(k, xm + B * 0.03, up, lanes[j])], { bend: B * 0.24 }); ends.push(this.at(k, xm, up, lanes[j])); });

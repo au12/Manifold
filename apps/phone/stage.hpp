@@ -90,7 +90,7 @@ class Stage {
 public:
     std::unique_ptr<Model> model; Camera cam; Painter floor, over;
     // set by the app
-    View view = View::Engine; double redline = 0, boost = 0; bool calm = false, secret = false, saver = false, covered = false, lamp = false;      // lamp: a fast engine is slowed to what an eye can follow, as under a timing light
+    View view = View::Engine; double redline = 0, boost = 0; bool vents = false, calm = false, secret = false, saver = false, covered = false, lamp = false;      // lamp: a fast engine is slowed to what an eye can follow, as under a timing light
     // read by the app and the renderer
     double W = 1, H = 1, density = 1;                                                // the size of the picture in points, and how many pixels a point has
     double strobe = 1, glow = 0, heat = 0, load = 0, reveal = 1, revealTo = 1, lit = 0, explode = 0, fuel = 0, late = 0, quality = 1, fps = 0, deg = 0, top = 8000; int fixed = 0;
@@ -166,7 +166,7 @@ public:
         // The light over the engine comes up as it catches, and flickers with every compression while the starter turns it.
         lit = mix(lit, on ? 1 : rpm > 20 ? 0.35 + 0.35 * std::pow(std::fabs(std::sin(deg * RAD * 1.5)), 2) : 0, ease(dt, on ? 5 : 9));
         explode = film.on ? film.explode : clamp(explode + (view == View::Apart ? dt : -dt) / 1.1); reveal = mix(reveal, revealTo, ease(dt, 7)); flare = std::max(0.0, flare - dt * 5); aim(dt);
-        Pose st; st.deg = deg; st.heat = heat; st.load = load; st.fuel = fuel; st.late = late; st.spool = spool; st.explode = explode; st.rock = rock; st.calm = calm || film.steady; st.open = film.open; st.close = film.glass; st.flap = film.flap; st.throttle = s ? s[snap::throttle] : 0; st.pulley = s && s[snap::pulley] > 0 ? s[snap::pulley] : 1; st.vent = s ? s[snap::vent] : 0; st.blow = s ? s[snap::spool] : 0;
+        Pose st; st.deg = deg; st.vents = vents; st.heat = heat; st.load = load; st.fuel = fuel; st.late = late; st.spool = spool; st.explode = explode; st.rock = rock; st.calm = calm || film.steady; st.open = film.open; st.close = film.glass; st.flap = film.flap; st.throttle = s ? s[snap::throttle] : 0; st.pulley = s && s[snap::pulley] > 0 ? s[snap::pulley] : 1; st.vent = s ? s[snap::vent] : 0; st.blow = s ? s[snap::spool] : 0;
         st.gas = s; st.pipe = s && slow && !film.loose ? s + snap::pipe : nullptr; st.by = moved; st.at = moments(dt); st.fresh = fresh;     // the simulation's own gas, and in slow motion its own waves
         m.update(st, std::min(dt, 0.05));
         double g = 0; for (double f : m.flash) g = std::max(g, f);

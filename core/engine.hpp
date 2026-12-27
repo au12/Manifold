@@ -485,7 +485,7 @@ private:
     double sparkLP = -15;                         // for the picture, see sparkNow()
     // First guess at the air an idle needs. A Rotary with its ports in the rim breathes its own exhaust, and needs more.
     double idleTrim = spec.diesel ? 0.15 : spec.kind == Kind::Rotary ? std::max(0.015, 0.0007 * (spec.evc - spec.ivo)) : 0.015;
-    double pedal = 0, thr = 0, thrLP = 0, idleAir = 0, idleSpark = 1, rateLP = 0, lastRpm = 0, turning = 0, brake = 0;
+    double pedal = 0, thr = 0, thrLP = 0, warmth = 0, idleAir = 0, idleSpark = 1, rateLP = 0, lastRpm = 0, turning = 0, brake = 0;
     double gasTarget = 0, brakeTarget = 0, clutchTarget = 0, clutchPedal = 0, want = 0, alpha = 0, surge = 0, climbing = 0, lastOmega = 0;
     double shaft = 0, laden = 0, shut = 1, suck = PATM;      // how fast the turbo turns, 1 at full boost; how much air it has to move on top, 1 at full power; how far the bypass is shut; pressure behind the throttle
     double pPlenum = PATM, boost = 0, turbo = 0, exFlow = 0, exFlowRef = 1, throttleFlow = 0;
@@ -948,6 +948,8 @@ private:
             // thousand revs and more: a second or so low down, a few tenths up high. Then the wastegate opens.
             // A bigger turbine needs more gas to turn, and so does more boost.
             double drive = clampd(exFlow / (exFlowRef * spec.wakes * turbine * std::sqrt(std::max(0.05, spec.boostBar) / std::max(0.05, stock.boostBar))), 0, 1.7);
+            // A diesel has no throttle, so there is always plenty of gas. Off the pedal it is only lukewarm, and has little to give the turbine until the fuel has heated it.
+            if (spec.diesel) { warmth += (thr - warmth) * DT / 0.4; drive *= 0.5 + 0.5 * std::sqrt(warmth); }
             if (lagging) drive = std::max(drive, 0.72);
             const double gate = ignition || omega > 1 ? 0.4 + 0.6 * std::max(thr, lagging ? 0.6 : 0.0) : 0;        // with the engine off it runs down
             const double tau = 1.1 * spec.spool * (0.72 + 0.28 * (line.back + 0.02) / stockBack);         // a freer exhaust spools sooner

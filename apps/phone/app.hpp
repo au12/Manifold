@@ -246,7 +246,7 @@ struct mf {
     void leave(int e, const Build& b) { game.phase = quiz::Menu; stage.secret = false; stage.revealTo = 1; gas = 0; param(P_VOLUME, volume); param(P_MIC, mic); param(P_TUNNEL, tunnel); choose(e, b, 2); }
 
     std::atomic<double> gas{0}, brake{0}; Build build{}, shown{}; bool flipped = false;
-    void tuned(const Build& b) { shown = b; stage.redline = b[P_REDLINE]; stage.boost = b[P_BOOST]; }
+    void tuned(const Build& b) { shown = b; stage.redline = b[P_REDLINE]; stage.boost = b[P_BOOST]; if (stage.model) stage.vents = stage.model->s.vents || static_cast<int>(b[P_BOV]) != stage.model->s.valve; }
 
 private:
     struct Order { enum What { Choose, Fit, Set, Key, Start, Neutral, Shift, Free } what = Set; int engine = 0, start = 0, id = 0, gen = 0; double v = 0; Build build{}; };

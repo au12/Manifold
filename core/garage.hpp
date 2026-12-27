@@ -108,7 +108,7 @@ static std::vector<EngineSpec> makeEngines() {
     });
     add("audi-rs3", "Fives", "Audi RS3", "Audi RS3", "DAZA 2.5 TFSI", "2017-today", "2.5 turbo five, seven-speed DSG",
         "The same 1-2-4-5-3 as the old Quattro, now with a dual-clutch box that lights a charge late on every shift: the brap.", [](EngineSpec& s) {
-        s.hp = 394;
+        s.direct = true; s.hp = 394;
         fires(s, {1, 2, 4, 5, 3}, {0.30, 0.21, 0.13, 0.22, 0.31});
         s.liters = 2.48; s.boreStroke = 0.889; s.compression = 10; s.idle = 780; s.redline = 7000; s.inertia = 0.27; cams(s, 126, 376, 346, 588);
         s.headerDia = 0.042; s.line.dia = 0.073; s.line.tip = 0.090; s.line.valve = true; s.line.valveRpm = 0.42; s.line.quiet = 1.0; s.steep = 1.1;
@@ -250,7 +250,7 @@ static std::vector<EngineSpec> makeEngines() {
     });
     add("f1-v6-hybrid", "Racing", "F1 V6 hybrid", "Formula 1 car (2014-2025)", "1.6 V6 Turbo Hybrid", "2014-2025", "1.6 V6, one huge turbo",
         "Three crankpins for six cylinders, so pulses land 90 and 150 degrees apart. The turbine swallows most of the scream.", [](EngineSpec& s) {
-        s.hp = 850;
+        s.direct = true; s.hp = 850;
         vee(s, 90, Numbering::Split); fires(s, {1, 4, 2, 5, 3, 6}, {0.42, 0.42, 0.42, 0.42, 0.42, 0.42}, {90, 150, 90, 150, 90, 150}, true);
         s.liters = 1.6; s.boreStroke = 1.51; s.compression = 16; s.idle = 4000; s.redline = 12500; s.inertia = 0.1; s.breath = 1.3; cams(s, 118, 388, 332, 602); s.rodRatio = 2.2; s.friction = 1.4;
         s.headerDia = 0.044; s.line.dia = 0.095; s.line.tip = 0.110; s.line.cats = false; s.line.resonator = false; s.line.quiet = 0; s.rearEngine = true;
@@ -285,7 +285,7 @@ static std::vector<EngineSpec> makeEngines() {
         vee(s, 90, Numbering::Alternate); fires(s, {1, 8, 4, 3, 6, 5, 7, 2}, {0.44, 0.50, 0.40, 0.55, 0.48, 0.43, 0.58, 0.46});
         s.liters = 6.2; s.boreStroke = 1.14; s.compression = 9.5; s.idle = 720; s.redline = 6200; s.inertia = 0.70; cams(s, 120, 382, 342, 594); s.burnVar = 0.05;
         s.headerDia = 0.046; s.line.dia = 0.070; s.line.tip = 0.100; s.line.cross = 1; s.line.crossMix = 0.5; s.line.quiet = 0.5; s.line.valve = true; s.crackle = 0.28; s.popWindow = 1.2; s.brap = 0.3; s.steep = 1.0;
-        s.blown = Blown::Roots; s.boostBar = 0.8; s.rotors = {Rotors::Screw, 2.36, 5, {{1, 0.30, 0.75, 0.65, 0.30, 0.28, 0.12, 0.09, 0.08}}, 0.12, 35, 0.06}; s.whistle = 1.2; s.inLevel = 0.46; car(s, 2095, 0.86, 0.1, 0.95); gears(s, 2.24, 2.62, {4.714, 3.143, 2.106, 1.667, 1.285, 1, 0.839, 0.667});
+        s.blown = Blown::Roots; s.boostBar = 0.8; s.rotors = {Rotors::Screw, 2.36, 5, {{1, 0.30, 0.75, 0.65, 0.30, 0.28, 0.12, 0.09, 0.08}}, 0.12, 35, 0.06}; s.rotors.electric = true; s.whistle = 1.2; s.inLevel = 0.46; car(s, 2095, 0.86, 0.1, 0.95); gears(s, 2.24, 2.62, {4.714, 3.143, 2.106, 1.667, 1.285, 1, 0.839, 0.667});
     });
     add("mustang-69", "V8", "Mustang Mach 1 '69", "Ford Mustang Mach 1 (1969)", "428 Cobra Jet", "1969-1970", "7.0 big-block, dual glasspacks",
         "Seven liters, a big cam and carburetors. At idle exhaust leaks back into the intake, so it lopes and never beats the same way twice.", [](EngineSpec& s) {
@@ -321,7 +321,7 @@ static std::vector<EngineSpec> makeEngines() {
     });
     add("ferrari-458", "V8", "Ferrari 458 Italia", "Ferrari 458 Italia", "F136 FB 4.5", "2009-2015", "4.5 flat-plane V8, 9,000 rpm",
         "Left, right, left, right: each bank is an even four-cylinder, and the two add up to one smooth scream at eight pulses a cycle.", [](EngineSpec& s) {
-        s.hp = 562;
+        s.direct = true; s.hp = 562;
         vee(s, 90, Numbering::Split); fires(s, {1, 5, 3, 7, 4, 8, 2, 6}, {0.620, 0.622, 0.628, 0.625, 0.624, 0.618, 0.630, 0.619});
         s.liters = 4.5; s.boreStroke = 1.16; s.compression = 12.5; s.idle = 950; s.redline = 9000; s.inertia = 0.27; s.breath = 1.2; cams(s, 122, 380, 340, 600);
         s.headerDia = 0.044; rear(s, 0.064); s.line.tip = 0.085; s.line.cross = 1; s.line.crossMix = 0.3; s.line.quiet = 0.5; s.line.valve = true; s.line.valveRpm = 0.4; s.steep = 1.2; s.crackle = 0.22; s.brap = 0.25;
@@ -342,7 +342,7 @@ static std::vector<EngineSpec> makeEngines() {
         vee(s, 90, Numbering::Split); fires(s, {1, 5, 4, 2, 6, 3, 7, 8}, {0.50, 0.59, 0.55, 0.65, 0.53, 0.61, 0.58, 0.69});
         s.liters = 5.0; s.boreStroke = 0.995; s.compression = 9.5; s.idle = 700; s.redline = 6800; s.inertia = 0.42; s.breath = 1.0; cams(s, 122, 380, 344, 592); s.burnVar = 0.05;
         s.headerDia = 0.044; s.line.dia = 0.071; s.line.tip = 0.090; s.line.cross = 1; s.line.crossMix = 0.7; s.line.quiet = 0.5; s.line.valve = true; s.line.valveRpm = 0.42; s.crackle = 0.55; s.popWindow = 1.5; s.brap = 0.35; s.steep = 1.15; s.exNoise = 0.8;
-        s.blown = Blown::Roots; s.boostBar = 0.8; s.rotors = {Rotors::Roots, 2.1, 8, {{1, 0.28, 0.14, 0.07, 0.03, 0, 0, 0, 0}}, 0.10, 32, 0.05}; s.whistle = 0.7; s.inLevel = 0.39; car(s, 1780, 0.76, 0.1, 1.15); gears(s, 2.11, 2.56, {4.714, 3.143, 2.106, 1.667, 1.285, 1, 0.839, 0.667});
+        s.blown = Blown::Roots; s.boostBar = 0.8; s.rotors = {Rotors::Roots, 2.1, 8, {{1, 0.28, 0.14, 0.07, 0.03, 0, 0, 0, 0}}, 0.10, 32, 0.05}; s.rotors.electric = true; s.whistle = 0.7; s.inLevel = 0.39; car(s, 1780, 0.76, 0.1, 1.15); gears(s, 2.11, 2.56, {4.714, 3.143, 2.106, 1.667, 1.285, 1, 0.839, 0.667});
     });
     add("nascar", "Racing", "NASCAR Cup car", "NASCAR Cup Series stock car", "358 pushrod V8", "1990s-today", "5.9 V8, side pipes, 9,000 rpm",
         "Two valves, pushrods and 9,000 rpm. Both banks share one X-pipe, which irons the burble into a tearing drone.", [](EngineSpec& s) {
@@ -363,7 +363,7 @@ static std::vector<EngineSpec> makeEngines() {
     });
     add("huracan", "V10", "Lambo Huracan", "Lamborghini Huracán", "5.2 V10", "2014-2024", "5.2 V10, 8,700 rpm",
         "Two five-cylinder banks answering each other. The five's warble is still in there, one octave up.", [](EngineSpec& s) {
-        s.hp = 602;
+        s.direct = true; s.hp = 602;
         vee(s, 90, Numbering::Split); fires(s, {1, 6, 5, 10, 2, 7, 3, 8, 4, 9}, {0.600, 0.606, 0.612, 0.597, 0.609, 0.603, 0.598, 0.614, 0.607, 0.601});
         s.liters = 5.2; s.boreStroke = 0.91; s.compression = 12.7; s.idle = 900; s.redline = 8700; s.inertia = 0.30; s.breath = 1.2; cams(s, 122, 380, 342, 600);
         s.headerDia = 0.042; rear(s, 0.066); s.line.tip = 0.090; s.line.cross = 1; s.line.crossMix = 0.38; s.line.quiet = 0.45; s.line.valve = true; s.line.valveRpm = 0.42; s.steep = 1.15; s.crackle = 0.55; s.popWindow = 1.5; s.brap = 0.5;
@@ -420,7 +420,7 @@ static std::vector<EngineSpec> makeEngines() {
         for (size_t i = 0; i < s.cyl.size(); ++i) s.cyl[i].bank = s.order[i] - 1;
         s.liters = 1.488; s.boreStroke = 1.026; s.compression = 7.5; s.idle = 2200; s.redline = 12000; s.inertia = 0.075; s.breath = 1.25; cams(s, 108, 398, 324, 612); s.burnVar = 0.06; s.friction = 1.4; s.rodRatio = 2.0;
         s.headerDia = 0.030; s.line.fixed = true; s.exhaust = {{0.16, 0.032, 16000, 0.99, 0, Part::Tip}};
-        s.steep = 1.4; s.crackle = 0.15; s.popLoud = 0.7; s.popWindow = 1.5; s.carburetor = true; s.sparkCut = true; s.exNoise = 0.5; s.blown = Blown::Roots; s.boostBar = 3.6; s.rotors = {Rotors::Wheel, 4.0, 12}; s.rotors.full = 0.76; s.rotors.bypass = false; s.whistle = 0.8;
+        s.steep = 1.4; s.crackle = 0.15; s.popLoud = 0.7; s.popWindow = 1.5; s.carburetor = true; s.sparkCut = true; s.exNoise = 0.5; s.blown = Blown::Roots; s.boostBar = 3.6; s.rotors = {Rotors::Wheel, 4.0, 12}; s.rotors.stages = 2; s.rotors.full = 0.76; s.rotors.bypass = false; s.whistle = 0.8;
         s.runnerLen = 0.12; s.plenum = 2.5; s.inLevel = 0.42; s.mechLevel = 0.22; s.gearWhine = 0.8; car(s, 860, 0.85, 0.22, 0.9); topSpeeds(s, {118, 164, 212, 258, 300}); s.squeal = 0.6; s.block = {{1100, 2500, 4600}}; s.pedalTime = 0.14;
     });
     // One gear and a clutch that slips: that is all a dragster has. Its slicks and its wing hold it down with several times its weight.
@@ -454,7 +454,7 @@ static std::vector<EngineSpec> makeEngines() {
     });
     add("ferrari-812", "V12 and up", "Ferrari 812", "Ferrari 812 Superfast", "F140 GA 6.5", "2017-2024", "6.5 front V12, 8,900 rpm",
         "Overlapping, perfectly even pulses. The only thing left to hear is one rising note, with silk around it.", [](EngineSpec& s) {
-        s.hp = 789;
+        s.direct = true; s.hp = 789;
         vee(s, 65, Numbering::Split); fires(s, {1, 7, 5, 11, 3, 9, 6, 12, 2, 8, 4, 10}, {0.575, 0.580, 0.586, 0.572, 0.588, 0.581, 0.577, 0.585, 0.583, 0.574, 0.590, 0.579});
         s.liters = 6.5; s.boreStroke = 1.2; s.compression = 13.6; s.idle = 850; s.redline = 8900; s.inertia = 0.37; s.breath = 1.18; cams(s, 122, 380, 340, 600); s.burnVar = 0.02;
         s.headerDia = 0.042; s.line.dia = 0.066; s.line.tip = 0.090; s.line.cross = 1; s.line.crossMix = 0.25; s.line.quiet = 0.55; s.line.valve = true; s.steep = 1.1; s.crackle = 0.28; s.brap = 0.3; s.inLevel = 0.5; car(s, 1705, 0.73, 0.06, 1); topSpeeds(s, {78, 110, 148, 187, 234, 287, 345}); s.pedalTime = 0.17;
@@ -504,7 +504,7 @@ static std::vector<EngineSpec> makeEngines() {
     });
     add("porsche-gt3", "Boxers", "Porsche 911 GT3", "Porsche 911 GT3 (992)", "4.0 flat-six", "2021-today", "4.0 flat-six, 9,000 rpm",
         "Individual throttles and a race-bred valvetrain. Below 5,000 it growls, above 7,000 it shrieks.", [](EngineSpec& s) {
-        s.hp = 502;
+        s.direct = true; s.hp = 502;
         vee(s, 180, Numbering::Split); fires(s, {1, 6, 2, 4, 3, 5}, {0.500, 0.510, 0.490, 0.505, 0.495, 0.515});
         s.liters = 4.0; s.boreStroke = 1.252; s.compression = 13.3; s.idle = 850; s.redline = 9000; s.inertia = 0.27; s.breath = 1.25; cams(s, 118, 385, 336, 604);
         s.headerDia = 0.048; rear(s, 0.066); s.line.tip = 0.095; s.line.cross = 1; s.line.crossMix = 0.5; s.line.quiet = 0.45; s.line.valve = true; s.line.valveRpm = 0.42; s.steep = 1.35; s.crackle = 0.28; s.brap = 0.25; s.runnerLen = 0.2; s.inLevel = 0.55; s.mechLevel = 0.22;

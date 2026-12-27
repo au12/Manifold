@@ -43,10 +43,11 @@ await step('the lever: N revs freely, D shifts by itself, M is yours', async () 
 });
 await step('the walk: a link, a recording and a build of your own', async () => {
   const [p, c] = await plain(); await idle(p); await get(p, () => window.manifold.choose('vw-cc')); await until(p, () => window.manifold.on); const tour = (f, a) => p.evaluate(f, a);
-  // Your own parts, but the factory's boost: a page about boost needs some. Before and after it is yours.
+  // Your own parts, but the boost this car comes with: a page about boost needs some. Before and after it is yours.
   await tour(() => { const m = window.manifold; m.build.tune.boost = 0; m.built('tune'); const post = m.sound.port.postMessage.bind(m.sound.port); window.said = []; m.sound.port.postMessage = (d) => { const b = (d.select || d).set?.[42]; if (b !== undefined) window.said.push(b); post(d); }; });
   const saved = p.waitForEvent('download'); await p.click('#b-record'); await until(p, () => window.manifold.recording); await tour(() => window.manifold.tour.open(8)); await saved; assert.ok(!await get(p, () => window.manifold.recording), 'nobody could end it in there');
-  await p.click('#tour .main'); await until(p, () => window.manifold.snap[6] > 0.4); await p.click('#tour nav .plain'); await until(p, () => window.manifold.tour.page === 8); assert.deepEqual(await get(p, () => window.said), [0, 0.6, 0]);
+  await tour(() => { const t = window.manifold.tour; t.choose(window.manifold.engines.findIndex((e) => e.id === 'vw-cc')); }); assert.equal(await get(p, () => window.said.at(-1)), 0, 'picked, it is yours'); await tour(() => { window.said.length = 0; });
+  await p.click('#tour .main'); await until(p, () => window.manifold.snap[6] > 0.4); await p.click('#tour nav .plain'); await until(p, () => window.manifold.tour.page === 8); assert.deepEqual(await get(p, () => window.said), [2.2, 0]);
   // From page to page before the sound has caught up: what is heard in the end is what the page is about.
   await tour(async () => { const t = window.manifold.tour; for (const i of [12, 3, 13, 9, 14, 2, 10, 13]) { t.go(i); await new Promise((r) => setTimeout(r, i * 9)); } }); await until(p, () => window.manifold.tour.told[29] === window.manifold.tour.index && window.manifold.tour.engine.id === 'mini-r53' && window.manifold.snap[0] > 1400 && window.manifold.snap[0] < 4400);
   // A link to another engine ends the walk, or it would hold that one at its own speed.
@@ -121,7 +122,7 @@ await step('the tour: four strokes turn by themselves, but not under a finger or
   const [q, d] = await walk({ reducedMotion: 'reduce' }, 2, false); assert.ok(!await get(q, () => window.manifold.tour.turns)); await d.close();
 });
 await step('the tour: miles or kilometers, as in Settings', async () => {
-  for (const [units, says] of [['mph', /570.°F/], ['kmh', /300.°C/]]) { const [p, c] = await plain(); await get(p, (u) => { window.manifold.settings.units = u; window.manifold.tour.open(3); }, units); assert.match(await p.locator('#tour .now p').innerText(), says); await c.close(); }
+  for (const [units, says] of [['mph', /700.°F/], ['kmh', /350.°C/]]) { const [p, c] = await plain(); await get(p, (u) => { window.manifold.settings.units = u; window.manifold.tour.open(3); }, units); assert.match(await p.locator('#tour .now p').innerText(), says); await c.close(); }
 });
 await step('ESC: on from the start, it eases the throttle in and its light flickers. Off, the tires spin', async () => {
   const [p, c] = await plain(); await idle(p); const esc = p.locator('#esc'), says = () => get(p, () => { const b = document.querySelector('#esc'); return [b.getAttribute('aria-pressed'), b.textContent]; }), pull = async (re) => { await get(p, () => { window.most = window.blinks = 0; }); await p.keyboard.down('w'); await hint(p, re); await until(p, () => window.manifold.snap[7] > 40); await p.keyboard.up('w'); await p.keyboard.down('s'); await until(p, () => window.manifold.snap[7] < 1); await p.keyboard.up('s'); return get(p, () => [window.most, window.blinks]); };

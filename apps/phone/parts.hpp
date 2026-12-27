@@ -20,7 +20,7 @@ constexpr V3 STEEL{0.46, 0.49, 0.50}, ALLOY{0.62, 0.64, 0.63}, DARK{0.20, 0.22, 
 // An engine as the drawing needs it: core/garage.hpp's numbers, with bore and stroke worked out.
 struct Look {
     struct Cyl { int num, side, slot; double fire; int bank; double header; };
-    std::string id; Kind kind; Layout layout; Blown blown; Valvetrain train; bool diesel, bov, flap, propeller, bike, finned, rear, fixed, uniflow, hitMiss, geared, wheel, screw, raised; int cross, turbos, pockets;
+    std::string id; Kind kind; Layout layout; Blown blown; Valvetrain train; bool diesel, bov, flap, propeller, bike, finned, rear, fixed, uniflow, hitMiss, geared, wheel, screw, raised, vents; int valve, cross, turbos, pockets;
     double bankAngle, narrow, wheels, liters, headerDia, bore, stroke, rod, compression, evo, evc, ivo, ivc, camRpm, idle, redline, propGear, drive, hp, boost; int blades, gears, valves;
     std::vector<Cyl> cyl;
     double cycle() const { return kind == Kind::TwoStroke ? 360 : kind == Kind::Rotary ? 1080 : 720; }
@@ -29,7 +29,7 @@ struct Look {
     static Look of(const EngineSpec& s) {
         Look e; const int n = static_cast<int>(s.cyl.size()); const bool rot = s.kind == Kind::Rotary;
         e.id = s.id; e.kind = s.kind; e.layout = s.layout; e.blown = s.blown; e.train = s.train; e.diesel = s.diesel; e.bov = s.bov != Valve::None; e.flap = s.flap; e.propeller = s.propeller; e.bike = s.family == "Bikes"; e.finned = s.finned; e.rear = s.rearEngine; e.fixed = s.line.fixed; e.cross = s.line.cross;
-        e.uniflow = s.uniflow; e.hitMiss = s.hitMiss; e.geared = s.geared; e.wheel = s.blown == Blown::Roots && s.rotors.type == Rotors::Wheel; e.screw = s.blown == Blown::Roots && s.rotors.type == Rotors::Screw; e.raised = s.raised; e.turbos = s.turbos; e.pockets = s.rotors.pockets; e.hp = s.hp; e.boost = Tune::of(s).boost; e.narrow = s.narrow; e.wheels = s.wheels;
+        e.uniflow = s.uniflow; e.vents = s.vents; e.valve = static_cast<int>(s.bov); e.hitMiss = s.hitMiss; e.geared = s.geared; e.wheel = s.blown == Blown::Roots && s.rotors.type == Rotors::Wheel; e.screw = s.blown == Blown::Roots && s.rotors.type == Rotors::Screw; e.raised = s.raised; e.turbos = s.turbos; e.pockets = s.rotors.pockets; e.hp = s.hp; e.boost = Tune::of(s).boost; e.narrow = s.narrow; e.wheels = s.wheels;
         e.bankAngle = s.bankAngle; e.liters = s.liters; e.headerDia = s.headerDia; const double shown = rot ? s.liters * 1e-3 / (n / 3.0) : s.liters * 1e-3 / n;
         e.bore = std::cbrt(4 * shown * s.boreStroke / PI); e.stroke = e.bore / s.boreStroke; e.rod = e.stroke * s.rodRatio; e.compression = s.compression;
         e.evo = s.evo; e.evc = s.evc; e.ivo = s.ivo; e.ivc = s.ivc; e.camRpm = s.camRpm; e.idle = s.idle; e.redline = s.redline; e.propGear = s.propGear; e.drive = s.rotors.ratio; e.blades = s.propBlades; e.gears = s.propeller ? 0 : s.gears; e.valves = s.valves;
@@ -71,7 +71,7 @@ struct Style {
 // At speed an engine turns more than once from one picture to the next. So a picture is made of several moments, the way a camera with its
 // shutter open makes it: by is how far the crank came since the last picture (below 0: work it out), and at at which parts of that way it is
 // looked at, the last being 1, where it is now. open: how far the turbo or the supercharger is apart, and close: above a half, one sees through its housings. fresh: how much of the light is from this picture, 1 is all of it.
-struct Pose { double deg = 0, heat = 0, load = 0, fuel = 0, late = 0, spool = 0, explode = 0, open = 0, close = 0, rock = 0, throttle = -1, pulley = 1, vent = 0, blow = 0, flap = 0, by = -1, fresh = 1; std::vector<double> at{1}; const float* gas = nullptr; const float* pipe = nullptr; bool calm = false; };
+struct Pose { double deg = 0, heat = 0, load = 0, fuel = 0, late = 0, spool = 0, explode = 0, open = 0, close = 0, rock = 0, throttle = -1, pulley = 1, vent = 0, blow = 0, flap = 0, by = -1, fresh = 1; std::vector<double> at{1}; const float* gas = nullptr; const float* pipe = nullptr; bool calm = false, vents = false; };
 
 // The engine as valves.hpp and pipes.hpp see it: where its cylinders stand, how big it is, and the parts so far.
 struct Body {

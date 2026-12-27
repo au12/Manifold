@@ -15,6 +15,8 @@ struct Rotors {
     std::array<double, 3> pair{{0, 0, 0}};               // the two rotors take turns and do not let out quite the same air: notes halfway between the overtones, 1.5, 2.5 and 3.5 times the pocket's
     double full = 0;                                     // a wheel on gears whose pressure grows with the square of the revs: the share of the redline at which it is all there. 0: a governor keeps it the same
     bool   bypass = true;                                // a valve that lets the air go round in a circle while there is vacuum behind the throttle. Vacuum works it, or the computer does at the same moments
+    bool   electric = false;                             // it is the computer
+    int    stages = 1;                                   // wheels one after the other. The first is drawn
 };
 
 // One turn, as a table.

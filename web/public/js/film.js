@@ -10,7 +10,7 @@ const TURN = Math.PI * 2, TAN = Math.tan(13.5 * RAD), AWAY = 20, SNAP = 1404;   
 const [AT, YAW, PITCH, SECS, ORBIT, NEAR, WIDE, TALL, ASIDE, EXPLODE, OPEN, GLASS, DIAL, KEEP, FIT, CHAPTER, WAYS, AFTER, FLAP, TAG] = Array(20).keys(), N = TAG + 4, WHOLE = 0, PIPES = 1, CYLINDER = 2, TAGS = 4, POINTS = 24;      // the numbers of a Shot
 const GROUPS = ['Rest', 'One', 'Train', 'Manifold', 'Down', 'Muffler', 'Filter', 'Air', 'Cover', 'Wheel', 'Core', 'Hot', 'HotWheel', 'Gate', 'Valve', 'Case', 'Lobes', 'Gears', 'Drive', 'Bypass'], BIT = Object.fromEntries(GROUPS.map((g, i) => [g, 1 << i])), ONE = BIT.One, MANIFOLD = BIT.Manifold;
 // Where a name stands: the parts that may bear it, the first that this engine has. A number behind it is for a valve: 0 lets in, 1 lets out.
-const SPOTS = ['', 'valve 0', 'valve 1', 'piston', 'rod', 'plug', 'crank', 'header log', 'cat', 'resonator', 'muffler can', 'compressor drum', 'wheel', 'core', 'turbine', 'hotwheel', 'shaft', 'actuator', 'diverter', 'throttle', 'plenum', 'charge', 'filter airbox', 'lobe', 'gear', 'snout', 'disc bypass', 'blower', 'belt', 'impeller', 'inport', 'outport', 'chamberpipe'].map((t) => { const [a, b] = t.split(' '); return b >= '0' && b <= '1' ? { names: [a], e: +b } : { names: t.split(' ') }; });
+const SPOTS = ['', 'valve 0', 'valve 1', 'piston', 'rod', 'plug', 'crank', 'header log stub', 'cat', 'resonator', 'muffler can', 'compressor drum', 'wheel', 'core', 'turbine', 'hotwheel', 'shaft', 'actuator', 'diverter blowoff', 'throttle', 'plenum', 'charge', 'filter airbox', 'lobe', 'gear', 'snout', 'disc bypass', 'blower', 'belt', 'impeller', 'inport', 'outport', 'chamberpipe'].map((t) => { const [a, b] = t.split(' '); return b >= '0' && b <= '1' ? { names: [a], e: +b } : { names: t.split(' ') }; });
 const SOLID = new Set(['compressor', 'core', 'turbine', 'blower', 'lobe', 'muffler', 'can', 'cat', 'resonator', 'crank', 'piston', 'flywheel', 'plenum', 'airbox', 'log']);      // what hides a name when it stands before it
 
 // Three equal lags in a row: it starts softly, arrives softly and never overshoots from rest, and place, speed and pull run on when the goal changes. 98% of the way after 7.5 / w seconds.
@@ -133,7 +133,7 @@ export class Film {
     const apart = this.gone.reduce((t, q, i) => (v[KEEP] < 0 || v[KEEP] & (1 << i) ? Math.max(t, q.x) : t), 0);
     const st = this.app.stage, m = st.model, { vp, eye } = this.cam, [X, Y] = this.sheet, a = st.area, still = this.via <= 0 && !this.blink && !this.swap && this.speed < 0.3 && apart < 0.012 && this.shade > 0.9, on = (p, k) => { const w = vp[3] * p[0] + vp[7] * p[1] + vp[11] * p[2] + vp[15]; to[k] = ((vp[0] * p[0] + vp[4] * p[1] + vp[8] * p[2] + vp[12]) / w * 0.5 + 0.5) * st.W - X; to[k + 1] = (0.5 - (vp[1] * p[0] + vp[5] * p[1] + vp[9] * p[2] + vp[13]) / w * 0.5) * st.H - Y; return w > 0.1; };
     for (let i = 0; i < TAGS; i++) {
-      const spot = SPOTS[v[TAG + i]], list = spot?.names[0] && this.find(m, spot); if (!list) { to.fill(0, i * 3, i * 3 + 3); continue; } const p = middle(list[0]);
+      const spot = SPOTS[v[TAG + i]], list = spot?.names[0] && this.find(m, spot); if (!list) { to.fill(0, i * 3, i * 3 + 3); continue; } const head = list[0].name === 'header' && m.port?.[0], p = head ? mad(head.p, head.d, m.B * 0.3) : middle(list[0]);        // a bent pipe has nothing in its middle
       const seen = on(p, i * 3), x = to[i * 3] + X - a.x, y = to[i * 3 + 1] + Y - a.y; to[i * 3 + 2] = still && seen && x > 0 && y > 0 && x < a.w && y < a.h && !this.behind(m, eye, p, list) ? 1 : 0;
     }
     const bits = v[WAYS], l = m.ways || {}, ways = [bits & 1 && l.air, bits & 4 ? l.loop : bits & 2 ? l.gas : bits & 1 && l.pair]; for (let q = 0; q < 2; q++) { const k = TAGS * 3 + q * (POINTS * 2 + 1), w = ways[q]; to[k + POINTS * 2] = 0; if (!w) continue; let ok = true; for (let j = 0; j < POINTS; j++) ok = on(w[j], k + j * 2) && ok; to[k + POINTS * 2] = ok ? clamp(1.4 - this.speed) * clamp(1 - this.c.open.x * 5) * clamp(1.5 - apart * 80) * this.shade * (this.via > 0 ? 0 : 1) * (q && bits & 4 ? this.flap : 1) : 0; }
@@ -143,15 +143,15 @@ export class Film {
   behind(m, eye, p, list) {
     const into = list[0].name === 'wheel' && this.back[0] < -0.75;        // you can see a compressor's wheel through its mouth
     for (const it of m.items) {
-      if (!SOLID.has(it.name) || (into && it.name === 'compressor') || it.off || it.layer !== 'solid' || list.includes(it)) continue; const h = it.m, b = it.mesh.box; let t0 = 0, t1 = 0.985;
+      if (!SOLID.has(it.name) || (into && it.name === 'compressor') || it.off || it.layer !== 'solid' || list.includes(it) || (list[0].name === 'core' && it.name === 'compressor')) continue; const h = it.m, b = it.mesh.box; let t0 = 0, t1 = 0.985;
       for (let k = 0; k < 3 && t0 < t1; k++) { const x = h[k * 4], y = h[k * 4 + 1], z = h[k * 4 + 2], n = x * x + y * y + z * z, in_ = (q) => ((q[0] - h[12]) * x + (q[1] - h[13]) * y + (q[2] - h[14]) * z) / n, s = in_(eye), d = in_(p) - s, mid = (b[k] + b[k + 3]) / 2, half = (b[k + 3] - b[k]) * 0.43; if (Math.abs(d) < 1e-9) { if (Math.abs(s - mid) > half) t0 = 2; continue; } const u = (mid - half - s) / d, w = (mid + half - s) / d; t0 = Math.max(t0, Math.min(u, w)); t1 = Math.min(t1, Math.max(u, w)); }
       if (t0 < t1) return true;
     } return false;
   }
 }
 const ZERO = [0, 0, 0], FIXED = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-// The middle of a part where it is now. A belt has nothing there: it is named where it runs round the crankshaft's pulley. And a compressor or a turbine has its wheel there, so it is named at its volute.
-function middle({ name, m, mesh: { box: b } }) { const p = [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2]; if (name === 'belt') { p[0] = 0; p[1] = b[1]; } else if (name === 'compressor' || name === 'turbine') p[1] = mix(p[1], b[4], 0.75); return [0, 1, 2].map((k) => m[12 + k] + m[k] * p[0] + m[4 + k] * p[1] + m[8 + k] * p[2]); }
+// The middle of a part where it is now. A belt has nothing there: it is named where it runs round the crankshaft's pulley. And a compressor or a turbine has its wheel there, so they are named at the mouth and at the volute.
+function middle({ name, m, mesh: { box: b } }) { const p = [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2]; if (name === 'belt') { p[0] = 0; p[1] = b[1]; } else if (name === 'shaft') p[0] = mix(b[0], b[3], 0.05); else if (name === 'core') p[0] = mix(b[0], b[3], 0.8); else if (name === 'actuator') p[0] = mix(b[0], b[3], 0.2); else if (name === 'compressor') { p[0] = mix(b[0], b[3], 0.6); p[1] = mix(p[1], b[4], 0.34); } else if (name === 'turbine') p[1] = mix(p[1], b[4], 0.75); return [0, 1, 2].map((k) => m[12 + k] + m[k] * p[0] + m[4 + k] * p[1] + m[8 + k] * p[2]); }
 // The stage's camera with its head to one side, so that a bore that leans stands upright.
 function rolled(p, yaw, pitch, dist, aspect, shift, roll) {
   const c = camera(p, yaw, pitch, dist, 27 * RAD, aspect, shift); if (Math.abs(roll) < 1e-6) return c; const C = Math.cos(roll), D = Math.sin(roll), { vp, right: r, up: u, back: b } = c;

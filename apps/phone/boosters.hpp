@@ -62,7 +62,7 @@ inline ColdSide coldSide(double a0) {
 }
 // All of it. a0: where the compressor's neck stands, can and valve: where the wastegate's can and the diverter valve do, as angles from z to y.
 // parts: name, shape, color, how rough, and where it goes when the turbo is taken apart.
-struct Turbo { struct Piece { const char* name; Geo g; V3 color; double rough; V3 apart; }; std::vector<Piece> parts; ColdSide cold; V3 inlet, puff, dv; Points gas; };
+struct Turbo { struct Piece { const char* name; Geo g; V3 color; double rough; V3 apart; }; std::vector<Piece> parts; ColdSide cold; V3 inlet, puff, dv; Points gas, loop; };
 inline Turbo makeTurbo(double a0, double can, double valve) {
     Turbo o; o.cold = coldSide(a0); Geo hot, core, act, gate, div, pop, shaft; const V3 ad = about(can, 1, 0), dv = about(valve, 1, 0); const auto at = [](double x, V3 d, double r) { return V3{x, d.y * r, d.z * r}; }; const V3 ap = at(-62, ad, 74), rod = at(20, ad, 50), dp = at(-68, dv, 46);
     const Scroll s = snail(hot, 0, PI, -1, 25, 15.5, 24, 16.7); turned(hot, {{24, -9}, {40, -9}, {40, -9}, {40, -5}, {40, -5}, {31, -4}, {31, -4}, {31, 8}, {27, 16}, {26, 27}, {35, 28}, {35, 28}, {35, 34}, {35, 34}, {24, 34}, {24, 34}, {20.4, 16}, {20.4, 9.5}, {23.4, 4.5}, {27, 4.5}}, 32);
@@ -73,8 +73,8 @@ inline Turbo makeTurbo(double a0, double can, double valve) {
     stud(div, dp, X * -1, {{0, 0}, {17, 0}, {17, 0}, {17, 5}, {17, 5}, {13.5, 6}, {13.5, 30}, {11, 33}, {11, 33}, {0, 33}}, 20); stud(div, mad(dp, X, -20), dv, {{6, 10}, {6, 21}, {8, 21}, {8, 21}, {8, 23}, {8, 23}, {5, 23}, {5, 23}, {5, 14}, {0, 14}});
     turned(shaft, {{0, -52}, {3, -52}, {3, -46}, {5.5, -46}, {5.5, -9}, {7, -9}, {7, -4.5}, {0, -4.5}}, 14);
     stud(pop, dp, X * -1, {{0, 7}, {3, 7}, {3, 7}, {3, 13}, {3, 13}, {0, 13}}); stud(pop, dp, X * -1, {{0, 2.5}, {12.4, 2.5}, {12.4, 2.5}, {12.4, 7.5}, {12.4, 7.5}, {0, 7.5}}, 20);      // what lifts off its seat in there when the valve opens
-    o.parts = {{"turbine", hot, RUST, 0.7, {58, 0, 0}}, {"shaft", shaft, STEEL, 0.4, {}}, {"core", core, RUST, 0.7, {}}, {"backplate", o.cold.plate, ALLOY, 0.3, {-22, 0, 0}}, {"compressor", o.cold.g, ALLOY, 0.3, {-84, 0, 0}}, {"actuator", act, STEEL, 0.4, at(-40, ad, 45)}, {"gate", gate, STEEL, 0.4, {58, 0, 0}}, {"diverter", div, DARK, 0.6, {-112, 0, 0}}, {"poppet", pop, BRASS, 0.3, {-112, 0, 0}}};
-    o.inlet = s.out; o.puff = at(-88, dv, 72); o.dv = dv; o.gas.assign(s.pts.rbegin(), s.pts.rend()); swirl(o.gas, PI, 22, 12, 0, 16); o.gas.push_back({34, 0, 0}); o.gas.push_back({60, 0, 0}); return o;
+    o.parts = {{"turbine", hot, RUST, 0.7, {58, 0, 0}}, {"shaft", shaft, STEEL, 0.4, {}}, {"core", core, RUST, 0.7, {}}, {"backplate", o.cold.plate, ALLOY, 0.3, {-22, 0, 0}}, {"compressor", o.cold.g, ALLOY, 0.3, {-114, 0, 0}}, {"actuator", act, STEEL, 0.4, at(-40, ad, 45)}, {"gate", gate, STEEL, 0.4, {58, 0, 0}}, {"diverter", div, DARK, 0.6, {-132, 0, 0}}, {"poppet", pop, BRASS, 0.3, {-132, 0, 0}}};
+    o.inlet = s.out; o.puff = at(-88, dv, 72); o.dv = dv; o.loop = {at(-88, dv, 66), at(-88, dv, 96), at(-124, dv, 92), at(-138, dv, 34), {-128, 0, 0}, {-84, 0, 0}}; o.gas.assign(s.pts.rbegin(), s.pts.rend()); swirl(o.gas, PI, 22, 12, 0, 16); o.gas.push_back({34, 0, 0}); o.gas.push_back({60, 0, 0}); return o;
 }
 
 // ---- rotors that mesh -------------------------------------------------------------------------------------------------------------------

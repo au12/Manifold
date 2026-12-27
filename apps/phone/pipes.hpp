@@ -128,7 +128,7 @@ private:
         }
         const auto wheel = [&](const char* name, const Geo& g, V3 color, double s, double at, double apart) { m.wheels.push_back({put(name, Geo().put(g, frame({}, X * k, Y * k, Z * k)), Style().color(color).rough(0.25).out(off).quick().bank(bank).inner(inner).apart(away({apart, 0, 0}))), to({at, 0, 0}), up, out, X * s}); }; wheel("wheel", coldWheel(), BRIGHT, -1, -49.4, -46); wheel("hotwheel", hotWheel(), TITAN, 1, -4.5, 26);
         m.cold.push_back({to({-96, 0, 0}), to(t.cold.out), blow, X, k * 26, room, {}, valve, away({-145, 0, 0}), bank, shown}); if (!inner) m.down = away({95, 0, 0});
-        const V3 in = to(t.inlet), end = to({34, 0, 0}); if (shown) { m.ways = {}; for (V3 p : t.cold.way) m.ways.air.push_back(to(p)); Points gas{mad(in, up, B * 0.5)}; for (V3 p : t.gas) gas.push_back(to(p)); gas.push_back(mad(end, X, B)); m.ways.gas = spread(gas, k * 5); } return {in, end, std::min(B * 0.19, k * 17)};
+        const V3 in = to(t.inlet), end = to({34, 0, 0}); if (shown) { m.ways = {}; for (V3 p : t.cold.way) m.ways.air.push_back(to(p)); Points gas{mad(in, up, B * 0.5)}; for (V3 p : t.gas) gas.push_back(to(p)); gas.push_back(mad(end, X, B)); m.ways.gas = spread(gas, k * 5); if (valve.it) { Points l; for (V3 p : t.loop) l.push_back(to(p)); m.ways.loop = spread(l, k * 14); } } return {in, end, std::min(B * 0.19, k * 17)};
     }
     // A millimeter, at the size the simulation reckons the wheel to have (wheelDia in engine.hpp). No wheel is wider than its cylinder.
     double millimeter() const { const Look& s = m.s; return B / 51 * std::min(0.95, 0.051 / s.bore * std::sqrt(s.hp * (s.diesel ? 1.5 : 1) / 220 / std::max(1, s.turbos))); }
@@ -180,7 +180,7 @@ private:
     }
     // Two banks into one turbo behind the engine, up in the middle: each bank's pipes gather beside it and sweep in.
     void center() {
-        const double g = gap, xm = m.span / 2 + B * 0.12, k0 = millimeter(), xt = m.span / 2 + std::max(B * 1.12, k0 * 98 + B * 0.23), yT = std::max(m.cr * 1.15 + k0 * 66 + B * 0.1, B * 1.45), in = B * 0.18; const Inlet t = turbo(0, {xt, yT, 0}, Y, Z, {0.55, 0, -0.15}, Y, 84, false); const V3 meet = t.inlet, high = meet + V3{0, B * 0.26, 0};
+        const double g = gap, xm = m.span / 2 + B * 0.12, k0 = millimeter(), xt = m.span / 2 + std::max(B * 1.12, k0 * 98 + B * 0.23), yT = std::max(m.cr * 1.15 + k0 * 66 + B * 0.1, B * 1.45), in = B * 0.18; const Inlet t = turbo(0, {xt, yT, 0}, Y, Z, {0.55, 0, -0.15}, Y, 125, false); const V3 meet = t.inlet, high = meet + V3{0, B * 0.26, 0};
         for (int sign : {-1, 1}) {
             std::vector<const Port*> list; for (auto& q : m.port) if (q.c.sign == sign) list.push_back(&q);
             std::stable_sort(list.begin(), list.end(), [](auto* a, auto* b) { return a->c.x > b->c.x; }); const auto& c = list[0]->c; fly = c.ex * 0.42; Bank k; k.u = c.u; k.ex = c.ex; const double up = dot(list[0]->p, c.u), out = dot(list[0]->p, c.ex), n = static_cast<double>(list.size()), e = out + B * 0.34 + (n - 1) * g / 2; Points ends;

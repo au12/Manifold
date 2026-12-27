@@ -294,7 +294,7 @@ private:
     void scroll() {
         const V3 axis = across ? A * -back : X, at = across ? Y * (D - B * 1.16) + S * (-B * 1.22) : V3{-xEnd - B * 0.34, B * 1.35, 0}, away = across ? S * -1 : Z, fly = across ? S * -0.6 + Y * -0.5 : V3{-0.7, 0.2, 0}; const double mm = B * 0.0105; const V3 c = mad(at, axis, mm * 60);
         const ColdSide h = coldSide(0); const M4 at0 = frame(c, axis * mm, Y * mm, away * mm); const auto to = [&](V3 p) { return c + (axis * (p.x * mm) + (Y * (p.y * mm) + away * (p.z * mm))); }; const double dir = dot(cross(away, Y), A) > 0 ? 1 : -1, gear = -back * (xEnd + B * 0.05);
-        add("compressor", Geo().put(h.g, at0).put(h.plate, at0).mesh(), here(), Style().color(ALLOY).rough(0.25).out(fly).apart(axis * (mm * -110)));
+        add("compressor", Geo().put(h.g, at0).put(h.plate, at0).mesh(), here(), Style().color(ALLOY).rough(0.25).out(fly).apart(axis * (mm * -110)).opens(true));
         turns(add("impeller", Geo().put(coldWheel(), frame({}, away * mm, axis * -mm, Y * mm)).mesh(), still(), Style().color(BRIGHT).rough(0.2).out(fly)), s.drive * dir, mad(c, axis, mm * -49.4), true);
         Geo q; q.rod({gear, 0, 0}, {dot(mad(c, axis, -B * 0.45), A), 0, 0}, B * 0.05, 12); gears(across ? mad(at, A, -dot(at, A)) : V3{0, at.y, 0}, s.drive, fly, axis * (mm * 50)); turns(add("snout", q.mesh(), still(), Style().color(IRON).out(fly).apart(axis * (mm * 50))), s.drive, mad(at, A, -dot(at, A)), true);
         fed = Cold{to({-96, 0, 0}), to(h.way.back()), Y, axis, mm * 26, true, mad(fly, axis, -0.25)};
