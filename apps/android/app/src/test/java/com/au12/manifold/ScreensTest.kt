@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
@@ -56,6 +57,8 @@ class ScreensTest : Screens() {
         rule.runOnUiThread { m.openTour(); m.tour(2) }; watch(1.0); val next = rule.onNodeWithText("Next").getBoundsInRoot(); val text = rule.onNodeWithText("The intake valve opens", substring = true)
         text.performFirstLinkClick(); go(0.2); assertEquals(0, m.word); sees("The air and fuel a cylinder takes in"); assertEquals("nothing moves", next, rule.onNodeWithText("Next").getBoundsInRoot()); shot("$size-18-term"); rule.runOnUiThread { m.backward() }; go(0.2); assertEquals("back shuts what it says first", -1, m.word); assertEquals(2, m.tour); sees("The intake valve opens")
         val light = Bench.picture(root.width, root.height).count { it shr 8 and 255 > 110 }; assertTrue("the engine is drawn, also when the walk opens on this page: $light light pixels", light > 1500)
+        assertEquals("golf-gti", m.shown.id); tap("Engine"); go(0.3); sees("Threes"); assertTrue(m.offered.none { it.id == "rx7-fd" || it.id == "fart" }); shot("$size-18-list"); val ktm = m.offered.first { it.id == "ktm-200" }; rule.onNodeWithText(ktm.name).performScrollTo().performClick(); watch(1.0); assertEquals("ktm-200", m.shown.id); assertEquals(2, m.tour); assertTrue("two strokes have ports", rule.onAllNodesWithText("crankcase", substring = true).fetchSemanticsNodes().isNotEmpty()); shot("$size-18-ktm")
+        rule.runOnUiThread { m.tour(Machine.BOOST) }; watch(0.5); assertEquals("a turbo of its own", "golf-gti", m.shown.id); assertTrue(m.offered.all { it.id != "mini-r53" && it.id != "ktm-200" }); rule.runOnUiThread { m.tour(2); m.pick(m.garage["golf-gti"]!!) }; watch(1.0); assertEquals("golf-gti", m.shown.id)
         tap("Pause"); assertTrue(m.still); val at = m[S.SHOW_OVER]; watch(1.0); assertEquals("held still", at, m[S.SHOW_OVER], 1e-4f); tap("Go on"); watch(1.0); assertTrue("it goes on", m[S.SHOW_OVER] > at)
         val over = System.nanoTime() + 25e9; while (m.tour == 2 && System.nanoTime() < over) watch(0.5); assertEquals("the page turns by itself", 3, m.tour)
         val swipe = { by: Float -> rule.onNodeWithText(head(m.tour)).performTouchInput { swipe(center, center + Offset(by * density, 0f), 150) }; go(0.2) }

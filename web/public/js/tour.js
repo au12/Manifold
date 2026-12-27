@@ -29,7 +29,7 @@ export class Tour {
   // The words of every page, for the engine it is about now. They lie on one place, so nothing moves when one follows the other. So do the text and the explanations of its terms, which are links and not buttons because a button can't go on in the next line.
   tell() { this.flips = []; this.sliders = []; this.names = []; this.steps = Array.from({ length: PAGES }, (_, i) => this.write(i)); this.stack.replaceChildren(...this.steps); }
   // Another engine, for this chapter and those like it. Its words may differ, so all of them are written anew.
-  choose(k) { this.app.core.fo_show_pick(k, this.page); if (this.app.core.fo_show_shows(this.page) === this.index) return; this.explain(-1, true); if (this.flipped) this.flip(false); this.tell(); this.go(this.page); this.list.focus({ preventScroll: true }); trace('app', 'tour', this.engine.id); }
+  choose(k) { this.app.core.fo_show_pick(k, this.page); if (this.app.core.fo_show_shows(this.page) === this.index) return; this.explain(-1, true); if (this.flipped) this.flip(false); this.tell(); this.go(this.page); if (this.keyed) this.list.focus({ preventScroll: true }); trace('app', 'tour', this.engine.id); }
   // The engines this page can be about, in the order and the families of the garage.
   offer() {
     const a = this.app, x = a.core, can = a.engines.map((_, k) => !!x.fo_show_offers(k, this.page)), key = can.join(); if (key !== this.names1) { this.names1 = key; const all = new Map(); a.engines.forEach((e, k) => { if (can[k]) { if (!all.has(e.family)) all.set(e.family, []); all.get(e.family).push(el('option', { value: k }, e.name)); } }); this.list.replaceChildren(...[...all].map(([f, l]) => el('optgroup', { label: f }, ...l))); }
