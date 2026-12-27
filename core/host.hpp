@@ -31,7 +31,7 @@ public:
         engine = std::make_unique<Engine>(garage()[i], ex <= 0);
         if (ex > 0) engine->setLevels(ex, in, mech, power);
         engine->shuffle(chosen++);
-        parts = Parts(); tune = Tune::of(garage()[i]); driver.reset(); level = 0; refit = false; throttle = brake = clutch = 0; engine->watched = watch; engine->alone = solo; picked = i;
+        parts = Parts(); tune = Tune::of(garage()[i]); driver.reset(); level = 0; refit = false; throttle = brake = clutch = 0; engine->watched = watch; engine->alone = solo; picked = i; if (watch) { tail[0] = last[0]; tail[1] = last[1]; }
     }
     int  shift(int dir) { const auto r = engine->userShift(dir); if (r == Engine::Shift::TooFast) tooFast = true; return static_cast<int>(r); }
     void fit() { if (watch && level > 0.1) { refit = true; return; } engine->fit(parts); level = std::min(level, 0.25); }      // in the walk through the sound it fades out for a moment first, because there you listen to nothing but the change
@@ -74,6 +74,7 @@ public:
         const double to = refit ? std::max(0.0, level - 0.12) : std::min(1.0, level + 0.03);
         studio.render(*engine, audio, frames, level, to); level = to; if (broken(frames)) mend(); if (refit && level <= 0) { refit = false; engine->fit(parts); }
         if (watch) for (int i = 0; i < frames; ++i) {
+            for (int c = 0; c < 2; ++c) { audio[2 * i + c] += tail[c]; tail[c] *= 0.985f; if (std::fabs(tail[c]) < 1e-6f) tail[c] = 0; last[c] = audio[2 * i + c]; }      // the next engine takes over: what the last one left off at dies away in 2 ms, or it would click
             const float y = 0.5f * (audio[2 * i] + audio[2 * i + 1]); low = std::min(low, y); high = std::max(high, y);
             if (++part == 96) { const float by = static_cast<float>(1 / std::max(0.05, studio.volume.load())); sent[played % HIST][0] = low * by; sent[played % HIST][1] = high * by; ++played; part = 0; low = 9; high = -9; }      // whatever the volume
             heard[static_cast<int>(std::fmod(from + i * turn, 720.0) * (Engine::SCOPE / 720.0)) % Engine::SCOPE] = y;
@@ -149,7 +150,7 @@ private:
     }
     AutoDriver driver;
     double throttle = 0, brake = 0, clutch = 0, level = 0;
-    double held = 0; bool watch = false, solo = false, refit = false; int picked = 0; float heard[Engine::SCOPE]{}, sent[HIST][2]{}, low = 9, high = -9; int part = 0; unsigned played = 0;
+    double held = 0; bool watch = false, solo = false, refit = false; int picked = 0; float tail[2]{}, last[2]{}, heard[Engine::SCOPE]{}, sent[HIST][2]{}, low = 9, high = -9; int part = 0; unsigned played = 0;
     bool automatic = false, traction = true, tooFast = false;
     uint32_t chosen = 0;
     int  mode = 0;                                     // 0 the person drives, 1 the demo, 2 passes the roadside mic

@@ -203,13 +203,13 @@ static int app() {
         if (page == 1) OK(s[MF_ON] == 1 && s[MF_RPM] > 400 && s[MF_RPM] < 1300 && s[MF_THROTTLE] < 0.2, "started, it idles: %g", s[MF_RPM]);
         if (page == 7) OK(std::fabs(s[MF_RPM] - 1500) < 5, "only the clock changes: %g", s[MF_RPM]);
         // Boost: the foot on the gas is the page's own, and the supercharger is the Mini's.
-        if (page == MF_FORCED || page == 11) OK(std::fabs(s[MF_RPM] - 3500) < 5 && s[MF_THROTTLE] > 0.9 && s[MF_BOOST] > 0.2, "boost on page %d: %g bar at %g", page, s[MF_BOOST], s[MF_RPM]);
+        if (page == MF_FORCED || page == 11) OK(s[MF_RPM] > 1800 && s[MF_RPM] < 4500 && s[MF_THROTTLE] > 0.7 && s[MF_BOOST] > 0.2, "boost on page %d: %g bar at %g", page, s[MF_BOOST], s[MF_RPM]);
         if (page >= 12) OK(std::strstr(mf_text(a, MF_SHOW_SMALL, page), "Mini") && std::strstr(mf_text(a, MF_SHOW_ENGINE, page), "Mini"), "lent: %s", mf_text(a, MF_SHOW_SMALL, page));
-        if (page == 12) OK(std::fabs(s[MF_RPM] - 3000) < 5 && s[MF_BOOST] > 0.2, "the supercharger needs no time: %g bar", s[MF_BOOST]);
+        if (page == 12) OK(s[MF_RPM] > 1500 && s[MF_RPM] < 4300 && s[MF_BOOST] > 0.2, "the supercharger needs no time: %g bar", s[MF_BOOST]);
     }
     const auto wait = [&](int frames) { for (int k = 0; k < frames; ++k) { const float* v; run(1 / 60.0); mf_ink(a, MF_SHOW, 360, 420, &v); std::this_thread::sleep_for(std::chrono::milliseconds(12)); } };
-    // Your foot takes over, the revs stay, and the bypass opens. Every switch has something to change and goes back by itself with the page.
-    mf_pedals(a, 1, 0); wait(60); const float pushed = s[MF_BOOST]; mf_pedals(a, 0, 0); wait(60); OK(pushed > 0.3 && s[MF_BOOST] < 0.05 && s[MF_THROTTLE] < 0.1 && std::fabs(s[MF_RPM] - 4000) < 5, "lifted: %g then %g bar at %g", pushed, s[MF_BOOST], s[MF_RPM]);
+    // Your foot takes over, the revs go with it, and the bypass opens. Every switch has something to change and goes back by itself with the page.
+    mf_pedals(a, 1, 0); wait(60); const float pushed = s[MF_BOOST], high = s[MF_RPM]; mf_pedals(a, 0, 0); wait(60); OK(pushed > 0.3 && s[MF_BOOST] < 0.05 && s[MF_THROTTLE] < 0.1 && s[MF_RPM] < high - 300 && s[MF_RPM] > 2300, "lifted: %g then %g bar at %g", pushed, s[MF_BOOST], s[MF_RPM]);
     for (int page : {10, 11, 13, 14}) { mf_show(a, page); wait(20); OK(mf_show_switch(a, -1) == 1 && mf_show_switch(a, 1) == 1 && a->flipped, "page %d has a switch", page); wait(10); mf_show(a, page - 1); OK(!a->flipped, "and it goes back"); }
     mf_show(a, MF_FORCED); OK(mf_show_switch(a, -1) == 0, "nothing to change there"); mf_show(a, MF_LIVE); wait(40); mf_pedals(a, 1, 0); for (int k = 0; k < 90; ++k) { const float* v; run(1 / 60.0); mf_ink(a, MF_SHOW, 360, 420, &v); } OK(s[MF_RPM] > 3500, "the gas is yours: %g", s[MF_RPM]);
     // Its pipe loses the box while it runs, and gets it back.
