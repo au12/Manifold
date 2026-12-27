@@ -128,8 +128,8 @@ fun Modifier.plate(on: Boolean = false, shape: RoundedCornerShape = Small) = cli
     val i = remember { MutableInteractionSource() }; val down by i.collectIsPressedAsState()
     Row(modifier.clip(shape).background(if (on) C.chalk else if (down) C.iron3 else if (dim) C.floor else C.iron2).border(1.dp, if (on) C.chalk else if (down) C.line2 else C.line, shape).clickable(i, null, enabled, role = Role.Button, onClick = onClick), Arrangement.Center, Alignment.CenterVertically, content)
 }
-@Composable fun Plain(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false, icon: ImageVector? = null) = Press(onClick, modifier.heightIn(min = 48.dp), on) {
-    Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) { if (icon != null) { Icon(icon, null, Modifier.size(20.dp), if (on) C.floor else C.chalk); Spacer(Modifier.width(8.dp)) }; Text(text, style = T.button, color = if (on) C.floor else C.chalk, maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = shrink(16, 0.8f)) }
+@Composable fun Plain(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false, icon: ImageVector? = null, pad: Dp = 16.dp) = Press(onClick, modifier.heightIn(min = 48.dp), on) {
+    Row(Modifier.padding(horizontal = pad), verticalAlignment = Alignment.CenterVertically) { if (icon != null) { Icon(icon, null, Modifier.size(20.dp), if (on) C.floor else C.chalk); Spacer(Modifier.width(8.dp)) }; Text(text, style = T.button, color = if (on) C.floor else C.chalk, maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = shrink(16, 0.8f)) }
 }
 @Composable fun IconPress(icon: ImageVector, name: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false) = Press(onClick, modifier.size(48.dp).semantics { contentDescription = name }, on) { Icon(icon, null, Modifier.size(23.dp), if (on) C.floor else C.chalk) }
 

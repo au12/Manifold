@@ -33,6 +33,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -84,7 +85,7 @@ private fun Modifier.floored(left: Boolean, top: Boolean, bottom: Boolean, fade:
     val inside = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = if (beside && !flat) 32.dp else 16.dp).padding(top = if (flat) 2.dp else 6.dp, bottom = if (flat) 8.dp else 12.dp)
     if (flat) Row(inside) {
         sheet(Modifier.weight(1f).fillMaxHeight()); Spacer(Modifier.width(16.dp))
-        Column(Modifier.width(column).fillMaxHeight().floored(false, true, true, 16.dp)) { Top(m, false); Words(m, true, false); Spacer(Modifier.weight(1f)); Tries(m, true); Buttons(m, true, column) }
+        Column(Modifier.width(column).fillMaxHeight().floored(false, true, true, 16.dp)) { Top(m, false); Words(m, true, false); Spacer(Modifier.weight(1f)); Tries(m, true); Spacer(Modifier.height(6.dp)); Buttons(m, true, column) }
     } else if (beside) Column(inside) {
         Top(m, true, Modifier.floored(true, true, false)); Row(Modifier.weight(1f).padding(top = 12.dp)) { sheet(Modifier.weight(1f).fillMaxHeight()); Spacer(Modifier.width(40.dp))
             Column(Modifier.width(column).fillMaxHeight().floored(false, false, true, 40.dp), Arrangement.Center) { Words(m, false, true); Spacer(Modifier.height(20.dp)); Tries(m, false); Spacer(Modifier.height(20.dp)); Buttons(m, false, column) } }
@@ -127,20 +128,20 @@ private fun written(t: String, links: Boolean, open: (Int) -> Unit): AnnotatedSt
     Icon(Icons.Outlined.Close, null, Modifier.align(Alignment.TopEnd).size(20.dp), C.quiet)
 }
 /** What you can try on this page. It has its place on every page, or the engine would change its size from one to the next. */
-@Composable private fun Tries(m: Machine, flat: Boolean) = Row(Modifier.fillMaxWidth().widthIn(max = 460.dp).height(50.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+@Composable private fun Tries(m: Machine, flat: Boolean) = Row(Modifier.fillMaxWidth().widthIn(max = 460.dp).heightIn(min = 31.dp + 19.dp * LocalDensity.current.fontScale), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
     val i = m.tour; val pedal = Core.showPedal(i) == 1; val slides = Core.showSlides(i); val off = remember(i, m.car.id) { Core.text(Core.SHOW_OFF, i.toDouble()) }; val high = Modifier.height(if (flat) 46.dp else 48.dp)
     if (pedal) Held("Hold the gas", high.weight(1f)) { m.pedals(if (it) 1.0 else 0.0, 0.0) }
     if (slides > 0) Column(Modifier.weight(1.5f)) { m.beat; val v = if (m.slide >= 0) m.slide else m[S.SHOW_SLID].coerceIn(0f, 1f); val ends = remember(i) { listOf(Core.SHOW_FROM, Core.SHOW_TO).map { Core.text(it, i.toDouble()) } }
         Slide(v, { m.slide(it) }, modifier = Modifier.semantics { stateDescription = if (v < 0.005f) ends[0] else if (v > 0.995f) ends[1] else "${(v * 100).roundToInt()}%" }.height(32.dp), name = if (slides == 1) "Speed of the clock" else "How far the parts are taken apart")
         Row(Modifier.clearAndSetSemantics { }) { Text(ends[0], style = T.small, color = C.soft, maxLines = 1); Spacer(Modifier.weight(1f)); Text(ends[1], style = T.small, color = C.soft, maxLines = 1) } }
-    if (off.isNotEmpty() && m.canFlip) Plain(if (m.flipped) Core.text(Core.SHOW_ON, i.toDouble()) else off, { m.flip(!m.flipped) }, high.weight(1f))
-    if (i == 0 && m.left > 1) Plain("Go on: " + remember(m.left) { Core.text(Core.SHOW_HEAD, m.left.toDouble()) }, { m.tour(m.left) }, high) else if (pedal && !m.canFlip) Spacer(Modifier.weight(1f))
+    if (off.isNotEmpty() && m.canFlip) Plain(if (m.flipped) Core.text(Core.SHOW_ON, i.toDouble()) else off, { m.flip(!m.flipped) }, high.weight(if (flat) 1.3f else 1f), pad = 8.dp)
+    if (i == 0 && m.left > 1) Plain("Go on: " + remember(m.left) { Core.text(Core.SHOW_HEAD, m.left.toDouble()) }, { m.tour(m.left) }, high, pad = 12.dp) else if (pedal && !m.canFlip) Spacer(Modifier.weight(1f))
 }
 /** Back, Next and what is between them have one place on every page. */
 @Composable private fun Buttons(m: Machine, flat: Boolean, room: Dp) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { val at = m.tour; val narrow = room < 300.dp; val leave = remember(at) { Core.text(Core.SHOW_LEAVE, at.toDouble()) }
-    Plain(if (at > 0) "Back" else if (m.store.toured) "Close" else "Skip", { m.backward() }, Modifier.width(if (narrow) 66.dp else 88.dp))
+    Plain(if (at > 0) "Back" else if (m.store.toured) "Close" else "Skip", { m.backward() }, Modifier.widthIn(min = if (narrow) 66.dp else 88.dp), pad = 8.dp)
     Box(Modifier.weight(1f), Alignment.Center) { if (Core.showPauses(at) == 1) Hold(m) else if (leave.isNotEmpty() && room >= 385.dp) Plain(leave, { m.leaveTour(if (at == Machine.LIVE) Machine.BOOST else at) }) }      // where it has no room, the cross does the same
-    Plain(if (at == 0 && m.left > 1) "From the start" else remember(at) { Core.text(Core.SHOW_BUTTON, at.toDouble()) }, { m.onward() }, Modifier.width(if (narrow) 116.dp else 148.dp), on = true)
+    Plain(if (at == 0 && m.left > 1) "From the start" else remember(at) { Core.text(Core.SHOW_BUTTON, at.toDouble()) }, { m.onward() }, Modifier.widthIn(min = if (narrow) 116.dp else 148.dp), on = true, pad = 12.dp)
 }
 /** Holds sound and picture still, and shows how much of the page is over. */
 @Composable private fun Hold(m: Machine) = Canvas(Modifier.size(46.dp).clickable(remember { MutableInteractionSource() }, null, role = Role.Button) { m.still(!m.still) }.semantics { contentDescription = if (m.still) "Go on" else "Pause" }) {

@@ -61,7 +61,7 @@ public:
     void open(int engine, const double* levels, int at0 = Title) {
         which = engine; const EngineSpec& s = spec(); own = std::make_unique<Host>(); own->select(engine, levels[0], levels[1], levels[2], levels[3]); own->set(P_WATCH, 1); own->set(P_MIC, mic(at0)); own->engine->warmStart(); const double turns = at0 >= Turbo ? steadyRpm(at0) : slow(); own->set(P_HOLD, turns); own->set(P_THROTTLE, 1); own->engine->hold(turns);
         count = static_cast<int>(s.cyl.size()); news.clear(); past.clear(); page = -1; tall = 0; foot = 0; hand = -1; yoursNow = switched = frozen = false; loudest = scaled = 0.3; time = at = 0; load = 0; fed = warm = 0; sized = false; mine = true; wait = heardOnce ? 1 : 0; pace = wait > 0 || at0 >= Turbo ? 1 : 0.02; breath = 48; breathe(8);       // it needs a second to breathe itself in. All at once that was a picture that stood still for up to half a second, so most of it is done while the first pictures are drawn, see step()
-        own->inside(mail); measure(mail);
+        own->inside(mail); measure(mail); film = shots::shot(at0, 0, at0 == Whine, false, s);        // a phone may draw the engine before it draws the page
     }
     // The engine of its own does what the page's switch says, as the one that is heard does.
     void flip() { if (!own || page < Turbo) return; own->set(P_MIC, mic(page)); own->set(P_ALONE, alone(page, switched)); if (page <= Lift) { own->set(P_BOV, static_cast<int>(valve(which, page == Lift && switched))); own->retune(); } }
@@ -111,7 +111,7 @@ public:
             case Whine: { const double hz = (now[24] < 0.999 ? forced(1) * now[24] : std::round(forced(1))) * spec().rotors.pockets; const double top0 = value(x, y, w, hz < 9.95 ? fixed(hz, 1) : fixed(hz, 0), "pulses a second", hz < 20 ? "single pulses" : "the whine"); output(x, y + top0, w, h - top0, ""); break; }
             case Bypass: { most2 = shown < 1.5 && !past.empty() ? past.back().loud : std::max(most2, forced(7)); const double top0 = value(x, y, w, fixed(100 * clampd(forced(7) / std::max(1e-3, most2), 0, 1), 0) + "%", "loudness of the supercharger", forced(5) < 0.5 ? "bypass open" : ""); trail(x, y + top0, w, h - top0, &Then::loud, std::max(1e-3, most2) * 1.1); break; }
             case Turbo: value(x, y, w, fixed(std::round(forced(1) * 60 / 1000) * 1000, 0), "rpm of both wheels", ""); break;
-            case Blower: value(x, y, w, fixed(std::max(1.0, forced(8)), 2), "turns of the rotors for each turn of the crankshaft", ""); break;
+            case Blower: value(x, y, w, fixed(std::max(1.0, forced(8)), 2), "rotor turns per crankshaft turn", ""); break;
             default: stroke(x, y, w, h); break;
         }
     }

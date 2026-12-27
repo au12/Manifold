@@ -152,7 +152,7 @@ class MainActivity : ComponentActivity() {
     val still = androidx.compose.ui.platform.LocalInspectionMode.current // a test turns the clock itself
     // The instruments move sixty times a second, or as often as the display does if that is less than twice as much. More nobody sees, and it costs battery.
     LaunchedEffect(Unit) { var last = 0L; while (!still) { val at = withFrameNanos { it }; if (at - last > 9_500_000) { last = at; m.frame(at / 1e9) } } }
-    val room = if (m.page == Page.TOUR) stage.walk(size, density) else stage.room(m.panel, size, density); LaunchedEffect(room) { if (size != IntSize.Zero) Core.layout(room[0], room[1], density.toDouble(), room[2], room[3], room[4], room[5]) }
+    val room = if (m.page == Page.TOUR) stage.walk(size, density) else stage.room(m.panel, size, density); LaunchedEffect(room) { if (size != IntSize.Zero && room[4] > 0) Core.layout(room[0], room[1], density.toDouble(), room[2], room[3], room[4], room[5]) }
     // What you recorded before you left is offered once you are back.
     LaunchedEffect(m.kept, m.page) { m.kept?.let { if (m.page != Page.TOUR) { m.kept = null; onShare(it) } } }
     val view = LocalView.current; val lit = !paused && (m.on || m.recording || m.page == Page.TOUR); DisposableEffect(lit) { view.keepScreenOn = lit; onDispose { view.keepScreenOn = false } }

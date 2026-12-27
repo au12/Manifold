@@ -55,6 +55,7 @@ class ScreensTest : Screens() {
         open(); val head = { i: Int -> Core.text(Core.SHOW_HEAD, i.toDouble()) }
         rule.runOnUiThread { m.openTour(); m.tour(2) }; watch(1.0); val next = rule.onNodeWithText("Next").getBoundsInRoot(); val text = rule.onNodeWithText("The intake valve opens", substring = true)
         text.performFirstLinkClick(); go(0.2); assertEquals(0, m.word); sees("The air and fuel a cylinder takes in"); assertEquals("nothing moves", next, rule.onNodeWithText("Next").getBoundsInRoot()); shot("$size-18-term"); rule.runOnUiThread { m.backward() }; go(0.2); assertEquals("back shuts what it says first", -1, m.word); assertEquals(2, m.tour); sees("The intake valve opens")
+        val light = Bench.picture(root.width, root.height).count { it shr 8 and 255 > 110 }; assertTrue("the engine is drawn, also when the walk opens on this page: $light light pixels", light > 1500)
         tap("Pause"); assertTrue(m.still); val at = m[S.SHOW_OVER]; watch(1.0); assertEquals("held still", at, m[S.SHOW_OVER], 1e-4f); tap("Go on"); watch(1.0); assertTrue("it goes on", m[S.SHOW_OVER] > at)
         val over = System.nanoTime() + 25e9; while (m.tour == 2 && System.nanoTime() < over) watch(0.5); assertEquals("the page turns by itself", 3, m.tour)
         val swipe = { by: Float -> rule.onNodeWithText(head(m.tour)).performTouchInput { swipe(center, center + Offset(by * density, 0f), 150) }; go(0.2) }
