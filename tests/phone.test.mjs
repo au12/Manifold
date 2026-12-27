@@ -17,7 +17,7 @@ const run = promisify(execFile), cxx = process.env.CXX || 'c++', obj = (f) => jo
 await Promise.all(['check.cpp', 'manifold.cpp'].map((f) => run(cxx, ['-std=c++17', '-O2', '-Wall', '-Wextra', '-Werror', ...(gl ? ['-DMANIFOLD_GL'] : []), '-I', join(root, 'build/phone'), '-c', join(root, 'apps/phone', f), '-o', obj(f)])));
 await run(cxx, [obj('check.cpp'), obj('manifold.cpp'), '-o', exe, ...(gl ? ['-lEGL', '-lGLESv2'] : []), '-lpthread']);
 const check = (...a) => run(exe, a, { maxBuffer: 1 << 28 }).then((r) => r.stdout), DAYS = ['2026-01-31', '2026-12-25', '2027-02-28', '2028-02-29', '2030-07-04'];
-const model = check('model'), stand = check('stand'), turn = check('turn'), app = check('app'), sound = check('sound'), order = check('order'), days = DAYS.map((d) => check('quiz', d)), shots = gl ? ['vw-cc', 'mazda-787b'].map((e) => check('shot', '--engine', e, '--d', '1', '--secs', '2')) : []; for (const p of [model, stand, turn, app, sound, order, ...days, ...shots]) p.catch(() => {});
+const model = check('model'), stand = check('stand'), turn = check('turn'), film = check('film'), app = check('app'), sound = check('sound'), order = check('order'), days = DAYS.map((d) => check('quiz', d)), shots = gl ? ['vw-cc', 'mazda-787b'].map((e) => check('shot', '--engine', e, '--d', '1', '--secs', '2')) : []; for (const p of [model, stand, turn, film, app, sound, order, ...days, ...shots]) p.catch(() => {});
 
 // A snapshot made up in the same way as in check.cpp, with a cylinder's gas at its most varied.
 const madeUp = (S, crank, cyc) => {
@@ -95,6 +95,23 @@ test('when a phone is turned, the engine keeps its size and glides to its new pl
     }
   }
   assert.equal(n, 36); console.log(`# ${n} pictures of a turn, at most ${worst.toExponential(1)} apart`);
+});
+test('in the walk the camera flies the same way as on the web, the same parts leave, and names stand at the same places', async () => {
+  globalThis.matchMedia ||= () => ({ matches: false }); const { Stage } = await import('../web/public/js/stage.js'), { EngineModel } = await import('../web/public/js/model.js'), { Film } = await import('../web/public/js/film.js'); let n = 0, worst = 0, names = 0;
+  const r = { mesh: (g) => { const box = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; g.p.forEach((v, k) => { box[k % 3] = Math.min(box[k % 3], v); box[k % 3 + 3] = Math.max(box[k % 3 + 3], v); }); return { g, box, free() {} }; } };
+  for (const row of (await film).trim().split('\n').map((l) => JSON.parse(l))) {
+    const spec = engines.find((e) => e.id === row.id), m = new EngineModel(r, spec); m.crossAt = row.cross; m.exhaust(row.pipes, { manifold: 0, cat: 0, mid: 0, muffler: 0, exit: 0, metal: 0 }); for (const it of m.exhaustItems) it.fresh = 0;
+    const st = Object.assign(Object.create(Stage.prototype), { engineAt: Stage.prototype.corners(m.items), model: m, spec, view: 'engine', redline: row.redline, secret: false, calm: false, turn: { yaw: 0, pitch: 0, zoom: 1, to: 1 }, lean: [0, 0], leanTo: [0, 0] }); st.pipesAt = Stage.prototype.corners(m.exhaustItems);
+    const f = new Film({ stage: st }), to = new Float32Array(110); f.on = true; f.have = { engine: spec }; f.sheet = [12, 8]; f.area = {}; f.start(st); st.film = f;
+    row.at.forEach((q, k) => {
+      const where = `${row.id}, picture ${k}, page ${q.page}`, near = (a, b, most, what) => { const d = Math.abs(a - b) / Math.max(1, Math.abs(a)); worst = Math.max(worst, d); assert.ok(d < most, `${where}: ${what} is ${a} on the web, ${b} here`); };
+      f.area = q.flat ? { x: 330, y: 60, w: 500, h: 270 } : { x: 12, y: 90, w: 366, h: 380 }; st.size(...(q.flat ? [844, 390] : [390, 844]), 2, f.area); f.shot.set(q.shot); f.have.off = !!q.bare; if (f.page !== q.page) { f.page = q.page; f.drawn = [0, 0, 1]; } if (q.drag) f.drag(-30, 10); f.calm = false; f.shade = Math.min(1, f.shade + q.dt * 4);
+      st.cam = f.aim(st, q.dt); m.update({ deg: 0, heat: 0, load: 0, fuel: 0, late: 0, spool: 0, vent: 0, blow: 0, rock: 0, explode: f.explode, open: f.opened, close: f.glass, flap: f.flap }, q.dt); f.note(to, f.shot);
+      st.cam.vp.forEach((v, i) => near(v, q.vp[i], 2e-3, `number ${i} of the camera`)); assert.equal(m.items.filter((it) => it.off).length, q.off, `${where}: parts out of sight`); near(m.items.reduce((t, { go: g }) => t + (g ? Math.abs(g[0]) + 2 * Math.abs(g[1]) + 3 * Math.abs(g[2]) : 0), 0), q.gone, 1e-3, 'how far the parts have gone');
+      to.forEach((v, i) => { const s = i < 12 ? i % 3 === 2 : (i - 12) % 49 === 48; if (i > 11 && !s && !to[i < 61 ? 60 : 109]) return; near(v, q.to[i], s ? 0.02 : 5e-3, `number ${i} of the places`); if (s && i < 12) names += v; }); n++;
+    });
+  }
+  assert.ok(n > 300 && names > 100, `${n} pictures, ${names} names`); console.log(`# ${n} pictures of flights with ${names} names, at most ${worst.toExponential(1)} apart`);
 });
 test('the firing order is the web\'s, mark for mark', async () => {
   globalThis.ResizeObserver ||= class { observe() {} }; globalThis.devicePixelRatio ||= 1; const { Order, cycleOf } = await import('../web/public/js/panels.js'), { S } = await import('../web/public/js/audio.js');

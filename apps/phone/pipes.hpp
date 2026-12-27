@@ -54,9 +54,9 @@ private:
     V3 at(const Bank& b, double x, double up, double out) const { return A * x + (b.u * up + b.ex * out); }
 
     void header(const Port& q, const Points& corners, double turn = 0) {
-        flange(q.p, q.d, r, q.c.bank); put("header", Geo().pipe(corners, r, turn > 0 ? turn : bend, 14), Style().color(metal).rough(parts.manifold ? 0.25 : 0.55).wave(&m.pulse[q.c.i]).heats().out(fly).header(q.c.i).bank(q.c.bank));
+        flange(q.p, q.d, r, q.c.i, q.c.bank); put("header", Geo().pipe(corners, r, turn > 0 ? turn : bend, 14), Style().color(metal).rough(parts.manifold ? 0.25 : 0.55).wave(&m.pulse[q.c.i]).heats().out(fly).header(q.c.i).cyl(q.c.i).bank(q.c.bank));
     }
-    void flange(V3 p, V3 d, double in, int bank) { const double w = in + B * 0.055, t = B * 0.055; put("flange", Geo().put(Geo().lathe({{in, 0}, {w, 0}, {w, 0}, {w, t}, {w, t}, {in, t}}, 18), facing(p, d)), Style().color(STEEL).out(fly * 0.86).bank(bank)); }
+    void flange(V3 p, V3 d, double in, int cyl, int bank) { const double w = in + B * 0.055, t = B * 0.055; put("flange", Geo().put(Geo().lathe({{in, 0}, {w, 0}, {w, 0}, {w, t}, {w, t}, {in, t}}, 18), facing(p, d)), Style().color(STEEL).out(fly * 0.86).cyl(cyl).bank(bank)); }
     // Where n pipes lie together: near ones in rows, the rest on top of them. Row 0 is the lowest.
     struct Row { int row, lay, of; };
     static std::vector<Row> rows(int n) { const int k = n > 3 ? (n + 1) / 2 : n == 3 ? 2 : n; std::vector<Row> o; for (int j = 0; j < n; ++j) o.push_back(j < k ? Row{j, 0, k} : Row{j - k, 1, n - k}); return o; }
@@ -231,8 +231,8 @@ private:
     void stubs() {                                                                                                                  // a short pipe for every cylinder, swept back. A dragster's are long and point up
         const bool raised = m.s.raised;
         for (auto& q : m.port) {
-            fly = q.c.ex * 0.42; const V3 d = q.d, a = q.p, b = mad(a, d, B * (raised ? 0.50 : 0.36)), e = b + (raised ? (q.c.u + (X * 0.62 + d * 0.10)) * (B * 1.95) : X * (B * 0.46) + d * (B * 0.10)); const Way w({a, b, e}, B * (raised ? 0.40 : 0.30)); const double in = r * (raised ? 1.45 : 1.05); flange(a, d, in, q.c.bank);
-            const Item* it = put("stub", Geo().along(w, 0, w.length(), {{in, 0}, {in, 0.6}, {in * 0.92, 1}, {in * 0.92, 1}, {in * 0.80, 1}, {in * 0.80, 1}, {in * 0.80, 0.55}, {0, 0.55}}, 16), Style().color(metal).wave(&m.pulse[q.c.i]).heats().out(q.c.ex * 0.4).header(q.c.i).bank(q.c.bank)); flame(e, norm(e - b), in * 0.9, q.c.bank, it);
+            fly = q.c.ex * 0.42; const V3 d = q.d, a = q.p, b = mad(a, d, B * (raised ? 0.50 : 0.36)), e = b + (raised ? (q.c.u + (X * 0.62 + d * 0.10)) * (B * 1.95) : X * (B * 0.46) + d * (B * 0.10)); const Way w({a, b, e}, B * (raised ? 0.40 : 0.30)); const double in = r * (raised ? 1.45 : 1.05); flange(a, d, in, q.c.i, q.c.bank);
+            const Item* it = put("stub", Geo().along(w, 0, w.length(), {{in, 0}, {in, 0.6}, {in * 0.92, 1}, {in * 0.92, 1}, {in * 0.80, 1}, {in * 0.80, 1}, {in * 0.80, 0.55}, {0, 0.55}}, 16), Style().color(metal).wave(&m.pulse[q.c.i]).heats().out(q.c.ex * 0.4).header(q.c.i).cyl(q.c.i).bank(q.c.bank)); flame(e, norm(e - b), in * 0.9, q.c.bank, it);
         }
     }
 

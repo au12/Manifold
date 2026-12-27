@@ -3,6 +3,7 @@
 //   check model              every engine with four exhausts at five crank angles, the last three in pictures of several moments, as sums over all corners, and then its gas number by number
 //   check order              the firing order of a few engines after the same made-up news, as drawing orders
 //   check stand              where the camera stands for every engine, in every view, on four screens
+//   check film               flights through the walk: the camera, the parts that leave and the places of the names
 //   check quiz 2026-01-31    the five questions of that day
 //   check app                starts, revs, records, measures and plays the quiz through manifold.h, faster than real time
 //   check sound              the reserve of sound the Android app keeps when the processor is late, and the voice for a phone's own loudspeaker
@@ -127,6 +128,29 @@ static int turn() {
         for (auto& p : e.system().pipes) { std::printf("%s{\"len\":%.9g,\"dia\":%.9g,\"part\":%d}", c, p.len, p.dia, static_cast<int>(p.part)); c = ","; }
         std::printf("],\"vp\":["); c = ""; for (int k = 0; k < 3; ++k) { if (k % 2) t.size(844, 390, 2, {168, 60, 508, 210}); else t.size(390, 844, 2, {0, 72, 390, 430}); for (double dt : {0.016, 0.1, 0.1, 0.3}) { t.frame(dt, nullptr, 1, 0); std::printf("%s[", c); for (int i = 0; i < 16; ++i) std::printf("%s%.9g", i ? "," : "", t.cam.vp[i]); std::printf("]"); c = ","; } } std::puts("]}");
     }
+    return 0;
+}
+
+// Flights through the walk, for tests/phone.test.mjs: the web's film.js gets the same shots at the same times, and has to end up in the same places. The last time on a page is short, so that one is left in the middle of its flight,
+// and once the phone is turned on the way. Every picture: the camera, how many parts are out of sight, how far they have gone, and where names and ways are.
+static int film() {
+    struct Leg { int page; double secs, slid; bool bare, flat; }; struct Trip { const char* id; std::vector<Leg> legs; };
+    for (const Trip& trip : std::vector<Trip>{{"vw-cc", {{0, 1.5, 0, false, false}, {2, 3, 0, false, false}, {4, 0.4, 0, false, false}, {6, 3, 0, false, false}, {8, 1.2, 0, true, false}, {10, 3, 0.7, false, false}, {11, 0.7, 0, false, true}, {12, 3.4, 0, false, true}}}, {"mini-r53", {{13, 3, 1, false, true}, {14, 0.6, 0, false, true}, {15, 3, 0, false, false}, {3, 3.2, 0, false, false}}}, {"nissan-gtr", {{5, 2.4, 0, false, true}, {9, 1, 0, false, true}, {10, 3, 1, false, false}}}})
+        for (const EngineSpec& g : garage()) if (g.id == trip.id) {
+            draw::Stage t; draw::Film f; Engine e(g, false); t.load3d(g, e.system().pipes, Parts(), e.system().crossAfter); t.redline = Tune::of(g).redline; f.open(t); std::printf("{\"id\":\"%s\",\"redline\":%g,\"cross\":%d,\"pipes\":[", trip.id, t.redline, e.system().crossAfter); const char* c = "";
+            for (auto& p : e.system().pipes) { std::printf("%s{\"len\":%.9g,\"dia\":%.9g,\"part\":%d}", c, p.len, p.dia, static_cast<int>(p.part)); c = ","; } std::printf("],\"at\":["); c = "";
+            for (const Leg& leg : trip.legs) {
+                const draw::Rect area = leg.flat ? draw::Rect{330, 60, 500, 270} : draw::Rect{12, 90, 366, 380}; if (leg.flat) t.size(844, 390, 2, area); else t.size(390, 844, 2, area);
+                for (double shown = 0; shown < leg.secs; shown += 0.05) {
+                    const double dt = shown < 0.3 ? 0.016 : 0.05; f.shot = shots::shot(leg.page, shown, leg.slid, false, g); f.shot.v[draw::Shot::FLAP] = 0.4; f.bare = leg.bare; f.turn(leg.page, dt); if (leg.page == 6 && shown < 0.2) f.drag(-30, 10); f.settle(true, dt); f.aim(t, area, dt);
+                    draw::Pose st; st.explode = t.film.explode; st.open = t.film.open; st.close = t.film.glass; st.flap = t.film.flap; t.model->update(st, dt); t.model->pose(0); std::array<float, Show::PLACES> to{}; f.note(t, 12, 8, to.data());
+                    int off = 0; double gone = 0; for (const auto* l : {&t.model->items, &t.model->exhaustItems}) for (const auto& it : *l) { off += it->off; gone += std::fabs(it->go.x) + 2 * std::fabs(it->go.y) + 3 * std::fabs(it->go.z); }
+                    std::printf("%s{\"page\":%d,\"dt\":%g,\"flat\":%d,\"bare\":%d,\"drag\":%d,\"shot\":[", c, leg.page, dt, leg.flat, leg.bare, leg.page == 6 && shown < 0.2); c = ","; for (int k = 0; k < draw::Shot::N; ++k) std::printf("%s%.17g", k ? "," : "", f.shot.v[k]); std::printf("],\"vp\":["); for (int k = 0; k < 16; ++k) std::printf("%s%.9g", k ? "," : "", t.cam.vp[k]);
+                    std::printf("],\"off\":%d,\"gone\":%.9g,\"to\":[", off, gone); for (size_t k = 0; k < to.size(); ++k) std::printf("%s%.7g", k ? "," : "", to[k]); std::printf("]}");
+                }
+            }
+            std::puts("]}"); f.close(t, {});
+        }
     return 0;
 }
 
@@ -292,8 +316,9 @@ int main(int n, char** v) {
     if (what == "order") return order();
     if (what == "stand") return stand();
     if (what == "turn") return turn();
+    if (what == "film") return film();
 #ifdef MANIFOLD_GL
     if (what == "shot") return shot(n - 2, v + 2);
 #endif
-    std::puts("check model | order | stand | turn | quiz DATE | app | shot"); return 2;
+    std::puts("check model | order | stand | turn | film | quiz DATE | app | shot"); return 2;
 }

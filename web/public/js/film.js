@@ -26,12 +26,12 @@ export class Film {
 
   // Borrows the stage. Whatever is changed here is given back in close().
   open(tour) {
-    if (this.on || !this.able) return; const a = this.app, st = a.stage; this.on = true; this.tour = tour; this.have = { engine: a.engine, build: a.stock || a.build, off: false }; this.want = null; this.start(st);
+    if (this.on || !this.able) return; const a = this.app, st = a.stage; this.on = true; this.tour = tour; this.have = { engine: a.engine, build: a.stock || a.build, off: false }; this.want = null; this.view = st.view; this.start(st);
     a.area = () => this.area; st.film = this; st.view = 'engine'; st.words = null; st.lamp = false; st.back = null; st.spin = 0; Object.assign(st.turn, { yaw: 0, pitch: 0, zoom: 1, to: 1 }); st.boxes = null; st.reveal = 0;
   }
   start(st) { this.c = {}; for (const k of ['x', 'y', 'z', 'yaw', 'pitch', 'roll', 'far', 'sx', 'sy', 'low', 'radius', 'dial', 'explode', 'open', 'turnYaw', 'turnPitch', 'zoom']) this.c[k] = new Glide(); this.gone = GROUPS.map(() => new Glide()); this.slip = new Glide(); this.fresh = true; this.via = this.since = this.shade = 0; this.page = -1; this.key = this.chapter = null; this.drawn = [0, 0, 1]; this.model = null; this.area = this.area || { x: 0, y: 0, w: st.W, h: st.H }; this.swap = 0; this.glass = 0; this.speed = 9; }
   close() {
-    if (!this.on) return; const a = this.app, st = a.stage, c = this.c, n = st.now; this.on = false; st.film = st.pointed = null; a.area = null; st.reveal = 1; st.revealTo = 1;
+    if (!this.on) return; const a = this.app, st = a.stage, c = this.c, n = st.now; this.on = false; st.film = st.pointed = null; st.view = this.view; a.area = null; st.reveal = 1; st.revealTo = 1;
     for (const it of st.model?.items || []) { if (it.off) it.hide = false; it.off = false; it.go = null; } a.applySettings();
     const { engine, build, off } = this.have, now = a.stock || a.build; if (engine !== a.engine || off || JSON.stringify(build.parts) !== JSON.stringify(now.parts)) a.show(); else a.tuned(now);
     // From here the stage's own camera flies home.
@@ -49,7 +49,7 @@ export class Film {
     if (this.page !== page) { this.page = page; this.since = 0; this.drawn = [0, 0, 1]; } this.since += dt;
     this.place(told); this.change(dt); const own = !!x.fo_show_quiet(), snapAt = own && x.fo_show_snapshot(), mine = this.have.engine === tour.engine && !this.swap && (own || a.whose === a.engines.indexOf(this.have.engine)), snap = !mine ? null : own ? new Float32Array(x.memory.buffer, snapAt, SNAP) : a.snap;
     this.loose = told[4] < told[0] * 0.5; this.angle = v[AFTER] >= 0 && !this.loose ? this.have.engine.cyl[0].fire + v[AFTER] : null; this.steady = snap && snap[S.rpm] * told[4] > 180; this.calm = !a.settings.shake || matchMedia('(prefers-reduced-motion: reduce)').matches; st.calm = this.calm; st.reveal = st.revealTo = this.shade;
-    if (a.rhythm.heavy) st.lighter(); st.frame(dt, snap, told[4], own ? 0 : (performance.now() - a.snapAt) / 1000); this.note(new Float32Array(x.memory.buffer, places, TAGS * 3 + 2 * (POINTS * 2 + 1)), v);
+    if (a.rhythm.heavy) st.lighter(); st.cam = this.aim(st, dt); st.frame(dt, snap, told[4], own ? 0 : (performance.now() - a.snapAt) / 1000); this.note(new Float32Array(x.memory.buffer, places, TAGS * 3 + 2 * (POINTS * 2 + 1)), v);
   }
   // The free part of the sheet, on the page. Only when one of them has another size is it measured.
   place(told) {
@@ -89,7 +89,10 @@ export class Film {
     } return out;
   }
   aim(st, dt) {
-    const v = this.shot, c = this.c, m = st.model, a = st.area; if (this.model !== m) { this.model = m; this.key = null; this.back = [0, 0, 1]; }
+    const v = this.shot, c = this.c, m = st.model, a = st.area;
+    // On a page of another size, as when a phone is turned, it starts from the size and the place it had: see size() in stage.js.
+    if (this.wide && (this.wide !== st.W || this.tall !== st.H) && !this.fresh) { const by = Math.log(st.H / this.tall); c.far.a += by; c.far.x += by; for (const [k, q] of [['sx', this.wide / st.W], ['sy', this.tall / st.H]]) { c[k].a *= Math.min(1, q); c[k].x *= Math.min(1, q); } } this.wide = st.W; this.tall = st.H;
+    if (this.model !== m) { this.model = m; this.key = null; this.back = [0, 0, 1]; }
     // From one chapter to another it draws back over the whole engine first, while that comes together again. Straight there it would fly past nothing.
     if (this.chapter !== v[CHAPTER]) { const far = this.chapter !== null && v[AT] > PIPES && this.at > PIPES; this.via = this.calm || !(far || (this.fresh && v[AT] > PIPES)) ? 0 : this.fresh ? 0.5 : 0.75; if (this.calm && !this.fresh) this.blink = true; this.chapter = v[CHAPTER]; } else if (this.calm && !this.fresh && this.seen !== this.page) this.blink = true;
     this.seen = this.page; if (!this.blink) this.at = v[AT]; if (this.blink && this.g0) return this.look(st);
@@ -105,6 +108,7 @@ export class Film {
   get explode() { return clamp(this.c.explode.x); }
   get opened() { return this.c.open.x; }
   get flap() { return this.shot[FLAP]; }
+  get still() { return this.shot[AT] > PIPES; }
   get dial() { return clamp(this.c.dial.x); }
 
   // Which parts leave: to the side, out of the picture, and away from you. Each has a way of its own, chosen when it sets out, and all of a group go together.

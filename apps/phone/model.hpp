@@ -271,7 +271,7 @@ private:
         // the air goes round the outside of the rotors, never between them
         const double a = t.c / 2, h = o.L / 2, r = t.r; const auto way = [&](double q) { Points l{{0, 0, h + 110}, {0, 0, h + 30}, {q * a, -r * 0.6, h - 4}, {q * (a + r * 0.5), -r * 0.66, h * 0.5}, {q * (a + r * 0.83), 0, 0}, {q * (a + r * 0.5), r * 0.66, -h * 0.4}, {0, r + 4, 24 - h}, {0, r + 60, 22 - h}}; for (V3& p : l) p = to(p); return spread(l, mm * 8); }; ways.air = way(1); ways.pair = way(-1);
         if (!t.loop.empty()) {                                                  // the flap in the pipe round the rotors
-            Geo d; d.lathe({{0, -0.6}, {11.4, -0.6}, {11.4, -0.6}, {11.4, 0.6}, {11.4, 0.6}, {0, 0.6}}, 24); rod(d, {-13, 0, 0}, {13, 0, 0}, 1.6, 10); disc = {add("disc", Geo().put(d, frame({}, X * mm, Y * mm, Z * mm)).mesh(), frame(to(t.flap), X, Y, Z), Style().color(BRASS).rough(0.3).out(fly).apart(turn(t.flapApart))), to(t.flap), ez, ex}; Points l = t.loop; for (V3& p : l) p = to(p); ways.loop = spread(l, mm * 14);
+            Geo d; d.lathe({{0, -0.6}, {11.4, -0.6}, {11.4, -0.6}, {11.4, 0.6}, {11.4, 0.6}, {0, 0.6}}, 24); d.rod({-13, 0, 0}, {13, 0, 0}, 1.6, 10); disc = {add("disc", Geo().put(d, frame({}, X * mm, Y * mm, Z * mm)).mesh(), frame(to(t.flap), X, Y, Z), Style().color(BRASS).rough(0.3).out(fly).apart(turn(t.flapApart))), to(t.flap), ez, ex}; Points l = t.loop; for (V3& p : l) p = to(p); ways.loop = spread(l, mm * 14);
         }
         if (o.top) mouth = {to({0, -size.half / mm, 0}), Y, X * -1, fly, 0, true}; else mouth = {to({0, 0, t.mouth}), ez, {}, fly, 0, true, turn({0, 0, 60})};
         if (s.geared) return gears({0, drive.y, drive.z}, rate, fly, gone);
@@ -366,7 +366,7 @@ public:
         const double back = went * (1 - at[k]), now = deg - back, turn = run - back * RAD, ahead = more - back * RAD * (st.pulley - 1);
         for (auto& t : turning) { const double a = (t.belt ? turn + ahead : turn) * t.rate, c = std::cos(a), q = std::sin(a); M4& m = t.it->home; set(m, 1, {S.x * q, c, S.z * q}); set(m, 2, {S.x * c, -q, S.z * c}); set(m, 3, t.at); }
         if (s.kind == Kind::Rotary) turnRotors(now); else { movePistons(now); moveValves(*this, now, s.hitMiss && st.gas && st.gas[snap::propped] > 0); }
-        turnWheels(*this, 1 - at[k]); flapLips(*this, st, 1 - at[k]); each([&](Item& it) { if (it.quick) stand(it); });
+        turnWheels(*this, 1 - at[k]); flapLips(*this, st, 1 - at[k]); each([&](Item& it) { if (it.quick) stand(it); if (it.off) it.hide = true; });
     }
     void pop(int bank, double size) { for (auto& t : tips) if (t.bank == bank || tips.size() == 1 || (tips.size() == 2 && flicker(100 + t.bank) < 0.5)) { t.life = 1; t.size = std::max(0.12, size) * 0.42; } }
 
@@ -374,7 +374,7 @@ private:
     template <class G> void each(const G& f) { for (auto& it : items) f(*it); for (auto& it : exhaustItems) f(*it); }
     // Take it apart from the outside in, drop new parts in the same way, rock it on its mounts.
     void stand(Item& it) const {
-        const double e = smooth(st.explode * 1.6 - 0.6 * std::max(0.0, 1 - len(it.out))), f = smooth(it.fresh) * 0.45; const V3 o = it.out * e + it.apart * st.open + it.from * f;
+        const double e = smooth(st.explode * 1.6 - 0.6 * std::max(0.0, 1 - len(it.out))), f = smooth(it.fresh) * 0.45; const V3 o = it.out * e + it.apart * st.open + it.from * f + it.go;
         M4& m = it.m; m = it.home; m[12] += static_cast<float>(o.x); m[13] += static_cast<float>(o.y); m[14] += static_cast<float>(o.z); if (st.rock == 0) return;
         const float c = static_cast<float>(std::cos(st.rock)), q = static_cast<float>(std::sin(st.rock) * (S.z != 0 ? S.z : S.x)); const int z = S.z != 0 ? 2 : 0; for (int k = 0; k < 16; k += 4) { const float a = m[k + 1], b = m[k + z]; m[k + 1] = a * c - b * q; m[k + z] = a * q + b * c; }
     }

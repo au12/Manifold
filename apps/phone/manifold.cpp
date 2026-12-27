@@ -21,11 +21,11 @@ void mf_pedals(mf* a, double gas, double brake) { a->pedals(gas, brake); }
 void mf_ignition(mf* a) { Lock l(a->m); a->ignition(); }
 void mf_shift(mf* a, int d) { Lock l(a->m); a->shift(d); }
 void mf_audio(mf* a, float* out, int n) { a->audio(out, n); }
-void mf_layout(mf* a, double w, double h, double d, double x, double y, double aw, double ah) { Lock l(a->m); a->stage.size(w, h, d, {x, y, aw, ah}); }
-void mf_view(mf* a, int v) { Lock l(a->m); a->stage.look(static_cast<draw::View>(v)); }
-void mf_drag(mf* a, double x, double y) { Lock l(a->m); a->stage.drag(x, y); }
-void mf_fling(mf* a) { Lock l(a->m); a->stage.fling(); }
-void mf_pinch(mf* a, double k) { Lock l(a->m); a->stage.pinch(k); }
+void mf_layout(mf* a, double w, double h, double d, double x, double y, double aw, double ah) { Lock l(a->m); a->room = {x, y, aw, ah}; a->stage.size(w, h, d, a->room); }
+void mf_view(mf* a, int v) { Lock l(a->m); if (!a->film.on) a->stage.look(static_cast<draw::View>(v)); }
+void mf_drag(mf* a, double x, double y) { Lock l(a->m); if (a->film.on) a->film.drag(x, y); else a->stage.drag(x, y); }
+void mf_fling(mf* a) { Lock l(a->m); if (!a->film.on) a->stage.fling(); }
+void mf_pinch(mf* a, double k) { Lock l(a->m); if (a->film.on) a->film.pinch(k); else a->stage.pinch(k); }
 void mf_tilt(mf* a, double x, double y) { Lock l(a->m); a->stage.tilt(x, y); }
 void mf_tick(mf* a, double dt) { Lock l(a->m); a->tick(dt); }
 int  mf_state(mf* a, double at, float* out, int room) { if (room < MF_STATE) return 0; std::unique_lock<std::recursive_timed_mutex> l(a->m, std::chrono::milliseconds(4)); if (!l) return 0; a->state(at, out); return MF_STATE; }

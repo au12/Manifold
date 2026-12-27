@@ -93,7 +93,7 @@ export class Stage {
     for (let left = Math.min(dt, 0.1); left > 0; left -= 0.008) {             // small steps, or a slow frame would throw the engine off its mounts
       const h = Math.min(left, 0.008); this.rockV += ((torque * 0.045 - this.rock) * 180 - this.rockV * 14) * h + (on ? (Math.random() - 0.5) * 0.11 * (1 - clamp(rpm / 3000)) : 0) + (spec.flap && snap ? (Math.random() - 0.5) * 0.6 * snap[S.lips] : 0); this.rock = clamp(this.rock + this.rockV * h, -0.12, 0.12);
     }
-    if (this.calm || film?.close) this.rock = this.rockV = 0;
+    if (this.calm || film?.still) this.rock = this.rockV = 0;
     // The light over the engine comes up as it catches, and flickers with every compression while the starter turns it.
     this.lit = mix(this.lit, on ? 1 : rpm > 20 ? 0.35 + 0.35 * Math.sin(this.deg * RAD * 1.5) ** 2 : 0, ease(dt, on ? 5 : 9)); this.flare = Math.max(0, this.flare - dt * 5);
     this.explode = film ? film.explode : clamp(this.explode + (this.view === 'apart' ? dt : -dt) / 1.1); this.reveal = mix(this.reveal, this.revealTo, ease(dt, 7)); this.aim(dt);
@@ -177,7 +177,7 @@ export class Stage {
     } return false;
   }
   aim(dt) {
-    if (this.film) { this.cam = this.film.aim(this, dt); return; }
+    if (this.film) return;                                                          // the walk has the camera: film.js
     if (!this.boxes) this.collect(); if (!this.want) this.solve(); const w = this.want, n = this.now ||= { ...w, lens: 1 }, q = ease(dt, 4.2), t = this.turn, far = mix(n.lens * n.dist, w.dist, q); for (const k in w) n[k] = mix(n[k], w[k], q);
     n.lens = far / n.dist;                                                       // how much wider it sees than FOV. Eased this way, the engine only grows or only shrinks
     if (this.back) { const s = this.back; s.t = Math.min(1, s.t + dt * 1.6); const f = smooth(s.t); t.yaw = mix(s.yaw, 0, f); t.pitch = mix(s.pitch, 0, f); t.zoom = t.to = mix(s.zoom, 1, f); if (s.t >= 1) this.back = null; }

@@ -8,6 +8,7 @@
 #include <thread>
 #include "../../core/host.hpp"
 #include "../../core/show.hpp"
+#include "film.hpp"
 #include "levels.hpp"
 #include "manifold.h"
 #include "quiz.hpp"
@@ -69,20 +70,21 @@ struct mf {
     using Clock = std::chrono::steady_clock;
     std::recursive_timed_mutex m;                                                    // everything but the audio thread
     std::atomic<int> lead{0};                                                        // how many frames still wait to be heard before the ones asked for now
-    draw::Stage stage; quiz::Game game; Dyno dyno; Tape tape; draw::Instruments tools;
+    draw::Stage stage; draw::Film film; draw::Rect room; quiz::Game game; Dyno dyno; Tape tape; draw::Instruments tools;
 
     mf() { garage(); choose(0, stockBuild(garage()[0]), 0); }
 
     // ---- which engine, which build --------------------------------------------------------------------------
-    void choose(int i, const Build& b, int start) {
+    // keep: the picture has this engine already, and only its pipes may have changed.
+    void choose(int i, const Build& b, int start, bool keep = false) {
         engine = std::max(0, std::min(static_cast<int>(garage().size()) - 1, i)); build = b; const EngineSpec& e = garage()[engine];
         ++gen; Order o; o.what = Order::Choose; o.engine = engine; o.start = start; o.build = b; o.gen = gen; send(o);
-        const Fitted f = fitted(b); pipes = f.pipes; stage.load3d(e, pipes, partsOf(b), f.crossAfter); tuned(b); revved = heldIn = false; { draw::Instruments t; t.now = tools.now; t.turned = tools.turned; tools = std::move(t); } seen = -1; stage.fuel = stage.late = 0; have = false; driver();
+        const Fitted f = fitted(e, b); pipes = f.pipes; if (!keep) stage.load3d(e, pipes, partsOf(b), f.crossAfter); else if (!same(b, cast.build)) stage.fit(pipes, partsOf(b), f.crossAfter, stage.calm); tuned(b); revved = heldIn = false; { draw::Instruments t; t.now = tools.now; t.turned = tools.turned; tools = std::move(t); } seen = -1; stage.fuel = stage.late = 0; have = false; driver();
     }
     int chosen() const { return engine; }
     void rebuild(const Build& b) {
         const bool parts = !std::equal(b.begin(), b.begin() + P_IDLE, shown.begin()); Order o; o.what = Order::Fit; o.build = b; send(o);
-        if (parts) { const Fitted f = fitted(b); pipes = f.pipes; stage.fit(pipes, partsOf(b), f.crossAfter, false); } tuned(b);
+        if (parts) { const Fitted f = fitted(garage()[engine], b); pipes = f.pipes; stage.fit(pipes, partsOf(b), f.crossAfter, false); } tuned(b);
     }
     void set(int what, double v) {
         const int i = static_cast<int>(v);
@@ -120,10 +122,24 @@ struct mf {
         namespace S = draw::snap; bool fresh = false;
         { std::lock_guard<std::mutex> l(news); const uint32_t k = due(seenMail); if (k != seenMail && box[k % box.size()].mail.gen == gen) { last = box[k % box.size()].mail; fresh = have = true; } seenMail = k; }
         const float* s = have ? last.v.data() : nullptr; const double age = std::min(0.1, std::chrono::duration<double>(Clock::now() - last.at).count());
-        if (fresh) heard(s);
+        if (fresh && !(film.on && show.quiet())) heard(s);
         if (walking < 0 && (gas > 0.02 || brake > 0.02)) takeOver();      // in the walk it is the page that steps on the gas, and it doesn't take the roadside away from you
         if (s) { const int f = static_cast<int>(s[S::flags]); running = f & draw::flag::running; gear = static_cast<int>(s[S::gear]); if (s[S::throttle] > 0.5) revved = true; if (s[S::brake] > 0.3 && !demo) heldIn = true; }
-        stage.frame(dt, s, quizzing() ? 1 : pace, age); ticked = Clock::now();
+        if (film.on) filmed(dt, s, age); else stage.frame(dt, s, quizzing() ? 1 : pace, age); ticked = Clock::now();
+    }
+    // The same while the walk is on. It has the camera, and says how slow the picture is. The screen lends it the sheet the walk is drawn on, as mf_layout().
+    void filmed(double dt, const float* s, double age) {
+        const double* const o = show.told; film.shot = show.film; film.calm = stage.calm; bool up = true; const Playing w = wanted(); film.bare = static_cast<int>(w.build[P_MUFFLER]) == 3;
+        // Another engine flies apart and fades, and the new one comes together. For another exhaust only the pipes change, and a muffler slides off its pipe first.
+        if (w.engine != cast.engine) { up = film.shade < 0.02; if (up) { cast = w; const EngineSpec& e = garage()[w.engine]; const Fitted f = fitted(e, w.build); stage.load3d(e, f.pipes, partsOf(w.build), f.crossAfter); tuned(w.build); film.start(); } }
+        else if (w.build != cast.build) {
+            const bool had = static_cast<int>(cast.build[P_MUFFLER]) != 3; if (film.bare && had && stage.calm) film.slide(1);
+            if (!film.bare || !had || film.slid()) { const Fitted f = fitted(garage()[w.engine], w.build); if (!same(w.build, cast.build)) stage.fit(f.pipes, partsOf(w.build), f.crossAfter, stage.calm); if (!film.bare && !had && !stage.calm) { film.slide(1); for (auto& it : stage.model->exhaustItems) if (it->part == draw::Group::Muffler) it->fresh = 0; } tuned(w.build); cast = w; }
+        }
+        // Only news of the engine that is drawn may move it: its own simulation's, or that of the one you hear.
+        const bool own = show.quiet(), mine = cast.engine == walkEngine(); if (own) { show.snapshot(quietly.data()); age = 0; } const float* const n = !mine ? nullptr : own ? quietly.data() : s; const double look = o[Show::Look], after = film.shot.v[draw::Shot::AFTER];
+        draw::Rect a{room.x + o[Show::X], room.y + o[Show::Y], std::max(60.0, o[Show::Wide]), std::max(60.0, o[Show::High])}; if (o[Show::Wide] <= 0) a = room; film.turn(walking, dt); film.settle(up, dt);
+        auto& l = stage.film; l.loose = look < o[Show::Pace] * 0.5; l.angle = after >= 0 && !l.loose ? garage()[cast.engine].cyl[0].fireDeg + after : -1; l.steady = n && n[draw::snap::rpm] * look > 180; film.aim(stage, a, dt); stage.frame(dt, n, look, age); film.note(stage, room.x, room.y, show.places);
     }
     // The instruments are drawn by another thread than the engine, at frames of its own. They run by their own screen's clock and keep up with the engine's angle, so neither makes the other stutter.
     void beat(double at) {
@@ -174,11 +190,11 @@ struct mf {
         const int was = walking; page = std::min(page, Show::PAGES - 1);
         if (page < 0) {
             if (was < 0) return;
-            walking = -1; flipped = false; show.close(); gas = 0; if (lever == 2) lever = 0; choose(engine, build, page < -1 ? 2 : 0); param(P_HOLD, 0); param(P_WATCH, 0); param(P_ALONE, 0); param(P_VOLUME, volume); param(P_PACE, pace); param(P_MIC, mic); param(P_TUNNEL, tunnel); param(P_AUTOMATIC, lever == 1); return;
+            walking = -1; flipped = false; show.close(); gas = 0; if (lever == 2) lever = 0; { const bool keep = cast.engine == engine; const auto at0 = film.close(stage, room); choose(engine, build, page < -1 ? 2 : 0, keep); if (keep) stage.resume(at0); } param(P_HOLD, 0); param(P_WATCH, 0); param(P_ALONE, 0); param(P_VOLUME, volume); param(P_PACE, pace); param(P_MIC, mic); param(P_TUNNEL, tunnel); param(P_AUTOMATIC, lever == 1); return;
         }
         if (page != was) { flip(0); foot = 0; slide = -1; paused = false; }
         const bool opens = was < 0, starts = was == Show::Title && page == Show::Idle; const int q = Show::shows(engine, page), before = opens ? -1 : Show::shows(engine, was); walking = page;
-        if (opens) { demo = false; gas = brake = 0; walkAt = Clock::now(); param(P_VOLUME, 0); param(P_TUNNEL, 0); param(P_AUTOMATIC, 0); param(P_DRIVER, 0); param(P_WATCH, 1); }
+        if (opens) { cast = {engine, shown}; film.open(stage); demo = false; gas = brake = 0; walkAt = Clock::now(); param(P_VOLUME, 0); param(P_TUNNEL, 0); param(P_AUTOMATIC, 0); param(P_DRIVER, 0); param(P_WATCH, 1); }
         if (starts) { gas = 0; param(P_HOLD, 0); param(P_PACE, 1); param(P_VOLUME, volume); }
         if (q != before) show.open(q, LEVELS[q], page);
         ear();
@@ -189,7 +205,10 @@ struct mf {
     int walkEngine() const { return Show::shows(engine, std::max(0, walking.load())); }
     // Your own build, and on the pages about boost your own parts with the factory's tune: what they say about the boost, the lag and the valve is about that.
     Build walkBuild() const { const int q = walkEngine(); Build b = stockBuild(garage()[q]); if (q == engine) std::copy(build.begin(), walking >= Show::Turbo ? build.begin() + P_IDLE : build.end(), b.begin()); return b; }
-    void joins(int start) { ++gen; Order o; o.what = Order::Choose; o.engine = walkEngine(); o.start = start; o.build = walkBuild(); o.gen = gen; send(o); if (start == 2) { param(P_PACE, 1); param(P_VOLUME, 0); } }      // unheard until the first news of it
+    // What the picture is to show: the engine of the page, with what its switch has changed.
+    struct Playing { int engine = 0; Build build{}; };
+    Playing wanted() const { Playing w{walkEngine(), walkBuild()}; if (flipped) { const auto what = Show::switches(w.engine, walking); if (what == Show::NoMuffler) w.build[P_MUFFLER] = 3; } return w; }
+    void joins(int start) { have = false; ++gen; Order o; o.what = Order::Choose; o.engine = walkEngine(); o.start = start; o.build = walkBuild(); o.gen = gen; send(o); if (start == 2) { param(P_PACE, 1); param(P_VOLUME, 0); } }      // unheard until the first news of it
     void ear() { param(P_MIC, Show::mic(walking)); param(P_ALONE, Show::alone(walking, flipped)); }
     // The switch of the open page: the muffler comes off, the rest of the engine falls silent, or the blow-off valve flutters (1). And back (0). Says whether there is something to change.
     int flip(int to) {
@@ -240,7 +259,7 @@ private:
     std::array<std::atomic<float>, RING> ring{}; std::atomic<uint32_t> at{0}; std::atomic<float> level{0};
     // everyone else's
     Clock::time_point ticked; int engine = 0, gen = 0, lever = 0, mic = 0, gear = 0, pops = 0, tooFast = 0, seen = -1; unsigned point = 0; double pace = 1, volume = 0.8, peak = 0; bool demo = false, mph = false, tunnel = false, running = false, revved = false, heldIn = false, qrev = false, have = false; Mail last; std::vector<PipeSpec> pipes;
-    Show show; std::atomic<int> walking{-1}; std::atomic<double> foot{0}, slide{-1}; std::atomic<bool> paused{false}; Clock::time_point walkAt; std::array<float, Host::INSIDE> feeding{};
+    Show show; std::atomic<int> walking{-1}; std::atomic<double> foot{0}, slide{-1}; std::atomic<bool> paused{false}; Clock::time_point walkAt; std::array<float, Host::INSIDE> feeding{}; std::array<float, Host::SNAP> quietly{}; Playing cast;      // cast: the engine that the picture has in the walk
 
     void send(const Order& o) { std::lock_guard<std::mutex> l(post); orders.push_back(o); }
     void param(int id, double v) { Order o; o.what = Order::Set; o.id = id; o.v = v; send(o); }
@@ -258,7 +277,8 @@ private:
     bool byItself() const { return demo || mic == 3; }                                                                  // the car drives and shifts, whatever the lever says
     void engage() { if (lever == 2 && !gear) order(Order::Shift, 1); }
     void takeOver(bool hand = false) { if (quizzing()) return; if (demo) { demo = false; driver(); if (!hand) engage(); } if (mic == 3) { mic = 0; param(P_MIC, 0); driver(); } }
-    Fitted fitted(const Build& b) const { const EngineSpec& e = garage()[engine]; std::set<int> banks; for (auto& c : e.cyl) banks.insert(c.bank); return fitExhaust(e.line, e.exhaust, static_cast<int>(banks.size()), e.blown == Blown::Turbo, partsOf(b)); }
+    static bool same(const Build& a, const Build& b) { return std::equal(a.begin(), a.begin() + P_IDLE, b.begin()); }
+    static Fitted fitted(const EngineSpec& e, const Build& b) { std::set<int> banks; for (auto& c : e.cyl) banks.insert(c.bank); return fitExhaust(e.line, e.exhaust, static_cast<int>(banks.size()), e.blown == Blown::Turbo, partsOf(b)); }
     std::vector<float> heardLast(uint32_t n) const { std::vector<float> v(n); const uint32_t w = at; for (uint32_t i = 0; i < n; ++i) v[i] = ring[(w - n + i) & (RING - 1)]; return v; }
 
     // What the simulation says happened since the last time.
