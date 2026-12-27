@@ -223,8 +223,8 @@ export class EngineModel {
     const g = new Geo(); drum(g, xEnd * to, to, [[jr, 0], [fr * 0.96, 0], [fr * 0.96, 0], [fr, e], [fr, e * 4], [fr * 0.96, e * 5], [fr * 0.96, e * 5], [fr * 0.80, e * 5], [fr * 0.78, e * 3.6], [fr * 0.46, e * 3.6], [fr * 0.44, e * 5], [jr, e * 5]], 48);
     for (let j = 0; j < 6; j++) { const a = j / 6 * Math.PI * 2; g.put(new Geo().lathe([[0, 0], [fr * 0.07, 0], [fr * 0.07, 0], [fr * 0.07, e], [fr * 0.07, e], [0, e]], 10), frame([to * (xEnd + e * 5), Math.cos(a) * fr * 0.33, Math.sin(a) * fr * 0.33], Y, mul(X, to), Z)); }
     this.turns(this.add('flywheel', this.mesh(g), this.still(), { color: IRON, rough: 0.35, out: mul(A, 0.35 * to) }), 1);
-    const belt = this.rotors()?.r0, q = belt || B * (across ? 0.26 : 0.42), p = new Geo(); drum(p, -to * nose, -to, [[0, 0], [q, 0], [q, 0], [q * 0.88, B * 0.05], [q, B * 0.10], [q, B * 0.10], [q * 0.7, B * 0.10], [q * 0.66, B * 0.07], [0, B * 0.07]], 30);
-    p.box(-to * (nose + B * 0.09), q * 0.42, 0, B * 0.04, q * 0.5, B * 0.045); this.turns(this.add('pulley', this.mesh(p), this.still(), { color: IRON, ...(belt && { part: 'Drive' }), out: mul(A, (nose > xEnd ? -0.6 : -0.3) * to) }), 1);
+    const drive = this.rotors(), belt = drive?.r0, q = belt || B * (across ? 0.26 : 0.42), p = new Geo(); drum(p, -to * nose, -to, [[0, 0], [q, 0], [q, 0], [q * 0.88, B * 0.05], [q, B * 0.10], [q, B * 0.10], [q * 0.7, B * 0.10], [q * 0.66, B * 0.07], [0, B * 0.07]], 30);
+    p.box(-to * (nose + B * 0.09), q * 0.42, 0, B * 0.04, q * 0.5, B * 0.045); this.turns(this.add('pulley', this.mesh(p), this.still(), { color: IRON, ...(belt && { part: 'Drive', apart: mul(X, -to * (drive.o.L + 191) * drive.k) }), out: mul(A, (nose > xEnd ? -0.6 : -0.3) * to) }), 1);
   }
   // An aircraft engine's blower: a wheel in a drum behind the crankcase. Gears spin the real one seven times faster than this.
   impeller(x) {
