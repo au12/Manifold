@@ -56,7 +56,7 @@ import kotlinx.coroutines.delay
 
 /** Every engine, to look through or to search. */
 @Composable fun GarageScreen(m: Machine) {
-    var text by rememberSaveable { mutableStateOf("") }; var family by rememberSaveable { mutableStateOf("") }; val builds = remember { m.store.builds() }; val focus = LocalFocusManager.current
+    var text by rememberSaveable { mutableStateOf("") }; var family by rememberSaveable { mutableStateOf("") }; val builds = remember { m.store.builds(m.garage.cars) }; val focus = LocalFocusManager.current
     val found = remember(text, family, if (family == STARRED) m.favorites else null) { m.garage.find(text).filter { family.isEmpty() || it.family == family || family == STARRED && it.id in m.favorites } }
     val at = rememberLazyGridState(); LaunchedEffect(text, family) { at.scrollToItem(0) }
     LaunchedEffect(Unit) { if (text.isEmpty() && family.isEmpty()) { var n = 0; for (f in m.garage.families) { n++; val own = m.garage.cars.filter { it.family == f }; val k = own.indexOfFirst { it.id == m.car.id }; if (k >= 0) { val i = n + k; at.scrollToItem(i); val seen = at.layoutInfo; seen.visibleItemsInfo.find { it.index == i }?.let { at.scrollToItem(i, -((seen.viewportSize.height - it.size.height) / 2).coerceAtLeast(0)) }; break }; n += own.size } } }
@@ -83,7 +83,8 @@ private const val STARRED = "*"
     Box(Modifier.fillMaxWidth().clip(Round).background(if (on) C.iron3 else C.iron).border(if (on) 2.dp else 1.dp, if (on) C.chalk else C.line, Round).clickable(role = Role.Button) { m.buzz.click(); m.choose(c) }.semantics { selected = on; contentDescription = c.name }) {
         Column { Portrait(c, Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 26.dp, bottom = 10.dp))
             Column(Modifier.padding(start = 14.dp, end = 10.dp, bottom = 13.dp)) { Text(c.short, style = T.item, maxLines = 2, overflow = TextOverflow.Ellipsis); Text(c.facts, Modifier.padding(top = 2.dp), style = T.label, color = if (on) C.soft else C.quiet, maxLines = 2, overflow = TextOverflow.Ellipsis) } }
-        if (built) Icon(Icons.Outlined.Build, "Changed from stock", Modifier.padding(12.dp).size(18.dp), C.soft)
+        if (c.modded) Text("Modded", Modifier.padding(10.dp).border(1.dp, C.line, Small).padding(horizontal = 8.dp, vertical = 3.dp), style = T.label, color = C.chalk)
+        else if (built) Icon(Icons.Outlined.Build, "Changed from stock", Modifier.padding(12.dp).size(18.dp), C.soft)
         Icon(if (starred) Icons.Rounded.Star else Icons.Outlined.StarBorder, if (starred) "Not a favorite any more" else "Add to favorites", Modifier.align(Alignment.TopEnd).clip(Small).clickable { m.favorite(c) }.padding(12.dp).size(22.dp), if (starred) C.chalk else C.quiet)
     }
 }

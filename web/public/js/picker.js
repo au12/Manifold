@@ -1,20 +1,20 @@
 // The list of engines, to look through or to search.
 import { el, icon, portrait, sheet } from './ui.js';
-import { built, stars } from './state.js';
+import { built, comes, power, stars } from './state.js';
 
 const layoutName = (e) => { const n = e.kind === 'rotary' ? e.cyl.length / 3 : e.cyl.length; return e.kind === 'rotary' ? `${['', 'Single', 'Twin', 'Three', 'Four'][n]}-rotor` : e.layout === 'radial' ? `Radial ${n}` : n === 1 ? 'Single' : e.layout === 'inline' ? `Inline ${n}` : e.layout === 'flat' ? `Flat ${n}` : e.narrow ? `W${n}` : e.bankAngle < 30 ? `VR${n}` : `V${n}`; };
 export { layoutName };
-export const words = (e) => `${e.name} ${e.short} ${e.code} ${e.blurb} ${e.family} ${layoutName(e)} ${layoutName(e).replace(' ', '').replace('Inline', 'i').replace('Flat', 'f')} ${e.blown === 'none' ? 'na naturally aspirated' : e.blown === 'turbo' ? 'turbo' : 'supercharged blower'} ${e.diesel ? 'diesel' : ''} ${e.kind}`.toLowerCase();
+export const words = (e) => `${e.name} ${e.short} ${e.code} ${e.blurb} ${comes(e) ? 'modded' : ''} ${e.family} ${layoutName(e)} ${layoutName(e).replace(' ', '').replace('Inline', 'i').replace('Flat', 'f')} ${e.blown === 'none' ? 'na naturally aspirated' : e.blown === 'turbo' ? 'turbo' : 'supercharged blower'} ${e.diesel ? 'diesel' : ''} ${e.kind}`.toLowerCase();
 
 // How many there are, and from the smallest to the largest: that is the order they stand in.
 const range = (es) => { const l = es.filter((e) => e.liters).map((e) => e.liters.toFixed(1)), a = l[0], b = l[l.length - 1]; return `${es.length} engine${es.length > 1 ? 's' : ''}${!a ? '' : a === b ? ` \u00b7 ${a} L` : ` \u00b7 ${a} to ${b} L`}`; };
 
 export function pick(app) {
-  const find = el('input', { class: 'find', type: 'search', placeholder: `Search ${app.engines.length} engines${innerWidth < 600 ? '' : ': V8, turbo, Honda, diesel'}`, 'aria-label': 'Search engines', autocomplete: 'off', spellcheck: false, enterKeyHint: 'go' }), chips = el('div', { class: 'chips' }), list = el('div', { class: 'cars' }), changed = new Set(built()); let at = -1, shown = [], family = '';
+  const find = el('input', { class: 'find', type: 'search', placeholder: `Search ${app.engines.length} engines${innerWidth < 600 ? '' : ': V8, turbo, Honda, diesel'}`, 'aria-label': 'Search engines', autocomplete: 'off', spellcheck: false, enterKeyHint: 'go' }), chips = el('div', { class: 'chips' }), list = el('div', { class: 'cars' }), changed = new Set(built(app.engines)); let at = -1, shown = [], family = '';
   const choose = (e) => { d.close(); if (app.quiz.on) app.tab('drive'); app.choose(e.id); }, mark = (k) => { shown[at]?.n.classList.remove('at'); at = k; const n = shown[at]?.n; n?.classList.add('at'); n?.scrollIntoView({ block: 'nearest' }); };
   const card = (e) => {
     const n = el('div', { class: 'car', 'aria-current': e.id === app.engine.id ? 'true' : undefined }), star = el('button', { class: 'star', html: icon.star }), say = (on) => { star.setAttribute('aria-pressed', String(on)); star.title = on ? 'Not a favorite any more' : 'Add to favorites'; star.setAttribute('aria-label', `${star.title}: ${e.short}`); }; say(stars.has(e.id)); star.onclick = () => { say(stars.flip(e.id)); if (family === '*') draw(); };
-    n.append(portrait(e), ...(changed.has(e.id) ? [el('span', { class: 'was', title: 'Changed from stock', html: icon.wrench })] : []), el('button', { class: 'open', title: `${e.name}: ${e.blurb}`, onclick: () => choose(e) }, el('b', {}, e.short), el('em', {}, [e.liters && `${e.liters.toFixed(1)} L`, layoutName(e), e.hp && `${e.hp.toLocaleString('en-US')} hp`].filter(Boolean).map((t) => t.replace(/ /g, '\u00a0')).join(' \u00b7 '))), star); return n;
+    n.append(portrait(e), ...(comes(e) ? [el('span', { class: 'was mod' }, 'Modded')] : changed.has(e.id) ? [el('span', { class: 'was', title: 'Changed from stock', html: icon.wrench })] : []), el('button', { class: 'open', title: `${e.name}: ${e.blurb}`, onclick: () => choose(e) }, el('b', {}, e.short), el('em', {}, [e.liters && `${e.liters.toFixed(1)} L`, layoutName(e), e.hp && `${power(e).toLocaleString('en-US')} hp`].filter(Boolean).map((t) => t.replace(/ /g, '\u00a0')).join(' \u00b7 '))), star); return n;
   };
   const draw = () => {
     const q = find.value.toLowerCase().split(/[\s,]+/).filter(Boolean), fam = new Map(), hits = app.engines.filter((e) => q.every((w) => words(e).includes(w))), own = (e) => !family || (family === '*' ? stars.has(e.id) : e.family === family); shown = []; at = -1;

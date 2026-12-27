@@ -16,14 +16,15 @@ struct GarageScreen: View { let m: Machine; @State private var text = ""; @State
             else { ScrollViewReader { at in ScrollView { LazyVGrid(columns: [GridItem(.adaptive(minimum: 148), spacing: 10)], alignment: .leading, spacing: 10) { ForEach(m.garage.families, id: \.self) { f in let own = found.filter { $0.family == f }; if !own.isEmpty { SwiftUI.Section { ForEach(own) { c in CarCard(m: m, c: c, built: built.contains(c.id)).id(c.id) } } header: { VStack(alignment: .leading, spacing: 2) { Text(f).group(); Text(m.garage.range(own)).small(C.soft) }.padding(.top, 20).padding(.bottom, 4).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader) } } } }.padding(.horizontal, 14).padding(.bottom, 20) }
                 .scrollDismissesKeyboard(.immediately).onAppear { at.scrollTo(m.car.id, anchor: .center) }
                 .task { try? await Task.sleep(nanoseconds: 40_000_000); if !Task.isCancelled { at.scrollTo(m.car.id, anchor: .center) } } } }      // the first call can come before the list has its size, and then nothing moves
-        }.background(C.floor.ignoresSafeArea()).onAppear { built = m.store.builds() } }
+        }.background(C.floor.ignoresSafeArea()).onAppear { built = m.store.builds(m.garage.cars) } }
 }
 private struct CarCard: View { let m: Machine, c: Car, built: Bool
     var body: some View { let on = c.id == m.car.id, starred = m.favorites.contains(c.id)
         ZStack(alignment: .topTrailing) {
             Button { m.buzz.click(); m.choose(c) } label: { VStack(alignment: .leading, spacing: 2) { Portrait(id: c.id).padding(EdgeInsets(top: 26, leading: 4, bottom: 8, trailing: 4)); Text(c.short).item().lineLimit(2); Text(c.facts).label(on ? C.soft : C.quiet).lineLimit(2) }.padding(EdgeInsets(top: 0, leading: 14, bottom: 13, trailing: 14)).frame(maxWidth: .infinity, alignment: .leading)
                 .background(on ? C.iron3 : C.iron, in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(on ? C.chalk : C.line, lineWidth: on ? 2 : 1)) }.buttonStyle(Quiet()).accessibilityLabel(c.name).accessibilityAddTraits(on ? .isSelected : [])
-            if built { Image(systemName: "wrench.fill").font(.system(size: 13)).foregroundStyle(C.soft).padding(13).frame(maxWidth: .infinity, alignment: .leading).allowsHitTesting(false).accessibilityLabel("Changed from stock") }
+            if c.modded { Text("Modded").label(C.chalk).padding(.horizontal, 8).padding(.vertical, 3).overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(C.line, lineWidth: 1)).padding(10).frame(maxWidth: .infinity, alignment: .leading).allowsHitTesting(false) }
+            else if built { Image(systemName: "wrench.fill").font(.system(size: 13)).foregroundStyle(C.soft).padding(13).frame(maxWidth: .infinity, alignment: .leading).allowsHitTesting(false).accessibilityLabel("Changed from stock") }
             Button { m.favorite(c) } label: { Image(systemName: starred ? "star.fill" : "star").font(.system(size: 17)).foregroundStyle(starred ? C.chalk : C.quiet).frame(width: 46, height: 46) }.buttonStyle(Quiet()).accessibilityLabel(starred ? "Not a favorite any more" : "Add to favorites")
         } }
 }

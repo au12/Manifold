@@ -232,7 +232,7 @@ static int app() {
     // The walk through the simulation: every page draws, the engine that is heard turns slowly for it, and driving goes on afterward as before.
     const int inline6 = id("bmw-435i"), rotary = id("mazda-787b"); for (int e : {rotary, inline6}) { mf_stock(a, e, b); mf_choose(a, e, b, 2); mf_pedals(a, 0, 0); run(1); }
     for (int page = 0; page < MF_PAGES; ++page) {
-        mf_show(a, page); for (int what = MF_SHOW_HEAD; what <= MF_SHOW_BUTTON; ++what) OK((std::strlen(mf_text(a, what, page)) > 3) == (page > 1 || what != MF_SHOW_SMALL), "words %d of page %d", what - MF_SHOW_HEAD, page);
+        mf_show(a, page); for (int what = MF_SHOW_HEAD; what <= MF_SHOW_BUTTON; ++what) OK(std::strlen(mf_text(a, what, page)) > 3, "words %d of page %d", what - MF_SHOW_HEAD, page);
         for (int k = 0; k < 90; ++k) {                                                              // in real time, because the pages run by the clock
             run(1 / 60.0); const float* v; const int n = mf_ink(a, MF_SHOW, 360, 420, &v); std::this_thread::sleep_for(std::chrono::milliseconds(16)); OK(n > 20, "page %d draws %d numbers", page, n);
             for (int i = 0; i < n;) { const int op = static_cast<int>(v[i]); OK(op >= 1 && op <= 6, "order %d on page %d", op, page); if (op < 1 || op > 6) break; const int len = op < 3 ? 7 + 2 * static_cast<int>(v[i + 6]) : op == 3 ? 9 : op == 4 ? 10 + static_cast<int>(v[i + 9]) : 8; OK(i + len <= n, "length on page %d", page); for (int q = i; q < std::min(n, i + len); ++q) OK(std::isfinite(v[q]), "number on page %d", page); i += len; }
@@ -242,7 +242,7 @@ static int app() {
         if (page == 7) OK(std::fabs(s[MF_RPM] - 1500) < 5, "only the clock changes: %g", s[MF_RPM]);
         // Boost: the foot on the gas is the page's own, and the supercharger is the Mini's.
         if (page == MF_FORCED || page == 10 || page == 12) OK(s[MF_RPM] > 1800 && s[MF_RPM] < 4500 && s[MF_THROTTLE] > 0.7 && s[MF_BOOST] > 0.2, "boost on page %d: %g bar at %g", page, s[MF_BOOST], s[MF_RPM]);
-        if (page >= 13) OK(std::strstr(mf_text(a, MF_SHOW_SMALL, page), "Mini") && std::strstr(mf_text(a, MF_SHOW_ENGINE, page), "Mini"), "lent: %s", mf_text(a, MF_SHOW_SMALL, page));
+        OK(garage()[mf_show_engine(page)].id == (page < 13 ? "golf-gti" : "mini-r53"), "page %d is about %s", page, mf_text(a, MF_SHOW_ENGINE, page));
         if (page == 13) OK(s[MF_RPM] > 1500 && s[MF_RPM] < 4300 && s[MF_BOOST] > 0.2, "the supercharger needs no time: %g bar", s[MF_BOOST]);
     }
     const auto wait = [&](int frames) { for (int k = 0; k < frames; ++k) { const float* v; run(1 / 60.0); mf_ink(a, MF_SHOW, 360, 420, &v); std::this_thread::sleep_for(std::chrono::milliseconds(12)); } };
@@ -252,6 +252,12 @@ static int app() {
     mf_show(a, MF_FORCED); OK(mf_show_switch(a, -1) == 0, "nothing to change there"); mf_show(a, MF_LIVE); wait(40); mf_pedals(a, 1, 0); for (int k = 0; k < 90; ++k) { const float* v; run(1 / 60.0); mf_ink(a, MF_SHOW, 360, 420, &v); } OK(s[MF_RPM] > 3500, "the gas is yours: %g", s[MF_RPM]);
     // The muffler comes off while it runs, and goes back on.
     OK(mf_show_switch(a, -1) == 1 && !a->flipped, "this car has a muffler to take off"); OK(mf_show_switch(a, 1) == 1 && a->flipped, "off"); wait(20); OK(s[MF_RPM] > 3500, "and it runs on: %g", s[MF_RPM]); OK(mf_show_switch(a, 0) == 1 && !a->flipped, "and on again"); mf_pedals(a, 0, 0);
+    // Another engine from the list: the page is about it, it is heard, and what it can't be about is refused.
+    for (const auto& [page, car, other] : {std::tuple{2, "ktm-200", "rx7-fd"}, {4, "golf-tdi", "fart"}, {10, "evo-ix", "hellcat"}, {14, "ninja-h2", "evo-ix"}}) {
+        mf_show(a, page); wait(30); mf_show_pick(a, id(car)); OK(mf_show_offers(id(car), page) && !mf_show_offers(id(other), page), "page %d offers %s", page, car); OK(mf_show_engine(page) == id(car), "page %d is now about %s", page, car);
+        wait(150); OK(s[MF_RPM] > 900 && a->stage.model->s.cyl.size() == garage()[id(car)].cyl.size(), "%s is heard at %g and drawn", car, s[MF_RPM]); mf_show_pick(a, id(other)); OK(mf_show_engine(page) == id(car), "%s is refused", other);
+    }
+    std::fill(Show::picks, Show::picks + 3, -1);
     // The slider is yours once you touch it, and time stands still while it is held.
     mf_show(a, 7); mf_show_slide(a, 1); wait(150); OK(s[MF_SHOW_SLID] == 1, "real time: %g", s[MF_SHOW_SLID]); mf_show(a, 3); wait(100); mf_show_pause(a, 1); wait(30); const float over = s[MF_SHOW_OVER]; wait(30); OK(over > 0 && over < 1 && s[MF_SHOW_OVER] == over, "held at %g, %g", over, s[MF_SHOW_OVER]); mf_show_pause(a, 0);
     mf_show(a, 2); for (int k = 0; k < 120; ++k) { const float* v; run(1 / 60.0); mf_ink(a, MF_SHOW, 360, 420, &v); std::this_thread::sleep_for(std::chrono::milliseconds(12)); } OK(s[MF_THROTTLE] > 0.9 && s[MF_MAP] > 0.8, "going back opens the throttle first: %g, %g bar", s[MF_THROTTLE], s[MF_MAP]);
@@ -267,8 +273,8 @@ static int app() {
     for (int page : {2, 13}) { mf_view(a, 0); run(1); mf_pinch(a, 1.8); mf_show(a, page); for (int k = 0; k < 30; ++k) { const float* v; run(1 / 60.0); mf_ink(a, MF_SHOW, 360, 420, &v); std::this_thread::sleep_for(std::chrono::milliseconds(8)); } mf_show(a, -2); run(0.3); OK(!a->stage.far(), "still near after page %d", page); mf_view(a, 0); run(1); OK(a->stage.far(), "and back again"); }
     mf_show(a, 0); run(0.5); mf_show(a, -1); run(0.5);
     // The page's foot on the gas is not yours: whoever listened from the roadside does so again afterward. And whatever you tuned, the pages about boost have the factory's, and you get your own back.
-    mf_stock(a, cc, b); b[P_BOOST] = 0; b[P_BOV] = 0; mf_choose(a, cc, b, 2); mf_set(a, MF_MIC, 3); wait(30); mf_show(a, MF_FORCED); wait(150); OK(s[MF_MIC_NOW] == 3 && s[MF_BOOST] > 0.4, "listens from %g, %g bar", s[MF_MIC_NOW], s[MF_BOOST]);
-    mf_show(a, MF_LIVE); wait(20); mf_show(a, MF_FORCED); wait(150); OK(s[MF_BOOST] > 0.4, "from the page before: %g bar", s[MF_BOOST]); mf_show(a, MF_LIVE); wait(60); mf_pedals(a, 1, 0); wait(90); OK(s[MF_RPM] > 3000 && s[MF_BOOST] < 0.05, "and yours again: %g bar at %g", s[MF_BOOST], s[MF_RPM]); mf_pedals(a, 0, 0);
+    mf_stock(a, cc, b); b[P_BOOST] = 0; b[P_BOV] = 0; mf_choose(a, cc, b, 2); mf_set(a, MF_MIC, 3); wait(30); mf_show(a, MF_FORCED); mf_show_pick(a, cc); wait(150); OK(s[MF_MIC_NOW] == 3 && s[MF_BOOST] > 0.4, "listens from %g, %g bar", s[MF_MIC_NOW], s[MF_BOOST]);
+    mf_show(a, MF_LIVE); mf_show_pick(a, cc); wait(20); mf_show(a, MF_FORCED); wait(150); OK(s[MF_BOOST] > 0.4, "from the page before: %g bar", s[MF_BOOST]); mf_show(a, MF_LIVE); wait(60); mf_pedals(a, 1, 0); wait(90); OK(s[MF_RPM] > 3000 && s[MF_BOOST] < 0.05, "and yours again: %g bar at %g", s[MF_BOOST], s[MF_RPM]); mf_pedals(a, 0, 0);
     mf_show(a, -2); run(0.5); OK(s[MF_MIC_NOW] == 3, "the roadside is still yours: %g", s[MF_MIC_NOW]); mf_set(a, MF_MIC, 0); mf_stock(a, cc, b); mf_choose(a, cc, b, 2); run(0.2);
     // The audio thread and the screen at the same time, while everything is being changed.
     std::atomic<bool> go{true}; std::thread play([&] { std::vector<float> o(512); while (go) mf_audio(a, o.data(), 256); }); std::thread see([&] { while (go) { const float* v; mf_ink(a, MF_SPECTRUM, 300, 90, &v); mf_ink(a, MF_ORDER, 300, 90, &v); mf_state(a, now += 0.001, s, MF_STATE); std::this_thread::sleep_for(std::chrono::milliseconds(1)); } });

@@ -23,7 +23,7 @@ class Kit(val name: String, val text: String, val set: List<Pair<Int, Double>>) 
 
 class Car(
     val index: Int, val id: String, val name: String, val short: String, val code: String, val years: String, val blurb: String, val note: String, val family: String, val layout: String,
-    val words: String, val order: String, val hp: Int, val liters: Double, val redline: Int, val gears: Int, val turbo: Boolean, val stock: DoubleArray, val presets: List<Kit>, val maps: List<Kit>, val exhaust: List<Section>, val tune: List<Section>,
+    val words: String, val order: String, val hp: Int, val liters: Double, val redline: Int, val gears: Int, val turbo: Boolean, val modded: Boolean, val stock: DoubleArray, /** How it comes in the list: stock, unless it is [modded]. */ val own: DoubleArray, val presets: List<Kit>, val maps: List<Kit>, val exhaust: List<Section>, val tune: List<Section>,
 ) {
     /** How many settings of [b] aren't stock: the exhaust's, or the engine's. */
     fun changes(b: DoubleArray, ids: IntRange = 20..59) = ids.count { kotlin.math.abs(b[it] - stock[it]) > 1e-6 }
@@ -51,10 +51,11 @@ class Garage(json: String) {
     }
 
     private fun car(i: Int, o: JSONObject): Car {
-        val stock = DoubleArray(Core.BUILD).also { b -> pairs(o.getJSONArray("stock")).forEach { (id, v) -> b[id] = v } }
+        fun build(k: String) = DoubleArray(Core.BUILD).also { b -> pairs(o.getJSONArray(k)).forEach { (id, v) -> b[id] = v } }
+        val stock = build("stock"); val modded = o.optBoolean("modded")
         fun kits(k: String) = o.getJSONArray(k).objects().map { Kit(it.getString("name"), it.optString("text"), pairs(it.getJSONArray("set"))) }
         return Car(i, o.getString("id"), o.getString("name"), o.getString("short"), o.optString("code"), o.optString("years"), o.optString("blurb"), o.optString("note"), o.getString("family"), o.getString("layout"),
-            o.getString("words"), o.optString("order"), o.optInt("hp"), o.optDouble("liters", 0.0), o.optInt("redline"), o.optInt("gears"), o.optBoolean("turbo"), stock, kits("presets"), kits("maps"),
+            o.getString("words"), o.optString("order"), o.optInt("hp"), o.optDouble("liters", 0.0), o.optInt("redline"), o.optInt("gears"), o.optBoolean("turbo"), modded, stock, if (modded) build("own") else stock, kits("presets"), kits("maps"),
             o.getJSONArray("exhaust").objects().map(::section), o.getJSONArray("tune").objects().map(::section))
     }
 

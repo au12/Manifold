@@ -81,7 +81,7 @@ public:
             if (slowly(to) && !slowly(page) && page >= 0 && fed > 0) { warm = 0.7; pace = 1; }
             if (page == Title && !slowly(to)) pace = 1;
             lead = page >= Turbo && to >= Turbo && gasNow > 0.3 ? 0 : to == Spool ? 0.8 : 0.3;      // a foot that is down stays down when the page turns, or the blow-off valve would hiss at every turn
-            page = to; since = shown = done = clock = 0; rings.clear(); past.clear(); most2 = topTurns = let = 0; peakP = 0; rounds = 0; slid = slides(page) == Clock ? page == Whine : 0; yoursNow = switched = frozen = false; hand = -1; foot = 0; flip();
+            page = to; since = shown = done = clock = 0; rings.clear(); past.clear(); most2 = topTurns = topBoost = let = 0; peakP = 0; rounds = 0; slid = slides(page) == Clock ? page == Whine : 0; yoursNow = switched = frozen = false; hand = -1; foot = 0; flip();
         }
         steer(dt); shown += dt; fed -= dt; wait -= dt; if (!frozen) since += dt;
         if (warm > 0) warm -= dt;
@@ -314,7 +314,7 @@ private:
     // How high the foot of the page is: what is written and drawn below the engine. The two pages with parts have only a number there.
     double foot1() const { return page == Turbo || page == Blower ? 44 : page == Title ? clampd(H * 0.14, 34, 80) : page == Pipe ? clampd(H * 0.24, 66, 130) : clampd(H * 0.28, 74, 176); }
     double ease(double a) const { return 1 - std::exp(-beat * a); }
-    double most1() const { return std::max(0.3, spec().boostBar) * 1.1; }
+    double most1() { for (const Then& q : past) topBoost = std::max(topBoost, q.boost); return std::max({0.3, spec().boostBar, topBoost}) * 1.1; }
     // The one number of a page, large, and what it is. Behind it, at the other end, a word that comes and goes. Returns how high that is.
     double value(double x, double y, double w, const std::string& number, const std::string& name, const std::string& now1) {
         const double big = clampd(w * 0.055, 20, 30), Y = y + big * 0.82; words(number, x, Y, big, -1, CHALK); double at0 = x + 9; for (char c : number) at0 += big * (c == '.' || c == ',' || c == ' ' ? 0.24 : c == '%' ? 0.86 : 0.54); words(name, at0, Y, 13, -1, SOFT); if (!now1.empty() && w > 330 && at0 - x + 6.4 * static_cast<double>(name.size() + now1.size()) + 14 < w) words(now1, x + w, Y, 13, 1, QUIET); return big + 8;
@@ -415,7 +415,7 @@ private:
     // ---- boost ----------------------------------------------------------------------------------------------------------------
     // How fast it turns, how much air and gas moves, how far each valve is open and how loud it all is come from the simulation. The specks only show which way the air goes.
     struct Then { double t, gas, boost, turns, loud; }; std::vector<Then> past;      // the last seconds of it
-    double foot = 0, gasNow = 0, airAt = 0, fireAt = 0, burns = 1, let = 0, topTurns = 1, most2 = 0; bool yoursNow = false, switched = false;
+    double foot = 0, gasNow = 0, airAt = 0, fireAt = 0, burns = 1, let = 0, topTurns = 1, topBoost = 0, most2 = 0; bool yoursNow = false, switched = false;
     double forced(int i) const { return now[Host::BOOST_AT + i]; }
     double share() const { return clampd(forced(3) * 1.8, 0, 1.2); }        // of the most air this engine moves
     void remember(double dt) {

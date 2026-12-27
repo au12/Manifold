@@ -96,7 +96,7 @@ EXPORT(fo_json) const char* fo_json(int i) {
         if (d.empty()) o += '}'; else o.back() = '}';
     };
     o += "\"kits\":[";
-    for (const Kit& kit : s.kits) { o += &kit == s.kits.data() ? "{" : ",{"; str("name", kit.name); str("text", kit.text); dict("tune", kit.tune); o += ","; dict("parts", kit.parts); o += "}"; }
+    for (const Kit& kit : s.kits) { o += &kit == s.kits.data() ? "{" : ",{"; str("name", kit.name); str("text", kit.text); if (kit.hp > 0) num("hp", kit.hp); dict("tune", kit.tune); o += ","; dict("parts", kit.parts); o += "}"; }
     o += "],";
     o += "\"cyl\":[";
     for (int k = 0; k < n; ++k) {

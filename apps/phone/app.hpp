@@ -17,12 +17,13 @@
 #include "voice.hpp"
 
 using Build = std::array<double, MF_BUILD>;
-inline Build stockBuild(const EngineSpec& s) {
-    Build b{}; b[P_PIPE] = b[P_TIP] = 1; const Tune t = Tune::of(s);
+inline Build buildOf(const Own& o) {
+    const Parts& p = o.parts; const Tune& t = o.tune; Build b{}; b[P_MANIFOLD] = p.manifold; b[P_CAT] = p.cat; b[P_MID] = p.mid; b[P_MUFFLER] = p.muffler; b[P_EXIT] = p.exit; b[P_VALVE] = p.valve; b[P_METAL] = p.metal; b[P_PIPE] = p.pipe; b[P_TIP] = p.tip; b[P_INTAKE] = p.intake;
     b[P_IDLE] = t.idle; b[P_REDLINE] = t.redline; b[P_BOOST] = t.boost; b[P_SPOOL] = t.spool; b[P_WHISTLE] = t.whistle; b[P_CRACKLE] = t.crackle; b[P_POPLOUD] = t.popLoud; b[P_POPSHARP] = t.popSharp; b[P_POPWINDOW] = t.popWindow; b[P_POPFROM] = t.popFrom;
     b[P_BRAP] = t.brap; b[P_LAUNCH] = t.launch; b[P_LOPE] = t.lope; b[P_FLYWHEEL] = t.flywheel; b[P_FINAL] = t.finalDrive; b[P_BOV] = t.bov; b[P_ANTILAG] = t.antiLag; b[P_SOFTLIMIT] = t.softLimit; b[P_FUELCUT] = t.fuelCut; b[P_WATER] = t.water;
     return b;
 }
+inline Build stockBuild(const EngineSpec& s) { return buildOf({Parts(), Tune::of(s)}); }
 inline Parts partsOf(const Build& b) { const auto i = [&](int k) { return static_cast<int>(b[k]); }; Parts p; p.manifold = i(P_MANIFOLD); p.cat = i(P_CAT); p.mid = i(P_MID); p.muffler = i(P_MUFFLER); p.exit = i(P_EXIT); p.valve = i(P_VALVE); p.metal = i(P_METAL); p.intake = i(P_INTAKE); p.pipe = b[P_PIPE]; p.tip = b[P_TIP]; return p; }
 inline void apply(Host& h, const Build& b) { for (int k = P_MANIFOLD; k <= P_INTAKE; ++k) h.set(k, b[k]); for (int k = P_IDLE; k <= P_WATER; ++k) h.set(k, b[k]); h.fit(); h.retune(); }
 
@@ -177,7 +178,7 @@ struct mf {
         switch (what) {
             case MF_HINT: return hint(); case MF_DYNO_POWER: case MF_DYNO_LOUD: return measured(what == MF_DYNO_LOUD);
             case MF_NOTE: { const double hz = have ? last.v[0] / 60 * draw::perTurn(e) * pace : 0; return hz > 16 ? "Fires at " + commas(hz) + " Hz, " + draw::noteOf(hz) : ""; }
-            case MF_QUIZ_HINT: { if (game.phase == quiz::Menu || !game.hinted) return ""; const EngineSpec& a = garage()[game.now().answer]; return quiz::layoutName(a) + ", " + (a.blown == Blown::None ? "no turbo" : a.blown == Blown::Turbo ? "turbocharged" : "supercharged") + (a.diesel ? ", diesel" : "") + ", revs to " + commas(a.redline) + "."; }
+            case MF_QUIZ_HINT: { if (game.phase == quiz::Menu || !game.hinted) return ""; const EngineSpec& a = garage()[game.now().answer]; return quiz::layoutName(a) + ", " + (a.blown == Blown::None ? "no turbo" : a.blown == Blown::Turbo ? "turbocharged" : "supercharged") + (a.diesel ? ", diesel" : "") + ", revs to " + commas(ownBuild(a).tune.redline) + "."; }
             case MF_QUIZ_VERDICT: return game.verdict(); case MF_QUIZ_SHARE: return game.share(); case MF_QUIZ_MARKS: return game.marks;
             case MF_SHOW_ENGINE: return garage()[Show::shows(static_cast<int>(v))].car; case MF_SHOW_HEAD: case MF_SHOW_TEXT: case MF_SHOW_SMALL: case MF_SHOW_BUTTON: case MF_SHOW_OTHER: case MF_SHOW_OFF: case MF_SHOW_ON: case MF_SHOW_LEAVE: case MF_SHOW_TERMS: case MF_SHOW_FROM: case MF_SHOW_TO: case MF_SHOW_CHAPTER: case MF_SHOW_SEEN: return Show::say(Show::shows(static_cast<int>(v)), static_cast<int>(v), what - MF_SHOW_HEAD);
             default: return what >= MF_VALUE ? say(what - MF_VALUE, v) : "";
@@ -199,18 +200,18 @@ struct mf {
         if (q != before) show.open(q, LEVELS[q], page);
         ear();
         if (starts || q != before) joins(starts ? 1 : 2);
-        else if ((was >= Show::Turbo) != (page >= Show::Turbo) && q == engine) { Order o; o.what = Order::Fit; o.build = walkBuild(); send(o); }
+        else if ((was >= Show::Turbo) != (page >= Show::Turbo) && walkBuild() != walkWas) { Order o; o.what = Order::Fit; o.build = walkWas = walkBuild(); send(o); }
     }
     // Somebody chose another engine for this page and those like it.
     void pick(int car) { if (walking < 0) return; flip(0); Show::pick(car, walking); walk(walking); }
     // The engine that is heard: started from cold (1) or running already (2).
     int walkEngine() const { return Show::shows(std::max(0, walking.load())); }
-    // Your own build, and on the pages about boost your own parts with the factory's tune: what they say about the boost, the lag and the valve is about that.
-    Build walkBuild() const { const int q = walkEngine(); Build b = stockBuild(garage()[q]); if (q == engine) std::copy(build.begin(), walking >= Show::Turbo ? build.begin() + P_IDLE : build.end(), b.begin()); return b; }
+    // As the engine comes in the list, or your own build of it. On the pages about boost only your parts, and always the factory's valve: what they say about the boost, the lag and the valve is about that.
+    Build walkBuild() const { const int q = walkEngine(); const bool boosted = walking >= Show::Turbo; Build b = buildOf(ownBuild(garage()[q])); if (q == engine) std::copy(build.begin(), boosted ? build.begin() + P_IDLE : build.end(), b.begin()); if (boosted) b[P_BOV] = static_cast<int>(garage()[q].bov); return b; }
     // What the picture is to show: the engine of the page, with what its switch has changed.
     struct Playing { int engine = 0; Build build{}; };
     Playing wanted() const { Playing w{walkEngine(), walkBuild()}; if (flipped) { const auto what = Show::switches(w.engine, walking); if (what == Show::NoMuffler) w.build[P_MUFFLER] = 3; } return w; }
-    void joins(int start) { have = false; ++gen; Order o; o.what = Order::Choose; o.engine = walkEngine(); o.start = start; o.build = walkBuild(); o.gen = gen; send(o); if (start == 2) { param(P_PACE, 1); param(P_VOLUME, 0); } }      // unheard until the first news of it
+    void joins(int start) { have = false; ++gen; Order o; o.what = Order::Choose; o.engine = walkEngine(); o.start = start; o.build = walkWas = walkBuild(); o.gen = gen; send(o); if (start == 2) { param(P_PACE, 1); param(P_VOLUME, 0); } }      // unheard until the first news of it
     void ear() { param(P_MIC, Show::mic(walking)); param(P_ALONE, Show::alone(walking, flipped)); }
     // The switch of the open page: the muffler comes off, the rest of the engine falls silent, or the blow-off valve flutters (1). And back (0). Says whether there is something to change.
     int flip(int to) {
@@ -237,7 +238,7 @@ struct mf {
     // ---- quiz -------------------------------------------------------------------------------------------------------
     bool quizzing() const { return game.phase == quiz::Ask || game.phase == quiz::Told; }
     void begin(int mode, const char* today) { demo = false; gas = brake = 0; pace = 1; param(P_PACE, 1); param(P_MIC, 0); param(P_TUNNEL, 0); param(P_AUTOMATIC, 0); lever = 0; game.begin(garage(), static_cast<quiz::Mode>(mode), today); mystery(); }
-    void mystery() { qrev = false; const int a = game.now().answer; choose(a, stockBuild(garage()[a]), 2); stage.secret = game.phase == quiz::Ask; stage.revealTo = stage.secret ? 0 : 1; if (stage.secret) stage.reveal = 0; param(P_VOLUME, volume); }
+    void mystery() { qrev = false; const int a = game.now().answer; choose(a, buildOf(ownBuild(garage()[a])), 2); stage.secret = game.phase == quiz::Ask; stage.revealTo = stage.secret ? 0 : 1; if (stage.secret) stage.reveal = 0; param(P_VOLUME, volume); }
     void answer(int e) { if (game.phase != quiz::Ask) return; game.answer(e); gas = 0; stage.secret = false; stage.revealTo = 1; driver(); }
     void next() { game.next(); if (game.phase == quiz::Ask) mystery(); else hush(); }
     void hush() { stage.revealTo = 0; stage.secret = true; param(P_VOLUME, 0); }
@@ -261,7 +262,7 @@ private:
     std::array<std::atomic<float>, RING> ring{}; std::atomic<uint32_t> at{0}; std::atomic<float> level{0};
     // everyone else's
     Clock::time_point ticked; int engine = 0, gen = 0, lever = 0, mic = 0, gear = 0, pops = 0, tooFast = 0, seen = -1; unsigned point = 0; double pace = 1, volume = 0.8, peak = 0; bool demo = false, mph = false, tunnel = false, running = false, revved = false, heldIn = false, qrev = false, have = false; Mail last; std::vector<PipeSpec> pipes;
-    Show show; int walkCar = -1; std::atomic<int> walking{-1}; std::atomic<double> foot{0}, slide{-1}; std::atomic<bool> paused{false}; Clock::time_point walkAt; std::array<float, Host::INSIDE> feeding{}; std::array<float, Host::SNAP> quietly{}; Playing cast;      // cast: the engine that the picture has in the walk
+    Show show; int walkCar = -1; Build walkWas{}; std::atomic<int> walking{-1}; std::atomic<double> foot{0}, slide{-1}; std::atomic<bool> paused{false}; Clock::time_point walkAt; std::array<float, Host::INSIDE> feeding{}; std::array<float, Host::SNAP> quietly{}; Playing cast;      // cast: the engine that the picture has in the walk
 
     void send(const Order& o) { std::lock_guard<std::mutex> l(post); orders.push_back(o); }
     void param(int id, double v) { Order o; o.what = Order::Set; o.id = id; o.v = v; send(o); }

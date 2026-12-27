@@ -9,16 +9,20 @@ export const saveSettings = () => put('fo.settings', settings);
 export const STOCK = { manifold: 0, cat: 0, mid: 0, muffler: 0, exit: 0, valve: 0, metal: 0, pipe: 1, tip: 1, intake: 0 };
 const builds = get('fo.builds', {});
 export const stockBuild = (e) => ({ parts: { ...STOCK }, tune: { ...e.tune } });
-export const loadBuild = (e) => { const b = builds[e.id]; return { parts: { ...STOCK, ...b?.parts }, tune: { ...e.tune, ...b?.tune } }; };
-export function saveBuild(e, b) { const d = diff(e, b), now = get('fo.builds', {}); for (const all of [builds, now]) if (d.n) all[e.id] = { parts: d.parts, tune: d.tune }; else delete all[e.id]; put('fo.builds', now); }        // another tab may have saved other engines since
+// The kit a car comes with, if it isn't stock in the list, its build with that kit on, and the power it makes.
+export const comes = (e) => e.kits.find((k) => k.hp);
+export const ownBuild = (e) => { const k = comes(e), b = stockBuild(e); if (k) { Object.assign(b.parts, k.parts); Object.assign(b.tune, k.tune); } return b; };
+export const power = (e) => comes(e)?.hp || e.hp;
+export const loadBuild = (e) => { const b = builds[e.id]; if (!b) return ownBuild(e); return { parts: { ...STOCK, ...b?.parts }, tune: { ...e.tune, ...b?.tune } }; };
+export function saveBuild(e, b) { const d = diff(e, b), now = get('fo.builds', {}), as = JSON.stringify(d) === JSON.stringify(diff(e, ownBuild(e))); for (const all of [builds, now]) if (!as) all[e.id] = { parts: d.parts, tune: d.tune }; else delete all[e.id]; put('fo.builds', now); }        // another tab may have saved other engines since
 export function diff(e, b) {
   const parts = {}, tune = {}; let n = 0;
   for (const k in STOCK) if (b.parts[k] !== STOCK[k]) { parts[k] = b.parts[k]; n++; }
   for (const k in e.tune) if (Math.abs(b.tune[k] - e.tune[k]) > 1e-6) { tune[k] = +Number(b.tune[k]).toPrecision(5); n++; }
   return { parts, tune, n };
 }
-export const built = () => Object.keys(builds);
-export function forgetBuilds() { for (const k in builds) delete builds[k]; put('fo.builds', builds); }
+export const built = (engines) => engines.filter((e) => diff(e, loadBuild(e)).n).map((e) => e.id);
+export function forgetBuilds(engines) { for (const k in builds) delete builds[k]; for (const e of engines) if (comes(e)) builds[e.id] = { parts: {}, tune: {} }; put('fo.builds', builds); }        // stock is a change on a car that comes modded
 const starred = new Set([get('fo.stars', [])].flat());
 export const stars = { has: (id) => starred.has(id), flip: (id) => { if (!starred.delete(id)) starred.add(id); put('fo.stars', [...starred]); return starred.has(id); } };
 export const toured = { get: () => get('fo.toured', false), set: () => put('fo.toured', true), at: () => { const n = get('fo.tour', 0); return Number.isInteger(n) && n > 1 && n < 16 ? n : 0; }, leave: (n) => put('fo.tour', n) };        // whether the walk through the simulation has opened by itself, and the page to go on with

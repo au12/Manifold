@@ -57,8 +57,8 @@ const size = files.reduce((n, f) => n + statSync(join(out, f)).size, 0);
 console.log(`dist/: ${engines.length} engines, ${files.length} files, ${(size / 1024).toFixed(0)} KB, wasm ${(statSync(wasmFile).size / 1024).toFixed(0)} KB, version ${version}`);
 
 if (process.argv.includes('--docs')) {
-  const fam = new Map(); for (const e of engines) fam.set(e.family, [...(fam.get(e.family) || []), e]);
+  const { comes, ownBuild, power } = await import('../web/public/js/state.js'), fam = new Map(); for (const e of engines) fam.set(e.family, [...(fam.get(e.family) || []), e]);
   let o = '# The engines\n\nSeventy-nine, in the order the app lists them. This page is written from `core/garage.hpp` by `npm run build -- --docs`.\n';
-  for (const [f, es] of fam) { o += `\n## ${f}\n\n| Engine | Code | Years | Rated | Redline | Why it sounds like that |\n|---|---|---|---|---|---|\n`; for (const e of es) o += `| ${e.name} | ${e.code} | ${e.years} | ${e.hp} hp | ${e.redline.toLocaleString('en-US')} | ${e.note} |\n`; }
+  for (const [f, es] of fam) { o += `\n## ${f}\n\n| Engine | Code | Years | Rated | Redline | Why it sounds like that |\n|---|---|---|---|---|---|\n`; for (const e of es) o += `| ${e.name} | ${e.code} | ${e.years} | ${power(e)} hp${comes(e) ? ', modded' : ''} | ${ownBuild(e).tune.redline.toLocaleString('en-US')} | ${e.note} |\n`; }
   writeFileSync(join(root, 'docs', 'engines.md'), o);
 }

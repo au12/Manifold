@@ -220,7 +220,7 @@ private:
         const double r = drum = cr * 1.2; drumX = x; Geo o, g;
         add("drum", round(o, x, 1, {{0, 0}, {r, 0}, {r, 0}, {r * 1.04, B * 0.1}, {r * 1.04, B * 0.5}, {r * 0.9, B * 0.6}, {r * 0.9, B * 0.6}, {r * 0.42, B * 0.6}, {r * 0.38, B * 0.9}}, 36).mesh(), still(), Style().shell().out({0.4, 0, 0}).apart({B * 1.4, 0, 0}));
         round(g, x + B * 0.14, 1, {{0, 0}, {r * 0.80, 0}, {r * 0.80, 0}, {r * 0.80, B * 0.03}, {r * 0.34, B * 0.12}, {r * 0.20, B * 0.38}, {0, B * 0.42}}, 32);
-        for (int j = 0; j < 12; ++j) { const double a = j / 12.0 * TURN, c = std::cos(a), q = std::sin(a); g.put(Geo().extrude({{r * 0.24, B * 0.10}, {r * 0.79, B * 0.02}, {r * 0.79, B * 0.12}, {r * 0.34, B * 0.40}, {r * 0.22, B * 0.38}}, -B * 0.012, B * 0.012), frame({x + B * 0.14, 0, 0}, {0, c, q}, X, {0, q, -c})); }
+        const int blades = s.wheel ? s.pockets : 12; for (int j = 0; j < blades; ++j) { const double a = j / static_cast<double>(blades) * TURN, c = std::cos(a), q = std::sin(a); g.put(Geo().extrude({{r * 0.24, B * 0.10}, {r * 0.79, B * 0.02}, {r * 0.79, B * 0.12}, {r * 0.34, B * 0.40}, {r * 0.22, B * 0.38}}, -B * 0.012, B * 0.012), frame({x + B * 0.14, 0, 0}, {0, c, q}, X, {0, q, -c})); }
         turns(add("impeller", g.mesh(), still(), Style().color(ALLOY).rough(0.25).out({0.4, 0, 0})), s.wheel ? s.drive : 1);
     }
 

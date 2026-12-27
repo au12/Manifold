@@ -7,7 +7,7 @@ import { Quiz } from './quiz.js';
 import { layoutName, pick } from './picker.js';
 import { openSettings } from './settings.js';
 import { Tour } from './tour.js';
-import { settings, saveSettings, loadBuild, saveBuild, stockBuild, diff, last, toured, link, fromLink } from './state.js';
+import { settings, saveSettings, loadBuild, saveBuild, stockBuild, ownBuild, diff, last, toured, link, fromLink } from './state.js';
 import { $, el, flag, place, saveFile, sheet, toast, write } from './ui.js';
 import { Rhythm } from './rhythm.js';
 import { trace } from './debug.js';
@@ -153,9 +153,9 @@ const app = {
     if ((k === 'quiz') === this.quiz.on) return; if (k !== 'quiz') return this.quiz.close(); if (!this.started) await this.begin(true); if (!this.started) return;
     this.garage.hide(); this.deck.shut(); this.setDemo(false); this.pace = 1; this.quiz.open(); this.applySettings(); this.layout();
   },
-  mystery(e) { this.qrev = false; this.engineWas ||= this.engine; this.deck.order.clear(); this.sound.sent.driver = -1; this.sound.select(this.engines.indexOf(e), e, stockBuild(e), 'warm'); this.applySettings(); this.sound.set('driver', 0); this.sound.set('driver', 1); },
+  mystery(e) { this.qrev = false; this.engineWas ||= this.engine; this.deck.order.clear(); this.sound.sent.driver = -1; this.sound.select(this.engines.indexOf(e), e, ownBuild(e), 'warm'); this.applySettings(); this.sound.set('driver', 0); this.sound.set('driver', 1); },
   quizRev(v) { this.qrev = this.qrev || v > 0; this.sound.set('driver', this.driver()); this.sound.set('throttle', v); },
-  tell(e) { this.engine = e; this.build = stockBuild(e); this.show(); this.view('engine'); this.layout(); },
+  tell(e) { this.engine = e; this.build = ownBuild(e); this.show(); this.view('engine'); this.layout(); },
   quizOver() { this.engine = this.engineWas || this.engine; this.engineWas = null; this.build = loadBuild(this.engine); this.qrev = false; this.show(); this.applySettings(); this.play('warm'); this.layout(); },
 
   // ---- every frame ---------------------------------------------------------------------------------------

@@ -81,6 +81,12 @@ test('the CC with its K04 kits makes the power its owner measured', () => {
   assert.ok(wait(k04.tune) > wait({}) * 1.15, 'spool'); console.log(`# CC, K04, K04 Extreme: ${text}`);
   const dry = peak({ ...extreme.tune, water: 0 }, extreme.parts); assert.ok(dry[0] < c[0] * 0.98, `without water ${dry}`);
 });
+test('the CC comes modded, as its owner has it, and stock is remembered', async () => {
+  const { built, comes, forgetBuilds, loadBuild, ownBuild, power, saveBuild, stockBuild } = await js('state.js'), e = engines[at('vw-cc')], [, extreme] = e.kits;
+  assert.deepEqual(engines.filter(comes).map((q) => q.id), ['vw-cc']); assert.equal(power(e), 420); assert.equal(power(engines[at('golf-gti')]), 220); assert.match(e.note, /420 hp and 450 lb-ft/);
+  const own = loadBuild(e); assert.deepEqual(own, ownBuild(e)); for (const k in extreme.tune) assert.equal(own.tune[k], extreme.tune[k]); for (const k in extreme.parts) assert.equal(own.parts[k], extreme.parts[k]); assert.deepEqual(built(engines), ['vw-cc']);
+  saveBuild(e, stockBuild(e)); assert.deepEqual(loadBuild(e), stockBuild(e)); assert.deepEqual(built(engines), []); saveBuild(e, own); assert.deepEqual(loadBuild(e), own); forgetBuilds(engines); assert.deepEqual(loadBuild(e), stockBuild(e));
+});
 test('the roadside mic hears the Doppler shift, and slow motion is slow', () => {
   const x = fresh(), i = at('bmw-435i'); x.fo_select(i, ...engines[i].levels); x.fo_start(1); x.fo_set(4, 3); x.fo_set(9, 2); let hi = 0, lo = 2; for (let k = 0; k < 120; k++) { run(x, 0.25); const s = snap(x); if (s[S.distance] < 150) { hi = Math.max(hi, s[S.doppler]); lo = Math.min(lo, s[S.doppler]); } } assert.ok(hi > 1.03 && lo < 0.97, `${hi} ${lo}`);
   x.fo_set(9, 3); run(x, 0.3); assert.ok(snap(x)[S.gear] > 0, 'whoever takes over in D or M stays in gear'); x.fo_set(9, 1); x.fo_set(9, 0); run(x, 0.5); assert.equal(snap(x)[S.gear], 0, 'and in N it goes out of gear'); x.fo_set(4, 0); for (const pace of [0.02, 0.001]) { x.fo_set(5, pace); const a = snap(x)[S.seconds]; run(x, 2); const d = snap(x)[S.seconds] - a; assert.ok(Math.abs(d / pace - 2) < 0.25, `two seconds, ${1 / pace} times slower, took ${d}`); }

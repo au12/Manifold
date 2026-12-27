@@ -232,7 +232,7 @@ export class EngineModel {
     const { B, cr } = this, r = this.drum = cr * 1.2, g = new Geo(); this.drumX = x;
     this.add('drum', this.mesh(drum(new Geo(), x, 1, [[0, 0], [r, 0], [r, 0], [r * 1.04, B * 0.1], [r * 1.04, B * 0.5], [r * 0.9, B * 0.6], [r * 0.9, B * 0.6], [r * 0.42, B * 0.6], [r * 0.38, B * 0.9]], 36)), this.still(), { layer: 'shell', out: [0.4, 0, 0], apart: [B * 1.4, 0, 0] });
     drum(g, x + B * 0.14, 1, [[0, 0], [r * 0.80, 0], [r * 0.80, 0], [r * 0.80, B * 0.03], [r * 0.34, B * 0.12], [r * 0.20, B * 0.38], [0, B * 0.42]], 32);
-    for (let j = 0; j < 12; j++) { const a = j / 12 * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), n = [0, -q, c]; g.put(new Geo().extrude([[r * 0.24, B * 0.10], [r * 0.79, B * 0.02], [r * 0.79, B * 0.12], [r * 0.34, B * 0.40], [r * 0.22, B * 0.38]], -B * 0.012, B * 0.012), frame([x + B * 0.14, 0, 0], [0, c, q], X, mul(n, -1))); }
+    const blades = this.spec.wheel ? this.spec.pockets : 12; for (let j = 0; j < blades; j++) { const a = j / blades * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), n = [0, -q, c]; g.put(new Geo().extrude([[r * 0.24, B * 0.10], [r * 0.79, B * 0.02], [r * 0.79, B * 0.12], [r * 0.34, B * 0.40], [r * 0.22, B * 0.38]], -B * 0.012, B * 0.012), frame([x + B * 0.14, 0, 0], [0, c, q], X, mul(n, -1))); }
     this.turns(this.add('impeller', this.mesh(g), this.still(), { color: ALLOY, rough: 0.25, out: [0.4, 0, 0] }), this.spec.wheel ? this.spec.drive : 1);
   }
 

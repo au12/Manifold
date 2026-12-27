@@ -2,7 +2,7 @@
 // film.js lets the engine fly. Here is what a person touches: the chapters, the terms, the buttons and sliders, and the engine that is heard.
 // It opens by itself on the first visit, with a Golf GTI. The list over the picture has every engine a page can be about: any, only turbos, or only superchargers. Settings opens the pages from BOOST on directly.
 import { $, el, icon, held } from './ui.js';
-import { settings, toured } from './state.js';
+import { settings, toured, ownBuild } from './state.js';
 import { trace } from './debug.js';
 import { Film } from './film.js';
 
@@ -38,7 +38,7 @@ export class Tour {
   write(i) {
     const a = this.app, x = a.core, can = this.can(i), pedal = !!x.fo_show_pedal(i) && el('button', { class: 'plain' }, 'Hold the gas'), slides = x.fo_show_slides(i); if (pedal) held(pedal, (v) => { this.gas = v ? 1 : 0; });
     this.flips[i] = can && el('button', { class: 'plain', onclick: () => this.flip(!this.flipped) }, this.says(i, 5));
-    const knob = slides ? el('input', { type: 'range', min: 0, max: 1, step: 0.01, 'aria-label': slides === CLOCK ? 'Speed of the clock' : 'How far the parts are taken apart' }) : null; if (knob) { knob.oninput = knob.onpointerdown = () => { this.slide = +knob.value; this.slid(knob, this.slide); }; knob.ends = [this.says(i, 9), this.says(i, 10)]; this.sliders[i] = knob; }
+    const knob = slides ? el('input', { type: 'range', min: 0, max: 1, step: 0.01, 'aria-label': slides === CLOCK ? 'Speed of the clock' : 'How far the parts are taken apart' }) : null; if (knob) { knob.oninput = knob.onpointerdown = () => { this.slide = +knob.value; this.slid(knob, this.slide); }; knob.ends = [this.says(i, 9), this.says(i, 10)]; knob.value = 0; this.slid(knob, 0); this.sliders[i] = knob; }
     const words = this.says(i, i === LIVE && !can ? 4 : 1).split(/\[(.+?)\]/), told = this.says(i, 8).split('\n'), all = this.names[i] = [], text = el('p', {}, ...words.map((w, k) => { if (k % 2 === 0) return w; const n = all.length, b = el('a', { class: 'term', role: 'button', tabIndex: 0, title: 'What is that?', onclick: () => this.explain(n), onkeydown: (e) => { if (['Enter', 'Space'].includes(e.code)) { e.preventDefault(); this.keyed = true; this.explain(n); } } }, w); all.push([b]); return b; }));
     all.forEach((q, k) => { const [name, what] = told[k].split('|'); q.push(el('button', { class: 'gloss', onclick: () => this.explain(-1) }, el('b', {}, name[0].toUpperCase() + name.slice(1)), el('span', {}, what), el('i', { html: icon.close }))); });
     const again = !i && this.left > 1 && el('button', { class: 'plain', onclick: () => this.go(this.left) }, `Go on: ${this.says(this.left, 0)}`);
@@ -57,15 +57,15 @@ export class Tour {
   go(i, again) {
     const index = this.app.core.fo_show_shows(i); if (!this.on || i < 0 || i >= PAGES || (i === this.page && !again && index === this.index)) return; if (i === this.page && index === this.index) { this.slide = -1; this.still(false); return; } const a = this.app, x = a.core, starts = i === 1 && this.page === 0; this.explain(-1, true); if (this.flipped) this.flip(false); const boost = this.page >= BOOST; this.page = i; this.gas = 0; this.slide = -1; this.ripe = 0; if (i < this.first) this.first = 0;
     const other = index !== this.index; if (other) { this.index = index; this.engine = a.engines[index]; }
-    // Your own build, and on the pages about boost your own parts with the factory's tune: what they say about the boost, the lag and the valve is about that.
-    if (a.engine !== this.engine) this.build = { parts: {}, tune: {} }; else if (i >= BOOST) this.build = { parts: a.build.parts, tune: { ...this.engine.tune } }; else this.build = a.build;
+    // As the engine comes in the list, or your own build of it. On the pages about boost only your parts, and always the factory's valve: what they say about the boost, the lag and the valve is about that.
+    const own = ownBuild(this.engine), mine = a.engine === this.engine; this.build = i >= BOOST ? { parts: mine ? a.build.parts : own.parts, tune: { ...own.tune, bov: this.engine.tune.bov } } : mine ? a.build : own;
     this.film.load(this.engine, this.build); if (other) { this.fed = null; x.fo_show_open(index, ...this.engine.levels, i); }
     this.steps.forEach((s, k) => { s.inert = k !== i; s.classList.toggle('now', k === i); }); const c = x.fo_show_chapter(i); this.bars.forEach((b, k) => { if (k === c) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }); this.fill(0);
     this.where.textContent = this.says(i, 2); this.offer(); this.canvas.setAttribute('aria-label', this.says(i, 12)); const out = this.says(i, 7), waits = !!x.fo_show_pauses(i);
     this.back.textContent = i ? 'Back' : toured.get() ? 'Close' : 'Skip'; this.next.textContent = !i && this.left > 1 ? 'From the start' : this.says(i, 3); this.leave.hidden = !out; this.leave.textContent = out; this.hold.hidden = !waits; this.still(false); $('h2', this.steps[i]).focus({ preventScroll: true });
     // Browsers allow sound from here on, because something was pressed. Until it runs somebody may have turned a few pages, or left.
     if (i && !a.started) this.coming ??= a.begin(true).then(() => { this.coming = null; if (!a.started) this.close(); else if (this.on) this.play(this.page === 1 ? 'cold' : 'warm'); else a.play('cold'); });
-    else if (starts) this.play('cold'); else if (a.started && other) this.play('warm'); else if (a.started) { this.ear(); if (boost !== i >= BOOST && a.engine === this.engine) a.sound.tune(this.build.tune); }
+    else if (starts) this.play('cold'); else if (a.started && other) this.play('warm'); else if (a.started) { this.ear(); if (boost !== i >= BOOST) a.sound.tune(this.build.tune); }
   }
   // Sound and picture stand still together, on the pages that can.
   still(on) { this.paused = on && !this.hold.hidden; this.hold.classList.toggle('on', this.paused); this.hold.setAttribute('aria-label', this.paused ? 'Go on' : 'Pause'); }

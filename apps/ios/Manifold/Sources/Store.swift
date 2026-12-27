@@ -31,10 +31,11 @@ final class Store {
     var favorites: Set<String> { get { Set(d.stringArray(forKey: "favourites") ?? []) } set { d.set(newValue.sorted(), forKey: "favourites") } }
 
     /// Only what differs from stock is kept, so an engine that improves in an update isn't held back by an old copy.
-    func build(_ c: Car) -> [Double] { var b = c.stock; for (k, v) in d.dictionary(forKey: "build.\(c.id)") ?? [:] { if let i = Int(k), (20...59).contains(i), let x = v as? NSNumber { b[i] = x.doubleValue } }; return b }
-    func keep(_ c: Car, _ b: [Double]) { var o: [String: Double] = [:]; for i in 20...59 where abs(b[i] - c.stock[i]) > 1e-6 { o[String(i)] = b[i] }; if o.isEmpty { d.removeObject(forKey: "build.\(c.id)") } else { d.set(o, forKey: "build.\(c.id)") } }
-    func builds() -> Set<String> { Set(d.dictionaryRepresentation().keys.filter { $0.hasPrefix("build.") }.map { String($0.dropFirst(6)) }) }
-    func forgetBuilds() { for id in builds() { d.removeObject(forKey: "build.\(id)") } }
+    func build(_ c: Car) -> [Double] { guard let saved = d.dictionary(forKey: "build.\(c.id)") else { return c.own }; var b = c.stock; for (k, v) in saved { if let i = Int(k), (20...59).contains(i), let x = v as? NSNumber { b[i] = x.doubleValue } }; return b }
+    func keep(_ c: Car, _ b: [Double]) { var o: [String: Double] = [:]; for i in 20...59 where abs(b[i] - c.stock[i]) > 1e-6 { o[String(i)] = b[i] }; if (20...59).allSatisfy({ abs(b[$0] - c.own[$0]) <= 1e-6 }) { d.removeObject(forKey: "build.\(c.id)") } else { d.set(o, forKey: "build.\(c.id)") } }
+    func builds(_ cars: [Car]) -> Set<String> { Set(cars.filter { $0.changes(build($0)) > 0 }.map(\.id)) }
+    /// Every engine is stock after this, also one that comes modded.
+    func stockAll(_ cars: [Car]) { for c in cars { keep(c, c.stock) } }
 
     func best(_ mode: Int) -> Int { d.integer(forKey: "best.\(mode)") }
     func score(_ mode: Int, _ points: Int) -> Bool { guard points > best(mode) else { return false }; d.set(points, forKey: "best.\(mode)"); return true }

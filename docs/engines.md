@@ -17,7 +17,7 @@ Seventy-nine, in the order the app lists them. This page is written from `core/g
 | Mazda MX-5 (NA) | B6-ZE | 1989-1993 | 115 hp | 7,200 | Mazda tuned the exhaust to sound like an old British roadster. A tubular header helps. |
 | Volkswagen Golf 1.9 TDI (Mk4) | 1.9 PD | 1999-2004 | 130 hp | 4,700 | No spark: fuel sprayed in at enormous pressure lights all at once, and that first bang is the clatter. |
 | Volkswagen Golf GTI (Mk7) | EA888 Gen 3 | 2013-2020 | 220 hp | 6,800 | Four pulses in two turns make a plain, buzzy note. The turbo mutes it, and the DSG's late spark puts a thud between gears. |
-| Volkswagen CC 2.0 TSI | EA888 Gen 1 | 2009-2012 | 200 hp | 6,800 | A small turbo bolted almost to the head wakes early and rounds off every pulse. What is left is a soft four-cylinder thrum under a clear whistle. |
+| Volkswagen CC 2.0 TSI | EA888 Gen 1 | 2009-2012 | 420 hp, modded | 7,000 | Modded: a K04 turbo at 32 psi, water-methanol, a cold air intake and a catless downpipe. About 420 hp and 450 lb-ft. The turbo takes a moment, then whistles over a hard pull. |
 | Mitsubishi Lancer Evolution IX | 4G63T | 2005-2007 | 286 hp | 7,300 | An iron-block four at high boost. Hard, flat and angry, with flutter when you lift. |
 | Honda S2000 (AP1) | F20C | 1999-2003 | 240 hp | 9,000 | Two engines in one: at 6,000 rpm it switches to a second, wilder set of cam lobes and the note hardens at once. |
 | Honda Integra Type R (DC5) | K20A | 2001-2006 | 217 hp | 8,400 | Induction noise leads here: a short intake and big cams make it bark through the airbox past 5,800. |

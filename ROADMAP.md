@@ -14,6 +14,7 @@
 
 ## Ideas
 
+- **Rotary engines in "How the sound is made".** A rotor has no piston, no valves and three chambers at work at once, so the four strokes need pages and pictures of their own. Until then the list there leaves the rotaries out.
 - **Quiz scores for a household.** A leaderboard on the server, or through au12 Arcade's shared players. Needs the container to start keeping data.
 - **Drive by GPS.** The phone app follows the real car's speed and plays another engine through its speakers. Upstream had this idea first.
 - **Read a real car.** Take rpm and throttle from an OBD dongle, so the simulated engine mirrors the one you are driving.

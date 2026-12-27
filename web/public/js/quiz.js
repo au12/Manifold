@@ -2,7 +2,7 @@
 import { $, el, icon, place, revBar, toast, write } from './ui.js';
 import { Fingerprint } from './panels.js';
 import { layoutName } from './picker.js';
-import { quizBest, daily } from './state.js';
+import { quizBest, daily, ownBuild, power } from './state.js';
 import { S } from './audio.js';
 
 const rng = (s) => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -23,7 +23,7 @@ export function makeRound(engines, count, hard, r) {
 }
 const MODES = { daily: ['today', 'Today\'s five', 'The same five for everyone, new every day'], easy: ['note', 'Easy ten', 'Engines that sound nothing alike'], hard: ['wave', 'Hard ten', 'Close relatives, every time'], endless: ['endless', 'Endless', 'Hard, until you miss one'] };
 const said = (marks) => ({ role: 'img', 'aria-label': [['y', 'right'], ['h', 'with a hint'], ['n', 'wrong']].map(([m, word]) => [marks.filter((q) => q === m).length, word]).filter(([n]) => n).map((q) => q.join(' ')).join(', ') || 'None answered yet' });
-const facts = (e) => [e.liters && `${e.liters.toFixed(1)} L`, layoutName(e), e.hp && `${e.hp.toLocaleString('en-US')} hp`, e.years].filter(Boolean).join(' \u00b7 ');
+const facts = (e) => [e.liters && `${e.liters.toFixed(1)} L`, layoutName(e), e.hp && `${power(e).toLocaleString('en-US')} hp`, e.years].filter(Boolean).join(' \u00b7 ');
 
 export class Quiz {
   constructor(app) { this.app = app; this.box = $('#quiz'); this.on = false; this.phase = 'menu'; }
@@ -53,7 +53,7 @@ export class Quiz {
     this.app.mystery(q.answer); this.app.layout();
   }
   head() { const n = this.round.length, dots = this.mode === 'endless' ? null : el('div', { class: 'dots', ...said(this.marks) }, ...this.round.map((_, i) => el('i', { class: this.marks[i] || (i === this.i ? 'at' : '') }))); return this.top(this.mode === 'endless' ? `In a row: ${this.marks.length}` : `${this.i + 1} of ${n}`, () => this.menu(), dots, el('span', { class: 'score' }, el('b', {}, this.score.toLocaleString('en-US')), el('span', {}, ' points'))); }
-  hint() { const e = this.q.answer; this.hinted = 1; this.hintB.disabled = true; write(this.hintText, `${layoutName(e)}, ${e.blown === 'none' ? 'no turbo' : e.blown === 'turbo' ? 'turbocharged' : 'supercharged'}${e.diesel ? ', diesel' : ''}, revs to ${e.redline.toLocaleString('en-US')}. Half the points now.`); }
+  hint() { const e = this.q.answer; this.hinted = 1; this.hintB.disabled = true; write(this.hintText, `${layoutName(e)}, ${e.blown === 'none' ? 'no turbo' : e.blown === 'turbo' ? 'turbocharged' : 'supercharged'}${e.diesel ? ', diesel' : ''}, revs to ${ownBuild(e).tune.redline.toLocaleString('en-US')}. Half the points now.`); }
   answer(e) {
     if (this.phase !== 'ask') return; const a = this.q.answer, ok = e === a, secs = (performance.now() - this.t0) / 1000, pts = ok ? Math.round((100 + Math.max(0, 50 - secs * 2)) / (this.hinted ? 2 : 1)) : 0; this.score += pts; this.marks.push(ok ? (this.hinted ? 'h' : 'y') : 'n');
     const over = this.i === this.round.length - 1 || (this.mode === 'endless' && !ok), go = el('button', { class: 'main', onclick: () => this.next() }, over ? 'See the result' : 'Next engine'), i = this.i; this.rev = revBar('Hold to rev', (v) => this.app.quizRev(v), 'W');

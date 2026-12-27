@@ -20,7 +20,7 @@ struct SettingsScreen: View { let m: Machine, share: ([Any]) -> Void; @State pri
 }
 
 private struct Home: View { let m: Machine, open: (Sub) -> Void
-    var body: some View { let s = m.store, n = s.builds().count
+    var body: some View { let s = m.store, n = s.builds(m.garage.cars).count
         if let crash = Crash.name, crash != s.crashSeen { Notice(title: "Manifold closed by itself last time", text: "Make a report so it can be fixed.") { s.crashSeen = crash; open(.help) } }
         if s.volume < 0.02 { Notice(title: "The volume is all the way down", text: "Turn it up under Sound.") { open(.sound) } }
         SetGroup(name: "Hear and see") { NavRow(icon: "speaker.wave.2", title: "Sound", status: "Volume \(Int(s.volume * 100))%, vibration \(s.haptics ? "on" : "off")") { open(.sound) }; Rule(); NavRow(icon: "cube.transparent", title: "Picture", status: ["Detail adjusts itself", "High detail", "Low detail"][min(2, max(0, s.detail))]) { open(.picture) } }
@@ -55,7 +55,7 @@ private struct DrivingPage: View { let m: Machine
     }
 }
 private struct BuildsPage: View { let m: Machine
-    var body: some View { let _ = m.settings; let cars = m.store.builds().compactMap { m.garage[$0] }.sorted { $0.index < $1.index }
+    var body: some View { let _ = m.settings; let cars = m.store.builds(m.garage.cars).compactMap { m.garage[$0] }.sorted { $0.index < $1.index }
         Text("What you change on an engine is kept with that engine, on this device.").words()
         if cars.isEmpty { Now(color: C.quiet, title: "Every engine is stock", text: "Tap Build under the engine to change its exhaust, its tune or its cam.") }
         else { Card { ForEach(cars) { c in if c.id != cars[0].id { Rule() }; Button { m.choose(c) } label: { HStack(spacing: 14) { Portrait(id: c.id).frame(width: 60); VStack(alignment: .leading) { Text(c.short).item(); let k = c.changes(m.store.build(c)); Text(k == 1 ? "One change" : "\(k) changes").small() }; Spacer() }.padding(.horizontal, 16).padding(.vertical, 10) }.buttonStyle(Quiet()) } }

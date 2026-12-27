@@ -432,7 +432,8 @@ static int runInteractive() {
     std::atomic<bool> autoOn{false}, autoGear{false}, traction{true}, tooFast{false};
 
     int current = 0;
-    auto running = std::make_unique<Engine>(specs[0]);
+    const auto build = [&](int i) { auto e = std::make_unique<Engine>(specs[i]); const Own o = ownBuild(specs[i]); e->fit(o.parts); e->retune(o.tune); return e; };       // as it comes in the list
+    auto running = build(0);
     running->start();
     AutoDriver driver;
     double level = 0;
@@ -520,7 +521,7 @@ static int runInteractive() {
         }
         if (want != current) {
             current = want; latched = 0;
-            auto e = std::make_unique<Engine>(specs[current]); e->start();
+            auto e = build(current); e->start();
             std::lock_guard<std::mutex> l(mx); incoming = std::move(e);
         }
         thrCmd = std::max({con.gasLevel(), latched, blip > 0 ? 0.85 : 0.0});
