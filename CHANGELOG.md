@@ -10,6 +10,7 @@
   - **Brabham BT52 with the BMW M12/13.** The 1.5 turbo four of the 1983 Formula 1 title: 640 hp, 11,000 rpm, and a wait for boost.
 
 ### Changed
+- **The Volkswagen CC comes modded,** as its owner has it: a K04 at 32 psi, water-methanol, a cold air intake and a catless downpipe. The list says Modded and about 420 hp, and that is what you hear, in the quiz too. Stock is under Build, and stays once you choose it. A CC you changed before keeps your build.
 - **The list of engines is easier to find your way in.** Twelve families: Threes, Fours, Fives, Sixes, V8, V10, V12 and up, Boxers, Racing, Rotary, Bikes, Heavy and odd. In each the smallest engine comes first. The names are larger, with the number of engines and their sizes underneath, and every card starts with the displacement. The arrows for the next and previous engine follow the same order.
 - **Both shift buttons are above the brake.** In M, − and + stand side by side over the brake pedal, so your other thumb stays on the gas while you shift. ESC keeps its full size above the gas. The same on Android, iPhone, web and desktop.
 - **The Mercedes C63 AMG** was tuned again after a recording of a real one. It idles lower, its main note stands out more, and "Downpipes and exhaust" in Build is the setup in that recording.

@@ -12,6 +12,7 @@ const { SHADERS } = await import('../web/public/js/gl.js');
 const { TUNES, exhaustRows, presetsFor, tuneRows } = await import('../web/public/js/garage.js');
 const { PARTS, TUNE, numbers } = await import('../web/public/js/audio.js');
 const { layoutName, words } = await import('../web/public/js/picker.js');
+const { comes, ownBuild, power } = await import('../web/public/js/state.js');
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), out = join(root, 'build', 'phone');
 mkdirSync(out, { recursive: true });
@@ -26,7 +27,7 @@ const pairs = (o) => Object.entries(o).map(([k, v]) => [Number(k), v]);
 const list = engines.map((e) => {
   const seen = new Set(), order = e.cyl.map((c) => c.num).filter((n) => !seen.has(n) && seen.add(n));
   return {
-    id: e.id, name: e.name, short: e.short, code: e.code, years: e.years, blurb: e.blurb, note: e.note, family: e.family, layout: layoutName(e), words: words(e), order: order.length > 1 ? order.join('-') : '', hp: e.hp, liters: e.liters, redline: e.redline, gears: e.gears, turbo: e.blown !== 'none',
+    id: e.id, name: e.name, short: e.short, code: e.code, years: e.years, blurb: e.blurb, note: e.note, family: e.family, layout: layoutName(e), words: words(e), order: order.length > 1 ? order.join('-') : '', hp: power(e), ...(comes(e) ? { modded: true, own: pairs({ ...numbers(PARTS, ownBuild(e).parts), ...numbers(TUNE, ownBuild(e).tune) }) } : {}), liters: e.liters, redline: e.redline, gears: e.gears, turbo: e.blown !== 'none',
     stock: pairs({ ...numbers(PARTS, { manifold: 0, cat: 0, mid: 0, muffler: 0, exit: 0, valve: 0, metal: 0, pipe: 1, tip: 1, intake: 0 }), ...numbers(TUNE, e.tune) }),
     presets: presetsFor(e).map((p) => ({ name: p.name, set: pairs(numbers(PARTS, p.parts)) })),
     maps: TUNES(e).map(([name, text, t, p]) => ({ name, text, set: pairs({ ...numbers(TUNE, { ...e.tune, ...t }), ...(p && Object.keys(p).length ? numbers(PARTS, { manifold: 0, cat: 0, mid: 0, muffler: 0, exit: 0, valve: 0, metal: 0, pipe: 1, tip: 1, intake: 0, ...p }) : {}) }) })),

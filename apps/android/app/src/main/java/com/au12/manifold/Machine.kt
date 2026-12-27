@@ -169,7 +169,7 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
         Core.set(Core.VOLUME, store.volume.toDouble()); Core.set(Core.MPH, if (store.mph) 1.0 else 0.0); Core.set(Core.CALM, if (store.calm) 1.0 else 0.0); Core.set(Core.SLOWED, if (store.slowed) 1.0 else 0.0); Core.set(Core.DETAIL, store.detail.toDouble()); Core.set(Core.TRACTION, if (store.traction) 1.0 else 0.0); Core.set(Core.SMALL, if (store.fuller && ownSpeaker) 1.0 else 0.0)
         if (!store.tilt) Core.tilt(0.0, 0.0); buzz.on = store.haptics
     }
-    fun forgetBuilds() { before = null; store.forgetBuilds(); build = car.stock.copyOf(); Core.build(build); settings++ }
+    fun forgetBuilds() { before = null; store.stockAll(garage.cars); build = car.stock.copyOf(); Core.build(build); settings++ }
     fun say(t: String) { toast = t }
 
     companion object {

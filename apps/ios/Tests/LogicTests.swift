@@ -34,8 +34,8 @@ import XCTest
         }
     }
     func testABuildIsKeptOnlyAsFarAsItDiffers() throws {
-        let m = try machine(), c = m.garage["vw-cc"]!, k = c.presets.first { $0.name == "Straight pipe" }!; m.choose(c); m.fit(k); XCTAssertTrue(k.fits(m.build)); XCTAssertEqual(k.set.filter { $0.v != c.stock[$0.id] }.count, c.changes(m.store.build(c))); XCTAssertEqual(m.store.builds(), ["vw-cc"]); m.reset(); XCTAssertTrue(m.store.builds().isEmpty)
-        XCTAssertNotNil(m.before); m.unreset(); XCTAssertTrue(k.fits(m.build)); XCTAssertEqual(m.store.builds(), ["vw-cc"]); XCTAssertNil(m.before); m.reset(); m.open(.build); XCTAssertNil(m.before, "only while Build is open")
+        let m = try machine(), c = m.garage["vw-cc"]!, k = c.presets.first { $0.name == "Straight pipe" }!; XCTAssertTrue(c.modded); m.choose(c); XCTAssertEqual(m.build, c.own); XCTAssertEqual(m.store.builds(m.garage.cars), ["vw-cc"]); m.reset(); m.fit(k); XCTAssertTrue(k.fits(m.build)); XCTAssertEqual(k.set.filter { $0.v != c.stock[$0.id] }.count, c.changes(m.store.build(c))); XCTAssertEqual(m.store.builds(m.garage.cars), ["vw-cc"]); m.reset(); XCTAssertTrue(m.store.builds(m.garage.cars).isEmpty)
+        XCTAssertNotNil(m.before); m.unreset(); XCTAssertTrue(k.fits(m.build)); XCTAssertEqual(m.store.builds(m.garage.cars), ["vw-cc"]); XCTAssertNil(m.before); m.reset(); m.open(.build); XCTAssertNil(m.before, "only while Build is open")
     }
     func testARoundOfTheQuizCanBePlayedToTheEnd() throws {
         let m = try machine(); m.quizBegin(0); XCTAssertEqual(m.asked, 0, "no round behind another screen"); m.openQuiz(); m.quizBegin(0); XCTAssertEqual(m.asked, 1); for _ in 0..<5 { m.quizAnswer(m.ear(MQ_ANSWER)); XCTAssertEqual(m.asked, 2); m.quizNext() }

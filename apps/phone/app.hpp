@@ -16,12 +16,13 @@
 #include "voice.hpp"
 
 using Build = std::array<double, MF_BUILD>;
-inline Build stockBuild(const EngineSpec& s) {
-    Build b{}; b[P_PIPE] = b[P_TIP] = 1; const Tune t = Tune::of(s);
+inline Build buildOf(const Own& o) {
+    const Parts& p = o.parts; const Tune& t = o.tune; Build b{}; b[P_MANIFOLD] = p.manifold; b[P_CAT] = p.cat; b[P_MID] = p.mid; b[P_MUFFLER] = p.muffler; b[P_EXIT] = p.exit; b[P_VALVE] = p.valve; b[P_METAL] = p.metal; b[P_PIPE] = p.pipe; b[P_TIP] = p.tip; b[P_INTAKE] = p.intake;
     b[P_IDLE] = t.idle; b[P_REDLINE] = t.redline; b[P_BOOST] = t.boost; b[P_SPOOL] = t.spool; b[P_WHISTLE] = t.whistle; b[P_CRACKLE] = t.crackle; b[P_POPLOUD] = t.popLoud; b[P_POPSHARP] = t.popSharp; b[P_POPWINDOW] = t.popWindow; b[P_POPFROM] = t.popFrom;
     b[P_BRAP] = t.brap; b[P_LAUNCH] = t.launch; b[P_LOPE] = t.lope; b[P_FLYWHEEL] = t.flywheel; b[P_FINAL] = t.finalDrive; b[P_BOV] = t.bov; b[P_ANTILAG] = t.antiLag; b[P_SOFTLIMIT] = t.softLimit; b[P_FUELCUT] = t.fuelCut; b[P_WATER] = t.water;
     return b;
 }
+inline Build stockBuild(const EngineSpec& s) { return buildOf({Parts(), Tune::of(s)}); }
 inline Parts partsOf(const Build& b) { const auto i = [&](int k) { return static_cast<int>(b[k]); }; Parts p; p.manifold = i(P_MANIFOLD); p.cat = i(P_CAT); p.mid = i(P_MID); p.muffler = i(P_MUFFLER); p.exit = i(P_EXIT); p.valve = i(P_VALVE); p.metal = i(P_METAL); p.intake = i(P_INTAKE); p.pipe = b[P_PIPE]; p.tip = b[P_TIP]; return p; }
 inline void apply(Host& h, const Build& b) { for (int k = P_MANIFOLD; k <= P_INTAKE; ++k) h.set(k, b[k]); for (int k = P_IDLE; k <= P_WATER; ++k) h.set(k, b[k]); h.fit(); h.retune(); }
 
@@ -161,7 +162,7 @@ struct mf {
         switch (what) {
             case MF_HINT: return hint(); case MF_DYNO_POWER: case MF_DYNO_LOUD: return measured(what == MF_DYNO_LOUD);
             case MF_NOTE: { const double hz = have ? last.v[0] / 60 * draw::perTurn(e) * pace : 0; return hz > 16 ? "Fires at " + commas(hz) + " Hz, " + draw::noteOf(hz) : ""; }
-            case MF_QUIZ_HINT: { if (game.phase == quiz::Menu || !game.hinted) return ""; const EngineSpec& a = garage()[game.now().answer]; return quiz::layoutName(a) + ", " + (a.blown == Blown::None ? "no turbo" : a.blown == Blown::Turbo ? "turbocharged" : "supercharged") + (a.diesel ? ", diesel" : "") + ", revs to " + commas(a.redline) + "."; }
+            case MF_QUIZ_HINT: { if (game.phase == quiz::Menu || !game.hinted) return ""; const EngineSpec& a = garage()[game.now().answer]; return quiz::layoutName(a) + ", " + (a.blown == Blown::None ? "no turbo" : a.blown == Blown::Turbo ? "turbocharged" : "supercharged") + (a.diesel ? ", diesel" : "") + ", revs to " + commas(ownBuild(a).tune.redline) + "."; }
             case MF_QUIZ_VERDICT: return game.verdict(); case MF_QUIZ_SHARE: return game.share(); case MF_QUIZ_MARKS: return game.marks;
             case MF_SHOW_ENGINE: { const int q = Show::shows(engine, static_cast<int>(v)); return (q == engine ? "" : "Shown on the ") + garage()[q].name; } case MF_SHOW_HEAD: case MF_SHOW_TEXT: case MF_SHOW_SMALL: case MF_SHOW_BUTTON: case MF_SHOW_OTHER: case MF_SHOW_OFF: case MF_SHOW_ON: case MF_SHOW_LEAVE: return Show::say(Show::shows(engine, static_cast<int>(v)), static_cast<int>(v), what - MF_SHOW_HEAD);
             default: return what >= MF_VALUE ? say(what - MF_VALUE, v) : "";
@@ -212,7 +213,7 @@ struct mf {
     // ---- quiz -------------------------------------------------------------------------------------------------------
     bool quizzing() const { return game.phase == quiz::Ask || game.phase == quiz::Told; }
     void begin(int mode, const char* today) { demo = false; gas = brake = 0; pace = 1; param(P_PACE, 1); param(P_MIC, 0); param(P_TUNNEL, 0); param(P_AUTOMATIC, 0); lever = 0; game.begin(garage(), static_cast<quiz::Mode>(mode), today); mystery(); }
-    void mystery() { qrev = false; const int a = game.now().answer; choose(a, stockBuild(garage()[a]), 2); stage.secret = game.phase == quiz::Ask; stage.revealTo = stage.secret ? 0 : 1; if (stage.secret) stage.reveal = 0; param(P_VOLUME, volume); }
+    void mystery() { qrev = false; const int a = game.now().answer; choose(a, buildOf(ownBuild(garage()[a])), 2); stage.secret = game.phase == quiz::Ask; stage.revealTo = stage.secret ? 0 : 1; if (stage.secret) stage.reveal = 0; param(P_VOLUME, volume); }
     void answer(int e) { if (game.phase != quiz::Ask) return; game.answer(e); gas = 0; stage.secret = false; stage.revealTo = 1; driver(); }
     void next() { game.next(); if (game.phase == quiz::Ask) mystery(); else hush(); }
     void hush() { stage.revealTo = 0; stage.secret = true; param(P_VOLUME, 0); }

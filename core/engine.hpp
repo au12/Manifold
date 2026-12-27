@@ -17,7 +17,7 @@ enum class Numbering { Along, Split, Alternate, Corners };   // front to back; o
 struct CylSpec  { double fireDeg; int bank; double headerLen; int header; }; // header -1 = its own
 
 // A well-known upgrade for one engine, offered next to the maps: names as in Tune and Parts, and their new values.
-struct Kit { std::string name, text; std::vector<std::pair<std::string, double>> tune, parts; };
+struct Kit { std::string name, text; std::vector<std::pair<std::string, double>> tune, parts; double hp = 0; };      // hp: the car comes with this kit on it, and makes this much
 
 struct EngineSpec {
     std::string name, blurb;                     // the terminal's name (20 characters) and one line about it
@@ -127,6 +127,24 @@ struct Tune {
         return t;
     }
 };
+
+// How a car comes in the list: stock, or with the kit that has its power (Kit::hp).
+struct Own { Parts parts; Tune tune; };
+static Own ownBuild(const EngineSpec& s) {
+    Own o{Parts(), Tune::of(s)}; Parts& p = o.parts; Tune& t = o.tune;
+    for (const Kit& kit : s.kits) if (kit.hp > 0) {
+        const std::vector<std::pair<const char*, double*>> sliders{{"idle", &t.idle}, {"redline", &t.redline}, {"boost", &t.boost}, {"spool", &t.spool}, {"whistle", &t.whistle}, {"crackle", &t.crackle}, {"popLoud", &t.popLoud}, {"popSharp", &t.popSharp},
+            {"popWindow", &t.popWindow}, {"popFrom", &t.popFrom}, {"brap", &t.brap}, {"launch", &t.launch}, {"lope", &t.lope}, {"flywheel", &t.flywheel}, {"finalDrive", &t.finalDrive}, {"pipe", &p.pipe}, {"tip", &p.tip}};
+        const std::vector<std::pair<const char*, int*>> choices{{"bov", &t.bov}, {"manifold", &p.manifold}, {"cat", &p.cat}, {"mid", &p.mid}, {"muffler", &p.muffler}, {"exit", &p.exit}, {"valve", &p.valve}, {"metal", &p.metal}, {"intake", &p.intake}};
+        const std::vector<std::pair<const char*, bool*>> switches{{"antiLag", &t.antiLag}, {"softLimit", &t.softLimit}, {"fuelCut", &t.fuelCut}, {"water", &t.water}};
+        for (const auto& all : {kit.tune, kit.parts}) for (const auto& [name, v] : all) {
+            for (const auto& [k, at] : sliders) if (name == k) *at = v;
+            for (const auto& [k, at] : choices) if (name == k) *at = static_cast<int>(v);
+            for (const auto& [k, at] : switches) if (name == k) *at = v > 0;
+        }
+    }
+    return o;
+}
 
 struct FireEvent { double t; int cyl, kind; };   // kind: 0 fired, 1 fired late, 2 no spark, 3 a pop in the exhaust (cyl = bank)
 

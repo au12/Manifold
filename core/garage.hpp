@@ -124,8 +124,8 @@ static std::vector<EngineSpec> makeEngines() {
     });
     // From Meenic/firing-order #6 by HiggsWRX. There it is any EA888 hot hatch; here it is the CC with the first
     // generation, whose exhaust manifold is a casting of its own, so each port has its own pipe to the turbo.
-    add("vw-cc", "Fours", "VW CC 2.0 TSI", "Volkswagen CC 2.0 TSI", "EA888 Gen 1", "2009-2012", "2.0 turbo four, quick spool, DSG",
-        "A small turbo bolted almost to the head wakes early and rounds off every pulse. What is left is a soft four-cylinder thrum under a clear whistle.", [](EngineSpec& s) {
+    add("vw-cc", "Fours", "VW CC 2.0 TSI", "Volkswagen CC 2.0 TSI", "EA888 Gen 1", "2009-2012", "2.0 turbo four, modded: K04 at 32 psi, DSG",
+        "Modded: a K04 turbo at 32 psi, water-methanol, a cold air intake and a catless downpipe. About 420 hp and 450 lb-ft. The turbo takes a moment, then whistles over a hard pull.", [](EngineSpec& s) {
         s.direct = true; s.hp = 200;
         fires(s, {1, 3, 4, 2}, {0.16, 0.12, 0.12, 0.16});
         s.liters = 1.98; s.boreStroke = 0.89; s.compression = 9.6; s.idle = 800; s.redline = 6800; s.inertia = 0.245; s.breath = 0.80;
@@ -133,10 +133,10 @@ static std::vector<EngineSpec> makeEngines() {
         turbo(s, 0.6, 0.65, Valve::BlowOff, 1.1); s.inLevel = 0.40; s.mechLevel = 0.22; car(s, 1520, 0.67, 0.08, 0.75); gears(s, 1.99, 1, {14.05, 8.73, 5.94, 4.38, 3.43, 2.89});
         s.kits = {{"K04 turbo", "The bigger turbo from the quick Audis, mapped to suit. It wakes later, then pulls all the way to the top.",
                    {{"boost", 1.45}, {"spool", 0.8}, {"whistle", 1.35}, {"redline", 7000}, {"crackle", 0.2}, {"brap", 0.6}}, {}},
-                  // A real car's numbers, from its owner: 32 psi, about 420 hp and 450 lb-ft.
+                  // Adam's own car, and how the CC comes in the list: 32 psi, about 420 hp and 450 lb-ft. s.hp stays the factory's, which the scale goes by.
                   {"K04 Extreme", "32 psi on the K04, water-methanol, a cold air intake and a catless downpipe, all through the factory muffler.",
                    {{"boost", 2.2}, {"spool", 0.8}, {"whistle", 1.6}, {"redline", 7000}, {"crackle", 0.35}, {"popWindow", 1.4}, {"brap", 0.7}, {"water", 1}, {"bov", 3}},
-                   {{"cat", 2}, {"intake", 1}}}};
+                   {{"cat", 2}, {"intake", 1}}, 420}};
     });
     add("evo-ix", "Fours", "Mitsubishi Evo IX", "Mitsubishi Lancer Evolution IX", "4G63T", "2005-2007", "2.0 turbo four with flutter",
         "An iron-block four at high boost. Hard, flat and angry, with flutter when you lift.", [](EngineSpec& s) {

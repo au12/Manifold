@@ -45,9 +45,13 @@ class LogicTest {
             assertEquals(esc, m.store.traction); assertEquals(esc, lit); assertTrue("ESC $esc: slip $slip", if (esc) slip < 0.2f else slip > 0.4f)
         }
     }
+    @Test fun `the CC comes modded, and stock is remembered`() {
+        val c = m.garage["vw-cc"]!!; val s = m.store; assertTrue(c.modded); assertEquals(420, c.hp); m.choose(c, 0); assertTrue(c.maps.first { it.name == "K04 Extreme" }.fits(m.build)); assertEquals(setOf("vw-cc"), s.builds(m.garage.cars)); assertEquals(1, m.garage.cars.count { it.modded })
+        m.reset(); assertEquals(0, c.changes(s.build(c))); assertTrue(s.builds(m.garage.cars).isEmpty()); m.fit(c.maps.first { it.name == "K04 Extreme" }); assertTrue(s.build(c).contentEquals(c.own)); m.forgetBuilds(); assertEquals(0, c.changes(s.build(c)))
+    }
     @Test fun `a build is kept, only as far as it differs`() {
-        val c = m.garage["vw-cc"]!!; m.choose(c, 0); val k = c.presets.first { it.name == "Straight pipe" }; m.fit(k); assertTrue(k.fits(m.build)); assertEquals(k.set.count { (i, v) -> v != c.stock[i] }, c.changes(m.store.build(c))); assertEquals(setOf("vw-cc"), m.store.builds())
-        m.reset(); assertTrue(m.store.builds().isEmpty()); m.choose(m.garage["ferrari-458"] ?: m.garage.cars[3], 0); assertEquals(0, m.car.changes(m.build))
+        val c = m.garage["vw-cc"]!!; m.choose(c, 0); m.reset(); val k = c.presets.first { it.name == "Straight pipe" }; m.fit(k); assertTrue(k.fits(m.build)); assertEquals(k.set.count { (i, v) -> v != c.stock[i] }, c.changes(m.store.build(c))); assertEquals(setOf("vw-cc"), m.store.builds(m.garage.cars))
+        m.reset(); assertTrue(m.store.builds(m.garage.cars).isEmpty()); m.choose(m.garage["ferrari-458"] ?: m.garage.cars[3], 0); assertEquals(0, m.car.changes(m.build))
     }
     @Test fun `a round of the quiz can be played to the end`() {
         m.quizBegin(0); assertEquals("no round behind another screen", 0, m.asked); m.openQuiz(); m.quizBegin(0); assertEquals(1, m.asked); repeat(5) { m.quizAnswer(m.ear(Q.ANSWER)); assertEquals(2, m.asked); m.quizNext() }

@@ -63,7 +63,7 @@ const val REPO = "https://github.com/au12/Manifold"
     }
 }
 
-@Composable private fun ColumnScope.Home(m: Machine, open: (Sub) -> Unit) { val c = LocalContext.current; val s = m.store; val built = s.builds().size; val crash = remember { Crash.name(c) }
+@Composable private fun ColumnScope.Home(m: Machine, open: (Sub) -> Unit) { val c = LocalContext.current; val s = m.store; val built = s.builds(m.garage.cars).size; val crash = remember { Crash.name(c) }
     if (crash != null && crash != s.crashSeen) Notice("Manifold closed by itself last time", "Make a report so it can be fixed.") { s.crashSeen = crash; open(Sub.HELP) }
     if (s.volume < 0.02f) Notice("The volume is all the way down", "Turn it up under Sound.") { open(Sub.SOUND) }
     Group("Hear and see") { NavRow(Icons.AutoMirrored.Outlined.VolumeUp, "Sound", "Volume ${(s.volume * 100).toInt()}%, vibration ${if (s.haptics) "on" else "off"}") { open(Sub.SOUND) }; Rule(); NavRow(Icons.Outlined.ViewInAr, "Picture", listOf("Detail adjusts itself", "High detail", "Low detail")[s.detail]) { open(Sub.PICTURE) } }
@@ -91,7 +91,7 @@ const val REPO = "https://github.com/au12/Manifold"
     Says("Hold a pedal and slide up to press harder. N revs freely, D drives and shifts by itself, and M leaves the shifting to you. ESC, above the gas, eases the throttle so that the tires don't spin.")
     Card { Picker("Units", listOf("Kilometers, Nm, bar", "Miles, lb-ft, psi"), if (s.mph) 1 else 0) { v -> m.setting { mph = v == 1 }; m.say("Saved") }; Rule(); Picker("Gas pedal", listOf("On the right", "On the left"), if (s.lefty) 1 else 0) { v -> m.setting { lefty = v == 1 }; m.say("Saved") } }
 }
-@Composable private fun ColumnScope.Builds(m: Machine) { val n = m.store.builds()
+@Composable private fun ColumnScope.Builds(m: Machine) { val n = m.store.builds(m.garage.cars)
     Says("What you change on an engine is kept with that engine, on this phone.")
     if (n.isEmpty()) State(C.quiet, "Every engine is stock", "Tap Build under the engine to change its exhaust, its tune or its cam.")
     else { Card { n.mapNotNull { m.garage[it] }.sortedBy { it.index }.forEachIndexed { i, c -> if (i > 0) Rule(); Row(Modifier.fillMaxWidth().clickable { m.choose(c) }.padding(16.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) { Portrait(c, Modifier.width(60.dp)); Spacer(Modifier.width(14.dp)); Column(Modifier.weight(1f)) { Text(c.short, style = T.item); val k = c.changes(m.store.build(c)); Text(if (k == 1) "One change" else "$k changes", style = T.small) } } } }

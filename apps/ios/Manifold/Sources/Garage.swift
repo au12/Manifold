@@ -20,13 +20,14 @@ struct Kit { let name: String; let text: String; let set: [(id: Int, v: Double)]
 
 final class Car: Identifiable {
     let index: Int, id: String, name: String, short: String, code: String, blurb: String, note: String, family: String, layout: String, words: String, order: String
-    let hp: Int, redline: Int, gears: Int, liters: Double, turbo: Bool, stock: [Double], presets: [Kit], maps: [Kit], exhaust: [Section], tune: [Section]
+    let hp: Int, redline: Int, gears: Int, liters: Double, turbo: Bool, modded: Bool, stock: [Double], own: [Double], presets: [Kit], maps: [Kit], exhaust: [Section], tune: [Section]
 
     init(_ i: Int, _ o: [String: Any]) {
         func s(_ k: String) -> String { o[k] as? String ?? "" }; func n(_ k: String) -> Double { (o[k] as? NSNumber)?.doubleValue ?? 0 }
         index = i; id = s("id"); name = s("name"); short = s("short"); code = s("code"); blurb = s("blurb"); note = s("note"); family = s("family"); layout = s("layout"); words = s("words"); order = s("order")
         hp = Int(n("hp")); redline = Int(n("redline")); gears = Int(n("gears")); liters = n("liters"); turbo = o["turbo"] as? Bool ?? false
-        var b = [Double](repeating: 0, count: Int(MF_BUILD)); for (id, v) in Car.pairs(o["stock"]) { b[id] = v }; stock = b
+        func build(_ k: String) -> [Double] { var b = [Double](repeating: 0, count: Int(MF_BUILD)); for (id, v) in Car.pairs(o[k]) { b[id] = v }; return b }
+        modded = o["modded"] as? Bool ?? false; stock = build("stock"); own = build(modded ? "own" : "stock")      // own: how it comes in the list
         func kits(_ k: String) -> [Kit] { Car.list(o[k]).map { Kit(name: $0["name"] as? String ?? "", text: $0["text"] as? String ?? "", set: Car.pairs($0["set"])) } }
         presets = kits("presets"); maps = kits("maps"); exhaust = Car.list(o["exhaust"]).map(Car.section); tune = Car.list(o["tune"]).map(Car.section)
     }

@@ -39,16 +39,17 @@ class Store(private val p: SharedPreferences) {
 
     /** Only what differs from stock is kept, so an engine that improves in an update isn't held back by an old copy. */
     fun build(c: Car): DoubleArray {
-        val b = c.stock.copyOf(); val saved = p.getString("build.${c.id}", null) ?: return b
+        val b = c.stock.copyOf(); val saved = p.getString("build.${c.id}", null) ?: return c.own.copyOf()
         runCatching { val o = JSONObject(saved); for (k in o.keys()) k.toIntOrNull()?.takeIf { it in 20..59 }?.let { b[it] = o.getDouble(k) } }
         return b
     }
     fun keep(c: Car, b: DoubleArray) {
         val o = JSONObject(); for (i in 20..59) if (kotlin.math.abs(b[i] - c.stock[i]) > 1e-6) o.put(i.toString(), b[i])
-        p.edit { if (o.length() == 0) remove("build.${c.id}") else putString("build.${c.id}", o.toString()) }
+        p.edit { if ((20..59).all { kotlin.math.abs(b[it] - c.own[it]) <= 1e-6 }) remove("build.${c.id}") else putString("build.${c.id}", o.toString()) }
     }
-    fun builds(): Set<String> = p.all.keys.filter { it.startsWith("build.") }.map { it.removePrefix("build.") }.toSet()
-    fun forgetBuilds() = p.edit { builds().forEach { remove("build.$it") } }
+    fun builds(cars: List<Car>): Set<String> = cars.filter { it.changes(build(it)) > 0 }.map { it.id }.toSet()
+    /** Every engine is stock after this, also one that comes modded. */
+    fun stockAll(cars: List<Car>) = cars.forEach { keep(it, it.stock) }
 
     fun best(mode: Int) = p.getInt("best.$mode", 0)
     fun score(mode: Int, points: Int): Boolean = (points > best(mode)).also { if (it) p.edit { putInt("best.$mode", points) } }
