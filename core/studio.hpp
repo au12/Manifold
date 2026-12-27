@@ -118,11 +118,15 @@ public:
             env += (pk > env ? 0.00035 : (m == 3 ? 0.00002 : 0.00005)) * (pk - env);
             const double lvl = std::sqrt(env) + 1e-4;
             // 1 is a factory car near its redline. Loud builds get louder than that, but less and less, or peaks would be flattened.
-            const double g = 0.195 * std::pow(lvl, lvl > 1 ? -0.8 : m == 3 ? -0.35 : -0.45);
+            // In the walk one page follows the other, from an idle behind the car to full boost under the hood. There it evens out more, but only in
+            // real time: slow motion has no room for more, its pulses are as high as the speakers take. A lone supercharger has: slowed down it is all low notes, so it is brought closer.
+            const double even = e.watched ? 0.32 * speed : 0, close = e.watched && m == 1 ? 0.75 : 1;
+            lone += 0.0005 * ((e.alone ? clampd(std::pow(speed, -0.4), 1, 3) : 1) - lone);
+            const double g = 0.195 * close * std::pow(lvl, lvl > 1 ? -0.8 : m == 3 ? -0.35 : -0.45 - even);
             gain += 0.0015 * (std::min(g, e.spec.flap ? 0.19 : 1.6) - gain);                // it does not turn up for the pauses of the fart engine, or a small one would be as loud as a big one
             const double fade = fade0 + (fade1 - fade0) * n / frames;
             vol += 0.004 * (loud - vol);
-            const double through = gain * vol * 1.15 * cut * cut * (3 - 2 * cut);
+            const double through = gain * lone * vol * 1.15 * cut * cut * (3 - 2 * cut);
             L *= through; R *= through;
             // It hears a peak coming and has turned down by the time it arrives, so nothing is ever cut off.
             const double top = std::max(std::fabs(L), std::fabs(R));
@@ -157,7 +161,7 @@ private:
     static constexpr int LOOK = 120;             // samples the peak control looks ahead: 2.5 ms
     double turns[LOOK], crest = 0, duck = 1; int at = 0, hold = 0;
     Biquad boom[2], wall[2], exLp[2], inLp, meLp;
-    double env = 0.0, gain = 0.3, vol = 0.8, deep = 1;
+    double env = 0.0, gain = 0.3, vol = 0.8, deep = 1, lone = 1;
     int heard = -1; double cut = 1; bool wasWet = false;
     void listen(int to) {
         heard = to; cut = 0;

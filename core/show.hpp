@@ -78,6 +78,7 @@ public:
         if (to != page) {                                               // from real time into slow motion: the throttle opens first, because slowed down it would take minutes, and then you hear and see the engine slow down
             if (slowly(to) && !slowly(page) && page >= 0 && fed > 0) { warm = 0.7; pace = 1; }
             if (page == Title && !slowly(to)) pace = 1;
+            lead = page >= Turbo && to >= Turbo && gasNow > 0.3 ? 0 : to == Spool ? 0.8 : 0.3;      // a foot that is down stays down when the page turns, or the blow-off valve would hiss at every turn
             page = to; since = shown = done = clock = 0; rings.clear(); past.clear(); most2 = topTurns = let = 0; peakP = 0; rounds = 0; slid = slides(page) == Clock ? page == Whine : 0; yoursNow = switched = frozen = false; hand = -1; foot = 0; flip();
         }
         steer(dt); shown += dt; fed -= dt; wait -= dt; if (!frozen) since += dt;
@@ -155,7 +156,7 @@ private:
     static constexpr int N = Host::INSIDE; static constexpr double STILL = 0.001;      // as slow as slow motion goes
     struct Pt { double x, y; };
     std::unique_ptr<Host> own; std::vector<std::array<float, N>> news; float mail[N]{}; std::array<float, N> now{};
-    int which = 0, page = -1, count = 4, rounds = 0; double W = 0, H = 0, U = 1, time = 0, beat = 0, since = 0, shown = 0, fed = 0, rest = 0, at = 0, after = 0, was = 0, moved = 0, warm = 0, pace = 1, held = 1, hold = 0, load = 0, near = 1, full = 60, tall = 0, hand = -1, slid = 0, done = 0, clock = 0, peakP = 0; bool frozen = false;      // since: seconds on this page, without those it was held still; shown: with them. clock: seconds since the slider reached real time
+    int which = 0, page = -1, count = 4, rounds = 0; double W = 0, H = 0, U = 1, time = 0, beat = 0, since = 0, shown = 0, fed = 0, rest = 0, at = 0, after = 0, was = 0, moved = 0, warm = 0, pace = 1, held = 1, hold = 0, load = 0, near = 1, full = 60, tall = 0, hand = -1, slid = 0, done = 0, clock = 0, peakP = 0, lead = 0; bool frozen = false;      // since: seconds on this page, without those it was held still; shown: with them. clock: seconds since the slider reached real time
     const EngineSpec& spec() const { return garage()[which]; }
     static bool slowly(int p) { return p == Title || (p >= Intake && p <= Note); }
     static double mix(double a, double b, double t) { return a + (b - a) * t; }
@@ -229,7 +230,7 @@ private:
             case Note: { const double t = clampd((clock - 2) / 3, 0, 1); hold = slow() * std::pow(fast() / slow(), t); if (coming) pace = 1; else glide(std::exp(std::log(slowest) * (1 - slid))); return; }
             // Boost: in real time, with a foot on the gas that comes and goes until yours takes over.
             case Whine: { gasNow = 1; const double low = steadyRpm(page), to = low * std::pow(highRpm(page) / low, 0.5 - 0.5 * std::cos(PI * std::min(clock / 4.0, 1 + mod(clock - 4, 9) / 4.5))); if (hold <= 0) hold = low; hold += (to - hold) * (1 - std::exp(-dt / 0.15)); if (coming) pace = 1; else glide(std::exp(std::log(slowest) * (1 - slid))); return; }
-            case Turbo: case Air: case Blower: case Spool: case Lift: case Bypass: { quicken(dt); const bool calm = look() < 0.1; const double on = calm ? 5.0 : page == Spool ? 4.0 : 2.6, off = calm || page == Spool ? 2.4 : 2.6, first1 = page == Spool ? 0.8 : 0.3, t = mod(since - first1, on + off); gasNow = yoursNow ? foot : since < first1 || t > on ? 0 : calm ? 0.8 : 1; drive(dt, on); return; }
+            case Turbo: case Air: case Blower: case Spool: case Lift: case Bypass: { quicken(dt); const bool calm = look() < 0.1; const double on = calm ? 5.0 : page == Spool ? 4.0 : 2.6, off = calm || page == Spool ? 2.4 : 2.6, t = mod(since - lead, on + off); gasNow = yoursNow ? foot : since < lead || t > on ? 0 : calm ? 0.8 : 1; drive(dt, on); return; }
             default: quicken(dt); hold = 0; return;
         }
         double from, to; about(from, to); const double quick = page == Title ? 170 : 620, rate = page == Title ? 100 : page == Intake ? 74 : page == Compression ? 46 : page == Combustion ? after > 640 || after < 42 ? 18 : 18 + 40 * smooth01((after - 42) / 40) : page == Exhaust ? 48 : 36;      // degrees of the crank a second, on the screen
