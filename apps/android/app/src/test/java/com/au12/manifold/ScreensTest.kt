@@ -8,6 +8,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performFirstLinkClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -30,9 +32,10 @@ import org.robolectric.annotation.GraphicsMode
 class ScreensTest : Screens() {
     private fun everything(size: String) {
         open(); rule.runOnUiThread { m.openTour() }; go(0.1); watch(1.2); sees("Just physics"); shot("$size-0-tour-0"); tapText("Skip"); assertFalse("skipped, it stays off", m.on); sees("START"); shot("$size-1-cold"); tapText("How the sound is made")
-        for (i in 1..Machine.LIVE) { tapText(when (i) { 1 -> "Start the engine"; 2 -> "Slow it down"; else -> "Next" }); watch(when (i) { 1 -> 2.5; 7 -> 5.0; else -> 2.2 }); sees(listOf("You are hearing math", "Intake", "Compression", "Combustion", "Exhaust", "Shaped by the exhaust", "Pulses become a note", "Now change the engine")[i - 1]); shot("$size-0-tour-$i") }
+        val heads = List(Machine.PAGES) { Core.text(Core.SHOW_HEAD, it.toDouble()) }; val turn = { i: Int, wait: Double -> tapText(when (i) { 1 -> "Start the engine"; 2 -> "Slow it down"; Machine.BOOST -> "Next: turbos"; else -> "Next" }); watch(wait); assertEquals("no page turns this soon", i, m.tour); sees(heads[i]); shot("$size-0-tour-$i") }
+        for (i in 1..Machine.LIVE) turn(i, if (i == 7) 5.0 else 2.2); assertTrue(size, heads[2] == "Intake" && heads[Machine.BOOST] == "Inside a turbo")
         rule.runOnUiThread { m.pedals(1.0, 0.0) }; watch(1.5); assertTrue("the gas is yours", m[S.RPM] > 3500); tapText("Remove muffler"); watch(0.6); assertTrue(m.flipped); shot("$size-0-tour-8-open"); tapText("Put it back"); assertFalse(m.flipped)
-        for (i in Machine.BOOST until Machine.PAGES) { tapText(if (i == Machine.BOOST) "Next: turbos" else "Next"); watch(if (i == 13) 7.0 else 2.5); sees(listOf("A turbo runs on exhaust", "Why it whistles", "Lift off the gas", "Driven by a belt", "Why it whines", "Lift, and it hushes")[i - Machine.BOOST]); shot("$size-0-tour-$i") }
+        for (i in Machine.BOOST until Machine.PAGES) turn(i, if (i == 14) 7.0 else 2.5)
         tapText("Supercharger only"); watch(0.5); assertTrue(m.flipped); tapText("Start driving"); go(1.0); assertTrue("it goes on running", m.on && m[S.RPM] < 3500 && m.store.toured); tap("Stop the engine"); go(3.0); assertFalse(m.on)
         tap("Start the engine"); go(2.0); assertTrue(m.on); rule.onNodeWithContentDescription("Brake").assertExists(); shot("$size-2-drive"); rule.runOnUiThread { m.pedals(1.0, 0.0) }; go(2.5); assertTrue(m[S.RPM] > 4000); shot("$size-2-flat-out")
         if (size == "phone" || size == "small") { next("rpm"); sees("torque"); next("torque"); shot("$size-2-order"); next("Firing order"); sees("Fires at"); shot("$size-2-spectrum"); next("Fires at"); sees("bar at the peak"); shot("$size-2-pressure") } else if (size == "sideways") { next("rpm"); next("torque"); rule.onNodeWithContentDescription("Firing order ${m.car.order}").assertExists(); shot("$size-2-order") } else sees("Firing order"); rule.runOnUiThread { m.pedals(0.0, 0.0) }; go(1.0)
@@ -47,6 +50,20 @@ class ScreensTest : Screens() {
         car("hellcat", 1, 1.0, 0.0); var lit = 0; var slip = 0f; val from = System.nanoTime() / 1e9; repeat(40) { step(from + it * 0.05); if (m[S.ESC_LIT] > 0.5f && lit++ == 0) shot("$size-5-esc"); slip = maxOf(slip, m[S.SLIP]) }; sees("ESC is easing the throttle"); assertTrue("lit in $lit of 40 frames, slip $slip", lit in 3..37 && slip < 0.2f); rule.runOnUiThread { m.pedals(0.0, 0.0) }
         val speed = if (m.store.mph) "mph" else "km/h"; car("vw-cc", 0, 0.0, 0.5); sees(speed); car("chainsaw", 0, 0.5, 1.0); sees("rpm"); for (no in listOf(speed, "gear", "ESC on")) assertTrue("a chainsaw has no $no", rule.onAllNodesWithText(no).fetchSemanticsNodes().isEmpty()); shot("$size-16-no-gears"); rule.runOnUiThread { m.pedals(0.0, 0.0) }
     }
+    /** What the walk does with a finger, a term, the clock and the back key. */
+    private fun walk(size: String) {
+        open(); val head = { i: Int -> Core.text(Core.SHOW_HEAD, i.toDouble()) }
+        rule.runOnUiThread { m.openTour(); m.tour(2) }; watch(1.0); val next = rule.onNodeWithText("Next").getBoundsInRoot(); val text = rule.onNodeWithText("The intake valve opens", substring = true)
+        text.performFirstLinkClick(); go(0.2); assertEquals(0, m.word); sees("The air and fuel a cylinder takes in"); assertEquals("nothing moves", next, rule.onNodeWithText("Next").getBoundsInRoot()); shot("$size-18-term"); rule.runOnUiThread { m.backward() }; go(0.2); assertEquals("back shuts what it says first", -1, m.word); assertEquals(2, m.tour); sees("The intake valve opens")
+        tap("Pause"); assertTrue(m.still); val at = m[S.SHOW_OVER]; watch(1.0); assertEquals("held still", at, m[S.SHOW_OVER], 1e-4f); tap("Go on"); watch(1.0); assertTrue("it goes on", m[S.SHOW_OVER] > at)
+        val over = System.nanoTime() + 25e9; while (m.tour == 2 && System.nanoTime() < over) watch(0.5); assertEquals("the page turns by itself", 3, m.tour)
+        val swipe = { by: Float -> rule.onNodeWithText(head(m.tour)).performTouchInput { swipe(center, center + Offset(by * density, 0f), 150) }; go(0.2) }
+        swipe(-90f); assertEquals(4, m.tour); swipe(90f); assertEquals(3, m.tour); swipe(-20f); assertEquals(3, m.tour)
+        tap("Chapter 3, The note"); assertEquals(6, m.tour); tapText("Next"); watch(1.0); assertEquals("no finger on it yet", -1f, m.slide); val slider = rule.onNodeWithContentDescription("Speed of the clock"); slider.performTouchInput { swipe(Offset(width * 0.3f, height / 2f), Offset(width * 0.95f, height / 2f), 200) }; watch(0.5); assertTrue("the clock is yours: ${m.slide}", m.slide > 0.8f && m.tour == 7); assertEquals(m.slide, m[S.SHOW_SLID], 0.05f); shot("$size-18-slid")
+        tap("Close"); assertEquals(Page.DRIVE, m.page); assertEquals(7, m.store.tourAt); rule.runOnUiThread { m.openTour() }; go(0.2); sees("From the start"); shot("$size-18-again"); tapText("Go on: ${head(7)}"); assertEquals(7, m.tour); rule.runOnUiThread { m.openTour(Machine.BOOST) }; go(0.2); rule.runOnUiThread { m.backward() }; go(0.2); assertEquals("from Settings, back leads out", Page.DRIVE, m.page)
+    }
+    @Test @Config(qualifiers = "w393dp-h852dp-port-xhdpi") fun theWalk() = walk("phone")
+    @Test @Config(qualifiers = "w800dp-h360dp-land-xhdpi") fun theWalkSideways() = walk("sideways")
     /** The pictures in the README. Retaken with npm run shots:phone. */
     private fun car(id: String, lever: Int, gas: Double, seconds: Double) { rule.runOnUiThread { m.choose(m.garage[id]!!); m.mic(0); m.lever(lever); m.pedals(gas, 0.0) }; go(seconds) }
     @Test @Config(qualifiers = "w393dp-h852dp-port-xhdpi") fun album() {
