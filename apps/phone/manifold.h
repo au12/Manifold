@@ -65,6 +65,9 @@ void mf_quiz(mf*, int* out);
 
 enum { MF_PAGES = 16, MF_LIVE = 8, MF_FORCED = 9, MF_CHAPTERS = 5 };           /* live: the page you can leave from, because what follows is about turbos and superchargers. forced: the first of those */
 void mf_show(mf*, int page);                                                  /* the walk through the simulation, core/show.hpp: opens it, turns the page, or leaves it for the car as it was: with -1 not running, with -2 running */
+int  mf_show_engine(int page);                                                /* the engine a page is about */
+int  mf_show_offers(int engine, int page);                                    /* 1 if that page can be about this engine: any but a rotary, and later only those with a turbo or a supercharger */
+void mf_show_pick(mf*, int engine);                                           /* somebody chose it on the open page */
 int  mf_show_switch(mf*, int on);                                             /* the switch of the open page: the muffler off, the turbo with the engine, no blow-off valve (1), or as it was (0). -1 changes nothing. Returns 1 if there is something to change */
 int  mf_show_pedal(int page);                                                 /* 1 if that page has a gas pedal */
 int  mf_show_chapter(int page);

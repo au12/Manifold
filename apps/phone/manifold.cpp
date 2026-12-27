@@ -32,6 +32,9 @@ int  mf_state(mf* a, double at, float* out, int room) { if (room < MF_STATE) ret
 int  mf_ink(mf* a, int what, double w, double h, const float** out) { static thread_local draw::Sheet s; s.begin(w, h); if (w > 4 && h > 4) { Lock l(a->m); a->ink(s, what); } *out = s.v.data(); return static_cast<int>(s.v.size()); }
 const char* mf_text(mf* a, int what, double v) { static thread_local std::string s; Lock l(a->m); s = a->text(what, v); return s.c_str(); }
 void mf_show(mf* a, int page) { Lock l(a->m); a->walk(page); }
+int  mf_show_engine(int page) { return Show::shows(page); }
+int  mf_show_offers(int engine, int page) { return Show::offers(engine, page); }
+void mf_show_pick(mf* a, int engine) { Lock l(a->m); a->pick(engine); }
 int  mf_show_switch(mf* a, int on) { Lock l(a->m); return a->flip(on); }
 int  mf_show_pedal(int page) { return Show::pedal(page); }
 int  mf_show_chapter(int page) { return Show::chapter(page); }

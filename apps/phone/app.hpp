@@ -179,21 +179,21 @@ struct mf {
             case MF_NOTE: { const double hz = have ? last.v[0] / 60 * draw::perTurn(e) * pace : 0; return hz > 16 ? "Fires at " + commas(hz) + " Hz, " + draw::noteOf(hz) : ""; }
             case MF_QUIZ_HINT: { if (game.phase == quiz::Menu || !game.hinted) return ""; const EngineSpec& a = garage()[game.now().answer]; return quiz::layoutName(a) + ", " + (a.blown == Blown::None ? "no turbo" : a.blown == Blown::Turbo ? "turbocharged" : "supercharged") + (a.diesel ? ", diesel" : "") + ", revs to " + commas(a.redline) + "."; }
             case MF_QUIZ_VERDICT: return game.verdict(); case MF_QUIZ_SHARE: return game.share(); case MF_QUIZ_MARKS: return game.marks;
-            case MF_SHOW_ENGINE: { const int q = Show::shows(engine, static_cast<int>(v)); return (q == engine ? "" : "Shown on the ") + garage()[q].name; } case MF_SHOW_HEAD: case MF_SHOW_TEXT: case MF_SHOW_SMALL: case MF_SHOW_BUTTON: case MF_SHOW_OTHER: case MF_SHOW_OFF: case MF_SHOW_ON: case MF_SHOW_LEAVE: case MF_SHOW_TERMS: case MF_SHOW_FROM: case MF_SHOW_TO: case MF_SHOW_CHAPTER: case MF_SHOW_SEEN: return Show::say(Show::shows(engine, static_cast<int>(v)), static_cast<int>(v), what - MF_SHOW_HEAD);
+            case MF_SHOW_ENGINE: return garage()[Show::shows(static_cast<int>(v))].car; case MF_SHOW_HEAD: case MF_SHOW_TEXT: case MF_SHOW_SMALL: case MF_SHOW_BUTTON: case MF_SHOW_OTHER: case MF_SHOW_OFF: case MF_SHOW_ON: case MF_SHOW_LEAVE: case MF_SHOW_TERMS: case MF_SHOW_FROM: case MF_SHOW_TO: case MF_SHOW_CHAPTER: case MF_SHOW_SEEN: return Show::say(Show::shows(static_cast<int>(v)), static_cast<int>(v), what - MF_SHOW_HEAD);
             default: return what >= MF_VALUE ? say(what - MF_VALUE, v) : "";
         }
     }
 
     // ---- the walk through the simulation ------------------------------------------------------------------------------
-    // An engine of its own draws until the sound runs, and the one that is heard from then on. The pages about boost have a turbo or a supercharger: yours, or one that is lent.
+    // An engine of its own draws until the sound runs, and the one that is heard from then on. Show::shows() says which engine a page has: a Golf GTI and a Mini, or the one somebody chose.
     void walk(int page) {
         const int was = walking; page = std::min(page, Show::PAGES - 1);
         if (page < 0) {
             if (was < 0) return;
             walking = -1; flipped = false; show.close(); gas = 0; if (lever == 2) lever = 0; { const bool keep = cast.engine == engine; const auto at0 = film.close(stage, room); choose(engine, build, page < -1 ? 2 : 0, keep); film.home(stage, keep ? &at0 : nullptr); } param(P_HOLD, 0); param(P_WATCH, 0); param(P_ALONE, 0); param(P_VOLUME, volume); param(P_PACE, pace); param(P_MIC, mic); param(P_TUNNEL, tunnel); param(P_AUTOMATIC, lever == 1); return;
         }
-        if (page != was) { flip(0); foot = 0; slide = -1; paused = false; }
-        const bool opens = was < 0, starts = was == Show::Title && page == Show::Idle; const int q = Show::shows(engine, page), before = opens ? -1 : Show::shows(engine, was); walking = page;
+        if (page != was || Show::shows(page) != walkCar) { if (page != was) flip(0); foot = 0; slide = -1; paused = false; }
+        const bool opens = was < 0, starts = was == Show::Title && page == Show::Idle; const int q = Show::shows(page), before = opens ? -1 : walkCar; walking = page; walkCar = q;
         if (opens) { cast = {engine, shown}; film.open(stage); demo = false; gas = brake = 0; walkAt = Clock::now(); param(P_VOLUME, 0); param(P_TUNNEL, 0); param(P_AUTOMATIC, 0); param(P_DRIVER, 0); param(P_WATCH, 1); }
         if (starts) { gas = 0; param(P_HOLD, 0); param(P_PACE, 1); param(P_VOLUME, volume); }
         if (q != before) show.open(q, LEVELS[q], page);
@@ -201,8 +201,10 @@ struct mf {
         if (starts || q != before) joins(starts ? 1 : 2);
         else if ((was >= Show::Turbo) != (page >= Show::Turbo) && q == engine) { Order o; o.what = Order::Fit; o.build = walkBuild(); send(o); }
     }
+    // Somebody chose another engine for this page and those like it.
+    void pick(int car) { if (walking < 0) return; flip(0); Show::pick(car, walking); walk(walking); }
     // The engine that is heard: started from cold (1) or running already (2).
-    int walkEngine() const { return Show::shows(engine, std::max(0, walking.load())); }
+    int walkEngine() const { return Show::shows(std::max(0, walking.load())); }
     // Your own build, and on the pages about boost your own parts with the factory's tune: what they say about the boost, the lag and the valve is about that.
     Build walkBuild() const { const int q = walkEngine(); Build b = stockBuild(garage()[q]); if (q == engine) std::copy(build.begin(), walking >= Show::Turbo ? build.begin() + P_IDLE : build.end(), b.begin()); return b; }
     // What the picture is to show: the engine of the page, with what its switch has changed.
@@ -259,7 +261,7 @@ private:
     std::array<std::atomic<float>, RING> ring{}; std::atomic<uint32_t> at{0}; std::atomic<float> level{0};
     // everyone else's
     Clock::time_point ticked; int engine = 0, gen = 0, lever = 0, mic = 0, gear = 0, pops = 0, tooFast = 0, seen = -1; unsigned point = 0; double pace = 1, volume = 0.8, peak = 0; bool demo = false, mph = false, tunnel = false, running = false, revved = false, heldIn = false, qrev = false, have = false; Mail last; std::vector<PipeSpec> pipes;
-    Show show; std::atomic<int> walking{-1}; std::atomic<double> foot{0}, slide{-1}; std::atomic<bool> paused{false}; Clock::time_point walkAt; std::array<float, Host::INSIDE> feeding{}; std::array<float, Host::SNAP> quietly{}; Playing cast;      // cast: the engine that the picture has in the walk
+    Show show; int walkCar = -1; std::atomic<int> walking{-1}; std::atomic<double> foot{0}, slide{-1}; std::atomic<bool> paused{false}; Clock::time_point walkAt; std::array<float, Host::INSIDE> feeding{}; std::array<float, Host::SNAP> quietly{}; Playing cast;      // cast: the engine that the picture has in the walk
 
     void send(const Order& o) { std::lock_guard<std::mutex> l(post); orders.push_back(o); }
     void param(int id, double v) { Order o; o.what = Order::Set; o.id = id; o.v = v; send(o); }

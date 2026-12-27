@@ -71,7 +71,8 @@ public:
         const double* v = shot.v; const Model& m = *st.model; const Rect a = st.area; const bool still = via <= 0 && !blink && speed < 0.3 && apart < 0.012 && shade > 0.9;
         const auto on1 = [&](V3 p, float* at0) { const Seen s = project(st.film.cam.vp, p); at0[0] = static_cast<float>((s.x * 0.5 + 0.5) * st.W - (st.W - st.across) / 2 - x); at0[1] = static_cast<float>((0.5 - s.y * 0.5) * st.H - (st.H - st.down) / 2 - y); return s.w > 0.1; };
         for (int i = 0; i < Shot::TAGS; ++i, to += 3) {
-            const Item* it = find(m, static_cast<shots::Spot>(static_cast<int>(v[Shot::TAG + i]))); if (!it) { to[0] = to[1] = to[2] = 0; continue; }
+            const auto spot = static_cast<shots::Spot>(static_cast<int>(v[Shot::TAG + i])); if (spot == shots::IntakePort || (spot == shots::ExhaustPort && !m.port.empty())) { const bool front = on1(spot == shots::IntakePort ? m.let0 : m.port[0].p, to); const double u = to[0] + x - a.x, w = to[1] + y - a.y; to[2] = still && front && u > 0 && w > 0 && u < a.w && w < a.h ? 1.0f : 0.0f; continue; }
+            const Item* it = find(m, spot); if (!it) { to[0] = to[1] = to[2] = 0; continue; }
             const V3 p = middle(*it); const bool front = on1(p, to); const double u = to[0] + x - a.x, w = to[1] + y - a.y; to[2] = still && front && u > 0 && w > 0 && u < a.w && w < a.h && !behind(m, st.film.cam.eye, p, *it) ? 1.0f : 0.0f;
         }
         const int bits = static_cast<int>(v[Shot::WAYS]); const std::vector<V3> none, *ways[] = {bits & 1 ? &m.ways.air : &none, bits & 4 ? &m.ways.loop : bits & 2 ? &m.ways.gas : bits & 1 ? &m.ways.pair : &none};
@@ -88,7 +89,7 @@ private:
     // What a shot wants: the middle of what it is about, and how far away that fills the free space, whatever the engine and the screen. open: with the parts it has pulled this far from each other.
     static Goal goal(Stage& st, const Shot& s, double open) {
         const Model& m = *st.model; const double *v = s.v, B = m.B; const Rect a = st.area; Goal g{}; g[GYAW] = v[Shot::YAW]; g[GPITCH] = v[Shot::PITCH]; g[GSX] = (a.x + a.w / 2) / st.across * 2 - 1; g[GSY] = 1 - (a.y + a.h / 2) / st.down * 2;
-        if (v[Shot::AT] == shots::Cylinder && !m.valves.empty()) {                  // from the end where the exhaust is on the right, with the bore upright, however it stands in the engine
+        if (v[Shot::AT] == shots::Cylinder && !m.place.empty()) {                  // from the end where the exhaust is on the right, with the bore upright, however it stands in the engine
             const auto& p = m.place[0]; const V3 b = cross(p.ex, p.u); const double cp = std::cos(g[GPITCH]); const V3 k = (b * std::cos(g[GYAW]) + p.ex * std::sin(g[GYAW])) * cp + p.u * std::sin(g[GPITCH]), right = norm(cross(Y, k)), up = cross(k, right);
             g[GYAW] = std::atan2(k.x, k.z); g[GPITCH] = std::asin(clamp(k.y, -1, 1)); g[GROLL] = std::atan2(-dot(p.u, right), dot(p.u, up)); const V3 q = mad(mad(p.o, p.u, m.D - B * 0.16), p.ex, B * v[Shot::ASIDE]); g[GX] = q.x; g[GY] = q.y; g[GZ] = q.z; g[GFAR] = std::max(v[Shot::TALL] * B / 2 / (TAN * a.h / st.down), v[Shot::WIDE] * B / 2 / (TAN * a.w / st.down));
         } else {
@@ -128,7 +129,7 @@ private:
 
     // Where a name stands: the parts that may bear it, the first that this engine has.
     static const Item* find(const Model& m, shots::Spot at) {
-        using namespace shots; static const std::array<std::vector<const char*>, SPOTS> names{{{}, {}, {}, {"piston"}, {"rod"}, {"plug"}, {"crank"}, {"header", "log"}, {"cat"}, {"resonator"}, {"muffler", "can"}, {"compressor"}, {"wheel"}, {"core"}, {"turbine"}, {"hotwheel"}, {"shaft"}, {"actuator"}, {"diverter"}, {"throttle"}, {"plenum"}, {"charge"}, {"filter", "airbox"}, {"lobe"}, {"gear"}, {"snout"}, {"disc", "bypass"}, {"blower"}, {"belt"}}};
+        using namespace shots; static const std::array<std::vector<const char*>, SPOTS> names{{{}, {}, {}, {"piston"}, {"rod"}, {"plug"}, {"crank"}, {"header", "log"}, {"cat"}, {"resonator"}, {"muffler", "can"}, {"compressor", "drum"}, {"wheel"}, {"core"}, {"turbine"}, {"hotwheel"}, {"shaft"}, {"actuator"}, {"diverter"}, {"throttle"}, {"plenum"}, {"charge"}, {"filter", "airbox"}, {"lobe"}, {"gear"}, {"snout"}, {"disc", "bypass"}, {"blower"}, {"belt"}, {"impeller"}, {}, {}, {"chamberpipe"}}};
         if (at <= None || at >= SPOTS) return nullptr;
         if (at == IntakeValve || at == ExhaustValve) { for (const auto& v : m.valves) if (v.e == (at == ExhaustValve) && v.c->i == 0) return v.it->off ? nullptr : v.it; return nullptr; }
         for (const char* n : names[at]) { const Item* o = nullptr; each(m, [&](const Item& it) { if (!o && std::string_view(it.name) == n && !it.off && it.cyl <= 0 && (it.bank < 0 || it.bank == m.near) && !it.inner) o = &it; }); if (o) return o; } return nullptr;

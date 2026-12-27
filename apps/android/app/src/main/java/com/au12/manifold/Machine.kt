@@ -159,10 +159,14 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
     private var first = 0; var left by mutableIntStateOf(0); private set
     /** [at]: the page to open, as from Settings. Without it the walk begins at its beginning, and offers to go on where you left it. */
     fun openTour(at: Int = 0) { if (panel != Panel.NONE) open(panel); if (pace != 1.0) pace(1.0); if (stock) compare(false); if (recording) kept = record(); first = at; left = if (at == 0) store.tourAt.takeIf { it in 2 until PAGES } ?: 0 else 0; if (at > 0) awake = true; page = Page.TOUR; keyed = false; fingers = false; begin(at); Trace.log("tour") { "opened" } }
-    private fun begin(at: Int) { flipped = false; still = false; word = -1; ripe = 0; slide = -1f; tour = at; Core.show(at); canFlip = Core.showSwitch(-1) == 1 }
+    private fun begin(at: Int) { flipped = false; still = false; word = -1; ripe = 0; slide = -1f; tour = at; Core.show(at); shown = garage.cars[Core.showEngine(at)]; canFlip = Core.showSwitch(-1) == 1 }
     /** Whoever goes past the first page has heard the engine, and finds it running afterward. */
     fun tour(to: Int) { if (page != Page.TOUR || to !in 0 until PAGES) return; pedals(0.0, 0.0); if (to > 0) awake = true; if (to < first) first = 0; begin(to); buzz.click() }
     fun chapter(c: Int) = tour(Core.showFirst(c))
+    /** The engine the open page is about, the ones it can be about, and somebody's choice, which counts for this chapter and those like it. */
+    var shown by mutableStateOf(car); private set
+    val offered get() = garage.cars.filter { Core.showOffers(it.index, tour) == 1 }
+    fun pick(c: Car) { if (page != Page.TOUR || c.index == shown.index) return; pedals(0.0, 0.0); Core.showPick(c.index); begin(tour); buzz.click() }
     fun onward() { if (tour < PAGES - 1) tour(tour + 1) else leaveTour(0) }
     fun backward() { if (word >= 0) word = -1 else if (tour == first) leaveTour() else tour(tour - 1) }
     /** The switch of the open page: the muffler off, the turbo with or without the engine, the blow-off valve gone. And back. */

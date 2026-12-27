@@ -13,7 +13,7 @@ enum Of { Rest, One, Train, Manifold, Down, Muffler, Filter, Air, Cover, Wheel, 
 constexpr double all = (1 << GROUPS) - 1;
 constexpr double mask(std::initializer_list<Of> l) { int m = 0; for (const Of o : l) m |= 1 << o; return m; }
 // What a name can stand at. Which part that is on the engine is in SPOTS of film.js and film.hpp.
-enum Spot { None, IntakeValve, ExhaustValve, Piston, Rod, Plug, Crank, Header, Cat, Resonator, Can, Compressor, CompressorWheel, Center, Turbine, TurbineWheel, Shaft, Actuator, Diverter, Throttle, Plenum, Charge, Inlet, Rotors, TimingGears, Pulley, BypassValve, Housing, Belt, SPOTS };
+enum Spot { None, IntakeValve, ExhaustValve, Piston, Rod, Plug, Crank, Header, Cat, Resonator, Can, Compressor, CompressorWheel, Center, Turbine, TurbineWheel, Shaft, Actuator, Diverter, Throttle, Plenum, Charge, Inlet, Rotors, TimingGears, Pulley, BypassValve, Housing, Belt, Impeller, IntakePort, ExhaustPort, Chamber, SPOTS };
 
 struct Shot {
     // yaw and pitch in radians, against the cylinder's own directions for that one. SECS: how long the flight takes. ORBIT: radians a second once there. NEAR: closer than what just fits, below 1.
@@ -32,31 +32,39 @@ inline Shot shot(int page, double shown, double slid, bool switched, const Engin
     const auto cylinder = [&](double wide, double tall, double secs, double yaw = 0, double aside = 0) { look(Cylinder, yaw, 0.03, secs, 1); v[Shot::WIDE] = wide; v[Shot::TALL] = tall; v[Shot::ASIDE] = aside; v[Shot::KEEP] = mask({One, Train, Manifold}); v[Shot::DIAL] = 0; };
     const bool turbo = s.blown == Blown::Turbo;
     double run = 0; for (const auto& c : s.cyl) run += c.headerLen / static_cast<double>(s.cyl.size()); const char* const pipes = turbo || (run < 4 * std::cbrt(4e-3 * s.liters / static_cast<double>(s.cyl.size()) * s.boreStroke / PI) && s.cyl.size() > 2) ? "Exhaust manifold" : "Exhaust header";      // a short casting, or a pipe of its own for each cylinder
+    // A two-stroke breathes through ports in its wall, or in through the wall and out past valves. What stands in a diesel's head is no spark plug.
+    const double side = s.propeller ? 1.57 : s.family == "Bikes" ? 3.14 : 4.71;      // where the mouth of a wheel on gears is: at the back of an aircraft engine, behind the cylinders of a motorcycle, in front of a V
+    const bool two = s.kind == Kind::TwoStroke, ports = two && !s.uniflow, wheel = s.rotors.type == Rotors::Wheel; const Spot in = two ? IntakePort : IntakeValve, out = ports ? ExhaustPort : ExhaustValve;
+    const char* const inlet = ports ? "Transfer port" : two ? "Intake port" : "Intake valve", * const outlet = ports ? "Exhaust port" : "Exhaust valve", * const plug = s.diesel ? "Injector" : "Spark plug", * const gate = s.vanes ? "Vane actuator" : "Wastegate actuator", * const lets = s.vents ? "Blow-off valve" : "Diverter valve";
+    const char* const scroll = s.propeller ? "Supercharger housing" : "Volute";
     switch (page) {
         // It flies together out of its parts, close by, while the camera draws back.
         case 0: if (shown < 0.45) { look(Whole, -0.35, 0.10, 2.2, 0); v[Shot::NEAR] = 1.3; v[Shot::EXPLODE] = 1; } else { look(Whole, 0.62, 0.24, 2.4, 0); v[Shot::ORBIT] = 0.05; } break;
         case 1: look(Whole, 0.62, 0.24, 1.8, 0); v[Shot::ORBIT] = 0.04; break;
         // One cylinder, upright, the air on its left and the exhaust on its right. Closer for the squeeze and the fire.
-        case 2: cylinder(3.5, 3.3, 2.0, -0.10, -0.15); o.name(0, IntakeValve, "Intake valve"); o.name(1, Piston, "Piston"); o.name(2, Rod, "Connecting rod"); break;
-        case 3: cylinder(2.7, 2.7, 1.0); o.name(0, IntakeValve, "Intake valve"); o.name(1, ExhaustValve, "Exhaust valve"); o.name(2, Piston, "Piston"); o.name(3, Rod, "Connecting rod"); break;
-        case 4: cylinder(2.7, 2.6, 1.0, 0.06); o.name(0, Plug, "Spark plug"); o.name(1, Piston, "Piston"); o.name(2, Rod, "Connecting rod"); break;
-        case 5: cylinder(3.6, 3.3, 1.3, 0.16, 0.35); o.name(0, ExhaustValve, "Exhaust valve"); o.name(1, Piston, "Piston"); o.name(2, Header, pipes); break;
-        case 6: look(Pipes, 0.80, 0.24, 2.2, 2); o.name(0, Header, pipes); o.name(1, Cat, "Catalytic converter"); o.name(2, Resonator, "Resonator"); o.name(3, Can, "Muffler"); break;
+        case 2: cylinder(3.5, 3.3, 2.0, -0.10, -0.15); o.name(0, in, inlet); o.name(1, Piston, "Piston"); o.name(2, Rod, "Connecting rod"); break;
+        case 3: cylinder(2.7, 2.7, 1.0); o.name(0, in, inlet); o.name(1, out, outlet); o.name(2, Piston, "Piston"); o.name(3, Rod, "Connecting rod"); break;
+        case 4: cylinder(2.7, 2.6, 1.0, 0.06); o.name(0, Plug, plug); o.name(1, Piston, "Piston"); o.name(2, Rod, "Connecting rod"); break;
+        case 5: cylinder(3.6, 3.3, 1.3, 0.16, 0.35); o.name(0, out, outlet); o.name(1, Piston, "Piston"); o.name(2, Header, pipes); break;
+        case 6: look(Pipes, 0.80, 0.24, 2.2, 2); o.name(0, Header, pipes); o.name(1, Cat, "Catalytic converter"); o.name(2, Resonator, "Resonator"); o.name(3, Can, "Muffler"); if (ports) o.name(1, Chamber, "Expansion chamber"); break;
         case 7: look(Whole, 0.62, 0.22, 1.6, 2); break;                 // and still: nothing may move but the engine, while the clock runs faster
         case 8: look(Pipes, 1.02, 0.28, 1.5, 2); if (!switched) o.name(0, Can, "Muffler"); break;
         // The turbo by itself. Together you see its housings, and apart the wheels that were in them.
         case 9: look(Parts, -0.42, 0.20, 1.8, 3); only({Cover, Wheel, Core, Hot, HotWheel, Gate, Valve}, {Cover, Wheel, Core, Hot, HotWheel, Gate}); v[Shot::OPEN] = slid;
-            if (slid < 0.5) { o.name(0, Compressor, "Compressor housing"); o.name(1, Center, "Center housing"); o.name(2, Turbine, "Turbine housing"); o.name(3, Actuator, "Wastegate actuator"); }
+            if (slid < 0.5) { o.name(0, Compressor, "Compressor housing"); o.name(1, Center, "Center housing"); o.name(2, Turbine, "Turbine housing"); o.name(3, Actuator, gate); }
             else { o.name(0, CompressorWheel, "Compressor wheel"); o.name(1, Center, "Center housing"); o.name(2, TurbineWheel, "Turbine wheel"); o.name(3, Shaft, "Shaft"); } break;
         // The way of the air, through housings of glass: filter, compressor, pipe, throttle.
         case 10: look(Parts, -0.62, 0.24, 1.8, 3); only({Manifold, Down, Filter, Air, Cover, Wheel, Core, Hot, HotWheel, Gate, Valve}, {Filter, Cover, Hot, Air}); v[Shot::GLASS] = 1; v[Shot::WAYS] = 3; o.name(0, CompressorWheel, "Compressor wheel"); o.name(1, TurbineWheel, "Turbine wheel"); o.name(2, Throttle, "Throttle body"); o.name(3, Plenum, "Intake manifold"); break;
-        case 11: look(Parts, -1.12, 0.12, 1.6, 3); only({Cover, Wheel, Core, Hot, HotWheel, Gate, Valve}, {Cover, Wheel}); v[Shot::NEAR] = 0.94; o.name(0, CompressorWheel, "Compressor wheel"); o.name(1, Compressor, "Compressor housing"); o.name(2, Actuator, "Wastegate actuator"); break;
-        case 12: look(Parts, -1.20, 0.20, 1.6, 3); only({Air, Cover, Wheel, Core, Hot, HotWheel, Gate, Valve}, {Cover, Air, Valve}); v[Shot::GLASS] = 1; v[Shot::WAYS] = 1; o.name(0, Diverter, "Diverter valve"); o.name(1, Throttle, "Throttle body"); o.name(2, CompressorWheel, "Compressor wheel"); break;
+        case 11: look(Parts, -1.12, 0.12, 1.6, 3); only({Cover, Wheel, Core, Hot, HotWheel, Gate, Valve}, {Cover, Wheel}); v[Shot::NEAR] = 0.94; o.name(0, CompressorWheel, "Compressor wheel"); o.name(1, Compressor, "Compressor housing"); o.name(2, Actuator, gate); break;
+        case 12: look(Parts, -1.20, 0.20, 1.6, 3); only({Air, Cover, Wheel, Core, Hot, HotWheel, Gate, Valve}, {Cover, Air, Valve}); v[Shot::GLASS] = 1; v[Shot::WAYS] = 1; o.name(0, Diverter, lets); o.name(1, Throttle, "Throttle body"); o.name(2, CompressorWheel, "Compressor wheel"); break;
         // The supercharger, from the side of its belt.
-        case 13: look(Parts, 3.70, 0.22, 2.0, 4); only({Case, Lobes, Gears, Drive, Bypass}, {Case, Lobes, Gears, Drive, Bypass}); v[Shot::OPEN] = slid;
+        case 13: if (wheel) { look(Parts, side - 0.55, 0.22, 2.0, 4); only({Cover, Wheel, Gears, Drive}, {Cover, Wheel, Gears, Drive}); v[Shot::OPEN] = slid; o.name(0, slid < 0.5 ? Compressor : Impeller, slid < 0.5 ? scroll : "Impeller"); o.name(1, TimingGears, "Drive gears"); if (slid >= 0.5) o.name(2, Compressor, scroll); break; }
+            look(Parts, 3.70, 0.22, 2.0, 4); only({Case, Lobes, Gears, Drive, Bypass}, {Case, Lobes, Gears, Drive, Bypass}); v[Shot::OPEN] = slid;
             if (slid < 0.5) { o.name(0, Housing, "Rotor housing"); o.name(1, Belt, "Drive belt"); o.name(2, BypassValve, "Bypass valve"); } else { o.name(0, Rotors, "Rotors"); o.name(1, TimingGears, "Timing gears"); o.name(2, BypassValve, "Bypass valve"); o.name(3, Housing, "Rotor housing"); } break;
-        case 14: look(Parts, 1.80, 0.06, 1.8, 4); only({Case, Lobes}, {Lobes}); o.name(0, Rotors, "Rotors"); break;
-        case 15: look(Parts, 3.90, 0.22, 1.8, 4); only({Case, Lobes, Gears, Bypass}, {Lobes, Gears, Bypass}); v[Shot::GLASS] = 1; v[Shot::WAYS] = 5; o.name(0, BypassValve, "Bypass valve"); o.name(1, Rotors, "Rotors"); o.name(2, Housing, "Rotor housing"); break;
+        case 14: if (wheel) { look(Parts, side - 0.25, 0.06, 1.8, 4); only({Cover, Wheel}, {Cover, Wheel}); v[Shot::GLASS] = 1; o.name(0, Impeller, "Impeller"); o.name(1, Compressor, scroll); break; }
+            look(Parts, 1.80, 0.06, 1.8, 4); only({Case, Lobes}, {Lobes}); o.name(0, Rotors, "Rotors"); break;
+        case 15: if (wheel) { look(Parts, side - 0.75, 0.22, 1.8, 4); only({Cover, Wheel, Gears, Drive, Air, Valve}, {Cover, Wheel, Air, Valve}); v[Shot::GLASS] = 1; o.name(0, Impeller, "Impeller"); o.name(1, Diverter, lets); o.name(2, Throttle, "Throttle body"); break; }
+            look(Parts, 3.90, 0.22, 1.8, 4); only({Case, Lobes, Gears, Bypass}, {Lobes, Gears, Bypass}); v[Shot::GLASS] = 1; v[Shot::WAYS] = 5; o.name(0, BypassValve, "Bypass valve"); o.name(1, Rotors, "Rotors"); o.name(2, Housing, "Rotor housing"); break;
         default: break;
     }
     if (page >= 9 && page < 13 && !turbo) v[Shot::KEEP] = all;

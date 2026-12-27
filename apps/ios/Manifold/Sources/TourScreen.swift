@@ -38,7 +38,19 @@ private struct TourSheet: View { let m: Machine, stage: Stage; @State private va
     var body: some View { Instrument(m, MF_SHOW).frame(maxWidth: .infinity, maxHeight: .infinity).clipped().whereabouts { stage.sheet = $0 }.contentShape(Rectangle())
         .onTapGesture { if m.word >= 0 { m.word = -1 } else { m.setStill(!m.still) } }
         .simultaneousGesture(MagnifyGesture().onChanged { p in mf_pinch(m.core, p.magnification / zoomed); zoomed = p.magnification }.onEnded { _ in zoomed = 1 })
-        .accessibilityElement().accessibilityLabel(m.text(MF_SHOW_SEEN, Double(m.tour))).accessibilityAddTraits(.isImage) }
+        .accessibilityElement().accessibilityLabel(seen).accessibilityAddTraits(.isImage)
+        .overlay(alignment: .topTrailing) { TourEngine(m: m) } }
+    private var seen: String { _ = m.shown.index; return m.text(MF_SHOW_SEEN, Double(m.tour)) }
+}
+/// The engine the page is about, over the picture. A press opens the list of all it can be about, in the families of the garage.
+private struct TourEngine: View { let m: Machine
+    var body: some View { let all = m.offered, now = m.shown
+        SwiftUI.Menu { Picker("Engine", selection: Binding(get: { now.index }, set: { m.pick(m.garage.cars[$0]) })) {
+            ForEach(m.garage.families.filter { f in all.contains { $0.family == f } }, id: \.self) { f in Section(f) { ForEach(all.filter { $0.family == f }, id: \.index) { Text($0.name).tag($0.index) } } } } }
+        label: { HStack(spacing: 5) { Text(now.short).font(.custom("Barlow-SemiBold", size: 14)).foregroundStyle(C.chalk).lineLimit(1); Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(C.quiet) }
+            .padding(.horizontal, 11).frame(height: 36).background(C.iron2, in: RoundedRectangle(cornerRadius: 11)).overlay { RoundedRectangle(cornerRadius: 11).strokeBorder(C.line2) }.frame(height: 44).contentShape(Rectangle()) }
+            .frame(maxWidth: 230, alignment: .trailing).accessibilityLabel("Engine").accessibilityValue(now.name)
+    }
 }
 /// The chapters, each as full as its pages were seen, and the cross. Where five names have no room, the bar says where you are.
 private struct TourTop: View { let m: Machine, names: Bool
@@ -51,14 +63,14 @@ private struct TourTop: View { let m: Machine, names: Bool
             IconPress(icon: "xmark", name: "Close", side: 44) { m.leaveTour() }
         }.frame(height: 44)
     }
-    private func chapter(_ c: Int, _ now: Int) -> some View { let name = m.text(MF_SHOW_CHAPTER, Double(mf_show_first(Int32(c))))
+    private func chapter(_ c: Int, _ now: Int) -> some View { _ = m.shown.index; let name = m.text(MF_SHOW_CHAPTER, Double(mf_show_first(Int32(c))))
         return Button { m.chapter(c) } label: { ZStack(alignment: .leading) { Color.clear
             if names { Text(name).font(.custom("Barlow-SemiBold", size: 13.5)).foregroundStyle(c == now ? C.chalk : C.quiet).lineLimit(1).minimumScaleFactor(0.8).padding(.bottom, 7) }
             VStack { Spacer(minLength: 0); TourBar(m: m, chapter: c).frame(height: 4).padding(.bottom, 5) } } }
             .buttonStyle(Quiet()).accessibilityLabel("Chapter \(c + 1), \(name)").accessibilityAddTraits(c == now ? .isSelected : [])
     }
 }
-@MainActor private func whose(_ m: Machine, _ i: Int) -> String { let s = m.text(MF_SHOW_SMALL, Double(i)); return s.isEmpty ? m.text(MF_SHOW_ENGINE, Double(i)) : s }
+@MainActor private func whose(_ m: Machine, _ i: Int) -> String { _ = m.shown.index; return m.text(MF_SHOW_SMALL, Double(i)) }
 private struct TourBar: View { let m: Machine, chapter: Int
     var body: some View { let beat = m.beat, full = seen; Canvas { g, s in _ = beat; let r = s.height / 2; g.fill(Path(roundedRect: CGRect(origin: .zero, size: s), cornerRadius: r), with: .color(C.iron3)); if full > 0 { g.fill(Path(roundedRect: CGRect(x: 0, y: 0, width: s.width * full, height: s.height), cornerRadius: r), with: .color(C.chalk)) } }.accessibilityHidden(true) }
     private var seen: Double { let now = Int(mf_show_chapter(Int32(m.tour))); if chapter != now { return chapter < now ? 1 : 0 }
@@ -66,7 +78,7 @@ private struct TourBar: View { let m: Machine, chapter: Int
 }
 /// Every page's words lie on one place, so nothing moves when one follows the other. So do the text and what its terms mean.
 private struct TourWords: View { let m: Machine, flat: Bool, about: Bool
-    var body: some View { let _ = m.settings; ZStack(alignment: .topLeading) { ForEach(0..<Machine.pages, id: \.self) { i in let now = i == m.tour
+    var body: some View { let _ = m.settings, _ = m.shown.index; ZStack(alignment: .topLeading) { ForEach(0..<Machine.pages, id: \.self) { i in let now = i == m.tour
         TourPage(m: m, i: i, now: now, open: now ? m.word : -1, bare: now && i == Machine.live && !m.canFlip, flat: flat, about: about).opacity(now ? 1 : 0).allowsHitTesting(now).accessibilityHidden(!now)
     } }.frame(maxWidth: .infinity, alignment: .leading) }
 }

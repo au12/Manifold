@@ -36,8 +36,9 @@ EXPORT(fo_snapshot) float* fo_snapshot() { host().snapshot(snap); return snap; }
 static float insides[Host::INSIDE];
 static Show& show() { static Show s; return s; }
 EXPORT(fo_inside) float* fo_inside() { host().inside(insides); return insides; }
-EXPORT(fo_show_follows) int fo_show_follows(int engine) { return Show::follows(engine); }
-EXPORT(fo_show_shows) int fo_show_shows(int engine, int page) { return Show::shows(engine, page); }                             // the engine a page is about
+EXPORT(fo_show_offers) int fo_show_offers(int engine, int page) { return Show::offers(engine, page); }        // can that page be about this engine?
+EXPORT(fo_show_pick) void fo_show_pick(int engine, int page) { Show::pick(engine, page); }                    // somebody chose it there
+EXPORT(fo_show_shows) int fo_show_shows(int page) { return Show::shows(page); }                              // the engine a page is about
 EXPORT(fo_show_open) void fo_show_open(int engine, double ex, double in, double mech, double power, int page) { const double l[4] = {ex, in, mech, power}; show().open(engine, l, page); }
 EXPORT(fo_show_close) void fo_show_close() { show().close(); }
 EXPORT(fo_show_news) float* fo_show_news() { return insides; }                       // fill it, then feed

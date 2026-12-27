@@ -1,6 +1,6 @@
 // "How the sound is made": the walk through the simulation. core/show.hpp has the pages, the words and what is written over the picture, the same for every app;
 // film.js lets the engine fly. Here is what a person touches: the chapters, the terms, the buttons and sliders, and the engine that is heard.
-// It opens by itself on the first visit. The pages from BOOST on have an engine of their own when yours has no turbo, and Settings opens them directly.
+// It opens by itself on the first visit, with a Golf GTI. The list over the picture has every engine a page can be about: any, only turbos, or only superchargers. Settings opens the pages from BOOST on directly.
 import { $, el, icon, held } from './ui.js';
 import { settings, toured } from './state.js';
 import { trace } from './debug.js';
@@ -15,45 +15,53 @@ export class Tour {
   // first: the page to open, whose Back button leads out again. Without it the walk begins at its beginning, and offers to go on where you left it.
   open(first = 0) {
     const a = this.app, x = a.core; if (this.on || !x) return; if (a.recording) a.record(); a.setDemo(false); a.garage.hide(); a.deck.shut(); this.asked = $('#sheet').open; $('#sheet').close?.();
-    this.on = true; this.page = this.index = this.over = this.word = -1; this.first = first; this.fed = null; this.flipped = this.paused = this.keyed = false; this.downs = new Map(); this.left = first ? 0 : toured.at(); x.fo_show_units(settings.units === 'mph' ? 1 : 0); const shows = (page) => x.fo_show_shows(a.index, page);
-    this.says = (page, what) => { const p = x.fo_show_say(shows(page), page, what), m = new Uint8Array(x.memory.buffer); return UTF8.decode(m.subarray(p, m.indexOf(0, p))); };
+    this.on = true; this.page = this.index = this.over = this.word = -1; this.first = first; this.fed = null; this.flipped = this.paused = this.keyed = false; this.downs = new Map(); this.left = first ? 0 : toured.at(); x.fo_show_units(settings.units === 'mph' ? 1 : 0);
+    this.says = (page, what) => { const p = x.fo_show_say(x.fo_show_shows(page), page, what), m = new Uint8Array(x.memory.buffer); return UTF8.decode(m.subarray(p, m.indexOf(0, p))); };
     this.canvas = el('canvas', { role: 'img' }); this.pen = this.canvas.getContext('2d');
-    // Every page's words lie on one place, so nothing moves when one follows the other. So do the text and the explanations of its terms, which are links and not buttons because a button can't go on in the next line.
-    this.flips = []; this.sliders = []; this.names = []; this.steps = Array.from({ length: PAGES }, (_, i) => this.write(i, a.engines[shows(i)]));
+    this.stack = el('div', { class: 'steps' }); this.tell();
     this.back = el('button', { class: 'plain', onclick: () => this.before() }); this.next = el('button', { class: 'main', onclick: () => this.after() }); this.leave = el('button', { class: 'plain', onclick: () => this.close(this.page === LIVE ? BOOST : this.page) });
     this.hold = el('button', { class: 'hold', html: HOLD, onclick: () => this.still(!this.paused) }); this.ring = this.hold.querySelectorAll('circle')[1]; this.where = el('small', { 'aria-hidden': 'true' });
-    this.bars = Array.from({ length: x.fo_show_chapter(PAGES - 1) + 1 }, (_, c) => { const p = x.fo_show_first(c), name = this.says(p, 11); return el('button', { 'aria-label': `Chapter ${c + 1}, ${name}`, onclick: () => this.go(p, true) }, el('span', {}, name), el('i')); });
-    this.box.replaceChildren(this.canvas, el('div', { class: 'chapters', role: 'group', 'aria-label': 'Chapters' }, ...this.bars, this.where), el('div', { class: 'words' }, el('div', { class: 'steps' }, ...this.steps), el('nav', {}, this.back, el('div', {}, this.hold, this.leave), this.next)), el('button', { class: 'tile', 'aria-label': 'Close', title: 'Close (Esc)', html: icon.close, onclick: () => this.close() }));
-    this.box.hidden = false; for (const n of this.others()) n.inert = true; this.engine = a.engines[shows(first)]; this.size(); this.touch(); this.film.open(this); this.go(first); trace('app', 'tour', this.engine.id);
+    this.list = el('select', { 'aria-label': 'Engine', onchange: () => this.choose(+this.list.value) }); this.label = el('b', {}); this.names1 = null;
+    this.bars = Array.from({ length: x.fo_show_chapter(PAGES - 1) + 1 }, (_, c) => { const p = x.fo_show_first(c), b = el('button', { onclick: () => this.go(p, true) }, el('span'), el('i')); return b; });
+    this.box.replaceChildren(this.canvas, el('label', { class: 'which' }, this.label, el('i', { html: icon.down }), this.list), el('div', { class: 'chapters', role: 'group', 'aria-label': 'Chapters' }, ...this.bars, this.where), el('div', { class: 'words' }, this.stack, el('nav', {}, this.back, el('div', {}, this.hold, this.leave), this.next)), el('button', { class: 'tile', 'aria-label': 'Close', title: 'Close (Esc)', html: icon.close, onclick: () => this.close() }));
+    this.box.hidden = false; for (const n of this.others()) n.inert = true; this.engine = a.engines[x.fo_show_shows(first)]; this.size(); this.touch(); this.film.open(this); this.go(first); trace('app', 'tour', this.engine.id);
   }
-  write(i, engine) {
+  // The words of every page, for the engine it is about now. They lie on one place, so nothing moves when one follows the other. So do the text and the explanations of its terms, which are links and not buttons because a button can't go on in the next line.
+  tell() { this.flips = []; this.sliders = []; this.names = []; this.steps = Array.from({ length: PAGES }, (_, i) => this.write(i)); this.stack.replaceChildren(...this.steps); }
+  // Another engine, for this chapter and those like it. Its words may differ, so all of them are written anew.
+  choose(k) { this.app.core.fo_show_pick(k, this.page); if (this.app.core.fo_show_shows(this.page) === this.index) return; this.explain(-1, true); if (this.flipped) this.flip(false); this.tell(); this.go(this.page); this.list.focus({ preventScroll: true }); trace('app', 'tour', this.engine.id); }
+  // The engines this page can be about, in the order and the families of the garage.
+  offer() {
+    const a = this.app, x = a.core, can = a.engines.map((_, k) => !!x.fo_show_offers(k, this.page)), key = can.join(); if (key !== this.names1) { this.names1 = key; const all = new Map(); a.engines.forEach((e, k) => { if (can[k]) { if (!all.has(e.family)) all.set(e.family, []); all.get(e.family).push(el('option', { value: k }, e.name)); } }); this.list.replaceChildren(...[...all].map(([f, l]) => el('optgroup', { label: f }, ...l))); }
+    this.list.value = this.index; this.label.textContent = this.engine.short; this.bars.forEach((b, c) => { const name = this.says(x.fo_show_first(c), 11); b.firstChild.textContent = name; b.setAttribute('aria-label', `Chapter ${c + 1}, ${name}`); });
+  }
+  write(i) {
     const a = this.app, x = a.core, can = this.can(i), pedal = !!x.fo_show_pedal(i) && el('button', { class: 'plain' }, 'Hold the gas'), slides = x.fo_show_slides(i); if (pedal) held(pedal, (v) => { this.gas = v ? 1 : 0; });
     this.flips[i] = can && el('button', { class: 'plain', onclick: () => this.flip(!this.flipped) }, this.says(i, 5));
     const knob = slides ? el('input', { type: 'range', min: 0, max: 1, step: 0.01, 'aria-label': slides === CLOCK ? 'Speed of the clock' : 'How far the parts are taken apart' }) : null; if (knob) { knob.oninput = knob.onpointerdown = () => { this.slide = +knob.value; this.slid(knob, this.slide); }; knob.ends = [this.says(i, 9), this.says(i, 10)]; this.sliders[i] = knob; }
     const words = this.says(i, i === LIVE && !can ? 4 : 1).split(/\[(.+?)\]/), told = this.says(i, 8).split('\n'), all = this.names[i] = [], text = el('p', {}, ...words.map((w, k) => { if (k % 2 === 0) return w; const n = all.length, b = el('a', { class: 'term', role: 'button', tabIndex: 0, title: 'What is that?', onclick: () => this.explain(n), onkeydown: (e) => { if (['Enter', 'Space'].includes(e.code)) { e.preventDefault(); this.keyed = true; this.explain(n); } } }, w); all.push([b]); return b; }));
     all.forEach((q, k) => { const [name, what] = told[k].split('|'); q.push(el('button', { class: 'gloss', onclick: () => this.explain(-1) }, el('b', {}, name[0].toUpperCase() + name.slice(1)), el('span', {}, what), el('i', { html: icon.close }))); });
     const again = !i && this.left > 1 && el('button', { class: 'plain', onclick: () => this.go(this.left) }, `Go on: ${this.says(this.left, 0)}`);
-    return el('article', {}, el('small', {}, this.about(i, engine)), el('h2', { tabIndex: -1 }, this.says(i, 0)), el('div', { class: 'text' }, text, ...all.map((q) => q[1])), (pedal || can || knob || again) && el('div', { class: 'try' }, pedal, knob && el('div', { class: 'run' }, knob, el('span', {}, knob.ends[0]), el('span', {}, knob.ends[1])), this.flips[i], again));
+    return el('article', {}, el('small', {}, this.says(i, 2)), el('h2', { tabIndex: -1 }, this.says(i, 0)), el('div', { class: 'text' }, text, ...all.map((q) => q[1])), (pedal || can || knob || again) && el('div', { class: 'try' }, pedal, knob && el('div', { class: 'run' }, knob, el('span', {}, knob.ends[0]), el('span', {}, knob.ends[1])), this.flips[i], again));
   }
-  about(i, engine) { return this.says(i, 2) || (this.app.engine === engine ? engine.name : `Shown on the ${engine.name}`); }
   // The text of a page gives way to what one of its terms means, on the same place, so nothing moves. -1: back to the text.
   explain(k, quiet) {
     const was = this.word, now = this.names[this.page]; if (k === was || !now) return; this.word = k; this.steps[this.page].classList.toggle('asks', k >= 0); now.forEach(([, g], n) => g.classList.toggle('now', n === k)); if (quiet) return; (k >= 0 ? now[k][1] : now[was][0]).focus({ preventScroll: true });
   }
   // Has the page's switch something to change? A muffler that is off already cannot come off.
-  can(i) { const x = this.app.core, a = this.app, what = x.fo_show_switch(x.fo_show_shows(a.index, i), i), parts = a.index === x.fo_show_shows(a.index, i) ? a.build.parts : {}; return !!what && !(what === MUFFLER && (Number(parts.muffler || 0) === 3 || Number(parts.exit || 0) === 2)); }
+  can(i) { const x = this.app.core, a = this.app, k = x.fo_show_shows(i), what = x.fo_show_switch(k, i), parts = a.index === k ? a.build.parts : {}; return !!what && !(what === MUFFLER && (Number(parts.muffler || 0) === 3 || Number(parts.exit || 0) === 2)); }
   others() { return [...$('#app').children].filter((n) => n !== this.box); }
   before() { if (this.page === this.first) this.close(); else this.go(this.page - 1); }
   after() { if (this.page < PAGES - 1) this.go(this.page + 1); else this.close(0); }
   // again: a chapter that is pressed starts over, also from its first page.
   go(i, again) {
-    if (!this.on || i < 0 || i >= PAGES || (i === this.page && !again)) return; if (i === this.page) { this.slide = -1; this.still(false); return; } const a = this.app, x = a.core, starts = i === 1 && this.page === 0, index = x.fo_show_shows(a.index, i); this.explain(-1, true); if (this.flipped) this.flip(false); const boost = this.page >= BOOST; this.page = i; this.gas = 0; this.slide = -1; this.ripe = 0; if (i < this.first) this.first = 0;
+    const index = this.app.core.fo_show_shows(i); if (!this.on || i < 0 || i >= PAGES || (i === this.page && !again && index === this.index)) return; if (i === this.page && index === this.index) { this.slide = -1; this.still(false); return; } const a = this.app, x = a.core, starts = i === 1 && this.page === 0; this.explain(-1, true); if (this.flipped) this.flip(false); const boost = this.page >= BOOST; this.page = i; this.gas = 0; this.slide = -1; this.ripe = 0; if (i < this.first) this.first = 0;
     const other = index !== this.index; if (other) { this.index = index; this.engine = a.engines[index]; }
     // Your own build, and on the pages about boost your own parts with the factory's tune: what they say about the boost, the lag and the valve is about that.
     if (a.engine !== this.engine) this.build = { parts: {}, tune: {} }; else if (i >= BOOST) this.build = { parts: a.build.parts, tune: { ...this.engine.tune } }; else this.build = a.build;
     this.film.load(this.engine, this.build); if (other) { this.fed = null; x.fo_show_open(index, ...this.engine.levels, i); }
     this.steps.forEach((s, k) => { s.inert = k !== i; s.classList.toggle('now', k === i); }); const c = x.fo_show_chapter(i); this.bars.forEach((b, k) => { if (k === c) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }); this.fill(0);
-    this.where.textContent = this.about(i, this.engine); this.canvas.setAttribute('aria-label', this.says(i, 12)); const out = this.says(i, 7), waits = !!x.fo_show_pauses(i);
+    this.where.textContent = this.says(i, 2); this.offer(); this.canvas.setAttribute('aria-label', this.says(i, 12)); const out = this.says(i, 7), waits = !!x.fo_show_pauses(i);
     this.back.textContent = i ? 'Back' : toured.get() ? 'Close' : 'Skip'; this.next.textContent = !i && this.left > 1 ? 'From the start' : this.says(i, 3); this.leave.hidden = !out; this.leave.textContent = out; this.hold.hidden = !waits; this.still(false); $('h2', this.steps[i]).focus({ preventScroll: true });
     // Browsers allow sound from here on, because something was pressed. Until it runs somebody may have turned a few pages, or left.
     if (i && !a.started) this.coming ??= a.begin(true).then(() => { this.coming = null; if (!a.started) this.close(); else if (this.on) this.play(this.page === 1 ? 'cold' : 'warm'); else a.play('cold'); });
@@ -72,7 +80,7 @@ export class Tour {
     const box = this.box, d = this.downs, end = new AbortController(), on = (n, k, f, o) => n.addEventListener(k, f, { signal: end.signal, ...o }), mid = () => { const [p, q] = [...d.values()].filter((e) => e.free); return q && { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, l: Math.hypot(p.x - q.x, p.y - q.y) || 1 }; }; let two = null, many = false; this.end = end;
     on(box, 'pointerdown', (e) => {
       const t = e.target; if (this.word >= 0 && !t.closest('.gloss, .term')) { this.explain(-1, true); if (t === this.canvas) return; } if (e.button > 0) return;
-      const free = !t.closest('button, input, a'); if (free && !d.size) many = false; d.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), free, mouse: e.pointerType === 'mouse', picture: t === this.canvas }); two = mid(); if (two) many = true; if (free && e.pointerType === 'mouse' && t === this.canvas) box.setPointerCapture(e.pointerId);
+      const free = !t.closest('button, input, a, label'); if (free && !d.size) many = false; d.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), free, mouse: e.pointerType === 'mouse', picture: t === this.canvas }); two = mid(); if (two) many = true; if (free && e.pointerType === 'mouse' && t === this.canvas) box.setPointerCapture(e.pointerId);
     });
     on(box, 'pointermove', (e) => { const p = d.get(e.pointerId); if (!p?.free) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; if (p.mouse) { if (p.picture) this.film.drag(dx, dy); } else if (two) { const now = mid(); if (now) { this.film.drag(now.x - two.x, now.y - two.y); this.film.pinch(now.l / two.l); } two = now; } });
     on(window, 'pointerup', (e) => { const p = d.get(e.pointerId); d.delete(e.pointerId); two = mid(); if (!p?.free || many || !this.on) return; const dx = e.clientX - p.x0, dy = e.clientY - p.y0, far = Math.hypot(dx, dy); if (!p.mouse && Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) { if (dx < 0) this.after(); else if (this.page) this.before(); } else if (p.picture && far < 8 && performance.now() - p.t < 500) this.still(!this.paused); });

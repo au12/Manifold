@@ -227,13 +227,13 @@ export class EngineModel {
     const drive = this.rotors(), belt = drive?.r0, q = belt || B * (across ? 0.26 : 0.42), p = new Geo(); drum(p, -to * nose, -to, [[0, 0], [q, 0], [q, 0], [q * 0.88, B * 0.05], [q, B * 0.10], [q, B * 0.10], [q * 0.7, B * 0.10], [q * 0.66, B * 0.07], [0, B * 0.07]], 30);
     p.box(-to * (nose + B * 0.09), q * 0.42, 0, B * 0.04, q * 0.5, B * 0.045); this.turns(this.add('pulley', this.mesh(p), this.still(), { color: IRON, ...(belt && { part: 'Drive', apart: mul(X, -to * (drive.o.L + 191) * drive.k) }), out: mul(A, (nose > xEnd ? -0.6 : -0.3) * to) }), 1);
   }
-  // An aircraft engine's blower: a wheel in a drum behind the crankcase. Gears spin the real one seven times faster than this.
+  // An aircraft engine's blower: a wheel in a drum behind the crankcase. Where it is worked out, it has the speed its gears give it.
   impeller(x) {
     const { B, cr } = this, r = this.drum = cr * 1.2, g = new Geo(); this.drumX = x;
-    this.add('drum', this.mesh(drum(new Geo(), x, 1, [[0, 0], [r, 0], [r, 0], [r * 1.04, B * 0.1], [r * 1.04, B * 0.5], [r * 0.9, B * 0.6], [r * 0.9, B * 0.6], [r * 0.42, B * 0.6], [r * 0.38, B * 0.9]], 36)), this.still(), { layer: 'shell', out: [0.4, 0, 0] });
+    this.add('drum', this.mesh(drum(new Geo(), x, 1, [[0, 0], [r, 0], [r, 0], [r * 1.04, B * 0.1], [r * 1.04, B * 0.5], [r * 0.9, B * 0.6], [r * 0.9, B * 0.6], [r * 0.42, B * 0.6], [r * 0.38, B * 0.9]], 36)), this.still(), { layer: 'shell', out: [0.4, 0, 0], apart: [B * 1.4, 0, 0] });
     drum(g, x + B * 0.14, 1, [[0, 0], [r * 0.80, 0], [r * 0.80, 0], [r * 0.80, B * 0.03], [r * 0.34, B * 0.12], [r * 0.20, B * 0.38], [0, B * 0.42]], 32);
     for (let j = 0; j < 12; j++) { const a = j / 12 * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), n = [0, -q, c]; g.put(new Geo().extrude([[r * 0.24, B * 0.10], [r * 0.79, B * 0.02], [r * 0.79, B * 0.12], [r * 0.34, B * 0.40], [r * 0.22, B * 0.38]], -B * 0.012, B * 0.012), frame([x + B * 0.14, 0, 0], [0, c, q], X, mul(n, -1))); }
-    this.turns(this.add('impeller', this.mesh(g), this.still(), { color: ALLOY, rough: 0.25, out: [0.4, 0, 0] }), 1);
+    this.turns(this.add('impeller', this.mesh(g), this.still(), { color: ALLOY, rough: 0.25, out: [0.4, 0, 0] }), this.spec.wheel ? this.spec.drive : 1);
   }
 
   // ---- intake: a plenum, and a runner to each port on the cool side --------------------------------
@@ -252,7 +252,7 @@ export class EngineModel {
       const at = add(c.axis, middle); let way;
       if (side) { const p = this.by(c, D - B * 0.26, this.face, -B * 0.235); way = [p, mad(p, S, B * 0.22), add(p, [0, B * 0.42, B * 0.40]), add(p, [0, B * 0.55, B * 0.46])]; }
       else {
-        const P0 = tight ? this.head(c, hi, -face) : this.by(c, hi, -face), out = mul(c.hx, -1);
+        const P0 = tight ? this.head(c, hi, -face) : this.by(c, hi, -face), out = mul(c.hx, -1); (this.lets ||= [])[c.i] = P0;
         way = roots ? [P0, mad(P0, out, B * 0.27), mad(mad(at, N, c.sign * B * 0.34), M, -B * 0.35), mad(mad(at, N, c.sign * B * 0.34), M, -B * 0.05)]
           : vee ? [P0, mad(P0, out, B * 0.27), mad(mad(at, N, c.sign * rr * 0.62), M, -rr * 0.75), mad(at, N, c.sign * rr * 0.3)] : flat ? [P0, mad(P0, out, B * 0.62), mad(at, N, c.sign * (hi - B * 0.8)), mad(at, N, c.sign * rr * 0.7)] : [P0, mad(P0, out, B * 0.40), mad(at, S, rr + B * 0.22), mad(at, S, rr * 0.7)];
       }
@@ -303,9 +303,9 @@ export class EngineModel {
   scroll() {
     const { B, A, S, D, xEnd, nose, back, across, spec: s } = this, axis = across ? mul(A, -back) : X, at = across ? add(mul(Y, D - B * 1.16), mul(S, -B * 1.22)) : [-xEnd - B * 0.34, B * 1.35, 0], k = B * 0.0105, c = mad(at, axis, k * 60), away = across ? mul(S, -1) : Z, fly = across ? add(mul(S, -0.6), mul(Y, -0.5)) : [-0.7, 0.2, 0];
     const { g, plate, way } = coldSide(0), here = frame(c, mul(axis, k), mul(Y, k), mul(away, k)), place = (p) => add(c, add(mul(axis, p[0] * k), add(mul(Y, p[1] * k), mul(away, p[2] * k)))), dir = Math.sign(dot(cross(away, Y), A)), q = new Geo(), gear = -back * (xEnd + B * 0.05);
-    this.add('compressor', this.mesh(new Geo().put(g, here).put(plate, here)), frame([0, 0, 0], X, Y, Z), { color: ALLOY, rough: 0.25, out: fly });
+    this.add('compressor', this.mesh(new Geo().put(g, here).put(plate, here)), frame([0, 0, 0], X, Y, Z), { color: ALLOY, rough: 0.25, out: fly, apart: mul(axis, k * -110) });
     this.turns(this.add('impeller', this.mesh(new Geo().put(coldWheel(), frame([0, 0, 0], mul(away, k), mul(axis, -k), mul(Y, k)))), this.still(), { color: BRIGHT, rough: 0.2, out: fly }), s.drive * dir, mad(c, axis, k * -49.4), true);
-    rod(q, [gear, 0, 0], [dot(mad(c, axis, -B * 0.45), A), 0, 0], B * 0.05, 12); this.gears(across ? mad(at, A, -dot(at, A)) : [0, at[1], 0], s.drive, fly); this.turns(this.add('snout', this.mesh(q), this.still(), { color: IRON, out: fly }), s.drive, mad(at, A, -dot(at, A)), true);
+    rod(q, [gear, 0, 0], [dot(mad(c, axis, -B * 0.45), A), 0, 0], B * 0.05, 12); this.gears(across ? mad(at, A, -dot(at, A)) : [0, at[1], 0], s.drive, fly, mul(axis, k * 50)); this.turns(this.add('snout', this.mesh(q), this.still(), { color: IRON, out: fly, apart: mul(axis, k * 50) }), s.drive, mad(at, A, -dot(at, A)), true);
     this.fed = { mouth: place([-96, 0, 0]), out: place(way.at(-1)), d: Y, axis, r: k * 26, room: true, fly: mad(fly, axis, -0.25) };
   }
 
@@ -435,5 +435,5 @@ const CHOICE = { cat: 'cat', resonator: 'mid', crossover: 'mid', muffler: 'muffl
 function madeFor(name, n, p) { return ALWAYS.has(name) ? '' : CHOICE[name] === 'intake' ? p.intake : `${p.metal} ${name === 'pipe' ? [p.cat, p.mid * 10 + p.exit, p.exit][n % 3] : p[CHOICE[name] || 'manifold']}`; }
 // What the walk shows by itself and lets the rest go dim round it. Whatever isn't here belongs to its cylinder, or to the rest of the engine.
 const GROUP = {}; for (const [part, names] of Object.entries({ Train: 'crank camshaft', Manifold: 'header flange log merge join ring stub', Down: 'pipe collector cat resonator crossover chamberpipe tip flame', Muffler: 'muffler can', Filter: 'hose filter airbox scoop', Air: 'charge throttle plate plenum duct trunk',
-  Cover: 'compressor', Wheel: 'wheel impeller', Core: 'core backplate shaft', Hot: 'turbine', HotWheel: 'hotwheel', Gate: 'actuator gate', Valve: 'diverter poppet blowoff breath', Case: 'blower', Lobes: 'lobe', Gears: 'gear', Drive: 'snout belt', Bypass: 'bypass disc' })) for (const n of names.split(' ')) GROUP[n] = part;
+  Cover: 'compressor drum', Wheel: 'wheel impeller', Core: 'core backplate shaft', Hot: 'turbine', HotWheel: 'hotwheel', Gate: 'actuator gate', Valve: 'diverter poppet blowoff breath', Case: 'blower', Lobes: 'lobe', Gears: 'gear', Drive: 'snout belt', Bypass: 'bypass disc' })) for (const n of names.split(' ')) GROUP[n] = part;
 const NOW = [1], ONE = new Float32Array(8), TWO = new Float32Array(8), HOT = new Float32Array(8), COOL = new Float32Array(8);

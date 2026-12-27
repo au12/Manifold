@@ -195,10 +195,15 @@ enum Panel { case none, build, listen, slow }
         if panel != .none { open(panel) }; if pace != 1 { setPace(1) }; if stock { compare(false) }; if recording { kept = record() }
         first = at; left = at == 0 && (2..<Machine.pages).contains(store.tourAt) ? store.tourAt : 0; if at > 0 { awake = true }; page = .tour; fingers = false; begin(at); Trace.log("tour", "opened")
     }
-    private func begin(_ at: Int) { flipped = false; still = false; word = -1; ripe = 0; slide = -1; tour = at; mf_show(core, Int32(at)); canFlip = mf_show_switch(core, -1) == 1 }
+    private func begin(_ at: Int) { flipped = false; still = false; word = -1; ripe = 0; slide = -1; tour = at; mf_show(core, Int32(at)); shownAt = Int(mf_show_engine(Int32(at))); canFlip = mf_show_switch(core, -1) == 1 }
     /// Whoever goes past the first page has heard the engine, and finds it running afterward.
     func turn(to: Int) { guard page == .tour, (0..<Machine.pages).contains(to) else { return }; lift(); if to > 0 { awake = true }; if to < first { first = 0 }; begin(to); buzz.click() }
     func chapter(_ c: Int) { turn(to: Int(mf_show_first(Int32(c)))) }
+    /// The engine the open page is about, the ones it can be about, and somebody's choice, which counts for this chapter and those like it.
+    private var shownAt = 0
+    var shown: Car { garage.cars[shownAt] }
+    var offered: [Car] { garage.cars.filter { mf_show_offers(Int32($0.index), Int32(tour)) == 1 } }
+    func pick(_ c: Car) { guard page == .tour, c.index != shown.index else { return }; lift(); mf_show_pick(core, Int32(c.index)); begin(tour); buzz.click() }
     func onward() { if tour < Machine.pages - 1 { turn(to: tour + 1) } else { leaveTour(at: 0) } }
     func backward() { if word >= 0 { word = -1 } else if tour == first { leaveTour() } else { turn(to: tour - 1) } }
     /// The switch of the open page: the muffler off, the turbo with or without the engine, the blow-off valve gone. And back.

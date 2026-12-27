@@ -218,10 +218,10 @@ private:
     // An aircraft engine's blower: a wheel in a drum behind the crankcase. Gears spin the real one seven times faster than this.
     void impeller(double x) {
         const double r = drum = cr * 1.2; drumX = x; Geo o, g;
-        shell("drum", round(o, x, 1, {{0, 0}, {r, 0}, {r, 0}, {r * 1.04, B * 0.1}, {r * 1.04, B * 0.5}, {r * 0.9, B * 0.6}, {r * 0.9, B * 0.6}, {r * 0.42, B * 0.6}, {r * 0.38, B * 0.9}}, 36), still(), {0.4, 0, 0});
+        add("drum", round(o, x, 1, {{0, 0}, {r, 0}, {r, 0}, {r * 1.04, B * 0.1}, {r * 1.04, B * 0.5}, {r * 0.9, B * 0.6}, {r * 0.9, B * 0.6}, {r * 0.42, B * 0.6}, {r * 0.38, B * 0.9}}, 36).mesh(), still(), Style().shell().out({0.4, 0, 0}).apart({B * 1.4, 0, 0}));
         round(g, x + B * 0.14, 1, {{0, 0}, {r * 0.80, 0}, {r * 0.80, 0}, {r * 0.80, B * 0.03}, {r * 0.34, B * 0.12}, {r * 0.20, B * 0.38}, {0, B * 0.42}}, 32);
         for (int j = 0; j < 12; ++j) { const double a = j / 12.0 * TURN, c = std::cos(a), q = std::sin(a); g.put(Geo().extrude({{r * 0.24, B * 0.10}, {r * 0.79, B * 0.02}, {r * 0.79, B * 0.12}, {r * 0.34, B * 0.40}, {r * 0.22, B * 0.38}}, -B * 0.012, B * 0.012), frame({x + B * 0.14, 0, 0}, {0, c, q}, X, {0, q, -c})); }
-        turns(add("impeller", g.mesh(), still(), Style().color(ALLOY).rough(0.25).out({0.4, 0, 0})), 1);
+        turns(add("impeller", g.mesh(), still(), Style().color(ALLOY).rough(0.25).out({0.4, 0, 0})), s.wheel ? s.drive : 1);
     }
 
     // ---- intake: a plenum, and a runner to each port on the cool side --------------------------------
@@ -240,7 +240,7 @@ private:
             const V3 at = c.axis + middle; std::vector<V3> way;
             if (side) { const V3 p = by(c, D - B * 0.26, face, -B * 0.235); way = {p, mad(p, S, B * 0.22), p + V3{0, B * 0.42, B * 0.40}, p + V3{0, B * 0.55, B * 0.46}}; }
             else {
-                const V3 p = tight ? head(c, hi, -f) : by(c, hi, -f), o = c.hx * -1;
+                const V3 p = tight ? head(c, hi, -f) : by(c, hi, -f), o = c.hx * -1; if (!c.i) let0 = p;
                 way = roots ? std::vector<V3>{p, mad(p, o, B * 0.27), mad(mad(at, N, c.sign * B * 0.34), M, -B * 0.35), mad(mad(at, N, c.sign * B * 0.34), M, -B * 0.05)}
                     : vee ? std::vector<V3>{p, mad(p, o, B * 0.27), mad(mad(at, N, c.sign * rr * 0.62), M, -rr * 0.75), mad(at, N, c.sign * rr * 0.3)} : flat ? std::vector<V3>{p, mad(p, o, B * 0.62), mad(at, N, c.sign * (hi - B * 0.8)), mad(at, N, c.sign * rr * 0.7)} : std::vector<V3>{p, mad(p, o, B * 0.40), mad(at, S, rr + B * 0.22), mad(at, S, rr * 0.7)};
             }
@@ -294,9 +294,9 @@ private:
     void scroll() {
         const V3 axis = across ? A * -back : X, at = across ? Y * (D - B * 1.16) + S * (-B * 1.22) : V3{-xEnd - B * 0.34, B * 1.35, 0}, away = across ? S * -1 : Z, fly = across ? S * -0.6 + Y * -0.5 : V3{-0.7, 0.2, 0}; const double mm = B * 0.0105; const V3 c = mad(at, axis, mm * 60);
         const ColdSide h = coldSide(0); const M4 at0 = frame(c, axis * mm, Y * mm, away * mm); const auto to = [&](V3 p) { return c + (axis * (p.x * mm) + (Y * (p.y * mm) + away * (p.z * mm))); }; const double dir = dot(cross(away, Y), A) > 0 ? 1 : -1, gear = -back * (xEnd + B * 0.05);
-        add("compressor", Geo().put(h.g, at0).put(h.plate, at0).mesh(), here(), Style().color(ALLOY).rough(0.25).out(fly));
+        add("compressor", Geo().put(h.g, at0).put(h.plate, at0).mesh(), here(), Style().color(ALLOY).rough(0.25).out(fly).apart(axis * (mm * -110)));
         turns(add("impeller", Geo().put(coldWheel(), frame({}, away * mm, axis * -mm, Y * mm)).mesh(), still(), Style().color(BRIGHT).rough(0.2).out(fly)), s.drive * dir, mad(c, axis, mm * -49.4), true);
-        Geo q; q.rod({gear, 0, 0}, {dot(mad(c, axis, -B * 0.45), A), 0, 0}, B * 0.05, 12); gears(across ? mad(at, A, -dot(at, A)) : V3{0, at.y, 0}, s.drive, fly); turns(add("snout", q.mesh(), still(), Style().color(IRON).out(fly)), s.drive, mad(at, A, -dot(at, A)), true);
+        Geo q; q.rod({gear, 0, 0}, {dot(mad(c, axis, -B * 0.45), A), 0, 0}, B * 0.05, 12); gears(across ? mad(at, A, -dot(at, A)) : V3{0, at.y, 0}, s.drive, fly, axis * (mm * 50)); turns(add("snout", q.mesh(), still(), Style().color(IRON).out(fly).apart(axis * (mm * 50))), s.drive, mad(at, A, -dot(at, A)), true);
         fed = Cold{to({-96, 0, 0}), to(h.way.back()), Y, axis, mm * 26, true, mad(fly, axis, -0.25)};
     }
 

@@ -44,7 +44,7 @@ constexpr const char* GROUPS[] = {"Rest", "One", "Train", "Manifold", "Down", "M
 inline Group groupOf(const std::string& name, bool first) {
     static const std::map<std::string, Group> all = [] {
         std::map<std::string, Group> o; for (const auto& [g, names] : std::vector<std::pair<Group, std::vector<const char*>>>{{Group::Train, {"crank", "camshaft"}}, {Group::Manifold, {"header", "flange", "log", "merge", "join", "ring", "stub"}}, {Group::Down, {"pipe", "collector", "cat", "resonator", "crossover", "chamberpipe", "tip", "flame"}}, {Group::Muffler, {"muffler", "can"}},
-            {Group::Filter, {"hose", "filter", "airbox", "scoop"}}, {Group::Air, {"charge", "throttle", "plate", "plenum", "duct", "trunk"}}, {Group::Cover, {"compressor"}}, {Group::Wheel, {"wheel", "impeller"}}, {Group::Core, {"core", "backplate", "shaft"}}, {Group::Hot, {"turbine"}}, {Group::HotWheel, {"hotwheel"}}, {Group::Gate, {"actuator", "gate"}},
+            {Group::Filter, {"hose", "filter", "airbox", "scoop"}}, {Group::Air, {"charge", "throttle", "plate", "plenum", "duct", "trunk"}}, {Group::Cover, {"compressor", "drum"}}, {Group::Wheel, {"wheel", "impeller"}}, {Group::Core, {"core", "backplate", "shaft"}}, {Group::Hot, {"turbine"}}, {Group::HotWheel, {"hotwheel"}}, {Group::Gate, {"actuator", "gate"}},
             {Group::Valve, {"diverter", "poppet", "blowoff", "breath"}}, {Group::Case, {"blower"}}, {Group::Lobes, {"lobe"}}, {Group::Gears, {"gear"}}, {Group::Drive, {"snout", "belt"}}, {Group::Bypass, {"bypass", "disc"}}}) for (const char* n : names) o[n] = g;
         return o; }();
     const auto at = all.find(name); return at != all.end() ? at->second : first ? Group::One : Group::Rest;
@@ -100,7 +100,7 @@ struct Body {
     // flywheel sits, and nose the pulley at the other end. length: half the block's. back: the flywheel's end, away from you. cam: where one in the block turns.
     // two: a two-stroke with nothing but ports. tight: two rows of cylinders under one head. fed: the compressor of a supercharger, which stays when the exhaust changes.
     double under = 0, face = 0, half = 0, lean = 0, length = 0, xEnd = 0, nose = 0, drum = 0, drumX = 0; int back = 1; bool across = false, two = false, vr = false, tight = false, flat = false, vee = false, radial = false; V3 S = Z, A = X, cam;
-    std::vector<Place> place; std::vector<Port> port; std::vector<Turning> turning; std::vector<Wheel> wheels; std::vector<Poppet> poppets; Plate disc; std::vector<Cold> cold; std::optional<Cold> fed; Mouth mouth; V3 down; Plate plate; Cushion cushion; Wave* boost = nullptr; std::vector<Tip> breath; std::vector<Log> logs; std::vector<std::unique_ptr<Wave>> waves;
+    std::vector<Place> place; std::vector<Port> port; V3 let0; std::vector<Turning> turning; std::vector<Wheel> wheels; std::vector<Poppet> poppets; Plate disc; std::vector<Cold> cold; std::optional<Cold> fed; Mouth mouth; V3 down; Plate plate; Cushion cushion; Wave* boost = nullptr; std::vector<Tip> breath; std::vector<Log> logs; std::vector<std::unique_ptr<Wave>> waves;
     // gasR: the radius of the space it fills. whole: how many of the 720 degrees of a cycle the picture shows, awake: how clearly the gas shows, own: whether it is each cylinder's own
     // opens and shuts: when its way in does, swirls: whether the charge goes round the bore instead of rolling over. flow: how far it has, and how far it has streamed in and out (momentum in gas.hpp)
     struct Flow { std::vector<float> roll, into, out; };

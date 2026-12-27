@@ -120,6 +120,9 @@ FN(void, dyno) { mf_dyno(app()); }
 FN(jboolean, record, jstring path) { return mf_record(app(), text(e, path).c_str()) != 0; }
 FN(jdouble, recordStop) { return mf_record_stop(app()); }
 FN(void, show, jint page) { mf_show(app(), page); }
+FN(jint, showEngine, jint page) { return mf_show_engine(page); }
+FN(jint, showOffers, jint engine, jint page) { return mf_show_offers(engine, page); }
+FN(void, showPick, jint engine) { mf_show_pick(app(), engine); }
 FN(jint, showSwitch, jint on) { return mf_show_switch(app(), on); }
 FN(jint, showPedal, jint page) { return mf_show_pedal(page); }
 FN(jint, showChapter, jint page) { return mf_show_chapter(page); }

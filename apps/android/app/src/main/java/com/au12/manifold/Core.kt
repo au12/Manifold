@@ -27,6 +27,10 @@ object Core {
     external fun recordStop(): Double
     /** The walk through the simulation: opens it, turns the page, or leaves it, with -1 for an engine that is off and -2 for one that runs. */
     external fun show(page: Int)
+    /** The engine a page is about, whether it can be about this one, and somebody's choice on the open page. */
+    external fun showEngine(page: Int): Int
+    external fun showOffers(engine: Int, page: Int): Int
+    external fun showPick(engine: Int)
     external fun showSwitch(on: Int): Int
     external fun showPedal(page: Int): Int
     /** The chapter of a page, the first page of a chapter, what a page's slider moves (0 nothing, 1 the clock, 2 the parts), and whether a page can be held still and turns by itself. */

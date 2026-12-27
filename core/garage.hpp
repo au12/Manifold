@@ -205,7 +205,7 @@ static std::vector<EngineSpec> makeEngines() {
         s.hp = 130;
         s.diesel = true; fires(s, {1, 3, 4, 2}, {0.24, 0.25, 0.20, 0.21});
         s.liters = 1.9; s.boreStroke = 0.83; s.compression = 19; s.idle = 900; s.redline = 4700; s.inertia = 0.28; s.breath = 0.85; cams(s, 128, 372, 348, 578); s.burnVar = 0.05;
-        s.headerDia = 0.036; s.line.dia = 0.055; s.line.tip = 0.055; s.line.quiet = 1.1; s.steep = 0.8; turbo(s, 1.2, 0.75, Valve::None, 0.8);
+        s.headerDia = 0.036; s.line.dia = 0.055; s.line.tip = 0.055; s.line.quiet = 1.1; s.steep = 0.8; s.vanes = true; turbo(s, 1.2, 0.75, Valve::None, 0.8);
         s.inLevel = 0.32; s.mechLevel = 0.50; s.plain = true; s.pumpInjector = true; car(s, 1385, 0.66, 0.25, 0.75); gears(s, 1.97, 1, {13.0, 7.2, 4.57, 3.37, 2.69, 2.25}); s.block = {{800, 1750, 3300}};
     });
     // Gears and weight are Toyota's own; fifth and sixth run on a final drive of their own.
@@ -300,7 +300,7 @@ static std::vector<EngineSpec> makeEngines() {
         vee(s, 90, Numbering::Alternate); fires(s, {1, 8, 4, 3, 6, 5, 7, 2}, {0.75, 0.76, 0.85, 0.70, 0.72, 0.78, 0.88, 0.80});
         s.liters = 6.6; s.boreStroke = 1.10; s.compression = 8.8; s.idle = 950; s.redline = 7200; s.inertia = 0.58; cams(s, 108, 392, 328, 604); s.burnVar = 0.09;
         s.headerDia = 0.052; s.line.fixed = true; s.exhaust = {{0.45, 0.089, 12000, 0.99, 0, Part::Collector}, {0.35, 0.089, 12000, 0.99, 0, Part::Tip}};
-        s.steep = 1.25; s.exNoise = 1.3; s.crackle = 0.3; s.popWindow = 1.5; s.carburetor = true; s.sparkCut = true; s.blown = Blown::Roots; s.boostBar = 0.8; s.rotors = {Rotors::Roots, 1.15, 6, {{1, 0.65, 0.45, 0.32, 0.22, 0.15, 0.10, 0.07, 0}}, 0.30, 44, 0.16, false}; s.whistle = 1.3; s.inLevel = 0.5; s.bare = 1; car(s, 1450, 1.1, 0.16, 1.3); gears(s, 2.28, 4.56, {2.2, 1.64, 1.27, 1});
+        s.steep = 1.25; s.exNoise = 1.3; s.crackle = 0.3; s.popWindow = 1.5; s.carburetor = true; s.sparkCut = true; s.blown = Blown::Roots; s.boostBar = 0.8; s.rotors = {Rotors::Roots, 1.15, 6, {{1, 0.65, 0.45, 0.32, 0.22, 0.15, 0.10, 0.07, 0}}, 0.30, 44, 0.16}; s.rotors.bypass = false; s.whistle = 1.3; s.inLevel = 0.5; s.bare = 1; car(s, 1450, 1.1, 0.16, 1.3); gears(s, 2.28, 4.56, {2.2, 1.64, 1.27, 1});
     });
     add("c63-amg", "V8", "Mercedes C63 AMG", "Mercedes-Benz C 63 AMG (W204)", "M156 6.2", "2007-2015", "6.2 naturally aspirated V8",
         "A cross-plane V8 that revs like a race engine. Deep at idle, thunder at 7,000, with snaps on the way down.", [](EngineSpec& s) {
@@ -410,7 +410,7 @@ static std::vector<EngineSpec> makeEngines() {
         fires(s, {1, 5, 2, 6, 3, 7, 4, 8}, {0.30, 0.24, 0.20, 0.17, 0.18, 0.21, 0.25, 0.31});
         s.liters = 2.262; s.boreStroke = 0.6; s.compression = 6.5; s.idle = 850; s.redline = 5500; s.inertia = 0.26; s.breath = 0.95; cams(s, 118, 384, 340, 592); s.burnVar = 0.07; s.rodRatio = 1.9;
         s.headerDia = 0.036; s.line.fixed = true; s.exhaust = {{0.45, 0.054, 13000, 0.985, 0, Part::Collector}, {2.05, 0.056, 13000, 0.985}, {0.18, 0.058, 13000, 0.99, 0, Part::Tip}};
-        s.steep = 1.2; s.exNoise = 0.6; s.airHz = 4500; s.crackle = 0.25; s.popWindow = 1.5; s.carburetor = true; s.blown = Blown::Roots; s.boostBar = 0.65; s.rotors = {Rotors::Roots, 1.0, 6, {{1, 0.55, 0.40, 0.28, 0.16, 0.10, 0.06, 0, 0}}, 0.22, 36, 0.20, false}; s.whistle = 0.9;
+        s.steep = 1.2; s.exNoise = 0.6; s.airHz = 4500; s.crackle = 0.25; s.popWindow = 1.5; s.carburetor = true; s.blown = Blown::Roots; s.boostBar = 0.65; s.rotors = {Rotors::Roots, 1.0, 6, {{1, 0.55, 0.40, 0.28, 0.16, 0.10, 0.06, 0, 0}}, 0.22, 36, 0.20}; s.rotors.bypass = false; s.whistle = 0.9;
         s.inLevel = 0.42; s.mechLevel = 0.30; s.gearWhine = 0.5; car(s, 830, 0.78, 0.35, 0.65); topSpeeds(s, {76, 106, 147, 197}); s.squeal = 0.4; s.block = {{700, 1600, 3200}}; s.pedalTime = 0.2;
     });
     add("brm-v16", "Racing", "BRM V16", "BRM Type 15 V16", "1.5 V16 supercharged", "1950-1955", "1.5 V16, 12,000 rpm",
@@ -431,7 +431,7 @@ static std::vector<EngineSpec> makeEngines() {
         for (size_t i = 0; i < s.cyl.size(); ++i) s.cyl[i].bank = s.order[i] - 1;
         s.liters = 8.19; s.boreStroke = 0.93; s.compression = 6.5; s.idle = 2300; s.redline = 8400; s.inertia = 0.75; s.breath = 1.15; cams(s, 108, 396, 326, 608); s.burnVar = 0.12; s.burnDur = 78; s.friction = 1.4;
         s.headerDia = 0.068; s.line.fixed = true; s.exhaust = {{0.34, 0.070, 14000, 0.99, 0, Part::Tip}};
-        s.steep = 1.5; s.exNoise = 0.8; s.crackle = 0.4; s.popWindow = 1.5; s.carburetor = true; s.sparkCut = true; s.blown = Blown::Roots; s.boostBar = 3.6; s.rotors = {Rotors::Roots, 1.5, 6, {{1, 0.55, 0.45, 0.30, 0.20, 0.12, 0.08, 0.05, 0}}, 0.22, 48, 0.14, false}; s.whistle = 1.2;
+        s.steep = 1.5; s.exNoise = 0.8; s.crackle = 0.4; s.popWindow = 1.5; s.carburetor = true; s.sparkCut = true; s.blown = Blown::Roots; s.boostBar = 3.6; s.rotors = {Rotors::Roots, 1.5, 6, {{1, 0.55, 0.45, 0.30, 0.20, 0.12, 0.08, 0.05, 0}}, 0.22, 48, 0.14}; s.rotors.bypass = false; s.whistle = 1.2;
         s.inLevel = 0.45; s.bare = 1; car(s, 1060, 1.5, 0.1, 5.4); s.rolling = 0.02; gears(s, 3.45, 3.2, {1}); s.squeal = 0.3; s.pedalTime = 0.1;
     });
     // Bore, stroke, revs and race power of the car that won the 1983 title. Boost in the race and the speed in each gear are estimates.
@@ -490,7 +490,7 @@ static std::vector<EngineSpec> makeEngines() {
         s.hp = 309;
         s.diesel = true; vee(s, 90, Numbering::Split); fires(s, {1, 6, 5, 10, 2, 7, 3, 8, 4, 9}, {0.23, 0.20, 0.18, 0.21, 0.24, 0.23, 0.19, 0.17, 0.20, 0.23});
         s.liters = 4.921; s.boreStroke = 0.848; s.compression = 18; s.idle = 650; s.redline = 4500; s.inertia = 0.62; s.breath = 0.62; cams(s, 128, 372, 348, 578); s.burnVar = 0.045;
-        s.headerDia = 0.038; s.line.dia = 0.058; s.line.tip = 0.075; s.line.cross = 0; s.line.quiet = 0.55; s.steep = 1.15; s.exLevel = 1.45; turbo(s, 1.4, 0.9, Valve::None, 0.9); s.turbos = 2;
+        s.headerDia = 0.038; s.line.dia = 0.058; s.line.tip = 0.075; s.line.cross = 0; s.line.quiet = 0.55; s.steep = 1.15; s.exLevel = 1.45; s.vanes = true; turbo(s, 1.4, 0.9, Valve::None, 0.9); s.turbos = 2;
         s.inLevel = 0.34; s.mechLevel = 0.30; s.plain = true; s.pumpInjector = true; car(s, 2744, 1.12, 0.2, 1.0); gears(s, 2.26, 3.27, {4.15, 2.37, 1.56, 1.16, 0.86, 0.69}); s.block = {{620, 1450, 2900}};
     });
 
@@ -729,7 +729,7 @@ static std::vector<EngineSpec> makeEngines() {
         s.hp = 318;
         s.kind = Kind::TwoStroke; s.uniflow = true; s.diesel = true; vee(s, 63.5, Numbering::Split); fires(s, {1, 7, 3, 8, 4, 6, 2, 5}, {0.22, 0.17, 0.17, 0.22}, {26.5, 63.5, 26.5, 63.5, 26.5, 63.5, 26.5, 63.5}, false, 360);
         s.liters = 9.3; s.boreStroke = 0.85; s.compression = 18.7; s.rodRatio = 2.0; s.idle = 520; s.redline = 2250; s.inertia = 5.5; s.evo = 98; s.evc = 236; s.ivo = 132; s.ivc = 228; s.burnVar = 0.05; s.friction = 1.2;
-        s.headerDia = 0.055; s.line.dia = 0.108; s.line.tip = 0.127; s.line.cats = false; s.line.resonator = false; s.line.quiet = 0.52; s.steep = 1.25; s.plenum = 9; s.runnerLen = 0.08; s.blown = Blown::Roots; s.boostBar = 0.3; s.rotors = {Rotors::Roots, 2.05, 6, {{1, 0.45, 0.30, 0.20, 0.10, 0.06, 0, 0, 0}}, 0.12, 40, 0.10, false}; s.whistle = 1.2;
+        s.headerDia = 0.055; s.line.dia = 0.108; s.line.tip = 0.127; s.line.cats = false; s.line.resonator = false; s.line.quiet = 0.52; s.steep = 1.25; s.plenum = 9; s.runnerLen = 0.08; s.blown = Blown::Roots; s.boostBar = 0.3; s.rotors = {Rotors::Roots, 2.05, 6, {{1, 0.45, 0.30, 0.20, 0.10, 0.06, 0, 0, 0}}, 0.12, 40, 0.10}; s.rotors.bypass = false; s.whistle = 1.2;
         s.inLevel = 0.42; s.mechLevel = 0.55; car(s, 15000, 7, 0.45, 0.4); topSpeeds(s, {9, 12, 16, 22, 29, 38, 50, 66, 86, 110}); s.squeal = 0.6; s.block = {{640, 1480, 2800}}; s.pedalTime = 0.25;
     });
     // Bore, stroke, speed and flywheels as listed for the 1909 Type T, one of the few that stood upright.

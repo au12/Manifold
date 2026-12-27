@@ -34,18 +34,20 @@ public:
 
     static int chapter(int page) { return page <= Idle ? 0 : page <= Exhaust ? 1 : page <= Live ? 2 : page <= Bypass && page >= Blower ? 4 : 3; }
     static int first(int chapter) { const int at[] = {Title, Intake, Pipe, Turbo, Blower, PAGES}; return at[std::max(0, std::min(CHAPTERS, chapter))]; }
-    // Follows this engine, or Adam's CC where the drawing has no cylinder to show: a rotor, a two-stroke, a diesel.
-    static int follows(int engine) { const EngineSpec& s = garage()[engine]; if (s.kind == Kind::FourStroke && !s.diesel && !s.flap && s.layout != Layout::Radial && s.cyl.size() > 1) return engine; for (size_t i = 0; i < garage().size(); ++i) if (garage()[i].id == "vw-cc") return static_cast<int>(i); return 0; }
+    // Which engines a page can be about. A rotor has no strokes to follow this way yet, and a whoopee cushion has none at all. The pages about boost are for those that have that kind.
+    static bool offers(int engine, int page) { const EngineSpec& s = garage()[engine]; return s.kind != Kind::Rotary && !s.flap && (page < Turbo || s.blown == (page < Blower ? Blown::Turbo : Blown::Roots)); }
+    // The engine somebody chose: one for the first three chapters, one for the turbo and one for the supercharger. -1: none yet.
+    static inline int picks[3]{-1, -1, -1};
+    static void pick(int engine, int page) { if (engine >= 0 && engine < static_cast<int>(garage().size()) && offers(engine, page)) picks[page < Turbo ? 0 : page < Blower ? 1 : 2] = engine; }
     // Has this engine a muffler that can come off?
     static bool muffled(int engine) { const EngineSpec& s = garage()[engine]; if (!s.line.fixed) return true; for (const PipeSpec& p : s.exhaust) if (p.part == Part::Muffler) return true; return false; }
-    // The engine a page is about: that one, or for boost one that has it. The supercharger is always the Mini's, because it is one of those whose rotors look as they are drawn here.
-    static int shows(int engine, int page) {
+    // The engine a page is about: the one chosen for it, or the one from the first chapters if it has what the page is about. Until somebody chooses, that is Adam's choice: a Golf GTI, and for the supercharger a Mini.
+    static int shows(int page) {
         const auto named = [](const char* id) { for (size_t i = 0; i < garage().size(); ++i) if (garage()[i].id == id) return static_cast<int>(i); return 0; };
-        if (page >= Blower) return named("mini-r53");
-        if (page >= Turbo) { const EngineSpec& s = garage()[engine]; return follows(engine) == engine && s.blown == Blown::Turbo && s.bov != Valve::None ? engine : named("vw-cc"); }
-        return follows(engine);
+        const int own = picks[page < Turbo ? 0 : page < Blower ? 1 : 2]; if (own >= 0) return own;
+        return picks[0] >= 0 && offers(picks[0], page) ? picks[0] : named(page < Blower ? "golf-gti" : "mini-r53");
     }
-    static Switch switches(int engine, int page) { return page == Live ? muffled(engine) ? NoMuffler : None : page == Spool || page == Whine || page == Bypass ? Alone : page == Lift ? OtherValve : None; }
+    static Switch switches(int engine, int page) { return page == Live ? muffled(engine) ? NoMuffler : None : page == Spool || page == Whine || page == Bypass ? Alone : page == Lift && garage()[engine].bov != Valve::None ? OtherValve : None; }
     static Slide  slides(int page) { return page == Note || page == Whine ? Clock : page == Turbo || page == Blower ? Apart : Still; }
     // Is only the turbo or the supercharger to be heard? Two pages begin that way.
     static bool alone(int page, bool switched) { return page == Spool || page == Whine ? !switched : page == Bypass && switched; }
@@ -92,7 +94,7 @@ public:
         if (!news.empty()) { follow(dt); count1(); if (page >= Turbo) remember(dt); }
         const double low = foot1(); const double all[STEPS] = {warm > 0 ? 1 : pace, warm > 0 ? page >= Turbo ? steadyRpm(page) : slow() : hold, page <= Title ? 1.0 : 0.0, page >= Turbo ? warm > 0 && page != Spool ? 1 : gasNow : (warm > 0 ? slow() : hold) > 0 || (pedal(page) && foot > 0.02) ? 1.0 : 0.0,
             look(), slid, pauses(page) ? done : -1, 0, 20 * U, w, h - (20 + low) * U}; std::copy(all, all + STEPS, told);
-        film = shots::shot(page, shown, slid, switched, spec()); if (spec().kind == Kind::FourStroke && !news.empty()) film.v[shots::Shot::AFTER] = after; if (!news.empty()) film.v[shots::Shot::FLAP] = 1 - clampd(forced(5), 0, 1);
+        film = shots::shot(page, shown, slid, switched, spec()); if (!news.empty()) film.v[shots::Shot::AFTER] = after / by(); if (!news.empty()) film.v[shots::Shot::FLAP] = 1 - clampd(forced(5), 0, 1);
     }
     shots::Shot film;                                                 // what the camera does on this page now
 
@@ -104,21 +106,72 @@ public:
         switch (page) {
             case Title: case Idle: output(x, y, w, h, page == Title ? "" : "the sound you hear, last second"); break;
             case Pipe: pipe(x, y, w, h); break;
-            case Note: { const double hz = now[2] / 120 * count * now[24]; const double top0 = value(x, y, w, hz < 9.95 ? fixed(hz, 1) : fixed(hz, 0), "combustions a second", hz < 12 ? "single pulses" : hz < 24 ? "blending together" : "one note"); output(x, y + top0, w, h - top0, ""); break; }
+            case Note: { const double hz = now[2] / 120 * by() * count * now[24]; const double top0 = value(x, y, w, hz < 9.95 ? fixed(hz, 1) : fixed(hz, 0), "combustions a second", hz < 12 ? "single pulses" : hz < 24 ? "blending together" : "one note"); output(x, y + top0, w, h - top0, ""); break; }
             case Live: output(x, y, w, h, "the sound you hear, last second"); break;
             case Air: { const double top0 = value(x, y, w, pressure(now[19]), "of boost", burns > 0.5 ? "" : "off the gas"); trail(x, y + top0, w, h - top0, &Then::boost, most1()); break; }
             case Spool: { const double top0 = value(x, y, w, fixed(std::round(forced(1) * 60 / 1000) * 1000, 0), "rpm of the turbo", ""); for (const Then& q : past) topTurns = std::max(topTurns, q.turns * 1.05); trail(x, y + top0, w, h - top0, &Then::turns, std::max(1.0, topTurns)); break; }
-            case Lift: { const double top0 = value(x, y, w, pressure(now[19]), "of boost before the throttle", let > 0.05 ? "valve open" : ""); trail(x, y + top0, w, h - top0, &Then::boost, most1()); break; }
-            case Whine: { const double hz = (now[24] < 0.999 ? forced(1) * now[24] : std::round(forced(1))) * spec().rotors.pockets; const double top0 = value(x, y, w, hz < 9.95 ? fixed(hz, 1) : fixed(hz, 0), "pulses a second", hz < 20 ? "single pulses" : "the whine"); output(x, y + top0, w, h - top0, ""); break; }
-            case Bypass: { most2 = shown < 1.5 && !past.empty() ? past.back().loud : std::max(most2, forced(7)); const double top0 = value(x, y, w, fixed(100 * clampd(forced(7) / std::max(1e-3, most2), 0, 1), 0) + "%", "loudness of the supercharger", forced(5) < 0.5 ? "bypass open" : ""); trail(x, y + top0, w, h - top0, &Then::loud, std::max(1e-3, most2) * 1.1); break; }
+            case Lift: { const double top0 = value(x, y, w, pressure(now[19]), spec().diesel ? "of boost" : "of boost before the throttle", let > 0.05 ? "valve open" : ""); trail(x, y + top0, w, h - top0, &Then::boost, most1()); break; }
+            case Whine: { const double hz = (now[24] < 0.999 ? forced(1) * now[24] : std::round(forced(1))) * spec().rotors.pockets; const double top0 = value(x, y, w, hz < 9.95 ? fixed(hz, 1) : fixed(hz, 0), spec().rotors.type == Rotors::Wheel ? "blades a second" : "pulses a second", hz < 20 ? "one by one" : "the whine"); output(x, y + top0, w, h - top0, ""); break; }
+            case Bypass: { most2 = shown < 1.5 && !past.empty() ? past.back().loud : std::max(most2, forced(7)); const double top0 = value(x, y, w, fixed(100 * clampd(forced(7) / std::max(1e-3, most2), 0, 1), 0) + "%", "loudness of the supercharger", spec().rotors.bypass && forced(5) < 0.5 ? spec().bov == Valve::None ? "bypass open" : "off the gas" : ""); trail(x, y + top0, w, h - top0, &Then::loud, std::max(1e-3, most2) * 1.1); break; }
             case Turbo: value(x, y, w, fixed(std::round(forced(1) * 60 / 1000) * 1000, 0), "rpm of both wheels", ""); break;
-            case Blower: value(x, y, w, fixed(std::max(1.0, forced(8)), 2), "rotor turns per crankshaft turn", ""); break;
+            case Blower: value(x, y, w, fixed(std::max(1.0, forced(8)), 2), spec().rotors.type == Rotors::Wheel ? "wheel turns per crankshaft turn" : "rotor turns per crankshaft turn", ""); break;
             default: stroke(x, y, w, h); break;
         }
     }
 
+    struct Words { const char *head, *text, *terms, *seen; };
+    // What is different in a diesel, a two-stroke, and in every other kind of turbo and supercharger. Where nothing is said here, the words in say() are true for all.
+    static void vary(const EngineSpec& s, int page, Words& w) {
+        const bool two = s.kind == Kind::TwoStroke, ports = two && !s.uniflow; const Rotors& q = s.rotors; bool chamber = false; for (const PipeSpec& p : s.exhaust) chamber = chamber || (ports && p.part == Part::Chamber);
+        switch (page) {
+            case Intake:
+                if (ports) w = {"Scavenging", "The piston uncovers the [transfer ports]. The fresh charge, squeezed in the crankcase below it, streams up into the cylinder and drives out what is left of the exhaust. A two-stroke does this on every turn.", "transfer ports|Openings in the cylinder wall, fed from the crankcase. The piston itself opens and shuts them, so this engine needs no valves in its head.", "One cylinder, cut open. Blue air streams in through the wall while the piston is at the bottom."};
+                else if (two) w = {"Scavenging", "The piston uncovers [intake ports] at the foot of the cylinder. The supercharger blows air in through them, and it sweeps the burned gas up and out past the exhaust valves in the head.", "intake ports|Openings all around the cylinder wall that the piston opens and shuts. Air comes in at the bottom and gas leaves at the top: uniflow scavenging.", "One cylinder, cut open. Blue air streams in at the foot of the cylinder while the piston is at the bottom."};
+                else if (s.diesel) { w.text = "The intake valve opens and the piston falls, drawing in a fresh [charge]. In a diesel that is air alone: the fuel comes later. What you hear is the same engine, slowed down along with the picture."; w.terms = "charge|What a cylinder takes in for one combustion. In a diesel that is always as much air as fits, and the amount of fuel sets the power."; }
+                else if (s.direct) w.text = "The intake valve opens and the piston falls, drawing in fresh air. An injector sprays fuel straight into the cylinder, and together they are the [charge]. What you hear is the same engine, slowed down along with the picture.";
+                break;
+            case Compression:
+                if (s.diesel) { w.text = "The cylinder is sealed, and the rising piston squeezes the air into the small space above it: %1 to 1 in this engine, its [compression ratio]. That heats the air past %2, hot enough to light diesel fuel without a spark."; w.seen = "The piston rises and the blue air grows dense."; }
+                else if (ports) w.text = "The ports are covered again, and the rising piston squeezes the charge into the small space above it. The [compression ratio] is %1 to 1 in this engine. That alone heats the charge past %2, before there is any fire.";
+                break;
+            case Combustion:
+                if (s.diesel) w = {"Combustion", "Just before [top dead center], the injector sprays fuel into the hot air, and it lights by itself: [compression ignition]. The first of it burns almost at once, which is the diesel clatter. Then the gas drives the piston down.", "top dead center|The highest point of the piston's travel. The spray starts a little before it, because the fuel needs a moment to mix and catch fire.\ncompression ignition|Fuel that is lit by the heat of squeezed air. A gasoline engine must avoid it, and calls it knock. A diesel runs on it.", "Fuel is sprayed in and catches fire, and the piston is driven down."};
+                else if (two) w.text = "The spark plug fires just before [top dead center]. A flame front sweeps through the charge, the pressure soars, and the piston is driven down. A two-stroke has a power stroke on every turn of the crank.";
+                break;
+            case Exhaust:
+                if (ports) w = {"Exhaust", "The falling piston uncovers the [exhaust port] while there is still pressure in the cylinder, and the gas bursts out: the [blowdown]. It sends a pressure pulse down the pipe, and that pulse is where the sound begins.", "exhaust port|An opening in the cylinder wall, a little higher than the transfer ports, so the burned gas gets out before the fresh charge comes in.\nblowdown|The first rush of exhaust, driven by the pressure left over from combustion. The fresh charge then pushes out the rest.", "Glowing gas rushes out through the wall of the cylinder."};
+                else if (two) w.terms = "blowdown|The first rush of exhaust, driven by the pressure left over from combustion. The air from the supercharger then sweeps out the rest.";
+                break;
+            case Pipe: if (chamber) { w.text = "The pulse runs into the [expansion chamber], and its cones send part of it back. If it returns just in time, it pushes escaping charge back into the cylinder. The revs at which that works are the [powerband]."; w.terms = "expansion chamber|The fat part of a two-stroke's exhaust. Its widening and narrowing cones turn one pulse into a pull and then a push, at the right moment.\npowerband|The range of engine speed that gives the most power. In a two-stroke it is narrow, because one length of pipe fits only one speed."; } break;
+            case Note: if (0.9 * s.redline / 120 * static_cast<double>(s.cyl.size()) < 12) w.text = "Each combustion sends one pulse. This engine turns so slowly that you can count them even in real time. In a faster one they crowd together until your ear hears a single note: the [firing frequency]."; break;
+            case Turbo: if (s.turbos > 1) w.text = s.turbos > 2 ? "Two wheels share one shaft. Exhaust gas spins the [turbine], the shaft turns the [compressor], and the compressor packs more air into the engine. This one has four of them." : "Two wheels share one shaft. Exhaust gas spins the [turbine], the shaft turns the [compressor], and the compressor packs more air into the engine. This one has two of them."; break;
+            case Air: if (s.diesel) w.terms = "boost|How far the intake pressure is above the air outside. At %3 of boost, the engine breathes about twice the air.\nintercooler|A radiator for the intake air. Cooler air is denser, and it keeps the pistons and the turbine from getting too hot."; break;
+            case Spool: if (s.vanes) { w.text = "This is the turbo alone. No wheel is perfectly balanced, so it whistles once per turn, over the rush of the air. Getting up to speed takes a moment, the [turbo lag]. Then its [variable vanes] open and hold the boost."; w.terms = "turbo lag|The wait between stepping on the gas and full boost, while the exhaust brings the wheels up to speed.\nvariable vanes|A ring of vanes around the turbine. Nearly shut, they speed up a thin stream of exhaust; opened, they let a strong one pass."; } break;
+            case Lift:
+                if (s.diesel) { w = {"Lift off the gas", "A diesel has no [throttle] to slam shut. Lift, and only the fuel stops. The boost is never trapped: it flows on through the engine and fades as the turbo slows down. No valve, no pshh, only a falling whistle.", "throttle|The flap that governs a gasoline engine by letting in less air. A diesel breathes freely at all times, and the amount of fuel sets the power.", "The pipe from the compressor to the engine, with no throttle in it."}; }
+                else if (s.bov == Valve::None) w = {"Lift off the gas", "The throttle shuts, but there is no pshh. This Formula 1 engine has a motor-generator on the shaft of its turbo, the [MGU-H]. It can brake the wheels and turn their speed into electricity, so the boost needs no way out.", "MGU-H|Motor generator unit, heat. Formula 1 used it from 2014 to 2025. It also spins the turbo up before the exhaust can, which gets rid of the lag.", "The pipe from the compressor to the throttle."};
+                else if (s.vents) { w.text = "The throttle shuts, but the turbo spins on, and its boost has nowhere to go. A [blow-off valve] lets it out: pshh. Let that valve chatter, and you hear [flutter]."; w.terms = "blow-off valve|It vents the trapped boost to the open air, for all to hear. A diverter valve does the same job but sends it back to the intake, which is quieter.\nflutter|With a spring that barely holds the boost, the valve opens and shuts again and again as the pressure falls."; }
+                break;
+            case Blower:
+                if (s.uniflow) w.text = "Without its supercharger, a two-stroke diesel could not breathe at all. This is a [Roots] type: two rotors carry air around inside the housing, driven by gears from the crankshaft. The power that takes is the [parasitic loss].";
+                else if (q.type == Rotors::Screw) { w.text = "It does a turbo's job, but %5 from the crankshaft. This is a [twin-screw] type: two rotors turn into each other like screws and squeeze the air between them. There is no lag, but there is [parasitic loss]."; w.terms = "twin-screw|Each pocket of air moves along the rotors and shrinks on the way. The air is compressed inside, which heats it less than a Roots type does.\nparasitic loss|Power the engine spends on driving what is attached to it. At full boost, a supercharger takes back a good share of the power it adds."; }
+                else if (q.type == Rotors::Wheel) w = {"Inside a supercharger", "It does a turbo's job, but %5 from the crankshaft. This is a [centrifugal] type: one wheel, like the compressor of a turbo, flings the air outward. There is no turbo lag, but there is [parasitic loss].", "centrifugal|Its wheel turns many times faster than the engine. Twice the speed makes about four times the pressure, so most of the boost comes at high revs.\nparasitic loss|Power the engine spends on driving what is attached to it. At full boost, a supercharger takes back a good share of the power it adds.", "A centrifugal supercharger: a wheel with blades in a snail-shaped housing."};
+                break;
+            case Whine:
+                if (q.type == Rotors::Screw) w.text = "Each pocket of air opens to the engine side with a jolt, because the pressure in it is never quite the same as there: one pulse, %4 per turn. Slide the clock up, and they become the whine, at the [lobe-pass frequency].";
+                else if (q.type == Rotors::Wheel) w = {"Why it whines", "Each blade that passes the outlet gives the air a push, and there are %4 of them. Slide the clock up, and the pushes become a whine, at the [blade-pass frequency].", "blade-pass frequency|Pushes per second: the speed of the wheel times its blades. Gears tie the wheel to the crankshaft, so the pitch follows the engine exactly.", "The wheel of the supercharger, seen from the side the air comes from."};
+                break;
+            case Bypass:
+                if (s.uniflow) w = {"It never hushes", "This engine has no throttle, and it needs the [scavenging air] on every turn, with your foot down or not. So the rotors always work, and the whine never goes away: lifting only softens it, and it falls as the engine slows down.", "scavenging air|The air that sweeps the burned gas out of a two-stroke. An engine without an exhaust stroke depends on it.", "The supercharger, which works all the time."};
+                else if (q.type == Rotors::Wheel && s.bov != Valve::None) w = {"Lift, and it chirps", "Gears keep the wheel spinning, but the throttle is shut, and the boost has nowhere to go. A [blow-off valve] lets it out in quick puffs: that is the chirp. With no air to push, the whine fades.", "blow-off valve|A valve between the supercharger and the throttle. It opens when you lift, and vents the pressure that would otherwise be trapped.", "The supercharger and the valve that lets its pressure out."};
+                else if (q.type == Rotors::Wheel) w = {"Lift, and it hushes", "Gears keep the wheel spinning as long as the engine turns. But with the [throttle] shut there is hardly any air for it to push. The boost is gone, and the whine fades with it.", "throttle|The flap that sets how much air the engine gets, and with it the power. Your foot moves it.", "The supercharger, with its wheel still turning."};
+                else if (!q.bypass) w = {"Lift, and it hushes", "The rotors stop only when the engine does. But here the air passes the throttle first: a [draw-through] layout. Off the gas, the pockets come around almost empty. With no boost to burst back into them, the whine fades.", "draw-through|The throttle sits ahead of the supercharger, so shutting it starves the rotors. There is no boost to get rid of, and no bypass valve is needed.", "The supercharger, with the throttle at its inlet."};
+                break;
+            default: break;
+        }
+    }
+
     static std::string say(int engine, int page, int what) {
-        struct Words { const char *head, *text, *terms, *seen; };
         static const Words all[PAGES] = {
             {"No recordings.\nJust physics.", "Nothing here was recorded. Manifold simulates the gas dynamics of a running engine, in 96,000 steps a second, and the sound is what comes out of its pipes.", "", "An engine flies together out of its parts."},
             {"You are hearing math", "Your device computes this sound as you listen, from the pressure, temperature and flow in every cylinder and pipe. Step on the gas, and it answers. Then slow it down and look inside.", "", "The engine is running."},
@@ -133,16 +186,18 @@ public:
             {"More air, more power", "The compressor lifts the intake pressure above that of the air around you: [boost]. Squeezing heats the air, so an [intercooler] cools it on the way. Denser air can burn more fuel, and that makes more power.", "boost|How far the intake pressure is above the air outside. At %3 of boost, the engine breathes about twice the air.\nintercooler|A radiator for the intake air. Cooler air is denser, and it helps to keep the charge from igniting too early, which is knock.", "Blue air runs through the compressor to the engine, and hot exhaust through the turbine to the tailpipe."},
             {"Why it whistles", "This is the turbo alone. No wheel is perfectly balanced, so it whistles once per turn, over the rush of the air. Getting up to speed takes a moment, the [turbo lag]. Then the [wastegate] opens and holds the boost.", "turbo lag|The wait between stepping on the gas and full boost, while the exhaust brings the wheels up to speed.\nwastegate|A valve that lets exhaust bypass the turbine once the boost is where it should be. Without it, the turbo would keep speeding up.", "A look into the mouth of the compressor, where its wheel spins."},
             {"Lift off the gas", "The throttle shuts, but the turbo spins on, and its boost has nowhere to go. A [diverter valve] lets it out: pshh. Let that valve chatter, and you hear [flutter].", "diverter valve|It sends the trapped boost back to the intake. A blow-off valve does the same job but vents it to the open air, which is louder.\nflutter|With a spring that barely holds the boost, the valve opens and shuts again and again as the pressure falls.", "The pipe from the compressor to the throttle, with the valve that lets the pressure out."},
-            {"Inside a supercharger", "It does a turbo's job, but a belt from the crankshaft drives it. This is a [Roots] type: two rotors carry air around inside the housing. With no exhaust to wait for there is no lag, but there is [parasitic loss].", "Roots|Its rotors carry air in pockets and don't squeeze it. The pressure builds past the outlet, because they deliver more than the engine can swallow.\nparasitic loss|Power the engine spends on driving what is attached to it. At full boost, a supercharger takes back a good share of the power it adds.", "A supercharger comes apart: pulley and belt, gears, two twisted rotors, housing and bypass."},
-            {"Why it whines", "As each pocket of air opens to the engine side, the boost there bursts back into it: one pulse, %4 per turn. Slide the clock up, and the pulses become the whine, at the [lobe-pass frequency].", "lobe-pass frequency|Pulses per second: the speed of the rotors times the pockets in each turn. A belt drives them, so the pitch follows the engine exactly.", "The ends of the two rotors, as their lobes turn into each other."},
-            {"Lift, and it hushes", "The belt never stops, so the rotors don't either. But off the gas, vacuum opens a [bypass valve], and the air just circulates. With no boost to burst back into the pockets, the whine fades.", "bypass valve|A flap between the outlet and the inlet of the supercharger. Open, it lets the pressure go, and the rotors turn almost for free.", "The supercharger and the pipe that leads around it."}};
+            {"Inside a supercharger", "It does a turbo's job, but %5 from the crankshaft. This is a [Roots] type: two rotors carry air around inside the housing. With no exhaust to wait for there is no lag, but there is [parasitic loss].", "Roots|Its rotors carry air in pockets and don't squeeze it. The pressure builds past the outlet, because they deliver more than the engine can swallow.\nparasitic loss|Power the engine spends on driving what is attached to it. At full boost, a supercharger takes back a good share of the power it adds.", "A supercharger comes apart: its drive, the timing gears, two rotors and the housing."},
+            {"Why it whines", "As each pocket of air opens to the engine side, the boost there bursts back into it: one pulse, %4 per turn. Slide the clock up, and the pulses become the whine, at the [lobe-pass frequency].", "lobe-pass frequency|Pulses per second: the speed of the rotors times the pockets in each turn. The crankshaft drives them, so the pitch follows the engine exactly.", "The ends of the two rotors, as their lobes turn into each other."},
+            {"Lift, and it hushes", "The rotors stop only when the engine does. But off the gas, vacuum opens a [bypass valve], and the air just circulates. With no boost to burst back into the pockets, the whine fades.", "bypass valve|A flap between the outlet and the inlet of the supercharger. Open, it lets the pressure go, and the rotors turn almost for free.", "The supercharger and the pipe that leads around it."}};
         static const char* const chapters[] = {"Start", "Four strokes", "The note", "Turbo", "Supercharger"};
         if (page < 0 || page >= PAGES) return "";
-        const EngineSpec& s = garage()[engine]; const Words& w = all[page]; const int c = chapter(page), from = first(c);
-        const auto fill = [&](std::string t) { const std::string with[] = {fixed(s.compression, s.compression == std::floor(s.compression) ? 0 : 1), us ? "570\xC2\xA0\xC2\xB0" "F" : "300\xC2\xA0\xC2\xB0" "C", us ? "14.7 psi" : "1 bar", std::to_string(s.rotors.pockets)}; for (size_t i = 0; i < 4; ++i) { const size_t at0 = t.find("%" + std::to_string(i + 1)); if (at0 != std::string::npos) t.replace(at0, 2, with[i]); } return t; };
+        const EngineSpec& s = garage()[engine]; const int c = chapter(page), from = first(c); Words w = all[page]; vary(s, page, w); const bool two = s.kind == Kind::TwoStroke;
+        // How hot the squeezed charge gets, rounded down to something that is easy to read.
+        const double hot1 = 330 * std::pow(s.compression, 0.31) - 273, warm1 = us ? std::floor((hot1 * 1.8 + 32) / 100) * 100 : std::floor(hot1 / 50) * 50;
+        const auto fill = [&](std::string t) { const std::string with[] = {fixed(s.compression, s.compression == std::floor(s.compression) ? 0 : 1), fixed(warm1, 0) + (us ? "\xC2\xA0\xC2\xB0" "F" : "\xC2\xA0\xC2\xB0" "C"), us ? "14.7 psi" : "1 bar", std::to_string(s.rotors.pockets), s.geared || s.rotors.type == Rotors::Wheel ? "it is driven by gears" : "it is driven by a belt"}; for (size_t i = 0; i < 5; ++i) { const size_t at0 = t.find("%" + std::to_string(i + 1)); if (at0 != std::string::npos) t.replace(at0, 2, with[i]); } return t; };
         switch (what) {
-            case Head: return w.head; case Text: return fill(w.text); case Terms: return fill(w.terms); case Seen: return w.seen; case Chapter: return chapters[c];
-            case Small: return page <= Idle ? "" : c == 1 ? "Stroke " + std::to_string(page - Title - 1) + " of 4" : std::string(chapters[c]) + " " + std::to_string(page - from + 1) + " of " + std::to_string(first(c + 1) - from) + (page >= Turbo ? " \xC2\xB7 " + s.name : "");       // empty: the app puts the engine's name there
+            case Head: return w.head; case Text: return fill(w.text); case Terms: return fill(w.terms); case Seen: return w.seen; case Chapter: return c == 1 && two ? "Two strokes" : chapters[c];
+            case Small: return page <= Idle ? chapters[0] : c == 1 ? (two ? "Step " : "Stroke ") + std::to_string(page - Title - 1) + " of 4" : std::string(chapters[c]) + " " + std::to_string(page - from + 1) + " of " + std::to_string(first(c + 1) - from);
             case Button: return page == Title ? "Start the engine" : page == Idle ? "Slow it down" : page == Live ? "Next: turbos" : page == Bypass ? "Start driving" : "Next";
             case Other: return page == Live ? "Hold the gas. More air and fuel burn, the pressure rises, the engine speeds up, and the sound follows. All of it is worked out as you listen." : "";      // with nothing to take off
             case Leave: return page == Live || (page >= Turbo && page < Bypass) ? "Start driving" : "";
@@ -158,6 +213,7 @@ private:
     std::unique_ptr<Host> own; std::vector<std::array<float, N>> news; float mail[N]{}; std::array<float, N> now{};
     int which = 0, page = -1, count = 4, rounds = 0; double W = 0, H = 0, U = 1, time = 0, beat = 0, since = 0, shown = 0, fed = 0, rest = 0, at = 0, after = 0, was = 0, moved = 0, warm = 0, pace = 1, held = 1, hold = 0, load = 0, near = 1, full = 60, tall = 0, hand = -1, slid = 0, done = 0, clock = 0, peakP = 0, lead = 0; bool frozen = false;      // since: seconds on this page, without those it was held still; shown: with them. clock: seconds since the slider reached real time
     const EngineSpec& spec() const { return garage()[which]; }
+    double by() const { return spec().kind == Kind::TwoStroke ? 2 : 1; }      // a two-stroke does it all in one turn. Its degrees count twice, so that a cycle is 720 for all, see Engine::times()
     static bool slowly(int p) { return p == Title || (p >= Intake && p <= Note); }
     static double mix(double a, double b, double t) { return a + (b - a) * t; }
     static double mod(double a, double m) { a = std::fmod(a, m); return a < 0 ? a + m : a; }
@@ -194,7 +250,7 @@ private:
         size_t k = news.size() - 1; while (k > 0 && gap(news[k - 1][0], at) >= 0) --k; const auto& b = news[k]; const auto& a = news[k ? k - 1 : 0]; const double span = gap(b[0], a[0]), t = span > 1e-9 ? clampd(gap(at, a[0]) / span, 0, 1) : 1;
         for (int i = 0; i < Host::HIST_AT; ++i) now[i] = static_cast<float>(mix(a[i], b[i], t));
         // The angle goes round, more than once between two pieces of news when the engine is fast.
-        const double speed = (a[2] + b[2]) * 3, turns = std::round((speed * span - (b[4] - a[4])) / 720); was = after; after = mod(a[4] + (b[4] - a[4] + turns * 720) * t, 720); moved = mod(after - was, 720); if (moved > 700) moved = 0;
+        const double speed = (a[2] + b[2]) * 3 * by(), turns = std::round((speed * span - (b[4] - a[4])) / 720); was = after; after = mod(a[4] + (b[4] - a[4] + turns * 720) * t, 720); moved = mod(after - was, 720); if (moved > 700) moved = 0;
         if (t < 1 && b[10] < a[10]) for (int i : {9, 10, 11, 12, 13, 14}) now[i] = t < 0.5 ? a[i] : b[i];                         // a new charge: nothing in between
         // What was played runs on evenly, a little behind the news.
         std::copy(z.begin() + Host::HIST_AT, z.end(), now.begin() + Host::HIST_AT); now[28] = z[28]; { const auto off2 = [&](double x) { double d = std::fmod(z[28] - x, 65536); return d < -32768 ? d + 65536 : d > 32768 ? d - 65536 : d; }; heardTo += dt * 500; const double d = off2(heardTo) - 14; if (std::fabs(d) > 60) heardTo += d; else heardTo += d * (1 - std::exp(-dt * 3)); }
@@ -205,9 +261,9 @@ private:
     bool passed(double a) const { return moved > 0 && moved < 200 && mod(a - was, 720) < moved; }
     // The part of the cycle a page is about, in degrees after cylinder 1 has fired.
     void about(double& from, double& to) const {
-        const EngineSpec& s = spec(); switch (page) {
-            case Title: from = 340; to = 1000; break; case Intake: from = s.ivo - 6; to = s.ivc + 4; break; case Compression: from = s.ivc - 12; to = 700; break;
-            case Combustion: from = mod(now[12], 720) - 10; to = 720 + s.evo; break; case Exhaust: from = s.evo - 10; to = s.evc; break; default: from = s.evo - 16; to = 420; break;
+        const Engine::Times t = Engine::times(spec()); const bool two = by() > 1; switch (page) {
+            case Title: from = 340; to = 1000; break; case Intake: from = t.ivo - 6; to = t.ivc + 4; break; case Compression: from = (two ? t.evc : t.ivc) - 12; to = 700; break;
+            case Combustion: from = mod(now[12], 720) - 10; to = 720 + t.evo; break; case Exhaust: from = t.evo - 10; to = two ? t.ivo + 90 : t.evc; break; default: from = t.evo - 16; to = two ? t.evo + 360 : 420; break;
         }
     }
     // A page that turns by itself is over once its part of the cycle was seen twice, and never before there was time to read.
@@ -222,7 +278,7 @@ private:
         const bool coming = warm > 0 || wait > 0; if (coming) since = 0; near = 1;
         const auto time1 = [&](double from, double seconds) { return smooth01((since - from) / seconds); };
         // Where the slider is: in your hand, or on its own way until you take it.
-        const double slowest = page == Whine ? 1 / 16.0 : 1 / 25.0; if (hand >= 0) slid = hand; else if (page == Note) slid = clampd((since - 3.5) / 7, 0, 1); else if (page == Whine) slid = 1 - time1(1.0, 1.8) + time1(4.2, 5.0); else if (slides(page) == Apart) slid = time1(3.0, 1.8) - time1(9.0, 1.6);
+        const double slowest = page == Whine ? clampd(19 / (steadyRpm(page) / 60 * std::max(0.5, spec().rotors.ratio) * spec().rotors.pockets), 1 / 200.0, 1 / 8.0) : 1 / 25.0; if (hand >= 0) slid = hand; else if (page == Note) slid = clampd((since - 3.5) / 7, 0, 1); else if (page == Whine) slid = 1 - time1(1.0, 1.8) + time1(4.2, 5.0); else if (slides(page) == Apart) slid = time1(3.0, 1.8) - time1(9.0, 1.6);
         clock = slides(page) == Clock && slid > 0.999 && since > 3 ? clock + dt : 0;
         const auto glide = [&](double want) { const double k = 1 - std::exp(-dt * 12); pace = std::exp(mix(std::log(std::max(pace, STILL)), std::log(want), k)); if (want >= 1 && pace > 0.98) pace = 1; };
         switch (page) {
@@ -291,20 +347,22 @@ private:
     // ---- one of the four strokes -------------------------------------------------------------------------------------------------
     // The pressure in the cylinder over the whole cycle, with this stroke's part of it lit and a dot where the piston in the picture is.
     void stroke(double x, double y, double w, double h) {
-        const EngineSpec& s = spec(); const double P = now[5], start = mod(now[12], 720); if (page == Combustion) { if (after > 60 && after < 640) { if (after < 90 && P > 0) peakP = std::max(peakP, 0.0); } else peakP = after > 640 && after < 690 ? 0 : std::max(peakP, P); }
+        const EngineSpec& s = spec(); const Engine::Times t = Engine::times(s); const bool two = by() > 1; const double P = now[5], start = mod(now[12], 720); if (page == Combustion) { if (after > 60 && after < 640) { if (after < 90 && P > 0) peakP = std::max(peakP, 0.0); } else peakP = after > 640 && after < 690 ? 0 : std::max(peakP, P); }
         const double top0 = value(x, y, w, pressure(P), "in the cylinder", page == Combustion && peakP > 8 ? force(peakP * area(s)) + " on the piston at the peak" : "");
-        const double from = page == Intake ? s.ivo : page == Compression ? s.ivc : page == Combustion ? start : s.evo, to = page == Intake ? s.ivc : page == Compression ? start : page == Combustion ? 720 + s.evo : s.evc; const double cy = y + top0, ch = h - top0 - 20; if (ch < 14) return; curve(0, x, cy, w, ch, 0, from, to, true);
-        static const char* const strokes[] = {"Intake", "Compression", "Combustion", "Exhaust"}; for (int i = 0; i < 4; ++i) words(strokes[i], x + w * (i + 0.5) / 4, cy + ch + 15, w < 330 ? 11 : 12.5, 0, i == page - Intake ? CHALK : QUIET);
+        const double from = page == Intake ? t.ivo : page == Compression ? two ? t.evc : t.ivc : page == Combustion ? start : t.evo, to = page == Intake ? t.ivc : page == Compression ? start : page == Combustion ? 720 + t.evo : t.evc; const double cy = y + top0, ch = h - top0 - 20; if (ch < 14) return;
+        // A four-stroke has a quarter of it for each. In a two-stroke they overlap: the burned gas is still leaving while the fresh air comes in.
+        const double at0 = two ? t.ivo : 360; const std::vector<double> marks = two ? std::vector<double>{0, (t.evc - at0) / 720, (start - at0) / 720, (720 + t.evo - at0) / 720, 1} : std::vector<double>{0, 0.25, 0.5, 0.75, 1}; curve(0, x, cy, w, ch, 0, from, to, at0, marks);
+        const char* const strokes[] = {two ? "Scavenging" : "Intake", "Compression", "Combustion", "Exhaust"}; for (int i = 0; i < 4; ++i) { const bool end = two && i == 3; words(strokes[i], end ? x + w : x + w * (marks[i] + marks[i + 1]) / 2, cy + ch + 15, w < (two ? 460 : 330) ? 11 : 12.5, end ? 1 : 0, i == page - Intake ? CHALK : QUIET); }
     }
     static std::string force(double barCm2) { return us ? fixed(std::round(barCm2 * 1.0197 * 2.2046 / 100) * 100, 0) + " lb" : fixed(std::round(barCm2 * 1.0197 / 50) * 50, 0) + " kg"; }
-    // One of the curves the simulation keeps of a whole cycle. under: how much of its height is for what is below nothing. Left is the start of the intake stroke, so a cycle reads from air to exhaust.
-    void curve(int row, double x, double y, double w, double h, double under, double from, double to, bool marks) {
+    // One of the curves the simulation keeps of a whole cycle. under: how much of its height is for what is below nothing. Left is shift, where the air comes in, so a cycle reads from air to exhaust.
+    void curve(int row, double x, double y, double w, double h, double under, double from, double to, double shift, const std::vector<double>& marks) {
         double top1 = 1e-6; for (int i = 0; i < Engine::SCOPE; ++i) top1 = std::max(top1, std::fabs(static_cast<double>(now[Host::SCOPE_AT + row * Engine::SCOPE + i]))); double& m = peak[row]; m = m <= 0 || std::fabs(std::log(m / top1)) > 3 ? top1 : m + (top1 - m) * ease(top1 > m ? 26 : 1.8); if (!row) tall = std::max(tall, m * 1.08); const double M = row ? std::max(m * 1.06, 1e-9) : std::max(full, tall);
         const double base = y + h * (1 - under); const auto Y = [&](double q) { return base - clampd(q / M, under > 0 ? -under / (1 - under) : 0, 1) * h * (1 - under); }; constexpr int n = 180;
-        if (marks) { for (int i = 0; i <= 4; ++i) box(x + w * i / 4 - 0.5, y, 1, h, RULE, 0.5); }
+        for (const double q : marks) box(x + w * q - 0.5, y, 1, h, RULE, 0.5);
         box(x, base, w, 1, RULE, 0.8);
-        std::vector<Pt> line0; std::vector<std::vector<Pt>> lits; bool on0 = false; const double shift = 360; for (int i = 0; i <= n; ++i) {
-            const double a = i * 720.0 / n + shift, X = x + w * i / n, q = Y(scope(row, i == n ? a - 1 : a)); line0.push_back({X, q}); const double b = i == n ? 359.9 : mod(a, 720); const bool in = to - from < 719 && (to <= 720 ? b >= from && b < to : b >= from || b <= to - 720); if (in && !on0) lits.emplace_back(); if (in) lits.back().push_back({X, q}); on0 = in;
+        std::vector<Pt> line0; std::vector<std::vector<Pt>> lits; bool on0 = false; for (int i = 0; i <= n; ++i) {
+            const double a = i * 720.0 / n + shift, X = x + w * i / n, q = Y(scope(row, i == n ? a - 1 : a)); line0.push_back({X, q}); const double b = i == n ? mod(shift - 0.1, 720) : mod(a, 720); const bool in = to - from < 719 && (to <= 720 ? b >= from && b < to : b >= from || b <= to - 720); if (in && !on0) lits.emplace_back(); if (in) lits.back().push_back({X, q}); on0 = in;
         }
         line(line0, to - from < 719 ? 1.6 : 2, to - from < 719 ? QUIET : row == 4 ? CHALK : row ? CHALK : hot(0.72), 0.95);
         for (const std::vector<Pt>& lit : lits) if (lit.size() > 2) {      // a stroke that runs over the edge is lit at both ends
@@ -337,10 +395,10 @@ private:
             const double len = i < 0 ? first : now[Host::SEC_AT + i * 3], dia = i < 0 ? now[27] : now[Host::SEC_AT + i * 3 + 1], X = x0 + at0 / whole * wide, L = len / whole * wide, half = std::max(4.0, dia * fat / 2); const Part part = i < 0 ? Part::Pipe : static_cast<Part>(static_cast<int>(now[Host::SEC_AT + i * 3 + 2]));
             box(X, mid - half, L, half * 2, IRON); const int cells = std::max(1, static_cast<int>(L / 3.5)); for (int c = 0; c < cells; ++c) { const double u = (at0 + len * (c + 0.5) / cells) / whole, p = wave(Host::OUT_AT, u) + wave(Host::BACK_AT, u); if (p > 0.03) box(X + L * c / cells, mid - half, L / cells + 0.6, half * 2, CHALK, clampd(0.10 + p * 0.85, 0, 1)); else if (p < -0.03) box(X + L * c / cells, mid - half, L / cells + 0.6, half * 2, FLOOR, clampd(-p * 1.2, 0, 0.9)); }
             line({{X, mid - half}, {X + L, mid - half}}, 1.8, SOFT, 0.85); line({{X, mid + half}, {X + L, mid + half}}, 1.8, SOFT, 0.85); if (i >= 0) { const double before = std::max(4.0, (i ? now[Host::SEC_AT + i * 3 - 2] : now[27]) * fat / 2); if (std::fabs(before - half) > 0.5) for (int q : {-1, 1}) line({{X, mid + q * before}, {X, mid + q * half}}, 1.8, SOFT, 0.85); }
-            const char* name = part == Part::Muffler ? "muffler" : part == Part::Cat ? (w > 420 ? "catalytic converter" : "catalyst") : part == Part::Turbo ? "turbo" : part == Part::Resonator ? "resonator" : ""; if (*name) { const double m = clampd(X + L / 2, x0 + 26, x1 - 26); if (m - named > (w > 420 ? 96 : 62)) { named = m; words(name, m, mid + widest * fat / 2 + 17, 12, 0, QUIET); } }
+            const char* name = part == Part::Muffler ? "muffler" : part == Part::Cat ? (w > 420 ? "catalytic converter" : "catalyst") : part == Part::Turbo ? "turbo" : part == Part::Resonator ? "resonator" : part == Part::Chamber ? "expansion chamber" : ""; if (*name) { const double m = clampd(X + L / 2, x0 + 26, x1 - 26); if (m - named > (w > 420 ? 96 : 62)) { named = m; words(name, m, mid + widest * fat / 2 + 17, 12, 0, QUIET); } }
             at0 += len;
         }
-        const double open = now[15], tip = std::fabs(wave(Host::OUT_AT, 1)); words("exhaust valve", x0 - 4, y + 12, 12, -1, open > 0.02 ? CHALK : QUIET); words("open end", x1 + 8, y + 12, 12, 1, QUIET); box(x0 - 7, mid - 12 - open * 8, 4, 24, open > 0.02 ? CHALK : SOFT); glow(x1 + 4, mid, 16 + 44 * clampd(tip, 0, 1), CHALK, 0.4 * clampd(tip * 1.5, 0, 1)); ripples(x1 + 6, mid, tip, beat);
+        const double open = now[15], tip = std::fabs(wave(Host::OUT_AT, 1)); words(by() > 1 && !spec().uniflow ? "exhaust port" : "exhaust valve", x0 - 4, y + 12, 12, -1, open > 0.02 ? CHALK : QUIET); words("open end", x1 + 8, y + 12, 12, 1, QUIET); box(x0 - 7, mid - 12 - open * 8, 4, 24, open > 0.02 ? CHALK : SOFT); glow(x1 + 4, mid, 16 + 44 * clampd(tip, 0, 1), CHALK, 0.4 * clampd(tip * 1.5, 0, 1)); ripples(x1 + 6, mid, tip, beat);
     }
     double most = 10; struct Ring { double r, a; }; std::vector<Ring> rings; double hush = 0;
     void ripples(double x, double y, double loud, double dt) { hush -= dt; if (loud > 0.10 && hush <= 0) { rings.push_back({6, clampd(loud * 3, 0.3, 0.9)}); hush = 0.22; } size_t n = 0; for (Ring& q : rings) { q.r += dt * 60; q.a -= dt * 0.8; if (q.a <= 0) continue; std::vector<Pt> p; for (int i = -5; i <= 5; ++i) p.push_back({x + std::cos(i * 0.16) * q.r, y + std::sin(i * 0.16) * q.r}); line(p, 2, CHALK, q.a); rings[n++] = q; } rings.resize(n); }
@@ -349,7 +407,7 @@ private:
     void speed() {
         if (page == Title || page == Idle || page == Live) return;
         slowTold += (std::log(1 / std::max(look(), STILL)) - slowTold) * (1 - std::exp(-beat * 8)); const double n = std::exp(slowTold), r = n > 100 ? 50 : n > 20 ? 10 : 1;
-        std::string t = frozen ? "held still" : n < 1.5 ? "real time" : fixed(std::max(2.0, std::round(n / r) * r), 0) + "\xC3\x97 slower"; if (page >= Intake && page <= Exhaust && near < 0.3 && pace < 0.12 && !frozen) t = "skipping ahead"; if (look() < pace * 0.5) t = W > 330 ? "sound in real time, picture " + fixed(1 / look(), 0) + "\xC3\x97 slower" : "picture " + fixed(1 / look(), 0) + "\xC3\x97 slower";
+        std::string t = frozen ? "held still" : n < 1.5 ? "real time" : fixed(std::max(2.0, std::round(n / r) * r), 0) + "\xC3\x97 slower"; if (page >= Intake && page <= Exhaust && near < 0.3 && pace < 0.12 && !frozen) t = "skipping ahead"; if (look() < pace * 0.5) t = W > 480 ? "sound in real time, picture " + fixed(1 / look(), 0) + "\xC3\x97 slower" : "picture " + fixed(1 / look(), 0) + "\xC3\x97 slower";
         words(t, 8, 15, 13, -1, SOFT);
     }
     double slowTold = 4;

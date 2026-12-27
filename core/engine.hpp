@@ -68,6 +68,7 @@ struct EngineSpec {
     Valve  bov = Valve::None;
     double wakes = 1;                            // how much more gas than usual the turbine wants before there is full boost
     bool   vents = false;                        // the blow-off valve lets the air straight out, as those do that people fit
+    bool   vanes = false;                        // vanes round the turbine hold the boost, as in a VW diesel, where others have a wastegate. Only for the drawing and the words
     int    turbos = 1;                           // they share the work, and never turn at quite the same speed
     Rotors rotors;                               // the supercharger, if it has one
 
@@ -262,11 +263,14 @@ public:
     }
     double haste = 1;                                // how many times slower than life it is heard: what belongs to the walk and not to the engine, a speed it is brought to or a part that is faded out, keeps the listener's time
     struct Inside { double after, P, T, V, m, fresh, xb, start, dur, Q, ex, in, out; bool burning; };
-    // One cylinder, all of it: degrees since it fired, the gas in it, how the burn goes, how far the valves are open, and what flows out in m3/s.
+    // When valves or ports are open, in degrees after it fired, over 720 for every engine: a two-stroke does it all in one turn, so its degrees count twice, as in notes and pv.
+    struct Times { double evo, evc, ivo, ivc; };
+    static Times times(const EngineSpec& s) { return s.kind != Kind::TwoStroke ? Times{s.evo, s.evc, s.ivo, s.ivc} : s.uniflow ? Times{s.evo * 2, s.evc * 2, s.ivo * 2, s.ivc * 2} : Times{s.evo * 2, 720 - s.evo * 2, s.ivo * 2, 720 - s.ivo * 2}; }
+    // One cylinder, all of it: degrees since it fired (of 720, see times()), the gas in it, how the burn goes, how far the valves are open, and what flows out in m3/s.
     Inside inside(int i) const {
         const Cylinder& c = cyls[i]; double sh = thetaDeg - c.s.fireDeg; if (sh < 0) sh += cycle;
-        const double a = sh * norm, w = spec.cam2 * camMix;
-        return {a, c.P, c.T, c.V, c.m, clampd(c.mf / std::max(c.m, 1e-12), 0, 1), c.xb, c.burnStart, c.burnDur, c.Q, opening(a, spec.evo - w, spec.evc + w), opening(a, spec.ivo - w, spec.ivc + w), c.Ux, c.burning};
+        const double by = 720 / cycle, a = sh * by, w = spec.cam2 * camMix, turn = spec.kind == Kind::TwoStroke ? 2 : 1; const Times t = times(spec);
+        return {a, c.P, c.T, c.V, c.m, clampd(c.mf / std::max(c.m, 1e-12), 0, 1), c.xb, c.burnStart * turn, c.burnDur * turn, c.Q, opening(a, t.evo - w, t.evc + w), opening(a, t.ivo - w, t.ivc + w), c.Ux, c.burning};
     }
     // The two waves in a header or in a section of the line, each on its own, in Pa: u runs from the engine to the far end.
     void headerWaves(int i, double u, double& out, double& back) const { headers[cyls[i].header].pipe.both(u, out, back); }
