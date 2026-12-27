@@ -88,7 +88,7 @@ private struct Foot: View { let m: Machine, gas: Bool
         Pedal(name: gas ? "Gas" : "Brake", holes: gas ? 7 : 5, glow: { gas ? Double(m[MF_THROTTLE] * m[MF_ON] * (0.45 + 0.55 * m[MF_HEAT])) : Double(m[MF_BRAKE] * min(0.75, max(0, m[MF_SPEED] / 160))) }) { m.press(gas ? 0 : 1, $0) }
     } }
 }
-private struct Paddle: View { let m: Machine, by: Int
+private struct Paddle: View { let m: Machine, by: Int32
     var body: some View { Button { m.shift(by) } label: { Text(by > 0 ? "+" : "\u{2212}").number(34).frame(maxWidth: .infinity).frame(height: 56) }.buttonStyle(PressStyle()).accessibilityLabel(by > 0 ? "Shift up" : "Shift down") }
 }
 /// ESC eases the throttle so that the tires don't spin. Its light flickers while it does, as in a car.
