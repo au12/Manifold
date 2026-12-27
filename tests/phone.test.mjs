@@ -17,7 +17,7 @@ const run = promisify(execFile), cxx = process.env.CXX || 'c++', obj = (f) => jo
 await Promise.all(['check.cpp', 'manifold.cpp'].map((f) => run(cxx, ['-std=c++17', '-O2', '-Wall', '-Wextra', '-Werror', ...(gl ? ['-DMANIFOLD_GL'] : []), '-I', join(root, 'build/phone'), '-c', join(root, 'apps/phone', f), '-o', obj(f)])));
 await run(cxx, [obj('check.cpp'), obj('manifold.cpp'), '-o', exe, ...(gl ? ['-lEGL', '-lGLESv2'] : []), '-lpthread']);
 const check = (...a) => run(exe, a, { maxBuffer: 1 << 28 }).then((r) => r.stdout), DAYS = ['2026-01-31', '2026-12-25', '2027-02-28', '2028-02-29', '2030-07-04'];
-const model = check('model'), stand = check('stand'), turn = check('turn'), app = check('app'), sound = check('sound'), order = check('order'), days = DAYS.map((d) => check('quiz', d)), shots = gl ? ['vw-cc', 'mazda-787b'].map((e) => check('shot', '--engine', e, '--d', '1', '--secs', '2')) : []; for (const p of [model, stand, turn, app, sound, order, ...days, ...shots]) p.catch(() => {});
+const model = check('model'), stand = check('stand'), turn = check('turn'), sway = check('sway'), app = check('app'), sound = check('sound'), order = check('order'), days = DAYS.map((d) => check('quiz', d)), shots = gl ? ['vw-cc', 'mazda-787b'].map((e) => check('shot', '--engine', e, '--d', '1', '--secs', '2')) : []; for (const p of [model, stand, turn, app, sound, order, ...days, ...shots]) p.catch(() => {});
 
 // A snapshot made up in the same way as in check.cpp, with a cylinder's gas at its most varied.
 const madeUp = (S, crank, cyc) => {
@@ -92,6 +92,13 @@ test('when a phone is turned, the engine keeps its size and glides to its new pl
   }
   assert.equal(n, 36); console.log(`# ${n} pictures of a turn, at most ${worst.toExponential(1)} apart`);
 });
+test('the block rocks in the engine\'s own time: in slow motion the same way, only slower, on the web and on the phones alike', async () => {
+  const { Stage } = await import('../web/public/js/stage.js'), real = Math.random, rocks = (steps) => { let s = 0x9E3779B9; Math.random = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; const st = Object.create(Stage.prototype); st.still(); try { return steps.map(([t, lips]) => { st.sway(t, 0.02, 0.1, lips); return st.rock; }); } finally { Math.random = real; } };
+  const phone = (await sway).trim().split('\n').map(Number), web = rocks(phone.map((_, k) => [k < 200 ? 0.01 : 0.0001, k < 100 ? 0 : 0.2])); assert.equal(phone.length, 400); web.forEach((v, k) => assert.ok(Math.abs(v - phone[k]) < 1e-7, `step ${k}: ${v} on the web, ${phone[k]} here`));
+  // A second of it, and the same second 50 times slower: every 50th picture is one of the fast ones, and between two pictures it hardly moves.
+  const fast = rocks(Array(60).fill([1 / 60, 0])), slow = rocks(Array(3000).fill([1 / 3000, 0])), most = (a) => Math.max(...a.slice(1).map((v, k) => Math.abs(v - a[k])));
+  fast.forEach((v, k) => assert.ok(Math.abs(v - slow[k * 50 + 49]) < 1e-6)); assert.ok(most(fast) > 0.001 && most(slow) < most(fast) / 20, `${most(slow)} a picture in slow motion, ${most(fast)} at full speed`);
+});
 test('the firing order is the web\'s, mark for mark', async () => {
   globalThis.ResizeObserver ||= class { observe() {} }; globalThis.devicePixelRatio ||= 1; const { Order, cycleOf } = await import('../web/public/js/panels.js'), { S } = await import('../web/public/js/audio.js');
   const color = (c) => { const h = /^#(..)(..)(..)$/.exec(c); return h ? [...h.slice(1).map((v) => parseInt(v, 16) / 255), 1] : c.match(/[\d.]+/g).map(Number).map((v, i) => (i < 3 ? v / 255 : v)); }, runs = {}; let n = 0, worst = 0;
@@ -117,8 +124,9 @@ test('the firing order is the web\'s, mark for mark', async () => {
 test('a browser that is late draws fewer pictures, and all of them in time', async () => {
   const { Rhythm } = await import('../web/public/js/rhythm.js');
   // Half a minute on a display with so many pictures a second, where drawing one takes so many seconds. The browser starts the next one when the last is drawn.
-  for (const [hz, needs, least, most] of [[60, 0.010, 598, 602], [120, 0.004, 1196, 1204], [120, 0.010, 590, 602], [144, 0.009, 710, 722], [60, 0.024, 580, 602], [60, 0.09, 580, 602], [240, 0.006, 1190, 1204]]) {
-    const r = new Rhythm(), steps = []; let at = 10, need = needs; for (let k = 0; at < 70; k++) { const dt = r.beat(at); if (r.heavy) need *= 0.8; if (dt && at > 60) steps.push(dt); at += Math.max(1, Math.ceil((dt ? need * (0.95 + k % 7 / 60) : 0) * hz - 1e-6)) / hz; }
+  // While the engine only runs, about 60 a second are enough.
+  for (const [hz, needs, least, most, lively = true] of [[60, 0.010, 598, 602], [120, 0.004, 1196, 1204], [120, 0.010, 590, 602], [144, 0.009, 710, 722], [60, 0.024, 580, 602], [60, 0.09, 580, 602], [240, 0.006, 1190, 1204], [60, 0.004, 598, 602, false], [90, 0.004, 896, 904, false], [120, 0.004, 598, 602, false], [240, 0.004, 598, 602, false]]) {
+    const r = new Rhythm(), steps = []; let at = 10, need = needs; for (let k = 0; at < 70; k++) { const dt = r.beat(at, lively); if (r.heavy) need *= 0.8; if (dt && at > 60) steps.push(dt); at += Math.max(1, Math.ceil((dt ? need * (0.95 + k % 7 / 60) : 0) * hz - 1e-6)) / hz; }
     const mid = [...steps].sort((a, b) => a - b)[steps.length >> 1], late = steps.filter((d) => d > mid * 1.4).length; assert.ok(steps.length >= least && steps.length <= most && late * 20 <= steps.length, `${hz} Hz, ${needs * 1000} ms: ${steps.length} in ten seconds, ${late} late`);
   }
 });
@@ -133,7 +141,7 @@ test('it draws a picture with OpenGL ES', { skip: !gl && 'no EGL here' }, async 
 test('the iPhone\'s shaders have the web\'s numbers', async () => {
   const { SHADERS } = await import('../web/public/js/gl.js'), msl = readFileSync(join(root, 'apps/ios/Manifold/Sources/Shaders.h'), 'utf8'), numbers = (t) => (t.replace(/#version.*/, '').match(/(?<![\w.])(?:\d*\.\d+|\d+\.(?!\d))/g) || []).map(Number);
   const part = (name) => { const at = msl.indexOf(`//${name}\n`); assert.ok(at > 0, name); const body = msl.slice(at + name.length + 3); return numbers(body.slice(0, body.search(/\n\/\/[A-Z]+\n/))); };
-  for (const name of ['FS', 'SHELL', 'GLOW', 'GAS', 'BLUR', 'MERGE']) assert.deepEqual(part(name), numbers(SHADERS[name]), name); for (const name of ['MOMENT', 'FINAL']) assert.deepEqual([...part('LINES'), ...part(name)], numbers(SHADERS[name]), name);        // these two begin with how a line is found
+  for (const name of ['FS', 'SHELL', 'GLOW', 'GAS', 'BLUR', 'MERGE', 'SMOOTH', 'COPY']) assert.deepEqual(part(name), numbers(SHADERS[name]), name); for (const name of ['MOMENT', 'FINAL']) assert.deepEqual([...part('LINES'), ...part(name)], numbers(SHADERS[name]), name);        // these two begin with how a line is found
 });
 // Only a Mac compiles that file, and the engine's code is included in it: a name that both have stops the build there.
 test('the iPhone\'s picture has no name the engine\'s code has too', async () => {

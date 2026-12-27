@@ -75,7 +75,10 @@ enum Panel { case none, build, listen, slow }
 
     /// Once a frame: reads the simulation and passes on what the hands should feel. `at` is the screen's own time in seconds: the instruments move by it.
     func frame(at: Double = CACurrentMediaTime()) {
-        mf_state(core, at, &now, Int32(MF_STATE)); frames += 1; beat += 1; func set<V: Equatable>(_ k: ReferenceWritableKeyPath<Machine, V>, _ v: V) { if self[keyPath: k] != v { self[keyPath: k] = v } }
+        let was = now; mf_state(core, at, &now, Int32(MF_STATE)); frames += 1
+        // With the engine off nothing on the instruments moves. A second later they are drawn only six times a second.
+        quiet = page == .tour || now.indices.contains { now[$0] != was[$0] && $0 != Int(MF_FPS) && $0 != Int(MF_LOAD) } ? 0 : quiet + 1; if quiet < 60 || frames % 10 == 0 { beat += 1 }
+        func set<V: Equatable>(_ k: ReferenceWritableKeyPath<Machine, V>, _ v: V) { if self[keyPath: k] != v { self[keyPath: k] = v } }
         let runs = self[MF_ON] > 0.5; if runs != on { on = runs; Trace.log("engine", runs ? "running" : "off") }
         set(\.rpm, Int((self[MF_RPM] / 10).rounded()) * 10); set(\.speed, Int(self[MF_SPEED].rounded())); set(\.over, flag(2) || self[MF_RPM] > self[MF_REDLINE] * 0.985); set(\.escLit, self[MF_ESC_LIT] > 0.5); set(\.lever, Int(self[MF_LEVER_NOW])); set(\.demo, self[MF_DEMO_NOW] > 0.5); set(\.mic, Int(self[MF_MIC_NOW])); set(\.tapeSeconds, Int(self[MF_RECORDING]))
         let d = Int(self[MF_DYNO]); if d != dynoRuns { dynoRuns = d; measured() }
@@ -89,6 +92,7 @@ enum Panel { case none, build, listen, slow }
         if feel || mf_show_pedal(Int32(tour)) == 1 { buzz.feel(self) }
     }
     @ObservationIgnored private var under = 0
+    @ObservationIgnored private var quiet = 0
     @ObservationIgnored private var covered = false
     func text<T: BinaryInteger>(_ what: T, _ v: Double = 0) -> String { String(cString: mf_text(core, Int32(what), v)) }
     private func measured() { power = text(MF_DYNO_POWER); loud = text(MF_DYNO_LOUD) }
@@ -121,7 +125,7 @@ enum Panel { case none, build, listen, slow }
     // MARK: what you see and hear
     func open(_ p: Panel) {
         if stock { compare(false) }; before = nil; let was = panel; panel = panel == p ? .none : p; buzz.click()
-        if panel == .build { mf_view(core, 1); mf_dyno(core); measured() } else { mf_view(core, Int32(view)); mf_set(core, Int32(MF_POINT), 0) }
+        if panel == .build { mf_view(core, 1); mf_dyno(core); measured() } else if was == .build { mf_view(core, Int32(view)); mf_set(core, Int32(MF_POINT), 0) }      // only Build has a view of its own. Slow and Listen leave the engine as you turned it
         if was == .slow, panel != .slow, pace != 1 { setPace(1) }
         if panel == .slow, pace == 1 { setPace(self[MF_RPM] > 2500 ? 0.02 : 0.1) }      // one tap slows it: to a tenth, and at high revs, where that is still a blur, to a fiftieth
     }

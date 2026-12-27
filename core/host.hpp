@@ -31,11 +31,11 @@ public:
         engine = std::make_unique<Engine>(garage()[i], ex <= 0);
         if (ex > 0) engine->setLevels(ex, in, mech, power);
         engine->shuffle(chosen++);
-        parts = Parts(); tune = Tune::of(garage()[i]); driver.reset(); level = 0; refit = false; throttle = brake = clutch = 0; engine->watched = watch; engine->alone = solo; picked = i;
+        parts = Parts(); tune = Tune::of(garage()[i]); driver.reset(); level = 0; quiet = 0; refit = false; throttle = brake = clutch = 0; engine->watched = watch; engine->alone = solo; picked = i;
     }
-    int  shift(int dir) { const auto r = engine->userShift(dir); if (r == Engine::Shift::TooFast) tooFast = true; return static_cast<int>(r); }
-    void fit() { if (watch && level > 0.1) { refit = true; return; } engine->fit(parts); level = std::min(level, 0.25); }      // in the walk through the sound it fades out for a moment first, because there you listen to nothing but the change
-    void retune() { engine->retune(tune); }
+    int  shift(int dir) { quiet = 0; const auto r = engine->userShift(dir); if (r == Engine::Shift::TooFast) tooFast = true; return static_cast<int>(r); }
+    void fit() { quiet = 0; if (watch && level > 0.1) { refit = true; return; } engine->fit(parts); level = std::min(level, 0.25); }      // in the walk through the sound it fades out for a moment first, because there you listen to nothing but the change
+    void retune() { quiet = 0; engine->retune(tune); }
 
     void set(int id, double v) {
         const int i = static_cast<int>(v); const bool on = v > 0.5;
@@ -70,9 +70,12 @@ public:
         else if (mode == 2) passes();
         else { engine->setThrottle(throttle); engine->setBrake(brake); engine->setClutch(clutch); engine->setAutomatic(automatic); }
         if (held > 0) engine->hold(held);
+        const bool rests = !mode && !watch && held <= 0 && engine->resting();
+        if (rests && quiet > REST) { std::fill(audio, audio + frames * 2, 0.0f); return audio; }
         const double from = engine->inside(0).after, turn = engine->rpm() * 6 * studio.pace / RATE * (engine->cycleDeg() == 360 ? 2 : engine->cycleDeg() == 1080 ? 2.0 / 3 : 1);
         const double to = refit ? std::max(0.0, level - 0.12) : std::min(1.0, level + 0.03);
         studio.render(*engine, audio, frames, level, to); level = to; if (broken(frames)) mend(); if (refit && level <= 0) { refit = false; engine->fit(parts); }
+        if (rests && silent(frames)) { if ((quiet += frames) > REST) engine->rest(); } else quiet = 0;
         if (watch) for (int i = 0; i < frames; ++i) {
             const float y = 0.5f * (audio[2 * i] + audio[2 * i + 1]); low = std::min(low, y); high = std::max(high, y);
             if (++part == 96) { const float by = static_cast<float>(1 / std::max(0.05, studio.volume.load())); sent[played % HIST][0] = low * by; sent[played % HIST][1] = high * by; ++played; part = 0; low = 9; high = -9; }      // whatever the volume
@@ -147,6 +150,9 @@ private:
         if (t.running || t.cranking) { engine->warmStart(); if (t.gear > 0 && !automatic && !mode) engine->shift(1); }
         driver.reset(); level = 0; refit = false; std::fill(audio, audio + BLOCK * 2, 0.0f);
     }
+    // A standing engine rests when it has been out of earshot for a second, echoes and all.
+    static constexpr int REST = 48000; int quiet = 0;
+    bool silent(int frames) const { for (int i = 0; i < frames * 2; ++i) if (std::fabs(audio[i]) > 1e-5f) return false; return true; }
     AutoDriver driver;
     double throttle = 0, brake = 0, clutch = 0, level = 0;
     double held = 0; bool watch = false, solo = false, refit = false; int picked = 0; float heard[Engine::SCOPE]{}, sent[HIST][2]{}, low = 9, high = -9; int part = 0; unsigned played = 0;

@@ -68,7 +68,7 @@ private:
     static Geo box(double B) {
         const double a = B * 0.42, b = B * 0.30, c = B * 0.10, l = B * 0.92; const M4 at = frame({}, X, Z * -1, Y); Geo g;
         const auto ring = [&](double k, double y0, double y1) { const double x = a + k, y = b + k; g.put(Geo().extrude({{x - c, -y}, {x, c - y}, {x, y - c}, {x - c, y}, {c - x, y}, {-x, y - c}, {-x, c - y}, {c - x, -y}}, l * y0, l * y1), at); };
-        ring(0, 0, 1); ring(B * 0.035, 0.44, 0.52); for (double y : {0.62, 0.76, 0.90}) ring(B * 0.015, y, y + 0.04); return g;
+        ring(0, 0, 1); ring(B * 0.035, 0.44, 0.52); for (double y : {0.64, 0.82}) ring(B * 0.035, y, y + 0.08); return g;
     }
 };
 

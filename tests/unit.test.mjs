@@ -42,6 +42,12 @@ test('an engine counts as running once, from when the starter lets go', () => {
     x.fo_ignition(); run(x, 0.05); const s = snap(x); assert.ok(s[S.rpm] > 20 && !(s[S.flags] & (FLAG.running | FLAG.cranking)), `${id} runs down once it is switched off`);
   }
 });
+test('a stopped engine rests: silent, with nothing to work out, until you touch something', () => {
+  for (const id of ['vw-cc', 'corvette-c6', 'rx7-fd']) {
+    const x = fresh(), i = at(id); x.fo_select(i, ...engines[i].levels); x.fo_start(1); run(x, 1); x.fo_ignition(); run(x, 80); assert.equal(run(x, 1), 0, `${id} is silent`); const a = all(x); run(x, 5); assert.deepEqual(all(x), a, `${id}: nothing moves`); assert.ok(a[S.rpm] === 0 && a[S.spool] === 0 && a[S.heat] === 0, id);
+    x.fo_set(0, 1); run(x, 0.5); assert.ok(all(x)[S.pedal] > 0.9, `${id}: its pedal still moves`); x.fo_set(0, 0); run(x, 3); x.fo_start(0); assert.ok(run(x, 6) > 0.1 && snap(x)[S.flags] & FLAG.running, `${id} starts again`);
+  }
+});
 test('a freer exhaust is louder, step by step', () => {
   for (const id of ['bmw-435i', 'corvette-c6', 'ferrari-458', 'golf-gti']) {
     const x = fresh(), i = at(id), e = engines[i], loud = (set) => { let t = 0; for (const f of [0.35, 0.6, 0.85]) { x.fo_select(i, ...e.levels); for (const k in set) x.fo_set(PARTS[k], set[k]); x.fo_fit(); t += new Float32Array(x.memory.buffer, x.fo_dyno(e.redline * f), 2)[1]; } return t / 3; };

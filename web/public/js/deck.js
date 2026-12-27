@@ -59,6 +59,7 @@ export class Deck {
   // ---- where you listen from, and how fast time goes. They open where the dials are ---------------------------------------------
   open(what) { this.card = this.card === what ? null : what; const c = $('#card'); c.hidden = !this.card; document.body.classList.toggle('carded', !!this.card); if (this.card) { c.replaceChildren(...(what === 'listen' ? this.listen() : this.slow())); c.dataset.what = what; } this.tell(); if (this.fit === 'flat') this.app.layout(); }
   shut() { if (this.card) this.open(this.card); }
+  veil(v) { $('#card').hidden = v; document.body.classList.toggle('carded', !v); }      // for as long as the page is measured without it
   listen() {
     const a = this.app, text = el('p', {}, MICS[settings.mic][1]), places = segs(MICS.map(([t], i) => [i, t]), settings.mic, (i) => { a.setMic(i); text.textContent = MICS[i][1]; }, 'Where you listen from'), vol = volume(a);
     this.refresh = () => { places.set(settings.mic); text.textContent = MICS[settings.mic][1]; vol.sync(); flag(tun, 'aria-checked', !!settings.tunnel); };
@@ -67,8 +68,8 @@ export class Deck {
   slow() {
     const a = this.app, least = PACES.at(-1), title = el('b'), i = el('input', { type: 'range', min: 0, max: 1, step: 0.001, 'aria-label': 'How fast time goes' }), marks = el('div', { class: 'marks' }, ...PACES.map((p) => el('button', { onclick: () => a.setPace(p), style: `left:${Math.log(p) / Math.log(least) * 100}%` }, p === 1 ? 'Real' : speed(p))));
     this.refresh = () => { const u = a.pace >= 1 ? 0 : Math.log(a.pace) / Math.log(least); i.value = u; i.style.setProperty('--v', `${u * 100}%`); title.textContent = a.pace >= 1 ? 'Real time' : a.pace > 0.45 ? 'Half speed' : `${fmt(1 / a.pace)} times slower`; i.setAttribute('aria-valuetext', title.textContent); [...marks.children].forEach((b, k) => b.classList.toggle('on', Math.abs(a.pace - PACES[k]) < 1e-6)); back.hidden = a.pace >= 1; };
-    const back = el('button', { class: 'plain', onclick: () => { a.setPace(1); } }, 'Back to real time'); i.addEventListener('input', () => { let p = Math.pow(least, +i.value); for (const d of PACES) if (Math.abs(Math.log(p / d)) < 0.09) p = d; a.setPace(p); }); this.refresh();
-    return [el('div', { class: 'line' }, title, back), i, marks, el('p', {}, 'Nothing is faked: the sound, flames and pressure are the same simulation, stretched.')];
+    const back = el('button', { class: 'plain', onclick: () => { a.setPace(1); } }, 'Real time'); i.addEventListener('input', () => { let p = Math.pow(least, +i.value); for (const d of PACES) if (Math.abs(Math.log(p / d)) < 0.09) p = d; a.setPace(p); }); this.refresh();
+    title.title = 'Nothing is faked: the sound, flames and pressure are the same simulation, stretched.'; return [el('div', { class: 'line' }, title, back), el('div', { class: 'pace' }, i, marks)];
   }
 
   // ---- every frame ------------------------------------------------------------------------------------------------------------------

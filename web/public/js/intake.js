@@ -58,7 +58,7 @@ function cone(B, r) {
 function box(B) {
   const g = new Geo(), a = B * 0.42, b = B * 0.30, c = B * 0.10, l = B * 0.92, at = frame([0, 0, 0], X, mul(Z, -1), Y);
   const ring = (k, y0, y1) => { const x = a + k, y = b + k; g.put(new Geo().extrude([[x - c, -y], [x, c - y], [x, y - c], [x - c, y], [c - x, y], [-x, y - c], [-x, c - y], [c - x, -y]], l * y0, l * y1), at); };
-  ring(0, 0, 1); ring(B * 0.035, 0.44, 0.52); for (const y of [0.62, 0.76, 0.90]) ring(B * 0.015, y, y + 0.04); return g;
+  ring(0, 0, 1); ring(B * 0.035, 0.44, 0.52); for (const y of [0.64, 0.82]) ring(B * 0.035, y, y + 0.08); return g;
 }
 
 export function moveIntake(m, st) {
