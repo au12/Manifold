@@ -84,13 +84,14 @@ val Dp.flat get() = this < 520.dp
 /** A phone on its side. Half of a split screen is low as well, but too narrow for what stands side by side there. */
 fun flat(wide: Dp, high: Dp) = high.flat && wide >= 540.dp
 
-/** Keeps the engine out from under the controls: it is drawn in the space between [top] and [bottom], left of [right], or where the [dials] are on a phone on its side. */
-class Stage { var top by mutableFloatStateOf(0f); var bottom by mutableFloatStateOf(0f); var right by mutableFloatStateOf(0f); var dials by mutableStateOf(Rect.Zero)
+/** Keeps the engine out from under the controls: it is drawn in the space between [top] and [bottom], left of [right], or where the [dials] are while Listen is open on a phone on its side. Slow never moves it: you may have zoomed in on something, so it keeps the place it had. */
+class Stage { var top by mutableFloatStateOf(0f); var bottom by mutableFloatStateOf(0f); var right by mutableFloatStateOf(0f); var dials by mutableStateOf(Rect.Zero); private var kept = emptyList<Double>()
     /** The size of the whole screen and the engine's place on it, in dp: width, height, then x, y, width and height. */
     fun room(panel: Panel, size: IntSize, density: Float): List<Double> {
         val d = density.toDouble(); val w = size.width / d; val h = size.height / d
-        if (flat(w.dp, h.dp) && (panel == Panel.LISTEN || panel == Panel.SLOW)) return listOf(w, h, dials.left / d, 0.0, dials.width / d, (bottom / d).coerceAtLeast(80.0))
-        val low = (if (bottom > top) bottom / d else h) - if (panel == Panel.BUILD) 14 else 0; return listOf(w, h, 0.0, top / d, if (right > 0) right / d else w, (low - top / d).coerceAtLeast(80.0))
+        if (panel == Panel.SLOW && kept.isNotEmpty() && kept[0] == w && kept[1] == h) return kept
+        if (flat(w.dp, h.dp) && panel == Panel.LISTEN) return listOf(w, h, dials.left / d, 0.0, dials.width / d, (bottom / d).coerceAtLeast(80.0))
+        val low = (if (bottom > top) bottom / d else h) - if (panel == Panel.BUILD) 14 else 0; return listOf(w, h, 0.0, top / d, if (right > 0) right / d else w, (low - top / d).coerceAtLeast(80.0)).also { if (panel == Panel.NONE) kept = it }
     }
 }
 fun Modifier.above(s: Stage) = onGloballyPositioned { s.bottom = it.boundsInRoot().top; s.right = 0f }
@@ -138,8 +139,8 @@ fun Modifier.turnable(): Modifier = pointerInput(Unit) {
         Mark(34.dp); Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f, fill = false)) { Row(verticalAlignment = Alignment.CenterVertically) { Text(m.car.short, Modifier.weight(1f, fill = false), style = T.head, maxLines = 1, overflow = TextOverflow.Ellipsis); Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(24.dp), C.quiet) }; Text(listOf(m.car.code, m.car.layout).filter { it.isNotEmpty() }.joinToString(" · "), style = T.small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
-    // A phone on its side has its dials here. What opens above the tools leaves the engine no room below, and it comes up to where they were.
-    if (flat) Box(Modifier.size(320.dp, 56.dp).onGloballyPositioned { stage.dials = it.boundsInRoot() }) { if (m.panel == Panel.NONE) Cluster(m, 56.dp, small = true) }
+    // A phone on its side has its dials here. Listen opens above the tools and leaves the engine no room below, so it comes up to where they were.
+    if (flat) Box(Modifier.size(320.dp, 56.dp).onGloballyPositioned { stage.dials = it.boundsInRoot() }) { if (m.panel == Panel.NONE || m.panel == Panel.SLOW) Cluster(m, 56.dp, small = true) }
     Spacer(Modifier.width(8.dp)); IconPress(Icons.Outlined.Hearing, "Guess the engine", { m.openQuiz() }); Spacer(Modifier.width(8.dp)); IconPress(Icons.Outlined.Settings, "Settings", { m.buzz.click(); m.page = Page.SETTINGS })
 }
 
@@ -161,7 +162,7 @@ fun Modifier.turnable(): Modifier = pointerInput(Unit) {
 @Composable private fun TallControls(m: Machine, mark: Modifier, wide: Boolean, short: Boolean, low: Boolean, onShare: (java.io.File) -> Unit) {
     val tall = if (low) 132.dp else if (short) 148.dp else 190.dp; val leftGas = m.settings.let { m.store.lefty }
     Column(mark.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = 12.dp).padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Hint(m); if (!low) PanelOr(m) { if (wide) WideInstruments(m) else Cluster(m, if (short) 88.dp else 104.dp) }
+        if (!short || m.panel != Panel.SLOW) Hint(m); if (!low) PanelOr(m) { if (wide) WideInstruments(m) else Cluster(m, if (short) 88.dp else 104.dp) }
         Spacer(Modifier.height(8.dp)); Tools(m, Modifier.widthIn(max = 560.dp).fillMaxWidth(), onShare); Spacer(Modifier.height(10.dp))
         if (low && m.panel != Panel.NONE) PanelOr(m, true) {}      // no room for both
         else Row(Modifier.fillMaxWidth().height(tall), verticalAlignment = Alignment.Bottom) {
@@ -210,7 +211,7 @@ fun speed(p: Double) = if (p > 0.45) "Half" else "1/${(1 / p).roundToInt()}"
 }
 
 // ---- the instruments --------------------------------------------------------------------------------------------------------
-@Composable private fun PanelOr(m: Machine, brief: Boolean = false, cluster: @Composable () -> Unit) = when (m.panel) { Panel.LISTEN -> ListenPanel(m, brief); Panel.SLOW -> SlowPanel(m, brief); else -> cluster() }
+@Composable private fun PanelOr(m: Machine, brief: Boolean = false, row: Boolean = false, cluster: @Composable () -> Unit) = when (m.panel) { Panel.LISTEN -> ListenPanel(m, brief); Panel.SLOW -> if (row) SlowRow(m) else SlowPanel(m); else -> cluster() }
 
 @Composable fun Cluster(m: Machine, height: Dp, modifier: Modifier = Modifier, small: Boolean = false) {
     val pager = rememberPagerState { 5 }
@@ -261,7 +262,7 @@ private fun orderOf(m: Machine) = if (m.car.order.isEmpty()) "Every firing" else
 @Composable private fun FlatControls(m: Machine, modifier: Modifier, mark: Modifier, onShare: (java.io.File) -> Unit) = Row(modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = 10.dp).padding(bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
     val lefty = m.settings.let { m.store.lefty }
     Column(Modifier.width(112.dp).fillMaxHeight(), Arrangement.spacedBy(8.dp, Alignment.Bottom)) { Lever(m, Modifier.fillMaxWidth()); Foot(m, lefty, Modifier.fillMaxWidth().weight(1f)) }
-    Column(Modifier.weight(1f).padding(horizontal = 12.dp).then(mark), horizontalAlignment = Alignment.CenterHorizontally) { PanelOr(m, true) { Hint(m) }; Spacer(Modifier.height(6.dp)); Tools(m, Modifier.widthIn(max = 480.dp).fillMaxWidth(), onShare) }
+    Column(Modifier.weight(1f).padding(horizontal = 12.dp).then(mark), horizontalAlignment = Alignment.CenterHorizontally) { PanelOr(m, true, row = true) { Hint(m) }; Spacer(Modifier.height(6.dp)); Tools(m, Modifier.widthIn(max = 480.dp).fillMaxWidth(), onShare) }
     Column(Modifier.width(112.dp).fillMaxHeight(), Arrangement.spacedBy(8.dp, Alignment.Bottom), Alignment.CenterHorizontally) { StartButton(m, 64.dp) { m.ignition() }; Foot(m, !lefty, Modifier.fillMaxWidth().weight(1f)) }
 }
 
@@ -273,12 +274,20 @@ private fun orderOf(m: Machine) = if (m.car.order.isEmpty()) "Every firing" else
         Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.AutoMirrored.Outlined.VolumeUp, null, Modifier.size(20.dp), C.quiet); Slide(m.settings.let { m.store.volume }, { v -> m.setting { volume = v } }, modifier = Modifier.weight(1f).padding(horizontal = 6.dp), name = "Volume"); Row(Modifier.clip(Small).toggleable(m.tunnel, role = Role.Switch) { m.tunnel(it) }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) { Text("Tunnel", Modifier.padding(horizontal = 8.dp), style = T.item); Flip(m.tunnel) } }
     }
 }
-@Composable private fun SlowPanel(m: Machine, brief: Boolean) = Card(Modifier.widthIn(max = 520.dp)) {
-    val least = Machine.DETENTS.last(); val u = (kotlin.math.ln(m.pace) / kotlin.math.ln(least)).toFloat()
-    Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(if (m.pace >= 1) "Real time" else if (m.pace > 0.45) "Half speed" else "${commas(1 / m.pace)} times slower", Modifier.weight(1f), style = T.strong); if (m.pace < 1) Text("Back to real time", Modifier.clip(Small).clickable { m.pace(1.0) }.padding(8.dp), style = T.button.copy(fontSize = T.small.fontSize)) }
-        Slide(u, { m.pace(Math.pow(least, it.toDouble())) }, name = "How fast time goes")
-        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) { Machine.DETENTS.forEachIndexed { i, d -> Text(if (i == 0) "Real" else speed(d), Modifier.clickable { m.pace(d) }.padding(vertical = 4.dp), style = T.label, color = if (abs(m.pace - d) < 1e-6) C.chalk else C.quiet); if (i < Machine.DETENTS.size - 1) Spacer(Modifier.weight((kotlin.math.ln(Machine.DETENTS[i + 1] / d) / kotlin.math.ln(least)).toFloat())) } }
-        if (!brief) Text("Nothing is faked: the sound, flames and pressure are the same simulation, stretched.", Modifier.padding(top = 4.dp), style = T.small)
+/** As high as the dials it stands in for, so that the engine can stay where it is. */
+@Composable private fun SlowPanel(m: Machine) = Card(Modifier.widthIn(max = 520.dp)) {
+    Column(Modifier.padding(horizontal = 14.dp, vertical = 7.dp)) {
+        Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) { Text(slowness(m), Modifier.weight(1f), style = T.strong); RealTime(m) }
+        SlowSlide(m)
     }
+}
+/** On a phone on its side: all in one row, just above the tools. */
+@Composable private fun SlowRow(m: Machine) = Card(Modifier.widthIn(max = 520.dp)) {
+    Row(Modifier.padding(start = 12.dp, end = 6.dp, top = 2.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Text(slowness(m), Modifier.width(88.dp), style = T.strong.copy(fontSize = T.small.fontSize), maxLines = 2); Column(Modifier.weight(1f)) { SlowSlide(m) }; RealTime(m) }
+}
+private fun slowness(m: Machine) = if (m.pace >= 1) "Real time" else if (m.pace > 0.45) "Half speed" else "${commas(1 / m.pace)} times slower"
+@Composable private fun RealTime(m: Machine) { if (m.pace < 1) Text("Real time", Modifier.clip(Small).clickable { m.pace(1.0) }.padding(8.dp), style = T.button.copy(fontSize = T.small.fontSize), maxLines = 1) }
+@Composable private fun SlowSlide(m: Machine) {
+    val least = Machine.DETENTS.last(); Slide((kotlin.math.ln(m.pace) / kotlin.math.ln(least)).toFloat(), { m.pace(Math.pow(least, it.toDouble())) }, name = "How fast time goes")
+    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) { Machine.DETENTS.forEachIndexed { i, d -> Text(if (i == 0) "Real" else speed(d), Modifier.clickable { m.pace(d) }.padding(vertical = 4.dp), style = T.label, color = if (abs(m.pace - d) < 1e-6) C.chalk else C.quiet); if (i < Machine.DETENTS.size - 1) Spacer(Modifier.weight((kotlin.math.ln(Machine.DETENTS[i + 1] / d) / kotlin.math.ln(least)).toFloat())) } }
 }

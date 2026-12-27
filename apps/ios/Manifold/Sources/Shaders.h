@@ -130,7 +130,7 @@ fragment float4 BLUR(Flat in [[stage_in]], texture2d<float> t [[texture(0)]], co
   float2 uv = in.uv; float3 c = t.sample(smooth_,uv).rgb*.227; c += (t.sample(smooth_,uv+d*1.385).rgb+t.sample(smooth_,uv-d*1.385).rgb)*.316; c += (t.sample(smooth_,uv+d*3.231).rgb+t.sample(smooth_,uv-d*3.231).rgb)*.0703; return float4(c,1.); }
 
 //LINES
-#define GET(t,p) t.sample(smooth_,p,level(0.))
+#define GET(t,p) t.sample(smooth_,p,level(0))
 constant float3 LINE = float3(.8556,.8464,.8096);
 static float near(depth2d<float> d, float2 p){ return 60. - d.sample(exact,p,level(0)) * 59.9; }
 static float edge(texture2d<float> n, depth2d<float> d, float2 p, float2 h, float2 v, thread float &fill, thread float &w){
@@ -139,7 +139,7 @@ static float edge(texture2d<float> n, depth2d<float> d, float2 p, float2 h, floa
   if (w == 0.) w = near(d,p); float4 z = abs(1. - w / float4(near(d,p+h),near(d,p+v),near(d,p-h),near(d,p-v)));
   float bend = sqrt(max(max(dot(r.rgb,r.rgb),dot(t.rgb,t.rgb)),max(dot(l.rgb,l.rgb),dot(b.rgb,b.rgb))));
   return max(smoothstep(.275,.475,bend) * .8, smoothstep(.016667,.033333,max(max(z.x,z.y),max(z.z,z.w)))); }
-#define HERE float2 p = in.uv, h = float2(q.px.x,0.), v = float2(0.,q.px.y);
+#define HERE float2 p = in.uv, h = float2(q.px.x,0), v = float2(0,q.px.y);
 
 //MOMENT
 struct Turn { float2 px; float ink, share, flash; };
@@ -172,6 +172,29 @@ fragment float4 FINAL(Flat in [[stage_in]], constant Last &q [[buffer(0)]], text
   c += bl; a = max(a, max(max(bl.r,max(bl.g,bl.b)), max(em.r,max(em.g,em.b))));
   c = c / (1. + .18*max(c.r,max(c.g,c.b))); y = max(c.r,max(c.g,c.b)); if (y > 1.) c = mix(c/y, min(c,float3(1.)), .6);
   return float4(c, min(a,1.)) * q.reveal; }
+
+//SMOOTH
+static float lum(float4 c){ return dot(c.rgb, float3(.299,.587,.114)); }
+fragment float4 SMOOTH(Flat in [[stage_in]], texture2d<float> t [[texture(0)]], constant float2 &px [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float4 c = t.sample(smooth_,uv,level(0.)); float2 X = float2(px.x,0.), Y = float2(0.,px.y);
+  float m = lum(c), n = lum(t.sample(smooth_,uv+Y,level(0.))), s = lum(t.sample(smooth_,uv-Y,level(0.))), e = lum(t.sample(smooth_,uv+X,level(0.))), w = lum(t.sample(smooth_,uv-X,level(0.))), hi = max(m,max(max(n,s),max(e,w))), range = hi - min(m,min(min(n,s),min(e,w)));
+  if (range < max(.03, hi*.1)) return c;
+  float ne = lum(t.sample(smooth_,uv+px,level(0.))), sw = lum(t.sample(smooth_,uv-px,level(0.))), nw = lum(t.sample(smooth_,uv+Y-X,level(0.))), se = lum(t.sample(smooth_,uv+X-Y,level(0.)));
+  bool flat_ = abs(nw+sw-2.*w) + 2.*abs(n+s-2.*m) + abs(ne+se-2.*e) >= abs(nw+ne-2.*n) + 2.*abs(w+e-2.*m) + abs(sw+se-2.*s);
+  float2 out_ = flat_ ? Y : X, on = flat_ ? X : Y; float a = flat_ ? n : e, b = flat_ ? s : w; if (abs(b-m) > abs(a-m)) { a = b; out_ = out_ * -1.; }
+  float mid = (a+m)*.5, least = abs(a-m)*.25, i = 0., j = 0., p = 0., q = 0.; float2 at = uv + out_*.5; bool more = true, rest = true;
+  for (int k = 0; k < 12; k++) {
+    float go = k < 5 ? 1. : k < 6 ? 1.5 : k < 10 ? 2. : k < 11 ? 4. : 8.;
+    if (more) { i += go; p = lum(t.sample(smooth_,at-on*i,level(0.))) - mid; more = abs(p) < least; }
+    if (rest) { j += go; q = lum(t.sample(smooth_,at+on*j,level(0.))) - mid; rest = abs(q) < least; }
+    if (!more && !rest) break;
+  }
+  float by = ((i < j ? p : q) < 0.) != (m < mid) ? .5 - min(i,j)/(i+j) : 0., one = clamp(abs((2.*(n+s+e+w)+ne+nw+se+sw)/12.-m)/range,0.,1.); one = one*one*(3.-2.*one);
+  return t.sample(smooth_, uv + out_*max(by, one*one*.75), level(0.)); }
+
+//COPY
+fragment float4 COPY(Flat in [[stage_in]], texture2d<float> t [[texture(0)]]) { return t.sample(smooth_,in.uv,level(0.)); }
 
 //INK
 struct Dot { float4 at [[position]]; float4 k; };

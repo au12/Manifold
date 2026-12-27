@@ -60,7 +60,7 @@ public:
         }
         st.now = {c[YAW].x, c[PITCH].x, c[X0].x, c[Y0].x, c[Z0].x, std::exp(c[FAR].x), c[SX].x, c[SY].x, c[LOW].x, c[RADIUS].x, 0, 1}; st.lens = 1; st.aimed = true;
         st.film.cam = rolled({c[X0].x, c[Y0].x, c[Z0].x}, c[YAW].x + c[TURN_YAW].x, clamp(c[PITCH].x + c[TURN_PITCH].x, -1.4, 1.45), std::exp(c[FAR].x + c[ZOOM].x), 2 * std::atan(TAN * st.H / st.down), st.W / st.H, c[SX].x * st.nearer.x * st.across / st.W, c[SY].x * st.nearer.y * st.down / st.H, c[ROLL].x);
-        auto& l = st.film; l.on = true; l.still = v[Shot::AT] > shots::Pipes; l.explode = clamp(c[EXPLODE].x); l.open = c[OPEN].x; l.glass = glass; l.dial = clamp(c[DIAL].x); l.flap = v[Shot::FLAP]; st.reveal = st.revealTo = shade;
+        auto& l = st.film; l.on = true; l.busy = speed > 0.1 || std::fabs(slip.v) > 0.05 || std::any_of(gone.begin(), gone.end(), [](const Glide& q) { return std::fabs(q.v) > 0.05; }); l.still = v[Shot::AT] > shots::Pipes; l.explode = clamp(c[EXPLODE].x); l.open = c[OPEN].x; l.glass = glass; l.dial = clamp(c[DIAL].x); l.flap = v[Shot::FLAP]; st.reveal = st.revealTo = shade;
     }
 
     // Where the named parts and the ways of the gas are on the sheet, whose corner is at x, y on the screen. A name goes when its part has left, is behind another, or is still on its way.

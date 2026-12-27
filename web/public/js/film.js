@@ -105,6 +105,7 @@ export class Film {
     this.speed = Math.abs(c.far.v) + Math.abs(c.yaw.v) + Math.abs(c.pitch.v) + Math.abs(c.open.v); this.part(st, s, cut, dt); return this.look(st);
   }
   look(st) { const c = this.c, n = st.now ||= {}; Object.assign(n, { low: c.low.x, radius: c.radius.x, x: c.x.x, y: c.y.x, z: c.z.x, lens: 1, dist: Math.exp(c.far.x) }); return rolled([c.x.x, c.y.x, c.z.x], c.yaw.x + c.turnYaw.x, clamp(c.pitch.x + c.turnPitch.x, -1.4, 1.45), Math.exp(c.far.x + c.zoom.x), st.W / st.H, [c.sx.x, c.sy.x], c.roll.x); }
+  get busy() { return this.speed > 0.1 || Math.abs(this.slip.v) > 0.05 || this.gone.some((q) => Math.abs(q.v) > 0.05); }        // a part is on its way: every picture the display can show
   get explode() { return clamp(this.c.explode.x); }
   get opened() { return this.c.open.x; }
   get flap() { return this.shot[FLAP]; }

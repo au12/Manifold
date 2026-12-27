@@ -20,6 +20,10 @@ test('seventy-nine engines, each with what the screen needs', () => {
   assert.equal(engines.length, 79);
   for (const e of engines) { assert.match(e.id, /^[a-z0-9-]+$/); assert.ok(e.name && e.code && e.years && e.note && e.hp > 0 && e.scale > 0, e.id); assert.ok(e.levels.every((l) => l > 0 && Number.isFinite(l)), e.id); assert.ok(e.note.length < 190, `${e.id} note is ${e.note.length} long`); assert.doesNotMatch(e.note, /—/); }
 });
+test('the list goes by family, and in each from the smallest engine to the largest', () => {
+  assert.deepEqual([...new Set(engines.map((e) => e.family))], ['Threes', 'Fours', 'Fives', 'Sixes', 'V8', 'V10', 'V12 and up', 'Boxers', 'Racing', 'Rotary', 'Bikes', 'Heavy and odd']);
+  engines.slice(1).forEach((e, i) => { const was = engines[i]; if (e.family === was.family) assert.ok(was.liters <= e.liters, `${was.id} before ${e.id}`); else assert.ok(!engines.slice(0, i + 1).some((o) => o.family === e.family), `${e.family} stands in one place`); });
+});
 test('every engine has a portrait of its own, and the image is built with the tool that draws it', async () => {
   const { PAINT, draw } = await import(new URL('tools/portraits.mjs', root)), seen = new Set(), read = (f) => readFileSync(new URL(f, root), 'utf8');
   for (const e of engines) { const b = readFileSync(new URL(`dist/portraits/${e.id}.png`, root)); assert.equal(b.toString('latin1', 1, 4), 'PNG', e.id); assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [360, 240], e.id); assert.ok(b.length > 3000 && b.length < 30000, `${e.id}: ${b.length} bytes`); seen.add(b.toString('latin1')); }
@@ -40,6 +44,12 @@ test('an engine counts as running once, from when the starter lets go', () => {
   for (const id of ['golf-tdi', 'john-deere-b', 'model-t', 'corvette-c6', 'mazda-787b', 'ktm-200']) {
     const x = fresh(), i = at(id); x.fo_select(i, ...engines[i].levels); x.fo_start(0); let was = 0, turns = 0; for (let k = 0; k < 250; k++) { run(x, 0.016); const f = snap(x)[S.flags], on = f & FLAG.running; assert.ok(on ? !(f & FLAG.cranking) : f & FLAG.cranking, `${id} is either cranked or runs`); if (on !== was) turns++; was = on; } assert.equal(turns, 1, `${id} switched ${turns} times`); assert.ok(was, id);
     x.fo_ignition(); run(x, 0.05); const s = snap(x); assert.ok(s[S.rpm] > 20 && !(s[S.flags] & (FLAG.running | FLAG.cranking)), `${id} runs down once it is switched off`);
+  }
+});
+test('a stopped engine rests: silent, with nothing to work out, until you touch something', () => {
+  for (const id of ['vw-cc', 'corvette-c6', 'rx7-fd']) {
+    const x = fresh(), i = at(id); x.fo_select(i, ...engines[i].levels); x.fo_start(1); run(x, 1); x.fo_ignition(); run(x, 80); assert.equal(run(x, 1), 0, `${id} is silent`); const a = all(x); run(x, 5); assert.deepEqual(all(x), a, `${id}: nothing moves`); assert.ok(a[S.rpm] === 0 && a[S.spool] === 0 && a[S.heat] === 0, id);
+    x.fo_set(0, 1); run(x, 0.5); assert.ok(all(x)[S.pedal] > 0.9, `${id}: its pedal still moves`); x.fo_set(0, 0); run(x, 3); x.fo_start(0); assert.ok(run(x, 6) > 0.1 && snap(x)[S.flags] & FLAG.running, `${id} starts again`);
   }
 });
 test('a freer exhaust is louder, step by step', () => {
@@ -129,7 +139,7 @@ test('the tour shows the simulation, and every page draws', () => {
   x.fo_select(i, ...e.levels); x.fo_start(1); x.fo_set(17, 1); x.fo_set(3, 0.5); run(x, 2); let low = 9, high = -9; for (let k = 0; k < 750; k++) { const p = x.fo_render(64), a = new Float32Array(x.memory.buffer, p, 128); for (let n = 0; n < 64; n++) { const y = (a[2 * n] + a[2 * n + 1]) / 2; low = Math.min(low, y); high = Math.max(high, y); } } const h = new Float32Array(x.memory.buffer, x.fo_inside(), 2168).slice(1128 + 24, 2152); assert.ok(high > 0.01 && Math.abs(Math.max(...h) - high * 2) < 0.02 * high && Math.abs(Math.min(...h) - low * 2) < 0.02 * -low, `${Math.min(...h)} to ${Math.max(...h)}, played ${low} to ${high}`); x.fo_set(17, 0);
 });
 test('links carry a build, and nonsense in them is ignored', async () => {
-  const { link, fromLink, stockBuild } = await js('state.js'), e = engines[0], b = stockBuild(e); b.parts.cat = 2; b.parts.pipe = 1.2; b.tune.crackle = 1.1; const r = fromLink(link(e, b), engines); assert.equal(r.engine.id, e.id); assert.deepEqual(r.build.parts, b.parts); assert.ok(Math.abs(r.build.tune.crackle - 1.1) < 1e-6);
+  const { link, fromLink, stockBuild } = await js('state.js'), e = engines[at('bmw-435i')], b = stockBuild(e); b.parts.cat = 2; b.parts.pipe = 1.2; b.tune.crackle = 1.1; const r = fromLink(link(e, b), engines); assert.equal(r.engine.id, e.id); assert.deepEqual(r.build.parts, b.parts); assert.ok(Math.abs(r.build.tune.crackle - 1.1) < 1e-6);
   assert.equal(fromLink('#e=vw-cc&bov=3', engines).build.tune.bov, 3); assert.equal(fromLink('#e=nope', engines), null); assert.equal(fromLink('', engines), null); const w = fromLink('#e=bmw-435i&muffler=99&redline=1e9&boost=-4&idle=abc&__proto__=1', engines).build; assert.equal(w.parts.muffler, 3); assert.ok(w.tune.redline <= e.tune.redline * 1.25 && w.tune.boost >= 0 && w.tune.idle === e.tune.idle);
 });
 test('quiz rounds are fair', async () => {

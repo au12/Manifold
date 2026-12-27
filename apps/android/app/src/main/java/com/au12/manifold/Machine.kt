@@ -56,9 +56,11 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
     init { applySettings(); Core.choose(car.index, build, 0); Trace.log("engine") { "${car.id}, ${car.changes(build)} changes from stock" } }
 
     /** Once a frame: reads the simulation and passes on what the hands should feel. [at] is the screen's own time in seconds: the instruments move by it. */
-    private var under = 0; private var covered = false
+    private var under = 0; private var covered = false; private var calm = 0; private val was = FloatArray(S.entries.size)
     fun frame(at: Double = System.nanoTime() / 1e9) {
-        Core.state(at, now); beat++; frame++
+        now.copyInto(was); Core.state(at, now); frame++
+        // With the engine off nothing on the instruments moves. A second later they are drawn only six times a second.
+        calm = if (page == Page.TOUR || now.indices.any { now[it] != was[it] && it != S.FPS.ordinal && it != S.LOAD.ordinal }) 0 else calm + 1; if (calm < 60 || frame % 10 == 0) beat++
         if (on != this[S.ON] > 0.5f) { on = this[S.ON] > 0.5f; Trace.log("engine") { if (on) "running" else "off" } }
         lever = this[S.LEVER_NOW].toInt(); demo = this[S.DEMO_NOW] > 0.5f; if (mic != this[S.MIC_NOW].toInt()) mic = this[S.MIC_NOW].toInt()
         // Under the garage and the settings the engine isn't drawn, once they have faded in. That saves the battery.
@@ -92,8 +94,8 @@ class Machine(val garage: Garage, val store: Store, private val files: File, val
 
     // ---- what you see and hear ---------------------------------------------------------------------------------
     fun open(p: Panel) {
-        if (stock) compare(false); before = null; panel = if (panel == p) Panel.NONE else p; buzz.click()
-        if (panel == Panel.BUILD) { Core.view(1); Core.dyno() } else { Core.view(view); Core.set(Core.POINT, 0.0) }
+        if (stock) compare(false); before = null; val was = panel; panel = if (panel == p) Panel.NONE else p; buzz.click()
+        if (panel == Panel.BUILD) { Core.view(1); Core.dyno() } else if (was == Panel.BUILD) { Core.view(view); Core.set(Core.POINT, 0.0) }      // only Build has a view of its own. Slow and Listen leave the engine as you turned it
         if (p == Panel.SLOW) { if (panel != Panel.SLOW) { if (pace != 1.0) pace(1.0) } else if (pace == 1.0) pace(if (this[S.RPM] > 2500) 0.02 else 0.1) }      // one tap slows it: to a tenth, and at high revs, where that is still a blur, to a fiftieth
     }
     fun turnView() { view = (view + 1) % 3; Core.view(view); buzz.click() }

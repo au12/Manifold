@@ -1,7 +1,10 @@
 package com.au12.manifold
 
+import androidx.compose.ui.unit.IntSize
+import com.au12.manifold.ui.Stage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -26,6 +29,12 @@ class LogicTest {
     @Test fun `it starts, revs, shifts and stops`() {
         m.choose(m.garage["vw-cc"]!!, 0); run(0.3); assertFalse(m.on); m.start(); run(2.5); assertTrue(m.on); assertTrue(m[S.RPM] in 500f..1600f)
         m.pedals(1.0, 0.0); run(1.0); assertTrue("${m[S.RPM]}", m[S.RPM] > 3000); m.pedals(0.0, 0.0); run(0.5); m.lever(1); m.pedals(0.8, 0.0); run(5.0); assertTrue(m[S.SPEED] > 15); assertTrue(m[S.GEAR] >= 1); m.pedals(0.0, 0.0); m.ignition(); run(1.0); assertFalse(m.on)
+    }
+    @Test fun `slow motion leaves the engine where it is`() {
+        for (size in listOf(IntSize(780, 1704), IntSize(1704, 780))) {
+            val s = Stage(); s.top = 130f; s.bottom = 900f; val was = s.room(Panel.NONE, size, 2f); s.bottom = 840f
+            assertEquals(was, s.room(Panel.SLOW, size, 2f)); assertNotEquals(was, s.room(Panel.LISTEN, size, 2f)); s.bottom = 900f; assertEquals(was, s.room(Panel.NONE, size, 2f))
+        }
     }
     /** It is on from the start, and the light on its button shows when it steps in. */
     @Test fun `ESC keeps the tires from spinning`() {
