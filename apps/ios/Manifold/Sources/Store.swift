@@ -21,6 +21,8 @@ final class Store {
     var lefty: Bool { get { d.bool(forKey: "lefty") } set { d.set(newValue, forKey: "lefty") } }
     /// Whether the walk through the simulation has opened by itself.
     var toured: Bool { get { d.bool(forKey: "toured") } set { d.set(newValue, forKey: "toured") } }
+    /// The page of the walk to go on with, 0 for none.
+    var tourAt: Int { get { d.integer(forKey: "tourAt") } set { d.set(newValue, forKey: "tourAt") } }
     var detail: Int { get { d.integer(forKey: "detail") } set { d.set(newValue, forKey: "detail") } }
     /// The last crash you were told about: the first line of it.
     var crashSeen: String? { get { d.string(forKey: "crashSeen") } set { d.set(newValue, forKey: "crashSeen") } }

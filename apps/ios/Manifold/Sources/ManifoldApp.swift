@@ -29,11 +29,11 @@ struct Root: View { let m: Machine; @State private var parcel: Parcel?; @State p
                 switch m.page { case .drive: DriveScreen(m: m, stage: stage, share: share); case .quiz: QuizScreen(m: m, stage: stage, share: share); default: EmptyView() }
                 if m.page == .garage { GarageScreen(m: m).transition(.opacity) }
                 if m.page == .settings { SettingsScreen(m: m, share: share).transition(.opacity) }
-                if m.page == .tour { TourScreen(m: m).transition(.opacity) }
+                if m.page == .tour { TourScreen(m: m, stage: stage).transition(.opacity) }
                 if m.paused { VStack(spacing: 6) { Text("Paused").title(); Text("Another app took the sound, or your headphones came out.").words().multilineTextAlignment(.center); Plain(text: "Go on", on: true, icon: "play.fill") { m.resume() }.frame(width: 180).padding(.top, 14) }.padding(32).frame(maxWidth: .infinity, maxHeight: .infinity).background(C.floor.opacity(0.88).ignoresSafeArea()).accessibilityElement(children: .contain).accessibilityAddTraits(.isModal) }
                 if let t = m.toast { Text(t).item(C.floor).padding(.horizontal, 18).padding(.vertical, 11).background(C.chalk, in: RoundedRectangle(cornerRadius: 16)).padding(.top, 70).transition(.opacity).allowsHitTesting(false) }
             }.animation(.easeOut(duration: 0.18), value: m.page).animation(.easeOut(duration: 0.18), value: m.toast)
-            .onChange(of: stage.room(m, whole.size, whole.safeAreaInsets), initial: true) { _, r in if r[0] > 1, r[1] > 1 { mf_layout(m.core, r[0], r[1], scale, r[2], r[3], r[4], r[5]) } }
+            .onChange(of: stage.room(m, whole.size, whole.safeAreaInsets), initial: true) { _, r in if r[0] > 1, r[1] > 1, r[4] > 0 { mf_layout(m.core, r[0], r[1], scale, r[2], r[3], r[4], r[5]) } }
         }
         .coordinateSpace(.named("whole")).preferredColorScheme(.dark).statusBarHidden(false).persistentSystemOverlays(.hidden).defersSystemGestures(on: .bottom).dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .sheet(item: $parcel) { Share(things: $0.things).presentationDetents([.medium, .large]) }
@@ -61,10 +61,13 @@ extension CGSize { var flat: Bool { height < 500 } }
 
 /// Keeps the engine out from under the controls: it is drawn in the space between `top` and `bottom`, left of `right`, or where the `dials` are while Listen is open on a phone on its side.
 /// Slow never moves it: you may have zoomed in on something, so it keeps the place it had.
-@MainActor @Observable final class Stage { var top = 0.0; var bottom = 0.0; var right = 0.0; var dials = CGRect.zero; @ObservationIgnored private var kept: [Double] = []
+@MainActor @Observable final class Stage { var top = 0.0; var bottom = 0.0; var right = 0.0; var dials = CGRect.zero
+    /// The walk has a sheet of its own for the engine. What is free of it, core/show.hpp says.
+    var sheet = CGRect.zero; @ObservationIgnored private var kept: [Double] = []
     /// The size of the whole screen and the engine's place on it: width, height, then x, y, width and height.
     func room(_ m: Machine, _ size: CGSize, _ e: EdgeInsets) -> [Double] {
         let left = Double(e.leading), over = Double(e.top), w = Double(size.width + e.leading + e.trailing), h = Double(size.height + e.top + e.bottom)
+        if m.page == .tour { return [w, h, Double(sheet.minX) + left, Double(sheet.minY) + over, Double(sheet.width), Double(sheet.height)] }
         if m.panel == .slow, kept.count == 6, kept[0] == w, kept[1] == h { return kept }
         if size.flat && m.panel == .listen { return [w, h, Double(dials.minX) + left, 0, Double(dials.width), max(80, bottom + over)] }
         let low = (bottom > top ? bottom + over : h) - (m.panel == .build ? 14 : 0), r = [w, h, 0, top + over, right > 0 ? right + left : w, max(80, low - top - over)]; if m.panel == .none { kept = r }; return r

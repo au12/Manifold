@@ -46,8 +46,8 @@ struct Plate: ViewModifier { var on = false, down = false, dim = false, radius: 
 struct PressStyle: ButtonStyle { var on = false, dim = false, radius: CGFloat = 12; func makeBody(configuration c: Configuration) -> some View { c.label.modifier(Plate(on: on, down: c.isPressed, dim: dim, radius: radius)) } }
 struct Quiet: ButtonStyle { func makeBody(configuration c: Configuration) -> some View { c.label.contentShape(Rectangle()).opacity(c.isPressed ? 0.6 : 1) } }
 
-struct Plain: View { let text: String; var on = false, icon: String? = nil, height: CGFloat = 48; let go: () -> Void
-    var body: some View { Button(action: go) { HStack(spacing: 8) { if let icon { Image(systemName: icon).font(.system(size: 17, weight: .medium)) }; Text(text).lineLimit(1).minimumScaleFactor(0.8) }.strong(on ? C.floor : C.chalk).padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: height) }.buttonStyle(PressStyle(on: on)) }
+struct Plain: View { let text: String; var on = false, icon: String? = nil, height: CGFloat = 48, pad: CGFloat = 14; let go: () -> Void
+    var body: some View { Button(action: go) { HStack(spacing: 8) { if let icon { Image(systemName: icon).font(.system(size: 17, weight: .medium)) }; Text(text).lineLimit(1).minimumScaleFactor(pad < 14 ? 0.65 : 0.8) }.strong(on ? C.floor : C.chalk).padding(.horizontal, pad).frame(maxWidth: .infinity, minHeight: height) }.buttonStyle(PressStyle(on: on)) }
 }
 struct IconPress: View { let icon: String, name: String; var on = false, side: CGFloat = 48; let go: () -> Void
     var body: some View { Button(action: go) { Image(systemName: icon).font(.system(size: 19, weight: .medium)).foregroundStyle(on ? C.floor : C.chalk).frame(width: side, height: side) }.buttonStyle(PressStyle(on: on)).accessibilityLabel(name) }
@@ -95,8 +95,8 @@ struct RevBar: View { let text: String; let change: (Double) -> Void; @State pri
         Text(text).font(.custom("Barlow-SemiBold", size: 15)).foregroundStyle(C.chalk).padding(.horizontal, 14).padding(.vertical, 5).background(C.iron2.opacity(0.92), in: Capsule())
     }.modifier(Plate(down: v > 0, radius: 16)).modifier(Held(across: true) { v = $0; change($0) }).frame(height: 56).accessibilityElement(children: .ignore).accessibilityLabel(text).accessibilityAddTraits(.allowsDirectInteraction) }
 }
-struct HoldButton: View { let text: String; let change: (Bool) -> Void; @State private var on = false
-    var body: some View { Text(text).font(.custom("Barlow-SemiBold", size: 15)).foregroundStyle(on ? C.floor : C.chalk).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 10).frame(maxWidth: .infinity, maxHeight: .infinity).modifier(Plate(on: on, radius: 16)).modifier(Held { let d = $0 > 0; if d != on { on = d; change(d) } }).frame(height: 56).accessibilityElement(children: .ignore).accessibilityLabel(text).accessibilityAddTraits(.allowsDirectInteraction) }
+struct HoldButton: View { let text: String; var height: CGFloat = 56; let change: (Bool) -> Void; @State private var on = false
+    var body: some View { Text(text).font(.custom("Barlow-SemiBold", size: 15)).foregroundStyle(on ? C.floor : C.chalk).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 10).frame(maxWidth: .infinity, maxHeight: .infinity).modifier(Plate(on: on, radius: 16)).modifier(Held { let d = $0 > 0; if d != on { on = d; change(d) } }).frame(height: height).accessibilityElement(children: .ignore).accessibilityLabel(text).accessibilityAddTraits(.allowsDirectInteraction) }
 }
 /// A slider in chalk. The system's own on iOS 26 is glass.
 struct Slide: View { let value: Double, name: String; let change: (Double) -> Void; @GestureState private var held = false

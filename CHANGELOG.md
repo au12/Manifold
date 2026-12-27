@@ -10,12 +10,19 @@
   - **Brabham BT52 with the BMW M12/13.** The 1.5 turbo four of the 1983 Formula 1 title: 640 hp, 11,000 rpm, and a wait for boost.
 
 ### Changed
+- **"How the sound is made" is new from the ground up.** Sixteen short pages in five chapters, played by the engine itself: it flies together out of its parts, the camera dives into one cylinder for the four strokes and follows the exhaust to the tailpipe, and the turbo and the supercharger come apart along their shafts. Each page has one number or one curve, not a sheet of them. The same on Android, iPhone, web and desktop.
+  - **The proper terms, explained.** Blowdown, wastegate, parasitic loss: tap an underlined term to read what it means.
+  - **Easier to get around.** Pick a chapter, swipe, or use the arrow keys. The four strokes and the exhaust turn their own pages, and a tap holds them still. If you leave, it offers to go on where you were.
+  - **Yours to move.** One slider takes you from slow motion to real time, where single pulses become a note. Another takes the turbo apart.
+- **Turbos and superchargers have their real shapes and sizes** in the engine's picture: a compressor wheel with its blades, both housings, the wastegate, and rotors with as many lobes and as much twist as the real ones.
+- **In the walk, boost rises and falls as in a car.** The whistle comes up with the revs, the wastegate holds it, the valve lets go when you lift, and the whine follows the engine. Before, you mostly heard one steady tone.
 - **The list of engines is easier to find your way in.** Twelve families: Threes, Fours, Fives, Sixes, V8, V10, V12 and up, Boxers, Racing, Rotary, Bikes, Heavy and odd. In each the smallest engine comes first. The names are larger, with the number of engines and their sizes underneath, and every card starts with the displacement. The arrows for the next and previous engine follow the same order.
 - **Both shift buttons are above the brake.** In M, − and + stand side by side over the brake pedal, so your other thumb stays on the gas while you shift. ESC keeps its full size above the gas. The same on Android, iPhone, web and desktop.
 - **The Mercedes C63 AMG** was tuned again after a recording of a real one. It idles lower, its main note stands out more, and "Downpipes and exhaust" in Build is the setup in that recording.
 - **The engine's edges are smooth.** Its picture is as sharp as your screen, lines and edges no longer look like stairs, and they glide instead of jumping while the engine shakes. The same on Android, iPhone, web and desktop.
 
 ### Fixed
+- **Turning a page in "How the sound is made" no longer cracks,** goes silent or lets the revs jump, and leaving it gives you back your engine, view and settings as they were.
 - **Slow motion slows the shake of the engine block too.** It used to rock on at full speed while everything in it stood nearly still.
 - **Slow motion leaves your view alone.** Turn the engine, zoom in, then switch Slow on or off as often as you like: it stays where it is, as large as it was. The button that ends it now says "Real time".
 - **A turbo runs down after the engine is switched off.** In the picture its wheel used to turn on for as long as you looked.

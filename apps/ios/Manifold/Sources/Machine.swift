@@ -88,8 +88,8 @@ enum Panel { case none, build, listen, slow }
         if g != gear { if feel, g > 0, on { buzz.click(); Trace.log("gear", "\(gear) to \(g) at \(rpm) rpm") }; gear = g }
         if toast != nil, frames > toastAt + 140 { toast = nil }
         // Under the garage and the settings the engine isn't drawn, once they have faded in. That saves the battery.
-        under = page == .garage || page == .settings || page == .tour ? under + 1 : 0; if (under > 20) != covered { covered.toggle(); mf_set(core, Int32(MF_COVERED), covered ? 1 : 0) }
-        if feel || mf_show_pedal(Int32(tour)) == 1 { buzz.feel(self) }
+        under = page == .garage || page == .settings ? under + 1 : 0; if (under > 20) != covered { covered.toggle(); mf_set(core, Int32(MF_COVERED), covered ? 1 : 0) }
+        if feel || mf_show_pedal(Int32(tour)) == 1 { buzz.feel(self) }; if !feel { ripen() }
     }
     @ObservationIgnored private var under = 0
     @ObservationIgnored private var quiet = 0
@@ -186,15 +186,42 @@ enum Panel { case none, build, listen, slow }
     // MARK: the walk through the simulation, core/show.hpp
     private(set) var tour = 0
     /// How many pages, the one you can leave from, and the first about turbos and superchargers.
-    static let pages = Int(MF_PAGES), live = Int(MF_LIVE), boost = Int(MF_FORCED)
-    func openTour(_ first: Int = 0) { if panel != .none { open(panel) }; if pace != 1 { setPace(1) }; if stock { compare(false) }; if recording { kept = record() }; tour = first; if first > 0 { awake = true }; page = .tour; mf_show(core, Int32(first)); canFlip = mf_show_switch(core, -1) == 1; flipped = false; Trace.log("tour", "opened") }
+    static let pages = Int(MF_PAGES), live = Int(MF_LIVE), boost = Int(MF_FORCED), chapters = Int(MF_CHAPTERS)
+    /// The page whose Back leads out again, and the one you left the last time, 0 for none.
+    @ObservationIgnored private var first = 0
+    private(set) var left = 0
+    /// `at`: the page to open, as from Settings. Without it the walk begins at its beginning, and offers to go on where you left it.
+    func openTour(_ at: Int = 0) {
+        if panel != .none { open(panel) }; if pace != 1 { setPace(1) }; if stock { compare(false) }; if recording { kept = record() }
+        first = at; left = at == 0 && (2..<Machine.pages).contains(store.tourAt) ? store.tourAt : 0; if at > 0 { awake = true }; page = .tour; fingers = false; begin(at); Trace.log("tour", "opened")
+    }
+    private func begin(_ at: Int) { flipped = false; still = false; word = -1; ripe = 0; slide = -1; tour = at; mf_show(core, Int32(at)); canFlip = mf_show_switch(core, -1) == 1 }
     /// Whoever goes past the first page has heard the engine, and finds it running afterward.
-    func turn(to: Int) { guard page == .tour, (0..<Machine.pages).contains(to) else { return }; lift(); flipped = false; tour = to; if to > 0 { awake = true }; mf_show(core, Int32(to)); canFlip = mf_show_switch(core, -1) == 1; buzz.click() }
+    func turn(to: Int) { guard page == .tour, (0..<Machine.pages).contains(to) else { return }; lift(); if to > 0 { awake = true }; if to < first { first = 0 }; begin(to); buzz.click() }
+    func chapter(_ c: Int) { turn(to: Int(mf_show_first(Int32(c)))) }
+    func onward() { if tour < Machine.pages - 1 { turn(to: tour + 1) } else { leaveTour(at: 0) } }
+    func backward() { if word >= 0 { word = -1 } else if tour == first { leaveTour() } else { turn(to: tour - 1) } }
     /// The switch of the open page: the muffler off, the turbo with or without the engine, the blow-off valve gone. And back.
     private(set) var canFlip = false
     private(set) var flipped = false
     func flip(_ on: Bool) { _ = mf_show_switch(core, on ? 1 : 0); flipped = on; buzz.click() }
-    func leaveTour() { lift(); store.toured = true; mf_show(core, awake ? -2 : -1); page = .drive; pops = -1; buzz.click() }
+    /// Sound and picture stand still together, on the pages that can.
+    private(set) var still = false
+    func setStill(_ on: Bool) { guard mf_show_pauses(Int32(tour)) == 1 else { return }; still = on; mf_show_pause(core, on ? 1 : 0); buzz.click() }
+    /// Where a finger has the slider of the page, below 0 while it still goes by itself.
+    private(set) var slide = -1.0
+    func setSlide(_ at: Double) { slide = at; mf_show_slide(core, at) }
+    /// The term whose explanation stands in the place of the text, -1 for none.
+    var word = -1
+    func open(word k: Int) { word = k; buzz.click() }
+    /// Pages turn by themselves, but not for those who asked for less motion or use a screen reader, and not under a finger.
+    var reader = false
+    @ObservationIgnored var fingers = false
+    @ObservationIgnored private var ripe = 0
+    var turns: Bool { !reader && !store.calm && mf_show_pauses(Int32(tour)) == 1 }
+    private func ripen() { if turns, !still, !fingers, word < 0, self[MF_SHOW_OVER] >= 1 { ripe += 1; if ripe > 24 { turn(to: tour + 1) } } }
+    /// Keeps the page to go on with. The title and the first sound are no place to come back to, and after the last page there is none.
+    func leaveTour(at: Int? = nil) { let keep = at ?? tour; lift(); store.toured = true; if keep > 1 || (keep == 0 && tour > 0) { store.tourAt = keep }; mf_show(core, awake ? -2 : -1); page = .drive; word = -1; still = false; pops = -1; buzz.click() }
 
     // MARK: settings
     func setting(_ change: (Store) -> Void) { change(store); applySettings(); settings += 1 }
