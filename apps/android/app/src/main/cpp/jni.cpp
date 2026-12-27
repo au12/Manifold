@@ -64,6 +64,27 @@ Speaker& speaker() { static Speaker one; return one; }
 
 draw::Gles& picture() { static draw::Gles one; return one; }
 draw::Rhythm rhythm;
+
+// Between the display's clock and the drawing, which have a thread each. While the engine runs the clock only asks for the next picture. Once two in a row are the same, it
+// works the next ones out itself and asks for one only when something moves again.
+class Pictures {
+public:
+    bool beat(double at) {
+        if (!rhythm.beat(at, 0, lively)) return false; if (!rests) return true;
+        const std::lock_guard<std::mutex> l(m); if (next(w, h) && still.same(last)) return false; rests = false; ready = true; return true;
+    }
+    void draw(int width, int height) {
+        const std::lock_guard<std::mutex> l(m); bool goes = true; if (!ready || width != w || height != h) goes = next(width, height); ready = false;
+        picture().frame(still, width, height); rests = goes && still.same(last); still.drawn(last);
+    }
+private:
+    // Moves the engine on. False when that took so long that the screen may have been away meanwhile.
+    bool next(int width, int height) {
+        w = width; h = height; bool heavy; const double dt = rhythm.since(heavy); const Lock l(app()->m); auto& s = app()->stage; if (heavy) s.lighter(); s.canvas(w / s.density, h / s.density); app()->tick(std::min(dt, 0.1)); still.take(s); lively = s.lively > 0; return dt < 0.1;
+    }
+    std::mutex m; std::atomic<bool> rests{false}, lively{true}; bool ready = false; int w = 0, h = 0; draw::Still still, last;
+};
+Pictures pictures;
 std::string rendererName;
 
 Build buildFrom(JNIEnv* e, jdoubleArray a) { Build b{}; e->GetDoubleArrayRegion(a, 0, MF_BUILD, b.data()); return b; }
@@ -113,9 +134,8 @@ FN(void, speaker, jboolean on) { if (on) speaker().start(); else speaker().stop(
 FN(jintArray, speakerFacts) { int q[9]; speaker().facts(q); const jintArray a = e->NewIntArray(9); e->SetIntArrayRegion(a, 0, 9, reinterpret_cast<const jint*>(q)); return a; }
 FN(void, pump, jint frames) { std::vector<float> a(960); while (frames > 0) { const int n = std::min<int>(frames, 480); mf_audio(app(), a.data(), n); frames -= n; } }
 FN(jstring, pictureMake) { const bool ok = picture().make(); const std::string name = picture().name(); { const Lock l(app()->m); rendererName = ok ? name : name + ", which failed: " + picture().error; } return say(e, ok ? "" : picture().error); }
-FN(jboolean, beat, jlong nanos) { return rhythm.beat(static_cast<double>(nanos) / 1e9); }
-FN(void, pictureDraw, jint w, jint h) { bool heavy; const double dt = std::min(rhythm.since(heavy), 0.1);
-    static draw::Still still; { const Lock l(app()->m); if (heavy) app()->stage.lighter(); app()->stage.canvas(w / app()->stage.density, h / app()->stage.density); app()->tick(dt); still.take(app()->stage); } picture().frame(still, w, h); }
+FN(jboolean, beat, jlong nanos) { return pictures.beat(static_cast<double>(nanos) / 1e9); }
+FN(void, pictureDraw, jint w, jint h) { pictures.draw(w, h); }
 FN(void, tick, jdouble dt) { mf_tick(app(), dt); }
 FN(jstring, pictureName) { const Lock l(app()->m); return say(e, rendererName); }
 

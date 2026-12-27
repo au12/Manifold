@@ -17,9 +17,9 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
 }
 
 @implementation MFPicture {
-    mf *app; id<MTLCommandQueue> queue; id<MTLRenderPipelineState> solid, shell, glow, mist, deep, adds, merge, blur, last[2], ink; id<MTLDepthStencilState> writes, reads, copies; dispatch_semaphore_t free;
-    // The pictures: t the parts that stand still, s the casings, q and r the smeared light, k what turns at one moment, and m all its moments added up.
-    id<MTLTexture> tC, tN, tE, tD, sN, sF, sD, q0, q1, r0, r1, kC, kN, kE, kD, mC, mE, mI; draw::Place spot; std::unordered_map<int, Loaded> meshes; id<MTLBuffer> flat[3][2]; int turn; draw::Still still;
+    mf *app; id<MTLCommandQueue> queue; id<MTLRenderPipelineState> solid, shell, glow, mist, deep, adds, merge, blur, last[2], smooth[2], copy, ink; id<MTLDepthStencilState> writes, reads, copies; dispatch_semaphore_t free;
+    // The pictures: t the parts that stand still, s the casings, q and r the smeared light, k what turns at one moment, m all its moments added up, and o the finished picture, before and after its edges are smoothed.
+    id<MTLTexture> tC, tN, tE, tD, sN, sF, sD, q0, q1, r0, r1, kC, kN, kE, kD, mC, mE, mI, o0, o1; draw::Place spot; std::unordered_map<int, Loaded> meshes; id<MTLBuffer> flat[3][2]; int turn; draw::Still still, before; double lively;
     std::array<int, 6> summed;                                                      // the place the moments of the last picture were added up for
     std::atomic<bool> ready; NSString *wrong; draw::Rhythm rhythm; std::shared_ptr<std::atomic<long>> gone; NSString *lost;
 }
@@ -36,6 +36,7 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
 - (NSString *)trouble { return wrong; }
 - (NSString *)lost { return lost; }
 - (BOOL)drawing { return ready; }
+- (BOOL)lively { return lively > 0; }
 
 - (void)compile {
     NSError *e = nil; id<MTLLibrary> lib = [_device newLibraryWithSource:@(MSL) options:nil error:&e]; if (!lib) { wrong = e.localizedDescription ?: @"the shaders were refused"; return; }
@@ -52,7 +53,7 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
     auto ending = [&](bool moving) { MTLFunctionConstantValues *c = [MTLFunctionConstantValues new]; [c setConstantValue:&moving type:MTLDataTypeBool atIndex:0]; NSError *q = nil; id<MTLFunction> f = [lib newFunctionWithName:@"FINAL" constantValues:c error:&q]; if (!f) self->wrong = q.localizedDescription ?: @"the last pass was refused"; return f; };
     const MTLPixelFormat C = MTLPixelFormatRGBA8Unorm, S = MTLPixelFormatBGRA8Unorm, H = MTLPixelFormatRGBA16Float;
     solid = make(@"VS", plain(@"FS"), {C, C, C}, true, 0); shell = make(@"VS", plain(@"SHELL"), {C, C}, true, 0); glow = make(@"VS", plain(@"GLOW"), {C, C, C}, true, 1, 4); mist = make(@"VS", plain(@"GAS"), {C}, false, 1); deep = make(@"QUAD", plain(@"DEEP"), {C, C, C}, true, 0, 0);
-    adds = make(@"QUAD", plain(@"MOMENT"), {H, H, MTLPixelFormatR16Float}, false, 3); merge = make(@"QUAD", plain(@"MERGE"), {C}, false, 2); blur = make(@"QUAD", plain(@"BLUR"), {C}, false, 0); for (int k : {0, 1}) last[k] = make(@"QUAD", ending(k), {S}, false, 2); ink = make(@"INKV", plain(@"INK"), {S}, false, 2);
+    adds = make(@"QUAD", plain(@"MOMENT"), {H, H, MTLPixelFormatR16Float}, false, 3); merge = make(@"QUAD", plain(@"MERGE"), {C}, false, 2); blur = make(@"QUAD", plain(@"BLUR"), {C}, false, 0); for (int k : {0, 1}) last[k] = make(@"QUAD", ending(k), {C}, false, 0); smooth[0] = make(@"QUAD", plain(@"SMOOTH"), {C}, false, 0); smooth[1] = make(@"QUAD", plain(@"SMOOTH"), {S}, false, 2); copy = make(@"QUAD", plain(@"COPY"), {S}, false, 2); ink = make(@"INKV", plain(@"INK"), {S}, false, 2);
     ready = wrong.length == 0;
 }
 
@@ -60,7 +61,7 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
     auto tex = [&](int x, int y, MTLPixelFormat f) { MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:f width:NSUInteger(std::max(1, x)) height:NSUInteger(std::max(1, y)) mipmapped:NO]; d.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead; d.storageMode = MTLStorageModePrivate; return [self->_device newTextureWithDescriptor:d]; };
     const MTLPixelFormat C = MTLPixelFormatRGBA8Unorm, D = MTLPixelFormatDepth32Float, H = MTLPixelFormatRGBA16Float; summed = {};
     tC = tex(w, h, C); tN = tex(w, h, C); tE = tex(w, h, C); tD = tex(w, h, D); sN = tex(w, h, C); sF = tex(w, h, C); sD = tex(w, h, D); q0 = tex(w >> 2, h >> 2, C); q1 = tex(w >> 2, h >> 2, C); r0 = tex(w >> 3, h >> 3, C); r1 = tex(w >> 3, h >> 3, C);
-    kC = tex(w, h, C); kN = tex(w, h, C); kE = tex(w, h, C); kD = tex(w, h, D); mC = tex(w, h, H); mE = tex(w, h, H); mI = tex(w, h, MTLPixelFormatR16Float);
+    kC = tex(w, h, C); kN = tex(w, h, C); kE = tex(w, h, C); kD = tex(w, h, D); mC = tex(w, h, H); mE = tex(w, h, H); mI = tex(w, h, MTLPixelFormatR16Float); o0 = tex(w, h, C); o1 = tex(w, h, C);
 }
 
 // A pass over the top left corner of some textures that are by halvings smaller, w by h of them. What lies further out is left alone, which spares a phone the work.
@@ -84,7 +85,7 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
 
 - (void)engine:(const draw::Still &)s into:(id<MTLCommandBuffer>)b {
     if (spot.grown) [self textures:spot.tw :spot.th];
-    const draw::M4 vp = spot.look(s.cam.vp); Eye q; std::copy(vp.begin(), vp.end(), q.vp); three(q.eye, s.cam.eye); three(q.sun, s.cam.sun); const double light = 0.42 + 0.58 * s.lit; const float px[2] = {float(s.line() / spot.tw), float(s.line() / spot.th)};
+    const draw::M4 vp = spot.look(s.cam.vp); Eye q; std::copy(vp.begin(), vp.end(), q.vp); three(q.eye, s.cam.eye); three(q.sun, s.cam.sun); const double light = 0.42 + 0.58 * s.lit; const float px[2] = {1 / float(spot.tw), 1 / float(spot.th)};
     const auto look = [&](id<MTLRenderCommandEncoder> e, id<MTLRenderPipelineState> p, id<MTLDepthStencilState> depth) { [e setRenderPipelineState:p]; if (depth) [e setDepthStencilState:depth]; [e setVertexBytes:&q length:sizeof q atIndex:1]; [e setFragmentBytes:&q length:sizeof q atIndex:1]; };
     const auto quad = [&](id<MTLRenderCommandEncoder> e, id<MTLRenderPipelineState> p, std::initializer_list<id<MTLTexture>> pictures) { [e setRenderPipelineState:p]; [self part:e]; NSUInteger i = 0; for (id<MTLTexture> t : pictures) [e setFragmentTexture:t atIndex:i++]; [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3]; };
     const auto solids = [&](id<MTLRenderCommandEncoder> e, const std::vector<draw::Item> &items) {
@@ -105,9 +106,9 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
     // What turns, at each of the picture's moments, inked and added up
     if (s.moments > 1) {
         const std::array<int, 6> here{spot.x, spot.y, spot.w, spot.h, spot.iw, spot.ih}; const float fresh = here == summed ? float(s.fresh) : 1; summed = here;
-        const int rim = draw::Place::rim(s.line()); const std::array<int, 4> all{0, 0, spot.iw, spot.ih}; const auto only = [&](id<MTLRenderCommandEncoder> x, const std::array<int, 4> &r) { [x setScissorRect:(MTLScissorRect){NSUInteger(r[0]), NSUInteger(self->spot.ih - r[1] - r[3]), NSUInteger(r[2]), NSUInteger(r[3])}]; };
+        const int rim = draw::Place::RIM; const draw::M4 straight = vp; const std::array<int, 4> all{0, 0, spot.iw, spot.ih}; const auto only = [&](id<MTLRenderCommandEncoder> x, const std::array<int, 4> &r) { [x setScissorRect:(MTLScissorRect){NSUInteger(r[0]), NSUInteger(self->spot.ih - r[1] - r[3]), NSUInteger(r[2]), NSUInteger(r[3])}]; };
         for (int k = 0; k < s.moments; ++k) {
-            const auto at = draw::Place::reach(s.quick[k], vp); const auto r = k ? spot.pixels(at, rim * 2) : all, c = k ? spot.pixels(at, rim) : all; if (!c[2] || !c[3]) continue;        // after the first moment only where something turns
+            const draw::M4 moved = spot.nudge(straight, k, s.moments); std::copy(moved.begin(), moved.end(), q.vp); const auto at = draw::Place::reach(s.quick[k], moved); const auto r = k ? spot.pixels(at, rim * 2) : all, c = k ? spot.pixels(at, rim) : all; if (!c[2] || !c[3]) continue;        // after the first moment only where something turns
             const int right = r[0] + r[2], bottom = spot.ih - r[1];
             e = [self pass:b to:@[kC, kN, kE] depth:kD keep:NO by:0 width:right height:bottom]; only(e, r); [e setDepthStencilState:copies]; quad(e, deep, {tD}); solids(e, s.quick[k]); [e endEncoding];
             e = [self pass:b to:@[kE] depth:nil keep:YES by:0 width:right height:bottom]; only(e, r); gas(e, s.quick[k], kD);
@@ -119,6 +120,11 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
     // glow, smeared at a quarter and an eighth of the size
     const auto smear = [&](id<MTLTexture> to, id<MTLTexture> from, int by, double dx, double dy) { id<MTLRenderCommandEncoder> x = [self pass:b to:@[to] depth:nil keep:NO by:by]; const float d[2] = {float(dx / to.width), float(dy / to.height)}; [x setFragmentBytes:d length:8 atIndex:0]; quad(x, self->blur, {from}); [x endEncoding]; };
     smear(q0, tE, 2, 1, 0); smear(q1, q0, 2, 0, 1); smear(q0, q1, 2, 1.6, 0); smear(q1, q0, 2, 0, 1.6); smear(r0, q1, 3, 1.5, 0); smear(r1, r0, 3, 0, 1.5); smear(r0, r1, 3, 2.8, 0); smear(r1, r0, 3, 0, 2.8);
+
+    // all of it put together, and where the screen has finer pixels than that, smoothed before it is enlarged
+    const bool many = s.moments > 1; const Last z{{px[0], px[1]}, 0.85f, float(s.ghost()), float(s.reveal), 0}; e = [self pass:b to:@[o0] depth:nil keep:NO by:0]; [e setFragmentBytes:&z length:sizeof z atIndex:0];
+    if (many) quad(e, last[1], {tC, tN, tE, tD, sN, sF, sD, q1, r1, mC, mE, mI}); else quad(e, last[0], {tC, tN, tE, tD, sN, sF, sD, q1, r1}); [e endEncoding];
+    if (spot.iw < spot.w) { e = [self pass:b to:@[o1] depth:nil keep:NO by:0]; [e setFragmentBytes:px length:sizeof px atIndex:0]; quad(e, smooth[0], {o0}); [e endEncoding]; }
 }
 
 - (void)paint:(const draw::Painter &)p slot:(int)k on:(id<MTLRenderCommandEncoder>)e {
@@ -128,29 +134,30 @@ void three(float *to, draw::V3 v) { to[0] = float(v.x); to[1] = float(v.y); to[2
 }
 
 - (void)drawIn:(CAMetalLayer *)layer at:(double)moment for:(double)shows {
-    if (!rhythm.beat(moment, shows)) return;
+    if (!rhythm.beat(moment, shows, lively > 0)) return;
     const struct Held { draw::Rhythm &r; double from; ~Held() { r.held(CACurrentMediaTime() - from); } } held{rhythm, CACurrentMediaTime()};
-    bool heavy; const double dt = std::min(rhythm.since(heavy), 0.1); const long code = gone->exchange(0);
+    bool heavy; const double gap = rhythm.since(heavy), dt = std::min(gap, 0.1); const long code = gone->exchange(0);
     if (heavy || code) { std::lock_guard<std::recursive_timed_mutex> l(app->m); while (app->stage.lighter() && code) {} }
     if (code) { lost = [NSString stringWithFormat:@"error %ld", code]; queue = [_device newCommandQueue]; summed = {}; }        // it takes nothing more from the same queue
     if (!ready || app->stage.covered || layer.drawableSize.width < 8 || layer.drawableSize.height < 8) { std::lock_guard<std::recursive_timed_mutex> l(app->m); app->tick(dt); return; }
     if (dispatch_semaphore_wait(free, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC))) return;
     id<CAMetalDrawable> out = [layer nextDrawable]; if (!out) { dispatch_semaphore_signal(free); return; }
     id<MTLCommandBuffer> b = [queue commandBuffer]; turn = (turn + 1) % 3;
-    { std::lock_guard<std::recursive_timed_mutex> l(app->m); app->stage.canvas(out.texture.width / layer.contentsScale, out.texture.height / layer.contentsScale); app->tick(dt); still.take(app->stage); }        // drawn from a copy, so that no button waits for the picture
+    { std::lock_guard<std::recursive_timed_mutex> l(app->m); app->stage.canvas(out.texture.width / layer.contentsScale, out.texture.height / layer.contentsScale); app->tick(dt); still.take(app->stage); lively = app->stage.lively; }        // drawn from a copy, so that no button waits for the picture
+    if (still.same(before) && gap < 0.1 && !code) { turn = (turn + 2) % 3; dispatch_semaphore_signal(free); return; }        // the last picture stays on the screen
     {
         const draw::Still &s = still; const int W = int(out.texture.width), H = int(out.texture.height);
-        const bool shows = s.shows && spot.find(s.reach(), W, H, std::min(1.0, s.scale() * s.W / W)), many = s.moments > 1; if (shows) [self engine:s into:b]; else summed = {};
+        const bool shows = s.shows && spot.find(s.reach(), W, H, std::min(1.0, s.scale() * s.W / W)); if (shows) [self engine:s into:b]; else summed = {};
         MTLRenderPassDescriptor *p = [MTLRenderPassDescriptor new]; p.colorAttachments[0].texture = out.texture; p.colorAttachments[0].loadAction = MTLLoadActionClear; p.colorAttachments[0].clearColor = MTLClearColorMake(0.0588, 0.0745, 0.0824, 1); p.colorAttachments[0].storeAction = MTLStoreActionStore;
         id<MTLRenderCommandEncoder> e = [b renderCommandEncoderWithDescriptor:p]; [self paint:s.floor slot:0 on:e];
         if (shows) {
-            const Last z{{float(s.line() / spot.tw), float(s.line() / spot.th)}, 0.85f, float(s.ghost()), float(s.reveal), 0}; [e setViewport:(MTLViewport){double(spot.x), double(H - spot.y - spot.h), double(spot.w), double(spot.h), 0, 1}]; [e setRenderPipelineState:last[many]]; [self part:e]; [e setFragmentBytes:&z length:sizeof z atIndex:0]; NSUInteger i = 0; for (id<MTLTexture> t : {tC, tN, tE, tD, sN, sF, sD, q1, r1, mC, mE, mI}) if (many || i < 9) [e setFragmentTexture:t atIndex:i++];
+            const bool larger = spot.iw < spot.w; const float px[2] = {1 / float(spot.tw), 1 / float(spot.th)}; [e setViewport:(MTLViewport){double(spot.x), double(H - spot.y - spot.h), double(spot.w), double(spot.h), 0, 1}]; [e setRenderPipelineState:larger ? copy : smooth[1]]; [self part:e]; [e setFragmentBytes:px length:sizeof px atIndex:0]; [e setFragmentTexture:larger ? o1 : o0 atIndex:0];
             [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3]; [e setViewport:(MTLViewport){0, 0, double(W), double(H), 0, 1}];
         }
         [self paint:s.over slot:1 on:e]; [e endEncoding];
         for (auto it = meshes.begin(); it != meshes.end();) it = it->second.of.expired() ? meshes.erase(it) : std::next(it);
     }
-    dispatch_semaphore_t f = free; const auto g = gone; [b addCompletedHandler:^(id<MTLCommandBuffer> done) { if (done.error && done.error.code != MTLCommandBufferErrorNotPermitted) *g = done.error.code; dispatch_semaphore_signal(f); }]; [b presentDrawable:out]; [b commit];
+    dispatch_semaphore_t f = free; const auto g = gone; [b addCompletedHandler:^(id<MTLCommandBuffer> done) { if (done.error && done.error.code != MTLCommandBufferErrorNotPermitted) *g = done.error.code; dispatch_semaphore_signal(f); }]; [b presentDrawable:out]; [b commit]; still.drawn(before);
 }
 - (void)finish { for (int i = 0; i < 3; ++i) dispatch_semaphore_wait(free, DISPATCH_TIME_FOREVER); for (int i = 0; i < 3; ++i) dispatch_semaphore_signal(free); }
 @end

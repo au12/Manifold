@@ -79,14 +79,14 @@ static int model() {
 // of those a start late, and when it was first told to make them lighter. That helps by a tenth. An iPhone's clock waits for the drawing, and
 // the drawing while three pictures are on their way.
 struct Minute { int shown = 0, late = 0; double told = 60; };
-static Minute minute(double hz, double needs, bool iphone) {
+static Minute minute(double hz, double needs, bool iphone, bool lively = true) {
     draw::Rhythm r; Minute m; std::vector<double> steps; std::array<double, 3> ends{}; double from = -1; int k = 0;
     const auto draws = [&](double at) { bool heavy; const double dt = r.since(heavy); if (heavy) { needs *= 0.9; m.told = std::min(m.told, at); } if (at > 50) steps.push_back(dt); };
     for (double at = 1 / hz; at < 60;) {
         if (iphone) {
-            double now = at; if (r.beat(at, 1 / hz)) { draws(at); now = std::max(at + 0.002, ends[k % 3]); ends[k % 3] = std::max(now, ends[(k + 2) % 3]) + needs; ++k; r.held(now - at); }
+            double now = at; if (r.beat(at, 1 / hz, lively)) { draws(at); now = std::max(at + 0.002, ends[k % 3]); ends[k % 3] = std::max(now, ends[(k + 2) % 3]) + needs; ++k; r.held(now - at); }
             at += std::ceil((now - at) * hz + 1e-6) / hz;
-        } else { if (from >= 0 && ends[0] < at) { draws(at); ends[0] = std::max(ends[0], from) + needs; from = -1; } if (r.beat(at)) from = at; at += 1 / hz; }
+        } else { if (from >= 0 && ends[0] < at) { draws(at); ends[0] = std::max(ends[0], from) + needs; from = -1; } if (r.beat(at, 0, lively)) from = at; at += 1 / hz; }
     }
     m.shown = static_cast<int>(steps.size()); auto s = steps; std::sort(s.begin(), s.end()); for (double d : steps) m.late += d > s[s.size() / 2] * 1.4; return m;
 }
@@ -94,6 +94,8 @@ static void rhythm() {
     for (const bool iphone : {false, true}) for (const auto& [hz, needs, least, most, told] : {std::tuple{120.0, 0.004, 1190, 1205, 60.0}, std::tuple{120.0, 0.010, 590, 605, 60.0}, std::tuple{60.0, 0.010, 590, 605, 60.0}, std::tuple{60.0, 0.024, 560, 605, 1.7}, std::tuple{90.0, 0.014, 850, 905, 1.7}, std::tuple{144.0, 0.009, 710, 725, 60.0}, std::tuple{60.0, 0.15, 590, 605, 0.6}, std::tuple{60.0, 0.3, 590, 605, 1.1}}) {
         const Minute m = minute(hz, needs, iphone); OK(m.shown >= least && m.shown <= most && m.late * 20 <= m.shown && m.told <= told, "%s, %g Hz, %g ms: %d in ten seconds, %d late, told after %g s", iphone ? "iPhone" : "Android", hz, needs * 1000, m.shown, m.late, m.told);
     }
+    // While the engine only runs about 60 a second are enough, and every second one of 120 is no reason to make it lighter.
+    for (const bool iphone : {false, true}) for (const auto& [hz, least, most] : {std::tuple{60.0, 590, 605}, std::tuple{90.0, 890, 905}, std::tuple{120.0, 590, 605}, std::tuple{144.0, 710, 725}}) { const Minute m = minute(hz, 0.005, iphone, false); OK(m.shown >= least && m.shown <= most && m.late < 5 && m.told > 59, "%g Hz at rest: %d in ten seconds, %d late, told after %g s", hz, m.shown, m.late, m.told); }
 }
 
 // A phone is turned. Whatever the size of the picture, and whether the screen has said its new size before or after it, circles stay round and the engine
@@ -102,6 +104,15 @@ struct Seat { double x, y, w, h, round; };                                      
 static Seat seat(draw::Stage& t, double dt = 1e-4) {
     static draw::Still s; t.frame(dt, nullptr, 1, 0); s.take(t); const auto r = s.reach(); const auto& m = t.cam.vp; const auto along = [&](int k, draw::V3 a) { return m[k] * a.x + m[k + 4] * a.y + m[k + 8] * a.z; };
     return {(r[0] + r[2]) * t.W / 4, -(r[1] + r[3]) * t.H / 4, (r[2] - r[0]) * t.W / 2, (r[3] - r[1]) * t.H / 2, along(0, t.cam.right) * t.W / (along(1, t.cam.up) * t.H)};
+}
+// Once the engine has stopped and cooled, one picture is the same as the last, until something moves. While it runs, each part that can move is in every moment of a picture or once in what stands still.
+static void resting() {
+    mf* a = mf_new(); double b[MF_BUILD]; std::vector<float> out(1600); size_t cc = 0; while (garage()[cc].id != "vw-cc") ++cc; mf_layout(a, 390, 844, 3, 0, 90, 390, 420); mf_stock(a, static_cast<int>(cc), b); mf_choose(a, static_cast<int>(cc), b, 2); draw::Still now, last; int same = 0;
+    const auto run = [&](double secs) { same = 0; for (int k = 0; k < secs * 60; ++k) { mf_audio(a, out.data(), 800); mf_tick(a, 1 / 60.0); now.take(a->stage); same += now.same(last); now.drawn(last); } }; const auto& m = *a->stage.model;
+    run(3); OK(!same && a->stage.lively <= 0, "it runs: %d pictures alike, lively %g", same, a->stage.lively); size_t quick = 0, solid = 0; for (const auto* l : {&m.items, &m.exhaustItems}) for (const auto& it : *l) if (!it->hide && it->layer == draw::Layer::Solid) { ++solid; quick += it->quick; }
+    const auto count = [](const std::vector<draw::Item>& l) { return static_cast<size_t>(std::count_if(l.begin(), l.end(), [](const draw::Item& it) { return it.layer == draw::Layer::Solid; })); };
+    const size_t once = count(last.items), often = count(last.quick[0]); OK(last.moments > 1 && once + often == solid && once > solid - quick && often > 8, "%d moments: %zu parts once and %zu each time, of %zu, %zu can move", last.moments, once, often, solid, quick); for (int k = 0; k < last.moments; ++k) OK(count(last.quick[k]) == often, "moment %d", k);
+    mf_ignition(a); run(90); run(1); OK(same == 60, "stopped: %d of 60 pictures alike", same); mf_drag(a, 30, 0); run(0.1); OK(same < 6 && a->stage.lively > 0, "turned: %d alike", same); mf_fling(a); run(20); run(1); OK(same == 60, "and still again: %d", same); mf_ignition(a); run(0.5); OK(same < 3, "cranked: %d alike", same); mf_free(a);
 }
 static void turning() {
     const EngineSpec& g = garage()[0]; Engine e(g, false); const draw::Rect up{0, 90, 400, 450}, flat{170, 60, 500, 210}; struct Way { bool flat; double w, h; draw::Rect r; };
@@ -229,7 +240,7 @@ static int app() {
     // The audio thread and the screen at the same time, while everything is being changed.
     std::atomic<bool> go{true}; std::thread play([&] { std::vector<float> o(512); while (go) mf_audio(a, o.data(), 256); }); std::thread see([&] { while (go) { const float* v; mf_ink(a, MF_SPECTRUM, 300, 90, &v); mf_ink(a, MF_ORDER, 300, 90, &v); mf_state(a, now += 0.001, s, MF_STATE); std::this_thread::sleep_for(std::chrono::milliseconds(1)); } });
     for (int k = 0; k < 200; ++k) { const int e = k * 7 % mf_count(); mf_stock(a, e, b); mf_choose(a, e, b, k % 3); mf_tick(a, 0.016); b[P_MUFFLER] = k % 4; mf_build(a, b); mf_pedals(a, k % 2, 0); mf_view(a, k % 3); mf_tick(a, 0.016); std::this_thread::sleep_for(std::chrono::milliseconds(2)); } go = false; play.join(); see.join();
-    mf_free(a); rhythm(); turning(); std::puts(failed ? "failed" : "ok"); return failed ? 1 : 0;
+    mf_free(a); rhythm(); resting(); turning(); std::puts(failed ? "failed" : "ok"); return failed ? 1 : 0;
 }
 
 #ifdef MANIFOLD_GL
@@ -292,8 +303,9 @@ int main(int n, char** v) {
     if (what == "order") return order();
     if (what == "stand") return stand();
     if (what == "turn") return turn();
+    if (what == "sway") { draw::Stage s; for (int k = 0; k < 400; ++k) std::printf("%.9g\n", s.sway(k < 200 ? 0.01 : 0.0001, 0.02, 0.1, k < 100 ? 0 : 0.2)); return 0; }
 #ifdef MANIFOLD_GL
     if (what == "shot") return shot(n - 2, v + 2);
 #endif
-    std::puts("check model | order | stand | turn | quiz DATE | app | shot"); return 2;
+    std::puts("check model | order | stand | turn | sway | quiz DATE | app | shot"); return 2;
 }

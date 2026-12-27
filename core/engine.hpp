@@ -334,6 +334,10 @@ public:
         return t;
     }
     double rpm() const { return omega * 60 / (2 * PI); }
+    // Switched off, at a standstill and cold: nothing in here moves any more, and nothing can be heard. Until a pedal, the lever or the key is touched there is nothing to work out, which spares a
+    // phone's battery. And what still fades then is made of such small numbers that some processors take three times as long over them. See Host::render().
+    bool resting() const { return !ignition && !holdRpm && still <= 0 && omega < 0.01 && vel < 0.01 && !shifting && heat < 0.01 && shaft < 0.01 && pedal == gasTarget && brake == brakeTarget && clutchPedal == clutchTarget && (!spec.flap || parted() < 1e-3); }
+    void rest() { omega = vel = heat = shaft = turbo = laden = 0; }
 
     bool   twoTips() const { return banks.size() > 1; }               // each side has its own sound
     double topSpeed() const { return spec.gears ? spec.redline / 60 / (spec.gearing.back() * finalDrive) : 60; }       // m/s, as far as the revs go
@@ -923,7 +927,7 @@ private:
             // A bigger turbine needs more gas to turn, and so does more boost.
             double drive = clampd(exFlow / (exFlowRef * spec.wakes * turbine * std::sqrt(std::max(0.05, spec.boostBar) / std::max(0.05, stock.boostBar))), 0, 1.7);
             if (lagging) drive = std::max(drive, 0.72);
-            const double gate = 0.4 + 0.6 * std::max(thr, lagging ? 0.6 : 0.0);
+            const double gate = ignition || omega > 1 ? 0.4 + 0.6 * std::max(thr, lagging ? 0.6 : 0.0) : 0;        // with the engine off it runs down
             const double tau = 1.1 * spec.spool * (0.72 + 0.28 * (line.back + 0.02) / stockBack);         // a freer exhaust spools sooner
             const double pushed = (drive * drive * drive - turbo * turbo * turbo) / (tau * std::max(turbo, 0.2)) * DT;
             turbo = turbo < gate ? std::min(gate, turbo + pushed) : std::max(gate, turbo + std::min(pushed, -3 * DT));

@@ -59,13 +59,15 @@ struct Root: View { let m: Machine; @State private var parcel: Parcel?; @State p
 /// A phone on its side.
 extension CGSize { var flat: Bool { height < 500 } }
 
-/// Keeps the engine out from under the controls: it is drawn in the space between `top` and `bottom`, left of `right`, or where the `dials` are on a phone on its side.
-@MainActor @Observable final class Stage { var top = 0.0; var bottom = 0.0; var right = 0.0; var dials = CGRect.zero
+/// Keeps the engine out from under the controls: it is drawn in the space between `top` and `bottom`, left of `right`, or where the `dials` are while Listen is open on a phone on its side.
+/// Slow never moves it: you may have zoomed in on something, so it keeps the place it had.
+@MainActor @Observable final class Stage { var top = 0.0; var bottom = 0.0; var right = 0.0; var dials = CGRect.zero; @ObservationIgnored private var kept: [Double] = []
     /// The size of the whole screen and the engine's place on it: width, height, then x, y, width and height.
     func room(_ m: Machine, _ size: CGSize, _ e: EdgeInsets) -> [Double] {
         let left = Double(e.leading), over = Double(e.top), w = Double(size.width + e.leading + e.trailing), h = Double(size.height + e.top + e.bottom)
-        if size.flat && (m.panel == .listen || m.panel == .slow) { return [w, h, Double(dials.minX) + left, 0, Double(dials.width), max(80, bottom + over)] }
-        let low = (bottom > top ? bottom + over : h) - (m.panel == .build ? 14 : 0); return [w, h, 0, top + over, right > 0 ? right + left : w, max(80, low - top - over)]
+        if m.panel == .slow, kept.count == 6, kept[0] == w, kept[1] == h { return kept }
+        if size.flat && m.panel == .listen { return [w, h, Double(dials.minX) + left, 0, Double(dials.width), max(80, bottom + over)] }
+        let low = (bottom > top ? bottom + over : h) - (m.panel == .build ? 14 : 0), r = [w, h, 0, top + over, right > 0 ? right + left : w, max(80, low - top - over)]; if m.panel == .none { kept = r }; return r
     }
 }
 extension View {

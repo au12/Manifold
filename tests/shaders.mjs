@@ -9,14 +9,14 @@ import { promisify } from 'node:util';
 const here = fileURLToPath(new URL('.', import.meta.url)), run = promisify(execFile);
 // What both languages share: parts of a vector, and numbers that are floats.
 const plain = (t) => t.replace(/\/\/.*/g, '').replace(/(\w+)\.([xy])z = ([^;]+);/g, '{ const float2 q_ = $3; $1.$2 = q_.x; $1.z = q_.y; }').replace(/\.(xyz|yzx|rgb|xz|xy|yz|zy|zw)\b/g, '.$1_()').replace(/(?<![\w.])(\d*\.\d+|\d+\.(?!\d)|\d+e-?\d+)/g, '$1f');
-const web = (t, moving) => plain(t.replace(/#version.*\n/, '').replace(/#ifdef WHOLE[^]*?#else\n([^]*?)#endif\n/g, '$1').replace(/#ifdef MOVING\n([^]*?)#endif\n/g, moving ? '$1' : '').replace(/\n  HERE\n/, `\n${/#define HERE (AT p = uv.*)/.exec(t)?.[1]}\n`).replace(/#define .*\n/g, '').replace(/\bAT\b/g, 'vec2').replace(/precision [^;]*;/g, '').replace(/layout\([^)]*\)/g, '').replace(/\b(?:in)?out float (\w+)/g, 'float &$1').replace(/\b(in|out|uniform) /g, '')
-  .replace(/texelFetch\((\w+), ivec2\(gl_FragCoord\.xy\), 0\)\.r/g, '$1.depth').replace(/gl_FragCoord\.w/g, 'fragW').replace(/\b(?:GET|texture)\((\w+),/g, '$1.at(').replace(/textureLod\((\w+),([^;]*?),0\.\)/g, '$1.at($2)').replace(/void main\(\)/, 'void go()').replace(/discard;/g, 'return;').replace(/sampler2D /g, 'Picture ').replace(/\bmat4 /g, 'float4x4 ').replace(/\bvec([234])/g, 'float$1').replace(/\batan\(/g, 'atan2('));
+const web = (t, moving) => plain(t.replace(/#version.*\n/, '').replace(/#ifdef MOVING\n([^]*?)#endif\n/g, moving ? '$1' : '').replace(/\n  HERE\n/, '\n  vec2 p = uv, h = vec2(px.x,0.), v = vec2(0.,px.y);\n').replace(/#define .*\n/g, '').replace(/precision [^;]*;/g, '').replace(/layout\([^)]*\)/g, '').replace(/\b(?:in)?out float (\w+)/g, 'float &$1').replace(/\b(in|out|uniform) /g, '')
+  .replace(/texelFetch\((\w+), ivec2\(gl_FragCoord\.xy\), 0\)\.r/g, '$1.depth').replace(/gl_FragCoord\.w/g, 'fragW').replace(/\b(?:GET|texture)\((\w+),/g, '$1.at(').replace(/textureLod\((\w+),([^;]*?),0\.\)/g, '$1.at($2)').replace(/void main\(\)/, 'void go()').replace(/discard;/g, 'return;').replace(/sampler2D /g, 'Picture ').replace(/\bmat4 /g, 'float4x4 ').replace(/\bi?vec([234])/g, 'float$1').replace(/\batan\(/g, 'atan2('));
 const metal = (t) => plain(t.replace(/\[\[[^\]]*\]\]/g, '').replace(/\bconstant bool /g, 'bool ').replace(/#define GET.*/, '#define GET(t,p) t.at(p)').replace(/\b(fragment|static|thread) /g, '').replace(/\bconstant /g, 'const ').replace(/texture2d<float>/g, 'Picture').replace(/depth2d<float>/g, 'Depths').replace(/uint2\(in\.at\.xy\)/g, '0'));
 
 export async function compareShaders(SHADERS, msl, out, cxx = 'c++', points = 100000) {
-  const names = ['FS', 'SHELL', 'GLOW', 'GAS', 'BLUR', 'FINAL', 'MOVING', 'MOMENT', 'MERGE'], body = msl.slice(msl.indexOf('//FS\n'), msl.indexOf('//INK\n')).replace(/\nvertex .*/g, '');
+  const names = ['FS', 'SHELL', 'GLOW', 'GAS', 'BLUR', 'FINAL', 'MOVING', 'MOMENT', 'MERGE', 'SMOOTH', 'COPY'], body = msl.slice(msl.indexOf('//FS\n'), msl.indexOf('//INK\n')).replace(/\nvertex .*/g, '');
   writeFileSync(join(out, 'shaders.cpp'), `#include "metal.hpp"
-${names.map((n) => `namespace web_${n} { float fragW; ${web(SHADERS[n] || SHADERS.FINAL, n === 'MOVING')} }`).join('\n')}
+${names.map((n) => `namespace web_${n} { float fragW; ${/HERE/.test(SHADERS[n] || SHADERS.FINAL) ? 'float2 px;' : ''} ${web(SHADERS[n] || SHADERS.FINAL, n === 'MOVING')} }`).join('\n')}
 namespace phone { enum { smooth_, exact }; struct Eye { float4x4 vp; float4 eye, sun; }; struct Part { float4x4 model; float4 color, hot, how; float wave[8]; float4 g[8]; }; struct Mid { float4 at; float3 vn, vw; float vu; };
 ${metal(body)} }
 static uint32_t dice = 2463534242u;
@@ -45,6 +45,8 @@ int main() {
     LAST(web_FINAL, 5) LAST(web_MOVING, 6)
     { namespace w = web_MOMENT; w::uv = f.uv; w::px = px; w::share = y.share; w::flash = y.flash; w::tC = p[0]; w::tN = p[1]; w::tE = p[2]; w::tD = front; w::sD = back; w::go(); const phone::Sum t = phone::MOMENT(f, y, p[0], p[1], p[2], front, back); same(7, w::o, t.o); same(7, w::l, t.l); same(7, w::i, t.i); }
     { namespace w = web_MERGE; w::uv = f.uv; w::mC = p[7]; w::mE = p[8]; w::go(); same(8, w::o, phone::MERGE(f, p[7], p[8])); }
+    { namespace w = web_SMOOTH; const float2 one(1 / 24.f, 1 / 24.f); w::uv = f.uv; w::px = one; w::t = p[n % 7]; w::go(); same(9, w::o, phone::SMOOTH(f, p[n % 7], one)); }
+    { namespace w = web_COPY; w::uv = f.uv; w::t = p[0]; w::go(); same(10, w::o, phone::COPY(f, p[0])); }
   }
   for (int k = 0; k < ${names.length}; ++k) std::printf("%d %g\\n", lit[k], worst[k]);
 }

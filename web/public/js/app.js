@@ -133,14 +133,16 @@ const app = {
     if (!this.deck) return; const W = innerWidth, H = innerHeight, B = document.body, css = getComputedStyle(B), inset = (k) => parseFloat(css.getPropertyValue(k)) || 0, left = inset('--l'), wide = W - left - inset('--r');        // a phone on its side has its camera at one end
     const flat = H < 520 && W > H, open = this.garage.open, side = flat || (W >= 760 && W > H), panel = open && side ? (flat ? 360 : 420) : 0, free = this.free = wide - panel, fit = flat ? 'flat' : free < 850 ? 'tall' : free < 1180 ? 'mid' : free < 1700 ? 'wide' : 'vast', bare = open && (!side || flat || free < 640);
     this.small = W <= 640 || H <= 520; B.style.setProperty('--panel', `${panel}px`); B.style.setProperty('--free', `${free}px`); B.classList.toggle('side', side); B.classList.toggle('small', this.small); B.classList.toggle('short', H < 720); B.classList.toggle('tiny', fit === 'tall' && H - inset('--t') - inset('--b') < 680); B.classList.toggle('tight', flat && wide < 836); B.classList.toggle('tighter', flat && wide < 662); B.classList.toggle('bare', bare); this.deck.arrange(fit); this.title(); this.garage.toggleFoot();
-    this.stage.words = place($('#blurb')); this.stage.size(W, H, devicePixelRatio || 1, this.area ? this.area() : this.room(W, H, left, free, fit, bare)); this.tour.size();
+    // Slow motion never moves the engine: you may have zoomed in on something. While its card is open the engine keeps the place it has without it.
+    const slow = this.deck.card === 'slow', now = [W, H, left, free, fit, bare, this.started, this.quiz.on].join(); if (!slow || this.kept?.now !== now) { if (slow) this.deck.veil(true); this.kept = { now, at: this.room(W, H, left, free, fit, bare) }; if (slow) this.deck.veil(false); }
+    this.stage.words = place($('#blurb')); this.stage.size(W, H, devicePixelRatio || 1, this.area ? this.area() : this.kept.at); this.tour.size();
   },
   // The part of the window nothing stands on: the engine goes there.
   room(W, H, x, free, fit, bare) {
     const B = document.body.classList;
     const box = (s) => place($(s)), top = box('#bar')?.bottom || 0; if (this.quiz.on) return this.quiz.room(W, H); if (bare && B.contains('side')) return { x, y: top, w: free, h: H - top - 10 };
     if (fit === 'flat' && !this.started) return { x, y: top, w: free * 0.56, h: H - top - 10 };
-    // What opens above the tools leaves the engine little room below the dials, and it comes up to where they were.
+    // Listen opens above the tools and leaves the engine little room below the dials, so it comes up to where they were.
     if (fit === 'flat' && this.deck.card) { const c = box('#card'), mid = (c.left + c.right) / 2, w = 2 * Math.min(mid - Math.max(box('#next')?.right || 0, box('#name')?.right || 0), box('#more').left - mid) - 16; return { x: mid - w / 2, y: 4, w, h: c.top - 10 }; }
     if (fit === 'flat') { const a = box(settings.lefty ? '#right' : '#left'), z = box(settings.lefty ? '#left' : '#right'); return { x: a.right + 6, y: top, w: z.left - a.right - 12, h: box('#tools').top - top - 26 }; }
     const low = box(!this.started ? '#welcome' : bare ? '#drawer' : '#deck'), y = top + 4; return { x, y, w: free, h: Math.max(120, (low?.top ?? H) - y - 6) };
@@ -160,7 +162,7 @@ const app = {
   frame(t) {
     requestAnimationFrame((q) => this.frame(q)); if (t <= this.t) return; this.t = t; const s = this.snap, K = this.keys, g = this.tour.on ? null : this.pad(), d = this.sound;
     if (this.started && !this.quiz.on && !this.tour.on) { const gas = Math.max(this.ped.gas, K.has('KeyW') || K.has('ArrowUp') ? 1 : 0, g?.gas || 0), brake = Math.max(this.ped.brake, K.has('KeyS') || K.has('ArrowDown') ? 1 : 0, g?.brake || 0); d.set('throttle', gas); d.set('brake', brake); d.set('clutch', Math.max(K.has('Space') ? 1 : 0, g?.clutch || 0)); }
-    const dt = Math.min(0.1, this.rhythm.beat(t / 1000)); if (!dt) return; if (this.tour.on) { this.tour.frame(dt); return; }
+    const dt = Math.min(0.1, this.rhythm.beat(t / 1000, this.tour.on || this.stage.lively > 0)); if (!dt) return; if (this.tour.on) { this.tour.frame(dt); return; }
     if (!(this.sheet.open && this.small)) { if (this.rhythm.heavy) this.stage.lighter(); this.stage.frame(dt, s, this.quiz.on ? 1 : this.pace, (performance.now() - this.snapAt) / 1000); flag($('#blurb'), 'data-off', !!this.stage.crowded || this.stage.turn.to < 0.8); }      // on a small screen a dialog covers all of it
     if (this.quiz.on) this.quiz.frame(dt, s); else if (this.started) { this.deck.frame(dt, t, s); this.garage.frame(dt, s); }
   },

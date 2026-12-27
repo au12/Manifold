@@ -27,11 +27,13 @@ class Car(
 ) {
     /** How many settings of [b] aren't stock: the exhaust's, or the engine's. */
     fun changes(b: DoubleArray, ids: IntRange = 20..59) = ids.count { kotlin.math.abs(b[it] - stock[it]) > 1e-6 }
-    val facts: String get() = listOfNotNull(layout, if (liters > 0) "%.1f L".format(java.util.Locale.US, liters) else null, if (hp > 0) "%,d hp".format(java.util.Locale.US, hp) else null).joinToString(" · ") { it.replace(' ', '\u00a0') }
+    val facts: String get() = listOfNotNull(if (liters > 0) "%.1f L".format(java.util.Locale.US, liters) else null, layout, if (hp > 0) "%,d hp".format(java.util.Locale.US, hp) else null).joinToString(" · ") { it.replace(' ', '\u00a0') }
 }
 
 class Garage(json: String) {
     val cars: List<Car>
+    /** How many there are, and from the smallest to the largest: that is the order they stand in. */
+    fun range(own: List<Car>): String { val sizes = own.filter { it.liters > 0 }.map { "%.1f".format(java.util.Locale.US, it.liters) }; return (if (own.size == 1) "1 engine" else "${own.size} engines") + when { sizes.isEmpty() -> ""; sizes.first() == sizes.last() -> " · ${sizes[0]} L"; else -> " · ${sizes.first()} to ${sizes.last()} L" } }
     val families: List<String>
 
     init {

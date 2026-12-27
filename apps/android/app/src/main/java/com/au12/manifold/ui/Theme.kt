@@ -26,7 +26,7 @@ val Condensed = FontFamily(Font(R.font.barlow_condensed_semibold, FontWeight.Sem
 
 object T {
     private fun of(size: Int, weight: FontWeight, color: Color, line: Int = (size * 1.35).toInt()) = TextStyle(fontFamily = Barlow, fontSize = size.sp, fontWeight = weight, color = color, lineHeight = line.sp)
-    val title = of(26, FontWeight.SemiBold, C.chalk, 32); val head = of(19, FontWeight.SemiBold, C.chalk); val body = of(15, FontWeight.Normal, C.soft, 21); val strong = of(16, FontWeight.SemiBold, C.chalk); val item = of(16, FontWeight.Medium, C.chalk)
+    val title = of(26, FontWeight.SemiBold, C.chalk, 32); val group = of(22, FontWeight.SemiBold, C.chalk, 27); val head = of(19, FontWeight.SemiBold, C.chalk); val body = of(15, FontWeight.Normal, C.soft, 21); val strong = of(16, FontWeight.SemiBold, C.chalk); val item = of(16, FontWeight.Medium, C.chalk)
     val small = of(13, FontWeight.Normal, C.quiet, 17); val label = of(12, FontWeight.Medium, C.quiet, 15); val button = of(16, FontWeight.SemiBold, C.chalk)
     fun number(size: Int, color: Color = C.chalk) = TextStyle(fontFamily = Condensed, fontSize = size.sp, fontWeight = FontWeight.SemiBold, color = color, lineHeight = (size * 1.02).sp, fontFeatureSettings = "tnum")
 }

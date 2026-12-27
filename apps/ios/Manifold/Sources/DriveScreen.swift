@@ -32,8 +32,8 @@ private struct Header: View { let m: Machine, flat: Bool, stage: Stage
             VStack(alignment: .leading, spacing: 0) { HStack(spacing: 5) { Text(m.car.short).head().lineLimit(1); Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(C.quiet) }; Text([m.car.code, m.car.layout].filter { !$0.isEmpty }.joined(separator: " · ")).small().lineLimit(1) } }.padding(6) }
             .buttonStyle(Quiet()).accessibilityLabel("\(m.car.name). Choose an engine")
         Spacer(minLength: 4)
-        // A phone on its side has its dials here. What opens above the tools leaves the engine little room below, and it comes up to where they were.
-        if flat { ZStack { if m.panel == .none { Cluster(m: m, height: 56, small: true) } }.frame(width: 320, height: 56).whereabouts { stage.dials = $0 } }
+        // A phone on its side has its dials here. Listen opens above the tools and leaves the engine little room below, so it comes up to where they were.
+        if flat { ZStack { if m.panel == .none || m.panel == .slow { Cluster(m: m, height: 56, small: true) } }.frame(width: 320, height: 56).whereabouts { stage.dials = $0 } }
         IconPress(icon: "ear", name: "Guess the engine") { m.openQuiz() }; IconPress(icon: "gearshape", name: "Settings") { m.buzz.click(); m.page = .settings }
     }.padding(.horizontal, 12).padding(.vertical, 6) }
 }
@@ -71,7 +71,7 @@ struct StartButton: View { let m: Machine, side: CGFloat
 private struct TallControls: View { let m: Machine, wide: Bool, short: Bool, share: ([Any]) -> Void
     var body: some View { let _ = m.settings; let lefty = m.store.lefty, foot: CGFloat = wide ? 132 : 108
         VStack(spacing: 0) {
-            Hint(m: m); PanelOr(m: m) { if wide { WideInstruments(m: m) } else { Cluster(m: m, height: short ? 88 : 104) } }
+            if !short || m.panel != .slow { Hint(m: m) }; PanelOr(m: m) { if wide { WideInstruments(m: m) } else { Cluster(m: m, height: short ? 88 : 104) } }
             Tools(m: m, share: share).frame(maxWidth: 560).padding(.top, 8).padding(.bottom, 10)
             HStack(alignment: .bottom, spacing: 12) {
                 Foot(m: m, gas: lefty).frame(width: foot)
@@ -128,7 +128,7 @@ private struct Tool: View { let icon: String, name: String, on: Bool, says: Stri
 }
 
 // MARK: the instruments
-private struct PanelOr<Inside: View>: View { let m: Machine; var brief = false; @ViewBuilder let inside: Inside; var body: some View { switch m.panel { case .listen: ListenPanel(m: m, brief: brief); case .slow: SlowPanel(m: m, brief: brief); default: inside } } }
+private struct PanelOr<Inside: View>: View { let m: Machine; var brief = false; @ViewBuilder let inside: Inside; var body: some View { switch m.panel { case .listen: ListenPanel(m: m, brief: brief); case .slow: SlowPanel(m: m, row: brief); default: inside } } }
 
 private struct Cluster: View { let m: Machine, height: CGFloat; var small = false; @State private var page: Int? = 0
     var body: some View { VStack(spacing: 6) {
@@ -191,13 +191,18 @@ private struct ListenPanel: View { let m: Machine, brief: Bool
         HStack(spacing: 10) { Image(systemName: "speaker.wave.2").foregroundStyle(C.quiet); Slide(value: m.store.volume, name: "Volume") { v in m.setting { $0.volume = v } }; Text("Tunnel").item(); Flip(name: "Tunnel", on: m.tunnel) { m.setTunnel($0) } }
     }.padding(12) }.frame(maxWidth: 520) }
 }
-private struct SlowPanel: View { let m: Machine, brief: Bool
-    var body: some View { let least = Machine.detents.last!; Card { VStack(alignment: .leading, spacing: 2) {
-        HStack { Text(m.pace >= 1 ? "Real time" : m.pace > 0.45 ? "Half speed" : "\(commas(1 / m.pace)) times slower").strong(); Spacer(); if m.pace < 1 { Button { m.setPace(1) } label: { Text("Back to real time").small(C.chalk).padding(.horizontal, 6).padding(.vertical, 12) }.buttonStyle(Quiet()).padding(.vertical, -6) } }      // easy to hit, and the line stays as low as it was
+/// As high as the dials it stands in for, so that the engine can stay where it is. row: on a phone on its side, all in one, just above the tools.
+private struct SlowPanel: View { let m: Machine, row: Bool
+    private var says: String { m.pace >= 1 ? "Real time" : m.pace > 0.45 ? "Half speed" : "\(commas(1 / m.pace)) times slower" }
+    @ViewBuilder private var real: some View { if m.pace < 1 { Button { m.setPace(1) } label: { Text("Real time").small(C.chalk).fixedSize().padding(.horizontal, 6).padding(.vertical, 12) }.buttonStyle(Quiet()).padding(.vertical, -6) } }      // easy to hit, and the line stays as low as it was
+    private var slide: some View { let least = Machine.detents.last!; return VStack(spacing: 0) {
         Slide(value: log(m.pace) / log(least), name: "How fast time goes") { m.setPace(pow(least, $0)) }
-        GeometryReader { g in ForEach(Machine.detents, id: \.self) { d in speed(d).position(x: 11 + log(d) / log(least) * (g.size.width - 22), y: 13) } }.frame(height: 26)
-        if !brief { Text("Nothing is faked: the sound, flames and pressure are the same simulation, stretched.").small().padding(.top, 4) }
-    }.padding(.horizontal, 14).padding(.vertical, 10) }.frame(maxWidth: 520) }
+        GeometryReader { g in ForEach(Machine.detents, id: \.self) { d in speed(d).position(x: 11 + log(d) / log(least) * (g.size.width - 22), y: 11) } }.frame(height: 24)
+    } }
+    var body: some View { Card {
+        if row { HStack(spacing: 8) { Text(says).small(C.chalk).lineLimit(2).frame(width: 88, alignment: .leading); slide; real }.padding(.leading, 12).padding(.trailing, 6) }
+        else { VStack(alignment: .leading, spacing: 0) { HStack { Text(says).strong(); Spacer(); real }.frame(height: 34); slide }.padding(.horizontal, 14).padding(.vertical, 7) }
+    }.frame(maxWidth: 520) }
     /// A thumb gets more than the letters: up to where the next one begins, and a little over the row.
     private func speed(_ d: Double) -> some View { let on = abs(m.pace - d) < 1e-6
         return Button { m.setPace(d) } label: { Text(d == 1 ? "Real" : speedName(d)).label(on ? C.chalk : C.quiet).frame(width: d > 0.4 ? 32 : 44, height: 36).contentShape(Rectangle()) }.buttonStyle(Quiet()).accessibilityAddTraits(on ? .isSelected : []) }

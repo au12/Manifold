@@ -13,6 +13,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(readonly) NSString *trouble;
 /// The shaders are ready, so the engine shows.
 @property(readonly) BOOL drawing;
+/// The engine is being turned, or on its way to another place: then it is worth every picture the display can show.
+@property(readonly) BOOL lively;
 /// What the graphics chip said when it last gave a picture up, or empty. It does that with one that takes seconds.
 @property(readonly) NSString *lost;
 /// The display starts a new picture at this moment and shows it for so long, in seconds. Moves the engine on to it and draws it. Call from one thread only.

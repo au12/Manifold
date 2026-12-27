@@ -94,16 +94,17 @@ public:
     // read by the app and the renderer
     double W = 1, H = 1, density = 1;                                                // the size of the picture in points, and how many pixels a point has
     double strobe = 1, glow = 0, heat = 0, load = 0, reveal = 1, revealTo = 1, lit = 0, explode = 0, fuel = 0, late = 0, quality = 1, fps = 0, deg = 0, top = 8000; int fixed = 0;
+    double lively = 0;                                                               // above 0: the engine is being turned, or on its way to another place
     double turned = 0, speed = 0, flare = 0;                                         // how far it has turned in all, and how fast in degrees a second. flare: a pop in the exhaust
     double flash = 1, fresh = 1;                                                     // how much brighter than iron a flash is; how much of what turns is from this picture, 1 is all of it, less leaves a trace of the ones before
     enum { YAW, PITCH, AT_X, AT_Y, AT_Z, DIST, MID_X, MID_Y, LOW, RADIUS, FIRE, BORE, PLACES }; using Stand = std::array<double, PLACES>;      // where the camera stands, and the dial under what it looks at. FIRE: whether zooming in goes to it, BORE: how much of the space a cylinder takes from 1 away
     const Stand& stand() const { return want; }
-    double line() const { return std::max(1.0, scale() * 0.62); }
     double scale() const { return std::min(density, 2.0) * quality; }
+    bool stands() const { return moved < 1e-5; }
     double ghost() const { return (secret ? 0 : 1 - explode * 0.35) * (0.55 + 0.45 * lit); }
 
     void load3d(const EngineSpec& e, const std::vector<PipeSpec>& pipes, const Parts& parts, int cross) {
-        spec = Look::of(e); model = std::make_unique<Model>(spec); engineAt = corners(model->items); fit(pipes, parts, cross, true); turnBy = {}; settling = gliding = aimed = false; rock = rockV = 0; sparks.clear();
+        spec = Look::of(e); model = std::make_unique<Model>(spec); engineAt = corners(model->items); fit(pipes, parts, cross, true); turnBy = {}; settling = gliding = aimed = false; still(); sparks.clear();
     }
     void fit(const std::vector<PipeSpec>& pipes, const Parts& parts, int cross, bool quiet) {
         if (!model) return;
@@ -140,6 +141,13 @@ public:
         }
     }
 
+    // The block rocks on its mounts, for t seconds of the engine's own time: in slow motion as slowly as everything else. It goes in steps of 8 ms, or a slow picture
+    // would throw it off, and between two of them glides from one to the other. to: how far its torque leans it over; rough and lips: how hard an uneven idle and a cushion's lips knock on it.
+    double sway(double t, double to, double rough, double lips) {
+        constexpr double h = 0.008; for (rockIn -= t; rockIn <= 0; rockIn += h) { rockWas = rockTo; rockV += ((to - rockTo) * 180 - rockV * 14) * h + (chance() - 0.5) * (rough + lips); rockTo = clamp(rockTo + rockV * h, -0.12, 0.12); }
+        return rock = mix(rockTo, rockWas, rockIn / h);
+    }
+
     // One frame. s: the newest snapshot or null. pace: 1 normal, small in slow motion. age: seconds since the snapshot.
     void frame(double dt, const float* s, double pace, double age) {
         if (!model || across < 2 || down < 2 || W < 2 || H < 2) return;
@@ -152,10 +160,7 @@ public:
         spool += dt * (s ? whirl(rpm, s[snap::spool], s[snap::wheel], pace, slowed) : 0);
         load = mix(load, on ? std::max(0.08, clamp((s[snap::map] - 0.25) / (0.8 + boost))) : 0, k); heat = mix(heat, s ? clamp(s[snap::heat] * 0.95 + (on ? 0.06 : 0)) : 0, ease(dt, 1.6));
         const double torque = s ? clamp(s[snap::nm] / (spec.liters * 100 * (1 + boost)), -1, 1.4) : 0;
-        for (double left = std::min(dt, 0.1); left > 0; left -= 0.008) {                       // small steps, or a slow frame would throw the engine off its mounts
-            const double h = std::min(left, 0.008); rockV += ((torque * 0.045 - rock) * 180 - rockV * 14) * h + (on ? (chance() - 0.5) * 0.11 * (1 - clamp(rpm / 3000)) : 0) + (spec.flap && s ? (chance() - 0.5) * 0.6 * s[snap::lips] : 0); rock = clamp(rock + rockV * h, -0.12, 0.12);
-        }
-        if (calm) rock = rockV = 0;
+        sway(std::min(dt, 0.1) * pace, torque * 0.045, on ? 0.11 * (1 - clamp(rpm / 3000)) : 0, spec.flap && s ? 0.6 * s[snap::lips] : 0); if (calm) still();
         // The light over the engine comes up as it catches, and flickers with every compression while the starter turns it.
         lit = mix(lit, on ? 1 : rpm > 20 ? 0.35 + 0.35 * std::pow(std::fabs(std::sin(deg * RAD * 1.5)), 2) : 0, ease(dt, on ? 5 : 9));
         explode = clamp(explode + (view == View::Apart ? dt : -dt) / 1.1); reveal = mix(reveal, revealTo, ease(dt, 7)); flare = std::max(0.0, flare - dt * 5); aim(dt);
@@ -173,13 +178,14 @@ private:
     struct Shot { double yaw, pitch; }; struct Spot { V3 p, out; }; std::vector<Spot> engineAt, pipesAt; struct Turn { double yaw = 0, pitch = 0, zoom = 1; }; struct Spark { V3 p, v; double life, heat; };
     Look spec; Turn turnBy; struct { double yaw = 0, pitch = 0, zoom = 1, t = 0; } back0; bool settling = false, gliding = false, aimed = false; double spin = 0, dragged = 0; P2 lean{0, 0}, leanNow{0, 0};
     Rect area; double across = 1, down = 1, lens = 1; P2 nearer{1, 1}; bool told = false;                // lens: how much wider the camera sees than FOV
-    double rock = 0, rockV = 0, spool = 0, spooled = 0, moved = 0, dither = 0, edge = 0, road = 0, needle = 0; M4 eyed{}; Stand now{}, want{}; std::array<double, 9> wanted{};
+    double rock = 0, rockTo = 0, rockWas = 0, rockV = 0, rockIn = 0, spool = 0, spooled = 0, moved = 0, dither = 0, edge = 0, road = 0, needle = 0, gone = 0; Stand now{}, want{}; std::array<double, 9> wanted{};
     std::vector<V3> boxes; View boxed = View::Engine; std::vector<Spark> sparks; double held = 0, hold = 20, time = 0; int frames = 0, slowOnes = 0, level = 0, ceiling = 0;
     static constexpr std::array<double, 4> LEVELS{1, 0.8, 0.64, 0.5}; static constexpr std::array<int, 4> MOMENTS{6, 4, 3, 2};        // how finely the picture is drawn, and how many moments it shows at most
     static constexpr double FOV = 27 * RAD, LEAST = 0.62, RIM = 1.20, UNDER = 16;             // LEAST: the smallest rev counter; RIM: where its numbers stand, from its middle; UNDER: the space kept below them
 
     // On a picture smaller than the screen the engine isn't as far from the middle, or it would be cut off.
     void cut(double w, double h) { W = w; H = h; nearer = {std::min(1.0, w / across), std::min(1.0, h / down)}; }
+    void still() { rock = rockTo = rockWas = rockV = rockIn = 0; }
     static double ease(double dt, double rate) { return 1 - std::exp(-dt * rate); }
     static double follow(double v, double from = 2.2, double gain = 0.55) { return v < from ? v : from + gain * std::log(v / from); }                       // the real speed while it is low, and above that ever less of it
     // How fast a turbo's wheel turns, in radians a second: 250 to 2,400 turns, as in core/engine.hpp. Under the timing light, slow enough to be seen turning.
@@ -194,8 +200,8 @@ private:
         // Steps too wide to look smooth never fall on the same places twice.
         double off = 0; if (by / n > 20) off = dither = std::fmod(dither + 0.618034, 1); std::vector<double> at; for (int k = 0; k < n; ++k) at.push_back((k + 1 - off) / n);
         // An eye sees the last thirtieth of a second as one, unless you turn the engine meanwhile. In a calm picture the light hardly flickers at any speed.
-        const double eye = calm ? 0.16 * smooth((fast - 2) / 6) : 0.034 * smooth((fast - 14) / 40); double go = 0; for (int k = 0; k < 16; ++k) go = std::max(go, std::fabs(static_cast<double>(cam.vp[k]) - eyed[k])); eyed = cam.vp;
-        fresh = eye > 0 ? std::max(1 - std::exp(-t / eye), clamp(go * 40)) : 1;
+        const double eye = calm ? 0.16 * smooth((fast - 2) / 6) : 0.034 * smooth((fast - 14) / 40); 
+        fresh = eye > 0 ? std::max(1 - std::exp(-t / eye), clamp(gone * 40)) : 1;
         // A flash is far brighter than a screen can show. So the shorter it is, the more it counts, and the cylinders glow at any speed.
         model->gain = flash = n > 1 ? clamp(by / 18 * (0.5 + 0.5 / fresh), 1, 9) : 1; return at;
     }
@@ -254,6 +260,7 @@ private:
     // Zooming in goes to the fire: to the middle of the cylinders, and of those most of all to the ones that face you.
     V3 fire(V3 b) const { V3 p{}; double sum = 0; for (V3 f : model->fires) { const double w = std::exp(2.5 * (f.x * b.x + f.y * b.y + f.z * b.z)); p = p + f * w; sum += w; } return p * (1 / sum); }
     void aim(double dt) {
+        const M4 was = cam.vp;
         const Rect a = area.w > 1 ? area : Rect{0, 0, across, down}; const std::array<double, 9> key{a.x, a.y, a.w, a.h, across, down, static_cast<double>(view), secret ? 1.0 : 0.0, redline};
         if (boxes.empty() || boxed != view) { collect(); wanted = {}; } if (key != wanted) { solve(a); wanted = key; }
         const double q = ease(dt, 4.2), far = mix(lens * now[DIST], want[DIST], q); if (aimed) for (int k = 0; k < PLACES; ++k) now[k] = mix(now[k], want[k], q); else now = want;
@@ -265,6 +272,8 @@ private:
         const double yaw = now[YAW] + turnBy.yaw + leanNow.x, pitch = clamp(now[PITCH] + turnBy.pitch + leanNow.y, -0.05, 1.45), near = now[FIRE] * smooth((1 - turnBy.zoom) / 0.45); const V3 f = fire({std::sin(yaw) * std::cos(pitch), std::sin(pitch), std::cos(yaw) * std::cos(pitch)});
         cam = camera({mix(now[AT_X], f.x, near), mix(now[AT_Y], f.y, near), mix(now[AT_Z], f.z, near)}, yaw, pitch, now[DIST] * turnBy.zoom,
             2 * std::atan(std::tan(FOV / 2) * lens * H / down), W / H, now[MID_X] * nearer.x * across / W, now[MID_Y] * nearer.y * down / H);
+        // How far that takes the picture. While it is turned, or on its way, you see every picture the display can show (rhythm.hpp); an engine that only runs is blurred as it moves.
+        gone = 0; for (int k = 0; k < 16; ++k) gone = std::max(gone, std::fabs(static_cast<double>(cam.vp[k]) - was[k])); lively = gone > 0.5 * dt || (explode > 0 && explode < 1) ? 0.3 : std::max(0.0, lively - dt);
     }
 
     // The rev counter lies on the floor under the engine and always faces you.
@@ -341,27 +350,53 @@ private:
 // and nobody should wait for it to press a pedal.
 class Still {
 public:
-    // What to draw, and what of it turns, at each of the picture's moments (Stage::moments). A picture of one moment has it all in items.
+    // What to draw, and what of it moves while the picture lasts, at each of its moments (Stage::moments). A picture of one moment has it all in items.
     std::vector<Item> items; std::vector<std::vector<Item>> quick; int moments = 1; double flash = 1, fresh = 1;
-    Camera cam; Painter floor, over; double W = 1, lit = 0, reveal = 0; bool shows = false;
-    double line() const { return lines; } double scale() const { return scales; } double ghost() const { return ghosts; }
+    Camera cam; Painter floor, over; double W = 1, H = 1, lit = 0, reveal = 0; bool shows = false, stands = false;      // stands: the engine doesn't turn
+    double scale() const { return scales; } double ghost() const { return ghosts; }
     void take(Stage& s) {
-        items.clear(); waves.clear(); moments = 1; if (s.covered) { floor.v.clear(); over.v.clear(); shows = false; return; }
-        cam = s.cam; floor = s.floor; over = s.over; W = s.W; lit = s.lit; reveal = s.reveal; lines = s.line(); scales = s.scale(); ghosts = s.ghost(); flash = s.flash; fresh = s.fresh; shows = s.model && s.reveal > 0.004; if (!shows) return;
+        items.clear(); waves.clear(); moments = 1; W = s.W; H = s.H; stands = s.stands(); if (s.covered) { floor.v.clear(); over.v.clear(); shows = false; return; }
+        cam = s.cam; floor = s.floor; over = s.over; lit = s.lit; reveal = s.reveal; scales = s.scale(); ghosts = s.ghost(); flash = s.flash; fresh = s.fresh; shows = s.model && s.reveal > 0.004; if (!shows) return;
         Model& m = *s.model; const auto each = [&](const auto& f) { for (const auto* list : {&m.items, &m.exhaustItems}) for (const auto& it : *list) f(*it); }; int solids = 0, shells = 0; moments = std::max(1, static_cast<int>(m.at.size()));
         // An outline goes where one number meets another. A part keeps its number through all the moments.
         each([&](Item& it) {
             if (it.hide) return;
             if (it.layer == Layer::Solid || it.layer == Layer::Shell) { int& n = it.layer == Layer::Shell ? shells : solids; it.id = n = n % 250 + 1; }
             if (moments > 1 && it.quick) return;
-            items.push_back(it); if (it.wave) { waves.push_back(*it.wave); items.back().wave = &waves.back(); } });
-        if (moments == 1) return;
+            keep(it); });
+        if (moments == 1) { sums.clear(); return; }
         if (static_cast<int>(quick.size()) < moments) quick.resize(moments);
-        for (int k = 0; k < moments; ++k) { m.pose(k); quick[k].clear(); each([&](Item& it) { if (it.quick && !it.hide) quick[k].push_back(it); }); }
+        size_t n = 0; for (int k = 0; k < moments; ++k) {                         // the solid parts first, which are the same at every moment
+            m.pose(k); auto& q = quick[k]; q.clear(); each([&](Item& it) { if (it.quick && !it.hide && it.layer == Layer::Solid) q.push_back(it); }); n = q.size(); each([&](Item& it) { if (it.quick && !it.hide && it.layer != Layer::Solid) q.push_back(it); });
+        }
+        // A part that doesn't move while the picture lasts is drawn once and not at every moment: a valve that is shut, its spring, a spark plug. It gets the light of
+        // all the moments, and as much of the pictures before as those do.
+        if (sums.size() != n) sums.assign(n, {});
+        std::vector<char> moves(n);
+        for (size_t i = 0; i < n; ++i) {
+            auto& sum = sums[i]; const auto part = static_cast<float>(fresh / moments); for (int j : {0, 1, 2, 8}) sum[j] *= static_cast<float>(1 - fresh);
+            for (int k = 0; k < moments; ++k) {
+                const Item& it = quick[k][i]; for (int j = 0; j < 16 && !moves[i]; ++j) moves[i] = std::fabs(it.m[j] - quick[0][i].m[j]) > 4e-4f; if (!it.lamp || !(it.g[3] > 0)) continue;
+                const float g = part * static_cast<float>(1 + (flash - 1) * std::min(1.0f, it.g[7])); for (int j = 3; j < 8; ++j) sum[j] = it.g[j]; for (int j = 0; j < 3; ++j) sum[j] += it.g[j] * g; sum[8] += it.g[8] * part;
+            }
+            if (!moves[i]) { keep(quick[moments - 1][i]); if (items.back().lamp) std::copy(sum.begin(), sum.end(), items.back().g.begin()); }
+        }
+        for (int k = 0; k < moments; ++k) { size_t i = 0; auto& q = quick[k]; q.erase(std::remove_if(q.begin(), q.begin() + static_cast<std::ptrdiff_t>(n), [&](const Item&) { return !moves[i++]; }), q.begin() + static_cast<std::ptrdiff_t>(n)); }
+    }
+    // Becomes the last one that was drawn, and what that was can be filled again. The waves of its pipes go with it.
+    void drawn(Still& last) { std::swap(*this, last); std::swap(sums, last.sums); }
+    // An engine that stands still looks the same in every picture. Then the last one stays, which costs nothing. Everything this picture is made of is compared with what that one was made of,
+    // to a part of a pixel, so whatever moves, cools or fades is drawn, and nobody has to say so here.
+    bool same(const Still& b) const {
+        const auto near = [](double x, double y) { return std::fabs(x - y) < 1e-3; }; const auto all = [&](const auto& x, const auto& y) { return std::equal(x.begin(), x.end(), y.begin(), y.end(), near); };
+        const auto ink = [&](const Painter& x, const Painter& y) { return std::equal(x.v.begin(), x.v.end(), y.v.begin(), y.v.end(), [&](const Corner& p, const Corner& q) { return near(p.x, q.x) && near(p.y, q.y) && std::abs(p.r - q.r) + std::abs(p.g - q.g) + std::abs(p.b - q.b) + std::abs(p.a - q.a) == 0; }); };
+        return stands && b.stands && moments == 1 && b.moments == 1 && near(W, b.W) && near(H, b.H) && shows == b.shows && near(lit, b.lit) && near(reveal, b.reveal) && near(scales, b.scales) && near(ghosts, b.ghosts) && all(cam.vp, b.cam.vp) && ink(floor, b.floor) && ink(over, b.over)
+            && std::equal(items.begin(), items.end(), b.items.begin(), b.items.end(), [&](const Item& x, const Item& y) { return x.mesh == y.mesh && all(x.m, y.m) && near(x.color.x, y.color.x) && near(x.color.y, y.color.y) && near(x.color.z, y.color.z) && near(x.hot0, y.hot0) && near(x.hot1, y.hot1) && near(x.soft, y.soft) && all(x.g, y.g) && !x.wave == !y.wave && (!x.wave || all(*x.wave, *y.wave)); });
     }
     Place::Reach reach() const { const auto r = Place::reach(items, cam.vp); return moments > 1 ? Place::reach(quick[moments - 1], cam.vp, r) : r; }
 private:
-    std::deque<Wave> waves; double lines = 1, scales = 1, ghosts = 0;
+    std::deque<Wave> waves; std::vector<std::array<float, 12>> sums; double scales = 1, ghosts = 0;                    // sums: the light on each part that can move
+    void keep(const Item& it) { items.push_back(it); if (it.wave) { waves.push_back(*it.wave); items.back().wave = &waves.back(); } }
 };
 
 }  // namespace draw
