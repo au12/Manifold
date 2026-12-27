@@ -52,6 +52,14 @@ await step('the walk: a link, a recording and a build of your own', async () => 
   // A link to another engine ends the walk, or it would hold that one at its own speed.
   await tour(async () => { const { link } = await import('./js/state.js'), m = window.manifold, e = m.engines.find((q) => q.id === 'ferrari-458'); location.hash = link(e, { parts: {}, tune: {} }); }); await until(p, () => !window.manifold.tour.on && window.manifold.engine.id === 'ferrari-458' && window.manifold.on); assert.ok(!await get(p, () => window.manifold.sound.sent.hold || window.manifold.sound.sent.watch)); await c.close();
 });
+// Left at any moment and from any engine, the stage is as it was, and its camera has a place to go on from.
+await step('the walk gives the engine back as you had turned it', async () => {
+  const [p, c] = await plain(); await idle(p); await get(p, () => window.manifold.choose('vw-cc')); await until(p, () => window.manifold.on);
+  const o = await p.evaluate(async () => { const m = window.manifold, t = m.tour, st = m.stage, wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = []; st.look('exhaust'); st.back = null; Object.assign(st.turn, { yaw: 0.6, zoom: 0.85, to: 0.85 }); for (const [from, to, ms] of [[3, 2, 300], [2, 14, 60], [14, 4, 700], [11, 5, 1200]]) { t.open(from); await wait(ms); t.go(to); await wait(ms); t.close(); await wait(700); o.push([st.view, st.turn.yaw, +st.turn.zoom.toFixed(2), st.spec.id, st.cam.vp.every(Number.isFinite)]); }
+    // Turned back before the other engine came, the picture still has the news of its own.
+    t.open(4); await wait(900); t.go(14); await wait(60); t.go(4); await wait(900); o.push(!!st.pose.gas); t.close(); return o; });
+  assert.deepEqual(o, [...Array(4).fill(['exhaust', 0.6, 0.85, 'vw-cc', true]), true]); await c.close();
+});
 // The walk without the picture. slow: it doesn't turn a page by itself meanwhile, as for somebody who uses keys.
 const walk = async (o, first, slow = true) => { const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en-US', ...o }), p = await c.newPage(); p.setDefaultTimeout(30000); p.on('pageerror', (e) => problems.push(String(e))); await p.goto(base); await p.waitForSelector('#tour .main'); await get(p, ([n, s]) => { window.manifold.stage.r.draw = () => {}; const t = window.manifold.tour; if (n !== undefined) { t.close(); t.open(n); } t.keyed = s; }, [first, slow]); return [p, c]; };
 const at = (p) => get(p, () => (window.manifold.tour.on ? window.manifold.tour.page : null)), sent = (p, k) => get(p, (q) => window.manifold.sound.sent[q], k), rpm = (p, lo, hi) => until(p, ([l, h]) => window.manifold.snap[0] > l && window.manifold.snap[0] < h, [lo, hi]);

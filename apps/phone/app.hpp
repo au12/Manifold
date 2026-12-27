@@ -190,7 +190,7 @@ struct mf {
         const int was = walking; page = std::min(page, Show::PAGES - 1);
         if (page < 0) {
             if (was < 0) return;
-            walking = -1; flipped = false; show.close(); gas = 0; if (lever == 2) lever = 0; { const bool keep = cast.engine == engine; const auto at0 = film.close(stage, room); choose(engine, build, page < -1 ? 2 : 0, keep); if (keep) stage.resume(at0); } param(P_HOLD, 0); param(P_WATCH, 0); param(P_ALONE, 0); param(P_VOLUME, volume); param(P_PACE, pace); param(P_MIC, mic); param(P_TUNNEL, tunnel); param(P_AUTOMATIC, lever == 1); return;
+            walking = -1; flipped = false; show.close(); gas = 0; if (lever == 2) lever = 0; { const bool keep = cast.engine == engine; const auto at0 = film.close(stage, room); choose(engine, build, page < -1 ? 2 : 0, keep); film.home(stage, keep ? &at0 : nullptr); } param(P_HOLD, 0); param(P_WATCH, 0); param(P_ALONE, 0); param(P_VOLUME, volume); param(P_PACE, pace); param(P_MIC, mic); param(P_TUNNEL, tunnel); param(P_AUTOMATIC, lever == 1); return;
         }
         if (page != was) { flip(0); foot = 0; slide = -1; paused = false; }
         const bool opens = was < 0, starts = was == Show::Title && page == Show::Idle; const int q = Show::shows(engine, page), before = opens ? -1 : Show::shows(engine, was); walking = page;

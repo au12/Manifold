@@ -24,9 +24,9 @@ export class Film {
   constructor(app) { this.app = app; this.on = false; this.shot = new Float64Array(N); }
   get able() { return !this.app.stage.r.none; }
 
-  // Borrows the stage. Whatever is changed here is given back in close().
+  // Borrows the stage. Whatever is changed here is given back in close(). Without WebGL there is only the rev counter to draw, and it would stay behind the words, so it is wiped away.
   open(tour) {
-    if (this.on || !this.able) return; const a = this.app, st = a.stage; this.on = true; this.tour = tour; this.have = { engine: a.engine, build: a.stock || a.build, off: false }; this.want = null; this.view = st.view; this.start(st);
+    const a = this.app, st = a.stage; if (this.on) return; if (!this.able) { st.r.wipe(); st.shown = new Float32Array(0); return; } this.on = true; this.tour = tour; this.have = { engine: a.engine, build: a.stock || a.build, off: false }; this.want = null; this.view = st.view; const t = st.turn; this.hand = st.back ? { yaw: 0, pitch: 0, zoom: 1, to: 1 } : { yaw: t.yaw, pitch: t.pitch, zoom: t.to, to: t.to }; this.start(st);
     a.area = () => this.area; st.film = this; st.view = 'engine'; st.words = null; st.lamp = false; st.back = null; st.spin = 0; Object.assign(st.turn, { yaw: 0, pitch: 0, zoom: 1, to: 1 }); st.boxes = null; st.reveal = 0;
   }
   start(st) { this.c = {}; for (const k of ['x', 'y', 'z', 'yaw', 'pitch', 'roll', 'far', 'sx', 'sy', 'low', 'radius', 'dial', 'explode', 'open', 'turnYaw', 'turnPitch', 'zoom']) this.c[k] = new Glide(); this.gone = GROUPS.map(() => new Glide()); this.slip = new Glide(); this.fresh = true; this.via = this.since = this.shade = 0; this.page = -1; this.key = this.chapter = null; this.drawn = [0, 0, 1]; this.model = null; this.area = this.area || { x: 0, y: 0, w: st.W, h: st.H }; this.swap = 0; this.glass = 0; this.speed = 9; }
@@ -34,8 +34,8 @@ export class Film {
     if (!this.on) return; const a = this.app, st = a.stage, c = this.c, n = st.now; this.on = false; st.film = st.pointed = null; st.view = this.view; a.area = null; st.reveal = 1; st.revealTo = 1;
     for (const it of st.model?.items || []) { if (it.off) it.hide = false; it.off = false; it.go = null; } a.applySettings();
     const { engine, build, off } = this.have, now = a.stock || a.build; if (engine !== a.engine || off || JSON.stringify(build.parts) !== JSON.stringify(now.parts)) a.show(); else a.tuned(now);
-    // From here the stage's own camera flies home.
-    if (n && !this.fresh && engine === a.engine) { Object.assign(n, { x: c.x.x, y: c.y.x, z: c.z.x, yaw: c.yaw.x - TURN * Math.round(c.yaw.x / TURN), pitch: clamp(c.pitch.x, 0, 1.2), dist: Math.exp(c.far.x), sx: c.sx.x, sy: c.sy.x, lens: 1 }); } else st.now = null; st.boxes = st.want = null; this.tour = this.model = null;
+    // From here the stage's own camera flies home, to where a person had turned the engine and how near they were. It needs a number for everything it steers by (fire and bore too), or it is lost for good.
+    const t = Object.assign(st.turn, this.hand), yaw = c.yaw.x + c.turnYaw.x - t.yaw; if (n && st.model && !this.fresh && engine === a.engine) { Object.assign(n, { x: c.x.x, y: c.y.x, z: c.z.x, yaw: yaw - TURN * Math.round(yaw / TURN), pitch: clamp(c.pitch.x + c.turnPitch.x - t.pitch, -0.95, 1.45), dist: Math.exp(c.far.x + c.zoom.x) / t.zoom, sx: c.sx.x, sy: c.sy.x, low: c.low.x, radius: c.radius.x, fire: 0, bore: 0, lens: 1 }); } else st.now = null; st.boxes = st.want = null; this.tour = this.model = null;
   }
   // The engine a page is about, with these parts. off: without its muffler, which slides off its pipe first. The change is made in frame(), where nobody sees it.
   load(engine, build, off = Number(build.parts?.muffler) === 3) { const stock = stockBuild(engine); this.want = { engine, build: { parts: { ...stock.parts, ...build.parts }, tune: { ...stock.tune, ...build.tune } }, off }; }
@@ -58,7 +58,7 @@ export class Film {
   }
   // Another engine flies apart and fades, and the new one comes together. For another exhaust only the pipes change.
   change(dt) {
-    const a = this.app, st = a.stage, w = this.want, h = this.have, quick = this.calm ? 8 : 4; let up = 1;
+    const a = this.app, st = a.stage, w = this.want, h = this.have, quick = this.calm ? 8 : 4; let up = 1; if (!w || w.engine === h.engine) this.swap = 0;      // also when somebody turned back before the other one came: it still has its own news
     if (w && w.engine !== h.engine) { up = 0; this.swap += dt; if (this.shade < 0.02) { this.have = w; this.want = null; this.fit(w); this.start(st); this.page = -2; this.swap = 0; up = 1; } }
     else if (w) { const bare = w.off && !h.off; if (!bare || this.slip.x > 0.97) { const same = JSON.stringify(w.build.parts) === JSON.stringify(h.build.parts); this.have = w; this.want = null; if (!same) this.fit(w, true); a.tuned(w.build); if (!w.off && h.off && !this.calm) { this.slip.set(1); for (const it of st.model.exhaustItems) if (it.part === 'Muffler') it.fresh = 0; } } else if (this.calm) this.slip.set(1); }
     if (this.calm && this.shot[EXPLODE]) up = 0;                                      // without flights it is there in one piece from the start
