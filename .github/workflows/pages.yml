@@ -1,0 +1,68 @@
+name: Web page
+
+# Puts the web app on https://au12.github.io/Manifold/. build.yml calls it once a release is out.
+# By hand (Actions, Web page, Run workflow, on main) it publishes a release again, or an older one.
+# Always from a release's tag, never from what main holds in between.
+on:
+  workflow_call:
+    inputs:
+      version: { type: string, default: '' }
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Which release, such as 2.6.0. Empty for the newest
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build and publish the page
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WANTED: ${{ inputs.version }}
+        run: |
+          v="${WANTED#v}"
+          if [ -z "$v" ]; then v="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"; v="${v#v}"; fi
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Not a version: $v"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/v${{ steps.v.outputs.version }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - id: pages
+        uses: actions/configure-pages@v6
+      - name: The web app
+        run: |
+          pip install --break-system-packages ziglang==0.17.1
+          node tools/build-web.mjs
+      - name: Give link previews the picture's full address
+        env:
+          BASE: ${{ steps.pages.outputs.base_url }}
+        run: |
+          sed -i "s|content=\"og.jpg\"|content=\"${BASE%/}/og.jpg\"|" dist/index.html
+          grep -o 'og:image" content="[^"]*"' dist/index.html
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v5

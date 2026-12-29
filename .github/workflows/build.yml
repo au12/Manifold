@@ -229,3 +229,17 @@ jobs:
           printf '\n> The Windows installer is not signed. If Windows says it protected your PC, choose More info, then Run anyway.\n' >> notes.md
           gh release create "v$V" "$pkg" "$exe" "$apk" "$ipa" --target "$GITHUB_SHA" --title "v$V" --notes-file notes.md
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$V" --jq '.tag_name, (.assets[].name)'
+
+  # The web app on GitHub Pages. GitHub lets only main publish there: after a release from a
+  # release-X.Y branch, run Web page by hand on main.
+  page:
+    name: Web page
+    needs: [version, release]
+    if: ${{ !cancelled() && needs.release.result == 'success' && github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
