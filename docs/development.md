@@ -58,6 +58,10 @@ The pictures in the engine list are drawn by `tools/portraits.mjs` while the app
 - **Both in a simulator and an emulator:** Actions, Phone screens, Run workflow. It taps through the real apps and keeps the pictures and the logs.
 - `npm run shots:phone` retakes the phone pictures in the README.
 
+## The web page
+
+`pages.yml` puts the web app on [au12.github.io/Manifold](https://au12.github.io/Manifold/). `build.yml` calls it after each release from `main`. To publish a release again, or an older one, start it by hand on `main`: Actions, Web page, Run workflow. It always builds from a release's tag, so work that is only on `main` never shows up there.
+
 ## The terminal program
 
 ```sh

@@ -10,7 +10,7 @@ Manifold for Android phones and tablets, and for iPhone and iPad. They are nativ
 
 **Android 12 or later:** download `Manifold-X.Y.Z.apk` from the [newest release](https://github.com/au12/Manifold/releases/latest), open it, and allow your browser to install apps when asked. A newer one installs over it and keeps your settings.
 
-**iPhone and iPad, iOS 17 or later:** the app isn't in the App Store. Testers get it through TestFlight. The release also carries `Manifold-X.Y.Z-unsigned.ipa`, which you can sign yourself with a tool such as Sideloadly or AltStore. Without either, use the [web app from your own server](install.md#phones).
+**iPhone and iPad, iOS 17 or later:** the app isn't in the App Store. Testers get it through TestFlight. The release also carries `Manifold-X.Y.Z-unsigned.ipa`, which you can sign yourself with a tool such as Sideloadly or AltStore. Without either, use the [web app](https://au12.github.io/Manifold/), which can go on the [home screen](install.md#phones) too.
 
 ## Driving
 

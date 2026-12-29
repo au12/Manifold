@@ -55,6 +55,7 @@ A fork of [Meenic/firing-order](https://github.com/Meenic/firing-order). It foll
 - **Color means temperature.** Iron, chalk, then red to white for hot and pale blue for cold. The violet spark and the thin blue front of a flame are the only exceptions in the running engine. The still pictures in the list show the paint the real engine wears. Buttons and panels are chalk, never orange. No glass effects.
 - **No framework and no bundler.** Plain modules served as they are. The whole app is under 2 MB, 0.6 of it the pictures of the engines.
 - **The server keeps nothing:** no volume, no `TZ`, no `PUID`. That is why the template has one setting. If it ever stores data, follow the playbook's container rules in full.
+- **The web app is also on GitHub Pages,** https://au12.github.io/Manifold/, and the README sends visitors there first. It shows the newest release, never unreleased work (`pages.yml`). It lives in a folder of the address, not at its root, so every address in the app has to be relative. GitHub lets only `main` publish: after a release from a `release-X.Y` branch, start `pages.yml` by hand on `main`.
 - **Port 18436** is the start of a small-block V8's firing order, 1-8-4-3-6.
 - **Bundle ID** `com.au12.manifold`, on every platform. Mac is Swift with a web view, Windows is Tauri. Both hold the same `dist/` and have `--self-test`, which CI runs on the installed app. Its checks are the same in both, and `tests/ui.mjs` runs them in Chrome, because the apps are built only for a release. The Mac's menu only asks: `menu()` in `app.js` decides what may happen now.
 - **The icon** is an exhaust header that reads as a lower-case m, chosen by Adam from three. `icon.svg` is the only drawing; `npm run icons` makes the rest from it.
@@ -75,7 +76,7 @@ A fork of [Meenic/firing-order](https://github.com/Meenic/firing-order). It foll
 
 ## Releases
 
-A commit on `main` that changes `VERSION`, with a `## vX.Y.Z` entry in `CHANGELOG.md`, is a release. `build.yml` does the rest: image, Windows, Mac, Android, iPhone, TestFlight, tag, GitHub release. TestFlight only warns when it fails.
+A commit on `main` that changes `VERSION`, with a `## vX.Y.Z` entry in `CHANGELOG.md`, is a release. `build.yml` does the rest: image, Windows, Mac, Android, iPhone, TestFlight, tag, GitHub release, web page. TestFlight only warns when it fails.
 
 When only something small changed since every test passed, a quick run takes half the time: put `[skip ci]` in the body of the release commit and start `build.yml` by hand on `main` with `quick` and `mac_runner=macos-26-intel`. It leaves out the screen tests in Chrome, on Android and on iPhone, so run the first two in the chat before. Without it every release runs them all.
 
